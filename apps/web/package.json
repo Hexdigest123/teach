@@ -24,7 +24,7 @@
 		"playwright:install": "playwright install chromium"
 	},
 	"devDependencies": {
-		"@eslint/js": "^10.0.1",
+		"@eslint/js": "catalog:",
 		"@inlang/paraglide-js": "^3.2.2",
 		"@playwright/test": "^1.65.1",
 		"@sveltejs/adapter-bun": "^1.0.1",
@@ -32,20 +32,20 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
-		"@types/node": "^26",
-		"eslint": "^10.15.0",
-		"eslint-config-prettier": "^10.1.8",
+		"@types/node": "catalog:",
+		"eslint": "catalog:",
+		"eslint-config-prettier": "catalog:",
 		"eslint-plugin-svelte": "^3.24.1",
-		"globals": "^17.14.0",
-		"prettier": "^3.10.1",
+		"globals": "catalog:",
+		"prettier": "catalog:",
 		"prettier-plugin-svelte": "^4.1.1",
 		"prettier-plugin-tailwindcss": "^0.8.1",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"tailwindcss": "^4.3.5",
-		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.72.2",
+		"typescript": "catalog:",
+		"typescript-eslint": "catalog:",
 		"vite": "^8.3.8",
-		"vitest": "^5.1.0"
+		"vitest": "catalog:"
 	}
 }

@@ -1,0 +1,95 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { EnvError, envKeys, parseEnv } from './env';
+
+const valid = {
+	PUBLIC_ORIGIN: 'https://teach.example.org',
+	DATABASE_URL: 'postgres://app:hunter2@db.internal:5432/teach',
+	REDIS_URL: 'redis://cache.internal:6379'
+};
+
+function parseDotenv(text: string): Record<string, string> {
+	const entries = text
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line !== '' && !line.startsWith('#'))
+		.map((line) => {
+			const separator = line.indexOf('=');
+			return [line.slice(0, separator), line.slice(separator + 1)] as const;
+		});
+	return Object.fromEntries(entries);
+}
+
+function catchEnvError(run: () => unknown): EnvError {
+	try {
+		run();
+	} catch (error) {
+		if (error instanceof EnvError) return error;
+		throw error;
+	}
+	throw new Error('expected an EnvError');
+}
+
+describe('parseEnv', () => {
+	it('returns the validated values', () => {
+		expect(parseEnv(valid)).toEqual(valid);
+	});
+
+	it('ignores variables that are not in the schema', () => {
+		expect(parseEnv({ ...valid, HOME: '/root' })).toEqual(valid);
+	});
+
+	it('reports every missing or empty variable by name', () => {
+		const error = catchEnvError(() => parseEnv({ REDIS_URL: '' }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(envKeys);
+		expect(error.message).toContain('DATABASE_URL: is not set');
+	});
+
+	it('never puts a value into the error', () => {
+		const error = catchEnvError(() =>
+			parseEnv({ ...valid, DATABASE_URL: 'mysql://app:hunter2@db.internal/teach' })
+		);
+		expect(error.issues).toHaveLength(1);
+		expect(error.issues[0]?.variable).toBe('DATABASE_URL');
+		expect(error.message).not.toContain('hunter2');
+		expect(JSON.stringify(error.issues)).not.toContain('hunter2');
+	});
+
+	it.each([
+		['a path', 'https://teach.example.org/app'],
+		['a trailing slash', 'https://teach.example.org/'],
+		['another scheme', 'ftp://teach.example.org'],
+		['no scheme', 'teach.example.org']
+	])('rejects a PUBLIC_ORIGIN with %s', (_, origin) => {
+		const error = catchEnvError(() => parseEnv({ ...valid, PUBLIC_ORIGIN: origin }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['PUBLIC_ORIGIN']);
+	});
+
+	it('accepts an origin with a port, and both PostgreSQL and TLS Redis schemes', () => {
+		const env = {
+			PUBLIC_ORIGIN: 'http://localhost:5173',
+			DATABASE_URL: 'postgresql://app@localhost/teach',
+			REDIS_URL: 'rediss://cache.internal:6380'
+		};
+		expect(parseEnv(env)).toEqual(env);
+	});
+
+	it('validates only the requested variables', () => {
+		const env = parseEnv({ DATABASE_URL: valid.DATABASE_URL }, ['DATABASE_URL']);
+		expect(env).toEqual({ DATABASE_URL: valid.DATABASE_URL });
+	});
+});
+
+describe('.env.example', () => {
+	const example = parseDotenv(
+		readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8')
+	);
+
+	it('lists exactly the variables of the schema', () => {
+		expect(Object.keys(example).sort()).toEqual([...envKeys].sort());
+	});
+
+	it('is a valid environment', () => {
+		expect(() => parseEnv(example)).not.toThrow();
+	});
+});
