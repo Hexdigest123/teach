@@ -1,0 +1,76 @@
+<script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+
+	interface Props {
+		/** Number of tasks in the session. */
+		total: number;
+		/** Number of tasks already answered. */
+		done: number;
+		/** What the bar measures, for assistive technology. */
+		label: string;
+		/** The colour of the filled segments. */
+		tone?: 'accent' | 'practice' | 'check' | 'course';
+	}
+
+	let { total, done, label, tone = 'accent' }: Props = $props();
+
+	const filled = $derived(Math.min(Math.max(done, 0), total));
+	const segments = $derived(Array.from({ length: total }, (_, index) => index));
+</script>
+
+<!--
+	@component
+	One segment per task. Assistive technology hears "4 of 11".
+-->
+<div
+	class="bar"
+	role="progressbar"
+	aria-label={label}
+	aria-valuemin={0}
+	aria-valuemax={total}
+	aria-valuenow={filled}
+	aria-valuetext={m.progress_of({ done: filled, total })}
+	style:--fill="var(--{tone})"
+>
+	{#each segments as index (index)}
+		<span class="segment" class:filled={index < filled}></span>
+	{/each}
+</div>
+
+<style>
+	.bar {
+		display: flex;
+		gap: 4px;
+		height: 0.875rem;
+	}
+
+	.segment {
+		position: relative;
+		flex: 1 1 0;
+		overflow: hidden;
+		border-radius: 9999px;
+		background-color: var(--surface-sunken);
+		/* The outline of a segment carries the bar; the fill only adds to it. */
+		box-shadow: inset 0 0 0 2px var(--line-strong);
+	}
+
+	.segment::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background-color: var(--fill);
+		transform: scaleX(0);
+		transform-origin: left center;
+		/* The overshoot of the curve is the short spring. */
+		transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.segment.filled::after {
+		transform: scaleX(1);
+	}
+
+	:global([dir='rtl']) .segment::after {
+		transform-origin: right center;
+	}
+</style>
