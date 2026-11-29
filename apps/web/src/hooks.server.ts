@@ -1,7 +1,15 @@
-import type { Handle } from '@sveltejs/kit/hooks';
+import { building, dev } from '$app/env';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { closeConnections } from '#lib/server/connections.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
+
+export const init: ServerInit = () => {
+	if (dev || building) return;
+	// The adapter emits this after a stop signal, once pending requests are done.
+	process.once('sveltekit:shutdown', () => void closeConnections());
+};
 
 export const handle: Handle = ({ event, resolve }) => {
 	// Both values written into the page come from fixed lists, never from the request as it is.

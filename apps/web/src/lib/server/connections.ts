@@ -17,3 +17,15 @@ export function getRedis(): Redis {
 	redis ??= createRedis(REDIS_URL);
 	return redis;
 }
+
+/**
+ * Closes whatever was opened. An open pool or a client that keeps trying to
+ * reconnect would keep the process alive after the server has stopped.
+ */
+export async function closeConnections(): Promise<void> {
+	const open = database;
+	database = undefined;
+	redis?.disconnect();
+	redis = undefined;
+	await open?.close();
+}

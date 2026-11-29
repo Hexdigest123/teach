@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, request as newClient, test } from '@playwright/test';
 
 const webDir = path.resolve(import.meta.dirname, '..');
 
@@ -21,8 +21,9 @@ function validEnv(port: number) {
 interface Server {
 	/** Everything the server wrote so far. */
 	output: () => string;
-	/** Resolves with the exit code, or null when the server had to be stopped. */
+	/** Resolves with the exit code, or null when the server had to be killed. */
 	exited: Promise<number | null>;
+	/** Asks the server to stop, as a deployment does. */
 	stop: () => void;
 }
 
@@ -36,8 +37,8 @@ function start(env: Record<string, string>): Server {
 	child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
 	child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
 
-	// A server that is still running after this long is stopped.
-	const timer = setTimeout(() => child.kill(), 15_000);
+	// A server that is still running after this long is killed, and then has no exit code.
+	const timer = setTimeout(() => child.kill('SIGKILL'), 15_000);
 	const exited = new Promise<number | null>((resolve, reject) => {
 		child.on('error', reject);
 		child.on('close', (code) => {
@@ -45,7 +46,15 @@ function start(env: Record<string, string>): Server {
 			resolve(code);
 		});
 	});
-	return { output: () => output, exited, stop: () => child.kill() };
+	return { output: () => output, exited, stop: () => child.kill('SIGTERM') };
+}
+
+/** Asks the server to stop and expects it to end by itself, soon and cleanly. */
+async function expectCleanStop(server: Server): Promise<void> {
+	const asked = Date.now();
+	server.stop();
+	expect(await server.exited).toBe(0);
+	expect(Date.now() - asked).toBeLessThan(5_000);
 }
 
 test.describe('a server with an invalid environment does not start', () => {
@@ -72,15 +81,33 @@ test.describe('a server with an invalid environment does not start', () => {
 	});
 });
 
+test.describe('a running server', () => {
+	test('closes its connections and ends when asked to stop', async () => {
+		const port = ownPort();
+		const server = start(validEnv(port));
+		const client = await newClient.newContext();
+		try {
+			await expect.poll(server.output, { timeout: 10_000 }).toContain('Listening');
+			// This opens the database pool and the Redis connection.
+			expect((await client.get(`http://localhost:${port}/health`)).status()).toBe(200);
+		} finally {
+			// An idle connection of the client would hold the server back.
+			await client.dispose();
+		}
+		await expectCleanStop(server);
+	});
+});
+
 test.describe('a server whose Redis cannot be reached', () => {
-	test('starts, and its health endpoint answers 503 and names Redis', async ({ request }) => {
+	test('starts, answers 503 on its health endpoint, names Redis, and can still stop', async () => {
 		const port = ownPort();
 		// Valid as a setting, but nothing listens on port 1.
 		const server = start({ ...validEnv(port), REDIS_URL: 'redis://127.0.0.1:1' });
+		const client = await newClient.newContext();
 		try {
 			await expect.poll(server.output, { timeout: 10_000 }).toContain('Listening');
 
-			const response = await request.get(`http://localhost:${port}/health`);
+			const response = await client.get(`http://localhost:${port}/health`);
 			expect(response.status()).toBe(503);
 			expect(await response.json()).toEqual({
 				status: 'fail',
@@ -93,10 +120,11 @@ test.describe('a server whose Redis cannot be reached', () => {
 				.toMatch(/"event":"health_check_failed","check":"redis","reason":"[A-Za-z]+"/);
 
 			// Pages that do not need Redis still work.
-			expect((await request.get(`http://localhost:${port}/styleguide`)).status()).toBe(200);
+			expect((await client.get(`http://localhost:${port}/styleguide`)).status()).toBe(200);
 		} finally {
-			server.stop();
-			await server.exited;
+			await client.dispose();
 		}
+		// A client that keeps trying to reconnect must not keep the process alive.
+		await expectCleanStop(server);
 	});
 });
