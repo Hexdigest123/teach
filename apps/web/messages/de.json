@@ -1,4 +1,11 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"hello_world": "Hello, {name} from de!"
+	"skip_to_content": "Zum Inhalt springen",
+	"language_label": "Sprache",
+	"theme_label": "Farbschema",
+	"theme_system": "System",
+	"theme_light": "Hell",
+	"theme_dark": "Dunkel",
+	"today_title": "Heute",
+	"today_empty": "Noch keine Kurse. Sobald es einen Kurs gibt, steht hier, was heute fällig ist."
 }

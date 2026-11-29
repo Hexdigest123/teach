@@ -1,0 +1,45 @@
+/*
+ * Theme tokens. Each colour is written once as light-dark(light, dark), so
+ * both themes come from this file. theme.spec.ts reads it and checks the
+ * contrast of every pair that is used for text.
+ *
+ * data-theme on <html> is "system", "light" or "dark" and only narrows
+ * color-scheme. The dark: variant of Tailwind is not wired to it; use tokens.
+ */
+:root {
+	color-scheme: light dark;
+
+	/* Surfaces: the page, what sits on it, what is set into it */
+	--surface: light-dark(#fbfaf7, #17181b);
+	--surface-raised: light-dark(#ffffff, #1f2125);
+	--surface-sunken: light-dark(#f0eee9, #111214);
+
+	/* Text */
+	--ink: light-dark(#1d1e22, #e9e7e2);
+	--ink-muted: light-dark(#585b63, #a4a7ae);
+
+	/* Lines: decorative separators, and the edges of controls */
+	--line: light-dark(#d8d5ce, #34373d);
+	--line-strong: light-dark(#7d8088, #80838b);
+
+	/* The one accent, and text placed on it */
+	--accent: light-dark(#2c4bb0, #a3b6ff);
+	--accent-ink: light-dark(#ffffff, #11152a);
+
+	/* Outcomes. Always shown with an icon and a word as well. */
+	--correct: light-dark(#1b6e37, #6fd08c);
+	--incorrect: light-dark(#b3261e, #ff8f85);
+	--inconclusive: light-dark(#7a5200, #efc15f);
+
+	/* The two study modes never share an accent. */
+	--mode-check: light-dark(#4a3aa7, #b9adff);
+	--mode-practice: light-dark(#0f6b62, #5fd1c4);
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}

@@ -1,2 +1,56 @@
 @import 'tailwindcss';
+@import '../lib/styles/tokens.css';
 @plugin '@tailwindcss/typography';
+
+/* Only the tokens are available as colours. */
+@theme {
+	--color-*: initial;
+}
+
+@theme inline {
+	--color-surface: var(--surface);
+	--color-surface-raised: var(--surface-raised);
+	--color-surface-sunken: var(--surface-sunken);
+	--color-ink: var(--ink);
+	--color-ink-muted: var(--ink-muted);
+	--color-line: var(--line);
+	--color-line-strong: var(--line-strong);
+	--color-accent: var(--accent);
+	--color-accent-ink: var(--accent-ink);
+	--color-correct: var(--correct);
+	--color-incorrect: var(--incorrect);
+	--color-inconclusive: var(--inconclusive);
+	--color-mode-check: var(--mode-check);
+	--color-mode-practice: var(--mode-practice);
+
+	/* Interface text is sans-serif; task content is set in a serif, as lecture notes are. */
+	--font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-serif:
+		'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', P052, 'URW Palladio L',
+		Georgia, serif;
+}
+
+@layer base {
+	body {
+		background-color: var(--surface);
+		color: var(--ink);
+		font-family: var(--font-sans);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	/* Motion only shows a change of state, and not at all when the person asked for less. */
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		::before,
+		::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+}
