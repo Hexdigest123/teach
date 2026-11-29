@@ -38,8 +38,8 @@ test.describe('language', () => {
 });
 
 test.describe('theme', () => {
-	const light = 'rgb(251, 250, 247)';
-	const dark = 'rgb(23, 24, 27)';
+	const light = 'rgb(249, 246, 242)';
+	const dark = 'rgb(22, 21, 44)';
 
 	test('follows the system until one is chosen, then keeps the choice', async ({ page }) => {
 		const html = page.locator('html');

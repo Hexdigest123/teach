@@ -17,18 +17,22 @@
 	The one place where tasks, solutions, explanations and source excerpts become
 	markup. It takes only what the sanitising renderer on the server produced.
 -->
-<div class="rendered-content prose prose-lg max-w-none font-serif" {lang}>
+<div class="rendered-content prose max-w-none" {lang}>
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- SafeHtml comes only from renderMarkdown, which sanitises -->
 	{@html html}
 </div>
 
 <style>
-	/* The typography plugin brings its own greys; the theme tokens replace them. */
+	/* Task text: the same face as the interface, a little larger, with room between lines. */
 	.rendered-content {
+		font-size: var(--text-task);
+		line-height: var(--text-task--line-height);
+
+		/* The typography plugin brings its own greys; the theme tokens replace them. */
 		--tw-prose-body: var(--ink);
 		--tw-prose-headings: var(--ink);
 		--tw-prose-lead: var(--ink-muted);
-		--tw-prose-links: var(--accent);
+		--tw-prose-links: var(--accent-text);
 		--tw-prose-bold: var(--ink);
 		--tw-prose-counters: var(--ink-muted);
 		--tw-prose-bullets: var(--ink-muted);
@@ -42,6 +46,20 @@
 		--tw-prose-pre-bg: var(--surface-sunken);
 		--tw-prose-th-borders: var(--line-strong);
 		--tw-prose-td-borders: var(--line);
+	}
+
+	/* KaTeX keeps its own fonts. At this size they sit evenly in Roboto. */
+	.rendered-content :global(.katex) {
+		font-size: 1.1em;
+	}
+
+	.rendered-content :global(code),
+	.rendered-content :global(pre) {
+		font-family: var(--font-mono);
+	}
+
+	.rendered-content :global(pre) {
+		border-radius: var(--radius-control);
 	}
 
 	/* The plugin decorates inline code with backticks and quotations with quote marks and italics. */

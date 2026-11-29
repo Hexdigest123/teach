@@ -25,6 +25,8 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "catalog:",
+		"@fontsource-variable/roboto": "^5.3.0",
+		"@fontsource-variable/roboto-mono": "^5.3.0",
 		"@inlang/paraglide-js": "^3.2.2",
 		"@playwright/test": "^1.65.1",
 		"@sveltejs/adapter-bun": "^1.0.1",

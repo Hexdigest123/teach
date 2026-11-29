@@ -21,7 +21,7 @@
 		value={getLocale()}
 		onchange={choose}
 		disabled={!hydrated.current}
-		class="rounded-md border border-line-strong bg-surface-raised px-2 py-1 text-sm text-ink disabled:opacity-60"
+		class="min-h-10 rounded-control border-2 border-line-strong bg-surface-raised px-2 text-sm font-medium text-ink disabled:text-ink-muted"
 	>
 		{#each locales as locale (locale)}
 			<option value={locale} lang={locale}>{names[locale]}</option>

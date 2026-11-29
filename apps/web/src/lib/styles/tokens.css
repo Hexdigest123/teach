@@ -1,45 +1,225 @@
 /*
  * Theme tokens. Each colour is written once as light-dark(light, dark), so
  * both themes come from this file. theme.spec.ts reads it and checks the
- * contrast of every pair that is used for text.
+ * contrast of every pair that is used; a value that fails there fails the build.
  *
- * data-theme on <html> is "system", "light" or "dark" and only narrows
- * color-scheme. The dark: variant of Tailwind is not wired to it; use tokens.
+ * Every colour has one job and five steps:
+ *   -tint   background of a screen or panel that belongs to the colour
+ *   (none)  the fill: bright, and never the carrier of light text
+ *   -deep   border and lower edge of chunky controls
+ *   -ink    text and icons on the fill
+ *   -text   coloured text and icons on the tint and on neutral surfaces
+ *
+ * data-theme is "system", "light" or "dark" and only narrows color-scheme. It
+ * works on any element, so a part of a page can show the other theme. The
+ * dark: variant of Tailwind is not wired to it; use the tokens.
  */
 :root {
 	color-scheme: light dark;
 
-	/* Surfaces: the page, what sits on it, what is set into it */
-	--surface: light-dark(#fbfaf7, #17181b);
-	--surface-raised: light-dark(#ffffff, #1f2125);
-	--surface-sunken: light-dark(#f0eee9, #111214);
+	/* Neutrals: warm grey in the light theme, deep blue-violet in the dark one */
+	--surface: light-dark(#f9f6f2, #16152c);
+	--surface-raised: light-dark(#ffffff, #22203c);
+	--surface-sunken: light-dark(#efece6, #0e0c20);
+	--ink: light-dark(#2c2520, #e7e7f0);
+	--ink-muted: light-dark(#6f6761, #a8a8c1);
+	--line: light-dark(#dedad3, #373656);
+	--line-strong: light-dark(#8d847e, #757596);
 
-	/* Text */
-	--ink: light-dark(#1d1e22, #e9e7e2);
-	--ink-muted: light-dark(#585b63, #a4a7ae);
+	/* Accent, blue: primary buttons, links, focus ring, selected state */
+	--accent-tint: light-dark(#e6f2ff, #132c48);
+	--accent: light-dark(#65afff, #86bfff);
+	--accent-deep: light-dark(#0d6abb, #2c78c5);
+	--accent-ink: light-dark(#06203b, #08223d);
+	--accent-text: light-dark(#0d6abb, #a4cfff);
 
-	/* Lines: decorative separators, and the edges of controls */
-	--line: light-dark(#d8d5ce, #34373d);
-	--line-strong: light-dark(#7d8088, #80838b);
+	/* Verdicts, and nothing else. Always shown with an icon and a word as well. */
+	--correct-tint: light-dark(#e0f7e4, #11331b);
+	--correct: light-dark(#40d872, #55e982);
+	--correct-deep: light-dark(#007835, #218a45);
+	--correct-ink: light-dark(#0c2e16, #062911);
+	--correct-text: light-dark(#007835, #9bdda8);
 
-	/* The one accent, and text placed on it */
-	--accent: light-dark(#2c4bb0, #a3b6ff);
-	--accent-ink: light-dark(#ffffff, #11152a);
+	--incorrect-tint: light-dark(#ffebe8, #451e1b);
+	--incorrect: light-dark(#ff7266, #ff9085);
+	--incorrect-deep: light-dark(#af3d36, #bf544b);
+	--incorrect-ink: light-dark(#260403, #3a1411);
+	--incorrect-text: light-dark(#af3d36, #ffb5ac);
 
-	/* Outcomes. Always shown with an icon and a word as well. */
-	--correct: light-dark(#1b6e37, #6fd08c);
-	--incorrect: light-dark(#b3261e, #ff8f85);
-	--inconclusive: light-dark(#7a5200, #efc15f);
+	--inconclusive-tint: light-dark(#ffeddb, #3f2404);
+	--inconclusive: light-dark(#ffa842, #ffbf7e);
+	--inconclusive-deep: light-dark(#955900, #a96500);
+	--inconclusive-ink: light-dark(#3a1f00, #341b00);
+	--inconclusive-text: light-dark(#955900, #f7be83);
 
-	/* The two study modes never share an accent. */
-	--mode-check: light-dark(#4a3aa7, #b9adff);
-	--mode-practice: light-dark(#0f6b62, #5fd1c4);
+	/* Study modes: practice is teal, check and mock are violet */
+	--practice-tint: light-dark(#d6f8f6, #003332);
+	--practice: light-dark(#1ed1cd, #3de2dd);
+	--practice-deep: light-dark(#007471, #008683);
+	--practice-ink: light-dark(#002e2c, #002827);
+	--practice-text: light-dark(#007471, #74dfdb);
+
+	--check-tint: light-dark(#f2edff, #302445);
+	--check: light-dark(#bb91ff, #c7a8ff);
+	--check-deep: light-dark(#7750b1, #8663be);
+	--check-ink: light-dark(#221534, #261a3a);
+	--check-text: light-dark(#7750b1, #d4bdff);
+
+	/* Game layer: streak, XP, mastered. Never inside a verdict panel. */
+	--streak-tint: light-dark(#ffece3, #432010);
+	--streak: light-dark(#ff8953, #ffa37c);
+	--streak-deep: light-dark(#ac4403, #ba5829);
+	--streak-ink: light-dark(#361405, #381607);
+	--streak-text: light-dark(#ac4403, #ffb799);
+
+	--xp-tint: light-dark(#f4f2d7, #312c01);
+	--xp: light-dark(#f8e100, #ffeb4d);
+	--xp-deep: light-dark(#746900, #847800);
+	--xp-ink: light-dark(#2c2700, #272200);
+	--xp-text: light-dark(#746900, #d7cd7f);
+
+	--mastered-tint: light-dark(#faefd6, #382900);
+	--mastered: light-dark(#f5bf00, #ffd15a);
+	--mastered-deep: light-dark(#826400, #947200);
+	--mastered-ink: light-dark(#322400, #2c2000);
+	--mastered-text: light-dark(#826400, #e6c77c);
+
+	/* Danger, rose: actions that delete or revoke. Not a verdict colour. */
+	--danger-tint: light-dark(#ffeaed, #441d26);
+	--danger: light-dark(#fb6188, #ff7f9b);
+	--danger-deep: light-dark(#ac3a58, #bd516a);
+	--danger-ink: light-dark(#100001, #330e17);
+	--danger-text: light-dark(#ac3a58, #ffb2bf);
+
+	/* Course colours: identity only, never meaning. The name is always shown too. */
+	--course-red-tint: light-dark(#ffebe9, #451e1d);
+	--course-red: light-dark(#ff7777, #ff9592);
+	--course-red-deep: light-dark(#af3c40, #bf5354);
+	--course-red-ink: light-dark(#2c0809, #391414);
+	--course-red-text: light-dark(#af3c40, #ffb4b1);
+
+	--course-orange-tint: light-dark(#ffecdf, #412308);
+	--course-orange: light-dark(#ffa65e, #ffbe8d);
+	--course-orange-deep: light-dark(#9d5300, #b36000);
+	--course-orange-ink: light-dark(#3c1e03, #361900);
+	--course-orange-text: light-dark(#9d5300, #fcba89);
+
+	--course-yellow-tint: light-dark(#f6f1d7, #332b00);
+	--course-yellow: light-dark(#fbda1b, #ffe97d);
+	--course-yellow-deep: light-dark(#786700, #897600);
+	--course-yellow-ink: light-dark(#2e2600, #292100);
+	--course-yellow-text: light-dark(#786700, #dccc7e);
+
+	--course-green-tint: light-dark(#e3f7e1, #183316);
+	--course-green: light-dark(#6ddb62, #7dec73);
+	--course-green-deep: light-dark(#23791c, #3c8836);
+	--course-green-ink: light-dark(#132e11, #0e290c);
+	--course-green-text: light-dark(#23791c, #a5dc9f);
+
+	--course-teal-tint: light-dark(#d7f8f4, #003330);
+	--course-teal: light-dark(#2cd5ca, #46e5da);
+	--course-teal-deep: light-dark(#00766f, #00867f);
+	--course-teal-ink: light-dark(#002e2b, #002826);
+	--course-teal-text: light-dark(#00766f, #75e0d7);
+
+	--course-blue-tint: light-dark(#e4f2ff, #0c2e47);
+	--course-blue: light-dark(#50b3ff, #79c2ff);
+	--course-blue-deep: light-dark(#006cac, #087cc2);
+	--course-blue-ink: light-dark(#002139, #02243c);
+	--course-blue-text: light-dark(#006cac, #9bd1ff);
+
+	--course-violet-tint: light-dark(#f1edff, #2e2546);
+	--course-violet: light-dark(#b091ff, #bda7ff);
+	--course-violet-deep: light-dark(#7152b5, #8065c2);
+	--course-violet-ink: light-dark(#1b1130, #241b3b);
+	--course-violet-text: light-dark(#7152b5, #cec0ff);
+
+	--course-pink-tint: light-dark(#ffe9f4, #401e32);
+	--course-pink: light-dark(#f77dc6, #ff96d3);
+	--course-pink-deep: light-dark(#a23e7c, #b2548d);
+	--course-pink-ink: light-dark(#300f23, #351428);
+	--course-pink-text: light-dark(#a23e7c, #fab0d9);
+
+	/* The focus ring */
+	--focus: var(--accent-text);
+
+	/* Where no course is set, the accent stands in for the course colour. */
+	--course-tint: var(--accent-tint);
+	--course: var(--accent);
+	--course-deep: var(--accent-deep);
+	--course-ink: var(--accent-ink);
+	--course-text: var(--accent-text);
 }
 
-:root[data-theme='light'] {
+[data-theme='light'] {
 	color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+[data-theme='dark'] {
 	color-scheme: dark;
+}
+
+/* An element with data-course gives its subtree the identity of that course. */
+[data-course='red'] {
+	--course-tint: var(--course-red-tint);
+	--course: var(--course-red);
+	--course-deep: var(--course-red-deep);
+	--course-ink: var(--course-red-ink);
+	--course-text: var(--course-red-text);
+}
+
+[data-course='orange'] {
+	--course-tint: var(--course-orange-tint);
+	--course: var(--course-orange);
+	--course-deep: var(--course-orange-deep);
+	--course-ink: var(--course-orange-ink);
+	--course-text: var(--course-orange-text);
+}
+
+[data-course='yellow'] {
+	--course-tint: var(--course-yellow-tint);
+	--course: var(--course-yellow);
+	--course-deep: var(--course-yellow-deep);
+	--course-ink: var(--course-yellow-ink);
+	--course-text: var(--course-yellow-text);
+}
+
+[data-course='green'] {
+	--course-tint: var(--course-green-tint);
+	--course: var(--course-green);
+	--course-deep: var(--course-green-deep);
+	--course-ink: var(--course-green-ink);
+	--course-text: var(--course-green-text);
+}
+
+[data-course='teal'] {
+	--course-tint: var(--course-teal-tint);
+	--course: var(--course-teal);
+	--course-deep: var(--course-teal-deep);
+	--course-ink: var(--course-teal-ink);
+	--course-text: var(--course-teal-text);
+}
+
+[data-course='blue'] {
+	--course-tint: var(--course-blue-tint);
+	--course: var(--course-blue);
+	--course-deep: var(--course-blue-deep);
+	--course-ink: var(--course-blue-ink);
+	--course-text: var(--course-blue-text);
+}
+
+[data-course='violet'] {
+	--course-tint: var(--course-violet-tint);
+	--course: var(--course-violet);
+	--course-deep: var(--course-violet-deep);
+	--course-ink: var(--course-violet-ink);
+	--course-text: var(--course-violet-text);
+}
+
+[data-course='pink'] {
+	--course-tint: var(--course-pink-tint);
+	--course: var(--course-pink);
+	--course-deep: var(--course-pink-deep);
+	--course-ink: var(--course-pink-ink);
+	--course-text: var(--course-pink-text);
 }

@@ -6,5 +6,5 @@
 	<title>{m.today_title()} · teach</title>
 </svelte:head>
 
-<h1 class="text-2xl font-semibold">{m.today_title()}</h1>
+<h1 class="text-display">{m.today_title()}</h1>
 <p class="mt-3 max-w-prose text-ink-muted">{m.today_empty()}</p>
