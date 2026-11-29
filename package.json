@@ -2,6 +2,7 @@
 	"name": "teach",
 	"private": true,
 	"type": "module",
+	"packageManager": "bun@1.4.5",
 	"workspaces": {
 		"packages": [
 			"apps/*",
