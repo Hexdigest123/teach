@@ -1,0 +1,29 @@
+{
+	"name": "@teach/db",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./migrate": "./src/migrate.ts",
+		"./testing": "./src/testing.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run",
+		"generate": "drizzle-kit generate",
+		"migrate": "bun --env-file=../../.env src/migrate-cli.ts"
+	},
+	"dependencies": {
+		"@teach/config": "workspace:*",
+		"drizzle-orm": "^0.45.4",
+		"pg": "^8.23.1"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"@types/pg": "^8.23.1",
+		"drizzle-kit": "^0.31.11",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}
