@@ -12,7 +12,8 @@ function isOrigin(value: string): boolean {
  * its line in .env.example.
  */
 export const envSchema = {
-	PUBLIC_ORIGIN: z
+	// The name is the one the SvelteKit Bun adapter reads, so there is one variable for both.
+	ORIGIN: z
 		.url({ protocol: /^https?$/ })
 		.refine(isOrigin, 'must be an origin such as https://example.org, without a path'),
 	DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -42,6 +43,18 @@ export class EnvError extends Error {
 }
 
 /**
+ * Validates the value of one variable and returns it. Throws an Error that
+ * says what is wrong without naming the variable or repeating the value.
+ */
+export function parseEnvValue<K extends EnvKey>(key: K, raw: string | undefined): Env[K] {
+	if (raw === undefined || raw === '') throw new Error('is not set');
+	const result = envSchema[key].safeParse(raw);
+	// The first problem is enough to fix a single string value.
+	if (!result.success) throw new Error(result.error.issues[0]?.message ?? 'is invalid');
+	return result.data;
+}
+
+/**
  * Validates the given variables, all of them by default, and returns their
  * values. Throws an EnvError that lists every problem, so a process with an
  * invalid environment does not start.
@@ -54,17 +67,13 @@ export function parseEnv<K extends EnvKey = EnvKey>(
 	const issues: EnvIssue[] = [];
 
 	for (const key of keys) {
-		const raw = source[key];
-		if (raw === undefined || raw === '') {
-			issues.push({ variable: key, message: 'is not set' });
-			continue;
-		}
-		const result = envSchema[key].safeParse(raw);
-		if (result.success) {
-			values[key] = result.data;
-		} else {
-			// The first problem is enough to fix a single string value.
-			issues.push({ variable: key, message: result.error.issues[0]?.message ?? 'is invalid' });
+		try {
+			values[key] = parseEnvValue(key, source[key]);
+		} catch (error) {
+			issues.push({
+				variable: key,
+				message: error instanceof Error ? error.message : 'is invalid'
+			});
 		}
 	}
 

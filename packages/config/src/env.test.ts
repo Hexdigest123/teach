@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EnvError, envKeys, parseEnv } from './env';
 
 const valid = {
-	PUBLIC_ORIGIN: 'https://teach.example.org',
+	ORIGIN: 'https://teach.example.org',
 	DATABASE_URL: 'postgres://app:hunter2@db.internal:5432/teach',
 	REDIS_URL: 'redis://cache.internal:6379'
 };
@@ -60,14 +60,14 @@ describe('parseEnv', () => {
 		['a trailing slash', 'https://teach.example.org/'],
 		['another scheme', 'ftp://teach.example.org'],
 		['no scheme', 'teach.example.org']
-	])('rejects a PUBLIC_ORIGIN with %s', (_, origin) => {
-		const error = catchEnvError(() => parseEnv({ ...valid, PUBLIC_ORIGIN: origin }));
-		expect(error.issues.map((issue) => issue.variable)).toEqual(['PUBLIC_ORIGIN']);
+	])('rejects an ORIGIN with %s', (_, origin) => {
+		const error = catchEnvError(() => parseEnv({ ...valid, ORIGIN: origin }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['ORIGIN']);
 	});
 
 	it('accepts an origin with a port, and both PostgreSQL and TLS Redis schemes', () => {
 		const env = {
-			PUBLIC_ORIGIN: 'http://localhost:5173',
+			ORIGIN: 'http://localhost:5173',
 			DATABASE_URL: 'postgresql://app@localhost/teach',
 			REDIS_URL: 'rediss://cache.internal:6380'
 		};

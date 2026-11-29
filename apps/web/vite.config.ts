@@ -13,14 +13,15 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// One .env at the repository root serves every workspace. This is where
+			// the dev server and the build look; the built server gets it from Bun.
+			env: { dir: '../..' }
 		}),
 
 		// Compiler options live in project.inlang/paraglide.config.js.
 		paraglideVitePlugin({ project: './project.inlang' })
 	],
-	// One .env at the repository root serves every workspace.
-	envDir: '../..',
 	test: {
 		expect: { requireAssertions: true },
 		projects: [
