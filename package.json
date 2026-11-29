@@ -21,10 +21,19 @@
 		}
 	},
 	"scripts": {
+		"dev": "bun run --filter @teach/web dev",
+		"build": "bun run --filter @teach/web build",
+		"start": "bun run --filter @teach/web start",
 		"check": "bun run --filter '*' check",
 		"lint": "prettier --check . && eslint . && bun run --filter @teach/web lint",
 		"format": "prettier --write . && bun run --filter @teach/web format",
-		"test": "bun run --filter '*' test"
+		"test": "bun run --filter '*' test",
+		"test:e2e": "bun run --filter @teach/web test:e2e",
+		"ci": "bun run lint && bun run check && bun run test && bun run build",
+		"db:generate": "bun run --filter @teach/db generate",
+		"db:migrate": "bun run --filter @teach/db migrate",
+		"infra:up": "docker compose up -d --wait",
+		"infra:down": "docker compose down"
 	},
 	"devDependencies": {
 		"@eslint/js": "catalog:",
