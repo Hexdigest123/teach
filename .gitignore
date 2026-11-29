@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# planning documents, kept local
+docs/
+
+# environment
+.env
+.env.*
+!.env.example
+
+# build output
+build/
+dist/
+.svelte-kit/
+*.tsbuildinfo
+
+# python (services/)
+.venv/
+__pycache__/
+
+# lean (services/)
+.lake/
+
+# logs and OS files
+*.log
+.DS_Store
