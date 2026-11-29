@@ -1,0 +1,44 @@
+# Development infrastructure. `web` and `worker` run on the host with hot reload.
+# Ports are bound to localhost only; the credentials below are for local use.
+name: teach
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    environment:
+      POSTGRES_USER: teach
+      POSTGRES_PASSWORD: teach
+      POSTGRES_DB: teach
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # The PostgreSQL 18 image keeps its data under /var/lib/postgresql/18.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teach -d teach"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:8.12-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # web interface and API
+
+volumes:
+  postgres-data:
+  redis-data:
