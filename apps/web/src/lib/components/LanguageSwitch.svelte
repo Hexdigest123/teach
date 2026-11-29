@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, isLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
+
+	const hydrated = useHydrated();
 
 	// Each language is named in itself, whichever one is active.
 	const names: Record<Locale, string> = { de: 'Deutsch', en: 'English' };
@@ -17,7 +20,8 @@
 	<select
 		value={getLocale()}
 		onchange={choose}
-		class="rounded-md border border-line-strong bg-surface-raised px-2 py-1 text-sm text-ink"
+		disabled={!hydrated.current}
+		class="rounded-md border border-line-strong bg-surface-raised px-2 py-1 text-sm text-ink disabled:opacity-60"
 	>
 		{#each locales as locale (locale)}
 			<option value={locale} lang={locale}>{names[locale]}</option>

@@ -7,5 +7,8 @@
 	"theme_light": "Light",
 	"theme_dark": "Dark",
 	"today_title": "Today",
-	"today_empty": "No courses yet. Once there is a course, this page shows what is due today."
+	"today_empty": "No courses yet. Once there is a course, this page shows what is due today.",
+	"styleguide_title": "Style guide",
+	"styleguide_intro": "This page shows what the building blocks of the interface look like. It exists for development.",
+	"styleguide_content_heading": "Content with formulas"
 }

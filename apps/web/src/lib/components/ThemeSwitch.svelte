@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { parseTheme, themeCookie, themes, type Theme } from '#lib/theme.ts';
 
 	let { theme }: { theme: Theme } = $props();
+
+	const hydrated = useHydrated();
 
 	const labels: Record<Theme, () => string> = {
 		system: () => m.theme_system(),
@@ -26,7 +29,8 @@
 	<select
 		value={theme}
 		onchange={choose}
-		class="rounded-md border border-line-strong bg-surface-raised px-2 py-1 text-sm text-ink"
+		disabled={!hydrated.current}
+		class="rounded-md border border-line-strong bg-surface-raised px-2 py-1 text-sm text-ink disabled:opacity-60"
 	>
 		{#each themes as option (option)}
 			<option value={option}>{labels[option]()}</option>

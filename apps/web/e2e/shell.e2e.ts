@@ -81,6 +81,15 @@ test.describe('theme', () => {
 	});
 });
 
+test.describe('before the page is interactive', () => {
+	test('controls that need JavaScript are disabled', async ({ request }) => {
+		const response = await request.get('/');
+		const selects = (await response.text()).match(/<select[^>]*>/g) ?? [];
+		expect(selects).toHaveLength(2);
+		for (const select of selects) expect(select).toContain('disabled');
+	});
+});
+
 test.describe('keyboard', () => {
 	test('the first tab stop skips to the content', async ({ page }) => {
 		await page.goto('/');

@@ -7,5 +7,8 @@
 	"theme_light": "Hell",
 	"theme_dark": "Dunkel",
 	"today_title": "Heute",
-	"today_empty": "Noch keine Kurse. Sobald es einen Kurs gibt, steht hier, was heute fällig ist."
+	"today_empty": "Noch keine Kurse. Sobald es einen Kurs gibt, steht hier, was heute fällig ist.",
+	"styleguide_title": "Styleguide",
+	"styleguide_intro": "Diese Seite zeigt, wie die Bausteine der Oberfläche aussehen. Sie dient der Entwicklung.",
+	"styleguide_content_heading": "Inhalte mit Formeln"
 }
