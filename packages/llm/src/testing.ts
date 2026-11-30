@@ -34,6 +34,11 @@ export interface MockProvider {
 	requests: MockRequest[];
 	/** Sets the answers of the next requests. The last one repeats. */
 	reply(...replies: (MockReply | ((request: MockRequest) => MockReply))[]): void;
+	/**
+	 * Sets what the model list (GET .../models) answers: a body in the wire format of the kind, or
+	 * a status and an optional Location for a failure or a redirect. Unset, the list answers 404.
+	 */
+	models(answer: unknown): void;
 	close(): Promise<void>;
 }
 
@@ -59,6 +64,7 @@ export async function startMockProvider(kind: ProviderKind): Promise<MockProvide
 	const requests: MockRequest[] = [];
 	let queue: (MockReply | ((request: MockRequest) => MockReply))[] = [{ text: 'ok' }];
 	const anthropic = kind === 'anthropic';
+	let modelsAnswer: unknown;
 	const route = anthropic ? '/v1/messages' : '/v1/chat/completions';
 
 	const server: Server = createServer((req, res) => {
@@ -72,7 +78,24 @@ export async function startMockProvider(kind: ProviderKind): Promise<MockProvide
 				body
 			};
 			requests.push(mock);
-			if (req.method !== 'POST' || !(req.url ?? '').endsWith(route)) {
+			const pathOnly = (req.url ?? '').split('?')[0] ?? '';
+			if (req.method === 'GET' && pathOnly.endsWith('/models')) {
+				const answer = modelsAnswer as
+					{ status?: number; location?: string; body?: unknown; __mock?: true } | undefined;
+				if (answer === undefined) res.writeHead(404).end('{}');
+				else if (answer.__mock === true && answer.status && answer.status >= 300) {
+					res.writeHead(answer.status, {
+						'content-type': 'application/json',
+						...(answer.location ? { location: answer.location } : {})
+					});
+					res.end(JSON.stringify(answer.body ?? {}));
+				} else {
+					res.writeHead(200, { 'content-type': 'application/json' });
+					res.end(JSON.stringify(answer));
+				}
+				return;
+			}
+			if (req.method !== 'POST' || !pathOnly.endsWith(route)) {
 				res.writeHead(404).end('{}');
 				return;
 			}
@@ -168,6 +191,10 @@ export async function startMockProvider(kind: ProviderKind): Promise<MockProvide
 		requests,
 		reply: (...replies) => {
 			queue = replies.length > 0 ? replies : [{ text: '' }];
+		},
+		models: (answer) => {
+			const failure = answer as { status?: number } | null;
+			modelsAnswer = typeof failure?.status === 'number' ? { ...failure, __mock: true } : answer;
 		},
 		close: () =>
 			new Promise<void>((resolve) => {

@@ -45,3 +45,6 @@ export type {
 	TextPart,
 	Usage
 } from './types';
+export * from './discovery';
+export { mistralPreset, slotPresets } from './presets';
+export type { SlotPreset } from './presets';
