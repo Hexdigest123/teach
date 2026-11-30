@@ -25,6 +25,10 @@ export function getAuth(): AuthServices['auth'] {
 	return getAuthServices().auth;
 }
 
+/** Accepts an invitation for the person behind this request and signs them in; see createInvitationAcceptor. */
+export const acceptInvitationFromEvent: AuthServices['acceptInvitation'] = (event, input) =>
+	getAuthServices().acceptInvitation(event, input);
+
 /**
  * Writes an audit entry for what the person behind this request did: the actor
  * is the signed-in person and the address of the client is kept as a keyed hash.

@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { createAuditor } from './audit.ts';
 import { clientIp, ipAddressSettings } from './client-ip.ts';
 import { invitationPlugin } from './invitation-plugin.ts';
-import { createInvitationOpener } from './invitations.ts';
+import { createInvitationAcceptor, createInvitationOpener } from './invitations.ts';
 import { createKeyedHasher } from './keyed-hash.ts';
 import { codeAttempts, codeValidMinutes, createLimiter, rateLimits } from './rate-limit.ts';
 
@@ -298,7 +298,9 @@ export function createAuthServices(deps: AuthDeps) {
 
 	const openInvitation = createInvitationOpener({ db, limiter, hashKey });
 
-	return { auth, storage, limiter, hashIp, auditor, openInvitation };
+	const acceptInvitation = createInvitationAcceptor(auth);
+
+	return { auth, storage, limiter, hashIp, auditor, openInvitation, acceptInvitation };
 }
 
 export type AuthServices = ReturnType<typeof createAuthServices>;

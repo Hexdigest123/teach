@@ -64,7 +64,7 @@ export interface TestAuth extends AuthServices {
 	origin: string;
 	secret: string;
 	/** Removes the database and this instance's keys. */
-	cleanup(): Promise<void>;
+	cleanup: () => Promise<void>;
 }
 
 export async function createTestAuth(
@@ -96,7 +96,7 @@ export async function createTestAuth(
 		keyPrefix,
 		origin,
 		secret,
-		async cleanup() {
+		cleanup: async () => {
 			// Only this instance's keys.
 			const keys = await redis.keys(`${keyPrefix}*`);
 			if (keys.length > 0) await redis.del(...keys);

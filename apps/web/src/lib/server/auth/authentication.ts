@@ -1,19 +1,11 @@
-import { error, type RequestEvent } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { accessFor, type Access } from './access.ts';
+import { addressOf } from './client-ip.ts';
 import type { AuthServices } from './config.ts';
 import { authBasePath, handleAuthRequest } from './handler.ts';
 import { requireAdmin, requireUser } from './guard.ts';
 import type { SessionInfo, SessionUser } from './types.ts';
-
-/** The address of the client as the server saw it. Not available everywhere, as in tests. */
-function addressOf(event: RequestEvent): string | undefined {
-	try {
-		return event.getClientAddress();
-	} catch {
-		return undefined;
-	}
-}
 
 type Signed =
 	| { state: 'out' }

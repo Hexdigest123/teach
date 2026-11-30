@@ -1,4 +1,8 @@
+import type { RequestEvent } from '@sveltejs/kit';
+import type { Locale } from '@teach/core';
 import { findInvitationByToken, type Db, type InvitationRecord } from '@teach/db';
+import { addressOf, headersWithClientIp } from './client-ip.ts';
+import type { Auth } from './config.ts';
 import { rateLimits, type Limiter } from './rate-limit.ts';
 
 export type InvitationLookup =
@@ -36,5 +40,34 @@ export function createInvitationOpener({ db, limiter, hashKey }: InvitationOpene
 		if (!allowed) return { outcome: 'rate-limited' };
 		const invitation = await findInvitationByToken(db, token, now);
 		return invitation === undefined ? { outcome: 'unknown' } : { outcome: 'found', invitation };
+	};
+}
+
+export interface AcceptInput {
+	token: string;
+	/** The language the person uses on the site. */
+	locale?: Locale;
+	timeZone?: string;
+}
+
+/**
+ * What the form of an invitation link calls to accept it: the account is
+ * created, a session starts, and the cookie is set on the response of the
+ * request. A refusal is an APIError whose `body.code` is one of
+ * INVITATION_NOT_FOUND, INVITATION_ACCEPTED, INVITATION_REVOKED,
+ * INVITATION_EXPIRED and INVITATION_ACCOUNT_EXISTS.
+ *
+ * The address that goes into the audit entry is the one the server saw, and
+ * never one that the request claims for itself.
+ */
+export function createInvitationAcceptor(auth: Auth) {
+	return function acceptInvitation(
+		event: Pick<RequestEvent, 'request' | 'getClientAddress'>,
+		input: AcceptInput
+	) {
+		return auth.api.acceptInvitation({
+			body: input,
+			headers: headersWithClientIp(event.request.headers, addressOf(event))
+		});
 	};
 }
