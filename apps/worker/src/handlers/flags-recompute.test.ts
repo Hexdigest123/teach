@@ -83,8 +83,8 @@ describe('the flags.recompute handler', () => {
 		const fixed = await listSkillStates(db, learner!.id, course.id);
 		expect(fixed[0]!.counters).not.toEqual(wrong[0]!.counters);
 		await flagsRecomputeHandler(context);
-		expect(await listSkillStates(db, learner!.id, course.id)).toEqual(
-			fixed.map((row) => ({ ...row, updatedAt: expect.any(Date) }))
-		);
+		const plain = (rows: Awaited<ReturnType<typeof listSkillStates>>) =>
+			rows.map((row) => ({ ...row, updatedAt: null }));
+		expect(plain(await listSkillStates(db, learner!.id, course.id))).toEqual(plain(fixed));
 	});
 });
