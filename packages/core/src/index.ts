@@ -96,3 +96,17 @@ export * from './recompute';
 export * from './schedule';
 export * from './status';
 export * from './composer';
+export {
+	canManageSources,
+	canReadSource,
+	courseMemberRoles,
+	examRoles,
+	guessSourceKind,
+	isExamRole,
+	isSourceKind,
+	parseStatuses,
+	recommendExamRole,
+	sourceKinds,
+	UPLOAD_LIMITS
+} from './source';
+export type { CourseMemberRole, ExamRole, ParseStatus, SourceAccess, SourceKind } from './source';

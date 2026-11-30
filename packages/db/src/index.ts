@@ -245,3 +245,29 @@ export {
 	settleQuests
 } from './queries/game';
 export type { BadgeAwardRow, GameOptions, GameStateRecord, XpEventRow } from './queries/game';
+export type { Versioned } from './schema';
+export {
+	createCourseWithOwner,
+	findMembership,
+	listCoursesOf,
+	setCourseArchived,
+	setExamDate,
+	sourceTotals,
+	updateCourseDetails
+} from './queries/course-member';
+export type {
+	CourseChanges,
+	CourseListEntry,
+	Membership,
+	NewOwnedCourse,
+	SourceTotals
+} from './queries/course-member';
+export {
+	classifySourceDocument,
+	deleteSourceDocument,
+	findSourceDocument,
+	insertSourceDocument,
+	listSourceDocuments,
+	setParseStatus
+} from './queries/source-document';
+export type { NewSourceDocument, SourceDocument } from './queries/source-document';
