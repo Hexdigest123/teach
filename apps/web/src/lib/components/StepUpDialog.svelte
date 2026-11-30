@@ -233,7 +233,7 @@
 		{m.stepup_intro({ minutes: STEP_UP_MINUTES })}
 	</p>
 
-	<div class="mt-4 grid gap-3">
+	<div class={notice === null ? '' : 'mt-4'}>
 		<div role="status">
 			{#if notice?.kind === 'info'}
 				<p class={noticeClass}>

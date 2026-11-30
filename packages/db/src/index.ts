@@ -29,9 +29,12 @@ export {
 	findPasskeyCredential,
 	listPasskeyCredentials,
 	listPasskeys,
+	PasskeyError,
+	removePasskey,
+	renamePasskey,
 	setPasskeyCounter
 } from './queries/passkey';
-export type { PasskeyCredential, PasskeySummary } from './queries/passkey';
+export type { PasskeyCredential, PasskeyErrorCode, PasskeySummary } from './queries/passkey';
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
 export { findUserByEmail, findUserById, hasAdmin } from './queries/user';

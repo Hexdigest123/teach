@@ -1,7 +1,14 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import type { Locale } from '@teach/core';
-import type { TestAuth, TestPerson } from '../auth/testing.ts';
-import { uniqueIp } from '../auth/testing.ts';
+import {
+	call,
+	cookieOf,
+	jsonOf,
+	uniqueIp,
+	type TestAuth,
+	type TestPerson
+} from '../auth/testing.ts';
+import type { VirtualAuthenticator } from '../auth/virtual-authenticator.ts';
 
 // Helpers for the tests of the settings code: a request event as the routes
 // receive it, with the person that a real session of Better Auth gives.
@@ -102,4 +109,26 @@ export async function thrownBy(run: () => unknown): Promise<unknown> {
 		return thrown;
 	}
 	return undefined;
+}
+
+/**
+ * Registers the authenticator as a passkey of the person, through the same two
+ * requests as the settings page, and waits for the mail about it, which is sent
+ * in the background. Returns the answer to the second request.
+ */
+export async function registerPasskeyFor(
+	t: TestAuth,
+	person: TestPerson,
+	authenticator: VirtualAuthenticator,
+	name?: string
+): Promise<Response> {
+	const mailed = t.mailer.sent.length;
+	const options = await call(t, '/passkey/generate-register-options', { cookie: person.cookie });
+	if (options.status !== 200) throw new Error(`No options: ${options.status}`);
+	const response = await call(t, '/passkey/verify-registration', {
+		cookie: `${person.cookie}; ${cookieOf(options)}`,
+		body: { response: authenticator.register((await jsonOf(options)) as never), name }
+	});
+	if (response.ok) await t.mailer.waitFor(mailed + 1);
+	return response;
 }

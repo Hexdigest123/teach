@@ -1,6 +1,9 @@
 import { and, asc, eq } from 'drizzle-orm';
-import type { Executor } from '../client';
+import type { Db, Executor } from '../client';
 import { passkey } from '../schema';
+import { recordAudit } from './audit';
+import type { Actor } from './invitation';
+import { isUuid } from './search';
 
 // Passkeys are registered, listed and used through Better Auth, which owns the
 // table. These queries are for what the app does with them itself: showing a
@@ -94,4 +97,87 @@ export async function setPasskeyCounter(
 		.update(passkey)
 		.set({ counter })
 		.where(and(eq(passkey.id, id), eq(passkey.userId, userId)));
+}
+
+/** Why a change to a passkey was refused. Routes map the code to a response. */
+export type PasskeyErrorCode =
+	/** No passkey of this person has this id. A passkey of another person is the same. */
+	| 'not_found'
+	/** It is the last passkey of the person, and removing it needs a step-up. */
+	| 'step_up_required';
+
+export class PasskeyError extends Error {
+	readonly code: PasskeyErrorCode;
+
+	constructor(code: PasskeyErrorCode) {
+		super(`Passkey refused: ${code}`);
+		this.name = 'PasskeyError';
+		this.code = code;
+	}
+}
+
+/** Gives a passkey of this person a new name, and writes it down. The name is checked by the caller. */
+export async function renamePasskey(
+	db: Db,
+	userId: string,
+	id: string,
+	name: string,
+	actor: Actor
+): Promise<void> {
+	if (!isUuid(id)) throw new PasskeyError('not_found');
+	await db.transaction(async (tx) => {
+		const renamed = await tx
+			.update(passkey)
+			.set({ name })
+			.where(and(eq(passkey.id, id), eq(passkey.userId, userId)))
+			.returning({ id: passkey.id });
+		if (renamed.length === 0) throw new PasskeyError('not_found');
+		await recordAudit(tx, {
+			actorId: actor.id,
+			action: 'passkey.rename',
+			entityType: 'passkey',
+			entityId: id,
+			ipHash: actor.ipHash
+		});
+	});
+}
+
+/**
+ * Removes a passkey of this person and writes it down. The last one is removed
+ * only with `stepUp`: the person confirmed it is them with a passkey or a code
+ * a short while ago, which the caller has checked. The passkeys of the person
+ * are locked while this decides, so that two removals at once cannot take the
+ * last two without the check. Returns the name of the passkey and how many
+ * the person has left.
+ */
+export async function removePasskey(
+	db: Db,
+	userId: string,
+	id: string,
+	options: { stepUp: boolean },
+	actor: Actor
+): Promise<{ name: string | null; remaining: number }> {
+	if (!isUuid(id)) throw new PasskeyError('not_found');
+	return db.transaction(async (tx) => {
+		const own = await tx
+			.select({ id: passkey.id, name: passkey.name })
+			.from(passkey)
+			.where(eq(passkey.userId, userId))
+			.for('update');
+		const target = own.find((row) => row.id === id);
+		if (target === undefined) throw new PasskeyError('not_found');
+		const last = own.length === 1;
+		if (last && !options.stepUp) throw new PasskeyError('step_up_required');
+		await tx.delete(passkey).where(and(eq(passkey.id, id), eq(passkey.userId, userId)));
+		const remaining = own.length - 1;
+		await recordAudit(tx, {
+			actorId: actor.id,
+			action: 'passkey.remove',
+			entityType: 'passkey',
+			entityId: id,
+			detail: { remaining, last, step_up: options.stepUp },
+			ipHash: actor.ipHash
+		});
+		return { name: target.name, remaining };
+	});
 }

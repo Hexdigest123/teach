@@ -7,7 +7,10 @@
 
 	let { children }: LayoutProps = $props();
 
-	const sections = [{ route: '/settings/profile', label: () => m.settings_nav_profile() }] as const;
+	const sections = [
+		{ route: '/settings/profile', label: () => m.settings_nav_profile() },
+		{ route: '/settings/passkeys', label: () => m.settings_nav_passkeys() }
+	] as const;
 
 	// While another page of this area loads, its place shows the outline of a page.
 	const loading = $derived(navigating.to?.route.id?.startsWith('/settings') ?? false);

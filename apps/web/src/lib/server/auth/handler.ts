@@ -18,7 +18,6 @@ export const exposedPaths: ReadonlySet<string> = new Set([
 	'/passkey/generate-register-options',
 	'/passkey/verify-registration',
 	'/passkey/list-user-passkeys',
-	'/passkey/update-passkey',
 	'/get-session',
 	'/sign-out',
 	'/list-sessions',
@@ -31,8 +30,10 @@ export const exposedPaths: ReadonlySet<string> = new Set([
 /**
  * Paths that exist in Better Auth and are not used: there are no passwords and
  * no social sign-in, the address is changed by an admin, and nobody deletes an
- * account through Better Auth. Removing a passkey waits here for the step-up
- * check, which asks for a passkey or a code from the last ten minutes first.
+ * account through Better Auth. Renaming and removing a passkey are server
+ * actions of the settings, which check who owns the passkey the same way for an
+ * id that does not exist, write the audit entry, and ask the last passkey for
+ * the step-up check, a passkey or a code from the last ten minutes.
  */
 export const blockedPaths: ReadonlySet<string> = new Set([
 	'/ok',
@@ -65,7 +66,8 @@ export const blockedPaths: ReadonlySet<string> = new Set([
 	'/email-otp/request-password-reset',
 	'/email-otp/reset-password',
 	'/email-otp/verify-email',
-	'/passkey/delete-passkey'
+	'/passkey/delete-passkey',
+	'/passkey/update-passkey'
 ]);
 
 /**

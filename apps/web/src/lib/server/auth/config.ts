@@ -229,10 +229,16 @@ export function createAuthServices(deps: AuthDeps) {
 					}
 					return;
 				}
-				if (ctx.path === '/update-user') {
-					// The name is stored as the app writes it everywhere: trimmed, 1 to 60 characters.
+				if (ctx.path === '/update-user' || ctx.path === '/passkey/verify-registration') {
+					// A name, of a person or of a passkey, is stored as the app writes names everywhere:
+					// trimmed, 1 to 60 characters. A passkey does not have to have one.
 					const body: unknown = ctx.body;
-					if (typeof body === 'object' && body !== null && 'name' in body) {
+					if (
+						typeof body === 'object' &&
+						body !== null &&
+						'name' in body &&
+						body.name !== undefined
+					) {
 						const { name } = body;
 						if (typeof name !== 'string' || normaliseDisplayName(name) !== name) {
 							throw new APIError('BAD_REQUEST', {

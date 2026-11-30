@@ -1,6 +1,15 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
-import { countAudit, createAcceptedPerson, de, isolate, signInWithoutPage } from './support.ts';
+import { ageSession, passkeyIdsOf } from './settings-support.ts';
+import {
+	addAuthenticator,
+	countAudit,
+	createAcceptedPerson,
+	de,
+	isolate,
+	requestCodeOnPage,
+	signInWithoutPage
+} from './support.ts';
 
 // Needs the Compose stack: PostgreSQL, Redis and Mailpit must be running. People and
 // addresses are new in every test, and every page has a client address of its own.
@@ -323,6 +332,353 @@ test.describe('who may reach the settings', () => {
 		expect(await countAudit('profile.update', first.id)).toBe(1);
 		await contextA.close();
 		await contextB.close();
+	});
+});
+
+test.describe('the passkeys', () => {
+	const passkeyButton = { name: 'Passkey hinzufügen', exact: true };
+	const removeTitle = { name: 'Passkey entfernen?' };
+	const stepUpTitle = { name: 'Bestätige, dass du es bist' };
+
+	/** The passkeys page of a person who just signed in, ready to be used. */
+	async function openPasskeys(page: Page, baseURL: string | undefined, email: string) {
+		await signInWithoutPage(page, baseURL ?? '', email);
+		await page.goto('/settings/passkeys');
+		await expect(page.getByRole('button', passkeyButton)).toBeEnabled();
+	}
+
+	/** Adds a passkey on this device, with the name, and waits until the list shows it. */
+	async function addPasskey(page: Page, name: string) {
+		await page.getByLabel('Name (optional)').fill(name);
+		await page.getByRole('button', passkeyButton).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Passkey hinzugefügt' })).toBeVisible();
+		await expect(page.getByRole('list', { name: 'Deine Passkeys' })).toContainText(name);
+	}
+
+	/** Opens the confirmation for the passkey and presses the button that removes it. */
+	async function removePasskey(page: Page, name: string) {
+		await page.getByRole('button', { name: `${name} entfernen` }).click();
+		const dialog = page.getByRole('dialog', removeTitle);
+		await expect(dialog).toBeVisible();
+		return dialog;
+	}
+
+	test('shows what to do when there is none, and adds a passkey with a name', async ({
+		page,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		const authenticator = await addAuthenticator(page);
+		await openPasskeys(page, baseURL, person.email);
+
+		// The empty state says what belongs here and what the person can do about it.
+		await expect(page.getByRole('heading', { name: 'Noch kein Passkey' })).toBeVisible();
+		await expect(page.getByRole('list', { name: 'Deine Passkeys' })).toHaveCount(0);
+
+		const since = new Date();
+		await addPasskey(page, 'Arbeitslaptop');
+		expect(await authenticator.credentials()).toHaveLength(1);
+		await expect(page.getByRole('heading', { name: 'Noch kein Passkey' })).toHaveCount(0);
+		const row = page.getByRole('listitem').filter({ hasText: 'Arbeitslaptop' });
+		await expect(row).toContainText('Hinzugefügt am');
+		await expect(row).toContainText(/Ein Gerät|Mehrere Geräte/);
+		// The mail about the new passkey arrived, and the log has the entry the hook writes.
+		await waitForMessage(person.email, { since, subject: /^Neuer Passkey/ });
+		expect(await countAudit('auth.passkey.add', person.id)).toBe(1);
+		// A second try on the same device says that it has one already.
+		await page.getByRole('button', passkeyButton).click();
+		await expect(page.getByText('Auf diesem Gerät gibt es schon einen Passkey')).toBeVisible();
+	});
+
+	test('adds a second passkey on another device, renames it and removes one of two without a confirmation', async ({
+		page,
+		browser,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await addAuthenticator(page);
+		await openPasskeys(page, baseURL, person.email);
+		await addPasskey(page, 'Arbeitslaptop');
+
+		// Another device: its own browser, its own authenticator, the same person.
+		const phone = await browser.newContext({ baseURL, locale: 'de-DE' });
+		const second = await phone.newPage();
+		await isolate(second);
+		await addAuthenticator(second);
+		await openPasskeys(second, baseURL, person.email);
+		await expect(second.getByRole('list', { name: 'Deine Passkeys' })).toContainText(
+			'Arbeitslaptop'
+		);
+		await addPasskey(second, 'Telefon');
+		expect(await passkeyIdsOf(person.id)).toHaveLength(2);
+
+		// Rename.
+		await second.getByRole('button', { name: 'Telefon umbenennen' }).click();
+		const renameDialog = second.getByRole('dialog', { name: 'Passkey umbenennen' });
+		await expect(renameDialog.getByLabel('Anzeigename')).toHaveValue('Telefon');
+		await renameDialog.getByLabel('Anzeigename').fill('Mein Telefon');
+		await renameDialog.getByRole('button', { name: 'Name speichern' }).click();
+		await expect(
+			second.getByRole('status').filter({ hasText: 'Der Passkey heißt jetzt' })
+		).toBeVisible();
+		await expect(second.getByRole('list', { name: 'Deine Passkeys' })).toContainText(
+			'Mein Telefon'
+		);
+		expect(await countAudit('passkey.rename', person.id)).toBe(1);
+
+		// A name that is not valid is explained, and the dialog stays open.
+		await second.getByRole('button', { name: 'Mein Telefon umbenennen' }).click();
+		await renameDialog.getByLabel('Anzeigename').fill('a'.repeat(61));
+		await renameDialog.getByRole('button', { name: 'Name speichern' }).click();
+		await expect(renameDialog.getByRole('alert')).toContainText(
+			'Der Name braucht 1 bis 60 Zeichen'
+		);
+		await renameDialog.getByRole('button', { name: 'Abbrechen' }).click();
+		await expect(renameDialog).toHaveCount(0);
+
+		// One of two goes without being asked who is there, and the confirmation says what follows.
+		const dialog = await removePasskey(second, 'Arbeitslaptop');
+		await expect(dialog).toContainText(
+			'Deine anderen Passkeys und der Code per E-Mail funktionieren weiter'
+		);
+		await dialog.getByRole('button', { name: 'Passkey entfernen', exact: true }).click();
+		await expect(
+			second.getByRole('status').filter({ hasText: 'Der Passkey „Arbeitslaptop“ ist entfernt.' })
+		).toBeVisible();
+		await expect(second.getByRole('list', { name: 'Deine Passkeys' })).not.toContainText(
+			'Arbeitslaptop'
+		);
+		await expect(second.getByRole('dialog', stepUpTitle)).toHaveCount(0);
+		expect(await passkeyIdsOf(person.id)).toHaveLength(1);
+		expect(await countAudit('passkey.remove', person.id)).toBe(1);
+		expect(await countAudit('auth.step_up.success', person.id)).toBe(0);
+		await phone.close();
+	});
+
+	test('refuses the last passkey until the person confirms it is them, then a passkey assertion removes it', async ({
+		page,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await addAuthenticator(page);
+		await openPasskeys(page, baseURL, person.email);
+		await addPasskey(page, 'Einziger');
+
+		const dialog = await removePasskey(page, 'Einziger');
+		await expect(dialog).toContainText('ist dein letzter Passkey');
+		await expect(dialog).toContainText('Code per E-Mail an');
+
+		// The confirmation asks who is there. Giving up leaves the passkey where it is.
+		await dialog.getByRole('button', { name: 'Passkey entfernen', exact: true }).click();
+		const confirmation = page.getByRole('dialog', stepUpTitle);
+		await expect(confirmation).toBeVisible();
+		await expect(confirmation).toContainText('10 Minuten');
+		await confirmation.getByRole('button', { name: 'Abbrechen' }).click();
+		await expect(confirmation).toHaveCount(0);
+		expect(await passkeyIdsOf(person.id)).toHaveLength(1);
+		expect(await countAudit('passkey.remove', person.id)).toBe(0);
+		await page.reload();
+		await expect(page.getByRole('list', { name: 'Deine Passkeys' })).toContainText('Einziger');
+
+		// Again, and this time with the passkey, from the keyboard alone: the first
+		// button of the dialog has the focus, and the removal goes on by itself.
+		await removePasskey(page, 'Einziger').then((again) =>
+			again.getByRole('button', { name: 'Passkey entfernen', exact: true }).click()
+		);
+		await expect(page.getByRole('dialog', stepUpTitle)).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Mit Passkey bestätigen' })).toBeFocused();
+		await page.keyboard.press('Enter');
+
+		await expect(page.getByRole('heading', { name: 'Noch kein Passkey' })).toBeVisible();
+		await expect(
+			page
+				.getByRole('status')
+				.filter({ hasText: 'Du meldest dich jetzt mit einem Code per E-Mail an' })
+		).toBeVisible();
+		expect(await passkeyIdsOf(person.id)).toHaveLength(0);
+		expect(await countAudit('auth.step_up.success', person.id)).toBe(1);
+		expect(await countAudit('passkey.remove', person.id)).toBe(1);
+		// The confirmation held: the session is the one it was, and it is still signed in.
+		await page.reload();
+		await expect(page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
+	});
+
+	test('takes a code from the mail for the same confirmation', async ({ page, baseURL }) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await addAuthenticator(page);
+		await openPasskeys(page, baseURL, person.email);
+		await addPasskey(page, 'Einziger');
+
+		const dialog = await removePasskey(page, 'Einziger');
+		await dialog.getByRole('button', { name: 'Passkey entfernen', exact: true }).click();
+		const confirmation = page.getByRole('dialog', stepUpTitle);
+		await expect(confirmation).toBeVisible();
+
+		const since = new Date();
+		await confirmation.getByRole('button', { name: 'Code per E-Mail schicken' }).click();
+		await expect(confirmation.getByLabel('Sechsstelliger Code')).toBeFocused();
+		await expect(confirmation).toContainText(`Wir haben einen Code an ${person.email} geschickt`);
+		const code = extractCode(await waitForMessage(person.email, { since, subject: /Anmeldecode/ }));
+
+		// A wrong code says how many tries are left, and the right one goes through.
+		const wrong = code === '000000' ? '000001' : '000000';
+		await confirmation.getByLabel('Sechsstelliger Code').fill(wrong);
+		await confirmation.getByRole('button', { name: 'Bestätigen', exact: true }).click();
+		await expect(confirmation.getByRole('alert')).toContainText('Versuche übrig: 4');
+		expect(await passkeyIdsOf(person.id)).toHaveLength(1);
+
+		await confirmation.getByLabel('Sechsstelliger Code').fill(code);
+		await confirmation.getByRole('button', { name: 'Bestätigen', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Noch kein Passkey' })).toBeVisible();
+		expect(await passkeyIdsOf(person.id)).toHaveLength(0);
+		expect(await countAudit('auth.step_up.failure', person.id)).toBe(1);
+		expect(await countAudit('auth.step_up.success', person.id)).toBe(1);
+	});
+
+	test('sends a person whose sign-in is a day old to sign in again, and back to the passkeys', async ({
+		page,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await addAuthenticator(page);
+		await openPasskeys(page, baseURL, person.email);
+		await ageSession(page, 2);
+
+		await page.getByRole('button', passkeyButton).click();
+		const alert = page.getByRole('alert').filter({ hasText: 'Melde dich neu an' });
+		await expect(alert).toContainText('Deine Anmeldung ist älter als ein Tag');
+		expect(await passkeyIdsOf(person.id)).toHaveLength(0);
+
+		// Signing out and in again, by the code, and the sign-in page leads back here.
+		await alert.getByRole('button', { name: 'Neu anmelden' }).click();
+		await expect(page).toHaveURL(/\/sign-in\?redirectTo=%2Fsettings%2Fpasskeys$/);
+		const code = await requestCodeOnPage(page, person.email);
+		await page.getByLabel(de.code).fill(code);
+		await page.getByRole('button', { name: de.submitCode }).click();
+		await page.getByRole('button', { name: 'Nicht jetzt' }).click();
+		await expect(page).toHaveURL('/settings/passkeys');
+
+		await addPasskey(page, 'Nach der Anmeldung');
+		expect(await passkeyIdsOf(person.id)).toHaveLength(1);
+	});
+
+	test('does not let a second person list, rename or remove the passkeys of the first, even by their ids', async ({
+		browser,
+		baseURL
+	}) => {
+		const owner = await createAcceptedPerson({ name: 'Owner' });
+		const stranger = await createAcceptedPerson({ name: 'Stranger' });
+		const ownerContext = await browser.newContext({ baseURL, locale: 'de-DE' });
+		const ownerPage = await ownerContext.newPage();
+		await isolate(ownerPage);
+		await addAuthenticator(ownerPage);
+		await openPasskeys(ownerPage, baseURL, owner.email);
+		await addPasskey(ownerPage, 'Geheimer Passkey');
+		const [theirId] = await passkeyIdsOf(owner.id);
+		expect(theirId).toBeDefined();
+
+		const strangerContext = await browser.newContext({ baseURL, locale: 'de-DE' });
+		const strangerPage = await strangerContext.newPage();
+		await isolate(strangerPage);
+		await signInWithoutPage(strangerPage, baseURL ?? '', stranger.email);
+		await strangerPage.goto('/settings/passkeys');
+		// The page of the second person shows nothing of the first.
+		await expect(strangerPage.getByRole('heading', { name: 'Noch kein Passkey' })).toBeVisible();
+		await expect(strangerPage.locator('main')).not.toContainText('Geheimer Passkey');
+
+		// Called as the enhanced forms call it, with the id of the other person's passkey, with a
+		// confirmation of identity as well, so that nothing but ownership is in the way.
+		const headers = {
+			origin: baseURL ?? '',
+			'x-sveltekit-action': 'true',
+			accept: 'application/json'
+		};
+		const since = new Date();
+		const asked = await strangerPage.request.post('/api/auth/email-otp/send-verification-otp', {
+			headers: { origin: baseURL ?? '' },
+			data: { email: stranger.email, type: 'sign-in' }
+		});
+		expect(asked.ok()).toBe(true);
+		const code = extractCode(
+			await waitForMessage(stranger.email, { since, subject: /Anmeldecode|sign-in code/i })
+		);
+		const confirmed = await strangerPage.request.post('/step-up/code', {
+			headers: { origin: baseURL ?? '' },
+			data: { code }
+		});
+		expect(confirmed.status()).toBe(200);
+
+		const answers: unknown[] = [];
+		const attempts: [string, Record<string, string>][] = [
+			['remove', { id: theirId ?? '' }],
+			['rename', { id: theirId ?? '', name: 'Hijacked' }],
+			['remove', { id: '019a0000-0000-7000-8000-000000000000' }],
+			['rename', { id: '019a0000-0000-7000-8000-000000000000', name: 'Hijacked' }]
+		];
+		for (const [action, form] of attempts) {
+			const response = await strangerPage.request.post(`/settings/passkeys?/${action}`, {
+				headers,
+				form
+			});
+			const body = (await response.json()) as { type: string; status: number; data: string };
+			expect(body.type, action).toBe('failure');
+			expect(body.status, action).toBe(404);
+			answers.push(body);
+		}
+		// The answer for the passkey of another person is the one for an id that nobody has:
+		// the data carries the id that was asked for, and nothing else differs.
+		const strip = (answer: unknown) =>
+			JSON.stringify(answer).replace(/019a0000-0000-7000-8000-000000000000|[0-9a-f-]{36}/g, 'ID');
+		expect(strip(answers[0])).toBe(strip(answers[2]));
+		expect(strip(answers[1])).toBe(strip(answers[3]));
+
+		expect(await passkeyIdsOf(owner.id)).toEqual([theirId]);
+		await ownerPage.reload();
+		await expect(ownerPage.getByRole('list', { name: 'Deine Passkeys' })).toContainText(
+			'Geheimer Passkey'
+		);
+		expect(await countAudit('passkey.remove', owner.id)).toBe(0);
+		expect(await countAudit('passkey.rename', owner.id)).toBe(0);
+		expect(await countAudit('passkey.remove', stranger.id)).toBe(0);
+		await ownerContext.close();
+		await strangerContext.close();
+	});
+
+	test('refuses the actions to someone who is not signed in', async ({ request, baseURL }) => {
+		for (const action of ['remove', 'rename']) {
+			const asJson = await request.post(`/settings/passkeys?/${action}`, {
+				headers: { origin: baseURL ?? '', accept: 'application/json' },
+				form: { id: '019a0000-0000-7000-8000-000000000000', name: 'x' }
+			});
+			expect(asJson.status(), action).toBe(401);
+			const asForm = await request.post(`/settings/passkeys?/${action}`, {
+				headers: { origin: baseURL ?? '', accept: 'text/html' },
+				form: { id: '019a0000-0000-7000-8000-000000000000', name: 'x' },
+				maxRedirects: 0
+			});
+			expect(asForm.status(), action).toBe(303);
+			expect(asForm.headers().location).toBe('/sign-in');
+		}
+	});
+
+	test('says the same in English', async ({ browser, baseURL }) => {
+		const context = await browser.newContext({ baseURL, locale: 'en-GB' });
+		const page = await context.newPage();
+		await isolate(page);
+		const person = await createAcceptedPerson({ locale: 'en', name: 'Mia Member' });
+		await addAuthenticator(page);
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		await page.goto('/settings/passkeys');
+		await expect(page.getByRole('heading', { name: 'No passkey yet' })).toBeVisible();
+		await page.getByLabel('Name (optional)').fill('Work laptop');
+		await page.getByRole('button', { name: 'Add a passkey', exact: true }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Passkey added.' })).toBeVisible();
+		await page.getByRole('button', { name: 'Remove Work laptop' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Remove passkey?' });
+		await expect(dialog).toContainText('is your last passkey');
+		await dialog.getByRole('button', { name: 'Remove passkey', exact: true }).click();
+		await expect(page.getByRole('dialog', { name: 'Confirm it is you' })).toBeVisible();
+		await context.close();
 	});
 });
 
