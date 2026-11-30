@@ -97,6 +97,18 @@
         "vitest": "catalog:",
       },
     },
+    "packages/mail": {
+      "name": "@teach/mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "nodemailer": "^10.6.1",
+      },
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
   },
   "catalog": {
     "@eslint/js": "^10.0.1",
@@ -395,6 +407,8 @@
     "@teach/core": ["@teach/core@workspace:packages/core"],
 
     "@teach/db": ["@teach/db@workspace:packages/db"],
+
+    "@teach/mail": ["@teach/mail@workspace:packages/mail"],
 
     "@teach/web": ["@teach/web@workspace:apps/web"],
 
@@ -791,6 +805,8 @@
     "napi-windows-process-start-time": ["napi-windows-process-start-time@0.1.0", "", { "os": "win32", "cpu": [ "x64", "arm64", ] }, "sha512-zHxhzKsIFu3elch3eFw69WEUGc79DFhbc3nD/WEOzWL/pFFLZRW13EHnuO0c+0YjncE5uCaS9ICHxOBXkb6vPw=="],
 
     "natural-compare": ["natural-compare@1.4.0", "", {}, "sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw=="],
+
+    "nodemailer": ["nodemailer@10.6.1", "", {}, "sha512-d7kfFfS/tR4Aca+SBvRaQ+MXKNv7d2JiRe5TxaRcFT/kYMh4GGPnW9aKksTIEvyEbA7d/7HYWE4YPDEHxzJj/g=="],
 
     "obug": ["obug@3.0.0", "", {}, "sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw=="],
 

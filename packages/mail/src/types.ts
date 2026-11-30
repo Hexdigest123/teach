@@ -1,0 +1,44 @@
+export type MailLocale = 'de' | 'en';
+
+export type MessageKind = 'invitation' | 'sign-in-code' | 'new-passkey' | 'code-sign-in';
+
+/** What each message needs. `timeZone` is an IANA name and defaults to UTC. */
+export interface MessageData {
+	invitation: { inviterName: string | null; link: string; expiresAt: Date; timeZone?: string };
+	'sign-in-code': { code: string; expiresInMinutes: number };
+	'new-passkey': { deviceName: string | null; at: Date; timeZone?: string; settingsLink: string };
+	'code-sign-in': { at: Date; timeZone?: string; settingsLink: string };
+}
+
+export interface RenderedMessage {
+	subject: string;
+	text: string;
+	html: string;
+}
+
+/** The caller reads these from SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS and MAIL_FROM. */
+export interface MailConfig {
+	host: string;
+	port: number;
+	/** True for implicit TLS (port 465). False upgrades with STARTTLS where the server offers it. */
+	secure: boolean;
+	user?: string;
+	pass?: string;
+	/** The sender address, without a display name. */
+	from: string;
+}
+
+export interface MailMessage<K extends MessageKind = MessageKind> {
+	to: string;
+	kind: K;
+	locale: MailLocale;
+	data: MessageData[K];
+}
+
+export interface Mailer {
+	/** Resolves when the server has accepted the message. */
+	send<K extends MessageKind>(message: MailMessage<K>): Promise<void>;
+	/** Connects and, where credentials are set, logs in. Rejects if the server is unusable. */
+	verify(): Promise<void>;
+	close(): void;
+}
