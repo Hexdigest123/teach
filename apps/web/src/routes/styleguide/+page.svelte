@@ -597,7 +597,7 @@
 			label={m.ui_sg_pagination_label()}
 			labels={{
 				first: m.admin_page_first(),
-				previous: m.ui_sg_pagination_previous(),
+				previous: m.ui_page_previous(),
 				next: m.admin_page_next()
 			}}
 			first={resolve('/admin/audit')}

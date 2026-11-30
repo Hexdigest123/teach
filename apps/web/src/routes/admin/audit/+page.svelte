@@ -2,8 +2,14 @@
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
-	import Card from '#lib/components/Card.svelte';
-	import Icon from '#lib/components/Icon.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Link from '#lib/components/Link.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import Table from '#lib/components/Table.svelte';
+	import type { TableColumn } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -12,10 +18,9 @@
 
 	let { data }: PageProps = $props();
 
+	type Entry = PageProps['data']['entries'][number];
+
 	const locale = getLocale();
-	const field =
-		'min-h-10 w-full rounded-control border-2 border-line-strong bg-surface-raised px-3 text-ink';
-	const link = 'inline-flex min-h-8 items-center font-bold text-accent-text underline';
 
 	const filters = $derived(data.filters);
 	const filtered = $derived(
@@ -27,6 +32,18 @@
 			? data.actions
 			: [filters.action, ...data.actions]
 	);
+	const actionOptions = $derived([
+		{ value: '', label: m.admin_audit_filter_action_all() },
+		...actions.map((action) => ({ value: action, label: action }))
+	]);
+
+	const columns: TableColumn[] = $derived([
+		{ id: 'time', header: m.admin_audit_col_time(), nowrap: true },
+		{ id: 'actor', header: m.admin_audit_col_actor() },
+		{ id: 'action', header: m.admin_audit_col_action(), nowrap: true },
+		{ id: 'entity', header: m.admin_audit_col_entity() },
+		{ id: 'detail', header: m.admin_audit_col_detail() }
+	]);
 
 	/** The query of a page of the table: the filters, and the page when it is not the first. */
 	function pageQuery(cursor: string | null): string {
@@ -57,135 +74,114 @@
 	aria-label={m.admin_audit_filter_heading()}
 	class="mt-4 flex flex-wrap items-end gap-3"
 >
-	<label class="grid min-w-44 gap-1 font-medium">
-		{m.admin_audit_filter_action()}
-		<select name="action" value={filters.action} class={field}>
-			<option value="">{m.admin_audit_filter_action_all()}</option>
-			{#each actions as action (action)}
-				<option value={action}>{action}</option>
-			{/each}
-		</select>
-	</label>
-	<label class="grid min-w-52 flex-1 gap-1 font-medium">
-		{m.admin_audit_filter_actor()}
-		<input name="actor" type="search" value={filters.actor} maxlength="254" class={field} />
-	</label>
-	<label class="grid gap-1 font-medium">
-		{m.admin_audit_filter_from()}
-		<input name="from" type="date" value={filters.from} class={field} />
-	</label>
-	<label class="grid gap-1 font-medium">
-		{m.admin_audit_filter_to()}
-		<input name="to" type="date" value={filters.to} class={field} />
-	</label>
+	<Field label={m.admin_audit_filter_action()} class="w-48">
+		<Select name="action" size="dense" options={actionOptions} value={filters.action} />
+	</Field>
+	<Field label={m.admin_audit_filter_actor()} class="min-w-52 flex-1">
+		<Input name="actor" type="search" size="dense" value={filters.actor} maxlength={254} />
+	</Field>
+	<Field label={m.admin_audit_filter_from()} class="w-40">
+		<Input name="from" type="date" size="dense" value={filters.from} />
+	</Field>
+	<Field label={m.admin_audit_filter_to()} class="w-40">
+		<Input name="to" type="date" size="dense" value={filters.to} />
+	</Field>
 	<Button type="submit" variant="secondary" size="dense">{m.admin_filter_apply()}</Button>
 	{#if filtered}
-		<a href={resolve('/admin/audit')} class="{link} px-2">{m.admin_filter_reset()}</a>
+		<Link href={resolve('/admin/audit')} class="px-2">{m.admin_filter_reset()}</Link>
 	{/if}
 </form>
 
-{#if data.entries.length === 0}
-	<div class="mt-4">
-		<Card>
-			<div class="flex flex-col items-center gap-2 py-6 text-center">
-				<Icon name="audit" size="xl" class="text-accent-text" />
-				{#if filtered}
-					<h2 class="text-heading">{m.admin_empty_filtered_title()}</h2>
-					<p class="max-w-prose text-ink-muted">{m.admin_audit_empty_filtered_text()}</p>
-					<a href={resolve('/admin/audit')} class="{link} mt-2">
-						{m.admin_empty_filtered_action()}
-					</a>
-				{:else}
-					<h2 class="text-heading">{m.admin_audit_empty_title()}</h2>
-					<p class="max-w-prose text-ink-muted">{m.admin_audit_empty_text()}</p>
-					<a href={resolve('/admin/invitations')} class="{link} mt-2">
-						{m.admin_audit_empty_action()}
-					</a>
-				{/if}
-			</div>
-		</Card>
-	</div>
-{:else}
-	<!-- A table that scrolls is reached with the keyboard through its container. -->
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div
-		role="region"
-		aria-label={m.admin_audit_caption()}
-		tabindex="0"
-		class="mt-4 overflow-x-auto rounded-card border-2 border-line bg-surface-raised"
+<div class="mt-4">
+	<Table
+		caption={m.admin_audit_caption()}
+		{columns}
+		rows={data.entries}
+		rowKey={(entry: Entry) => entry.id}
+		density="dense"
+		verticalAlign="top"
+		minWidth="56rem"
+		scrollHint={m.ui_table_scroll_hint()}
 	>
-		<table class="w-full min-w-[56rem] border-collapse text-left text-caption">
-			<caption class="sr-only">{m.admin_audit_caption()}</caption>
-			<thead class="bg-surface-sunken">
-				<tr>
-					{#each [m.admin_audit_col_time(), m.admin_audit_col_actor(), m.admin_audit_col_action(), m.admin_audit_col_entity(), m.admin_audit_col_detail()] as heading (heading)}
-						<th scope="col" class="px-3 py-2 font-bold whitespace-nowrap">{heading}</th>
+		{#snippet cell(entry: Entry, column: TableColumn)}
+			{#if column.id === 'time'}
+				<time datetime={entry.at} class="tabular-nums">
+					{formatMoment(entry.at, locale, data.timeZone, 'second')}
+				</time>
+			{:else if column.id === 'actor'}
+				<div class="[overflow-wrap:anywhere]">
+					{#if entry.actor === null}
+						{m.admin_audit_actor_system()}
+					{:else if entry.actor.name !== null}
+						<span class="font-medium">{entry.actor.name}</span>
+						<span class="block text-ink-muted">{entry.actor.email}</span>
+					{:else}
+						<span class="font-medium">{entry.actor.email}</span>
+					{/if}
+				</div>
+			{:else if column.id === 'action'}
+				<span class="font-mono font-medium">{entry.action}</span>
+			{:else if column.id === 'entity'}
+				<div class="[overflow-wrap:anywhere]">
+					{#if entry.entityType === null && entry.entityId === null}
+						<span aria-hidden="true">–</span>
+					{:else}
+						<span class="font-medium">{entry.entityType ?? ''}</span>
+						{#if entry.entityId !== null}
+							<span class="block font-mono text-ink-muted">{entry.entityId}</span>
+						{/if}
+					{/if}
+				</div>
+			{:else if entry.detail.length === 0}
+				<span aria-hidden="true">–</span>
+			{:else}
+				<ul class="grid gap-0.5">
+					{#each entry.detail as line (line.key)}
+						<li class="[overflow-wrap:anywhere]">
+							<span class="font-mono text-ink-muted">{line.key}</span>
+							{line.value}
+						</li>
 					{/each}
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.entries as entry (entry.id)}
-					<tr class="border-t-2 border-line align-top">
-						<td class="px-3 py-2 whitespace-nowrap tabular-nums">
-							<time datetime={entry.at}>
-								{formatMoment(entry.at, locale, data.timeZone, 'second')}
-							</time>
-						</td>
-						<td class="px-3 py-2 [overflow-wrap:anywhere]">
-							{#if entry.actor === null}
-								{m.admin_audit_actor_system()}
-							{:else if entry.actor.name !== null}
-								<span class="font-medium">{entry.actor.name}</span>
-								<span class="block text-ink-muted">{entry.actor.email}</span>
-							{:else}
-								<span class="font-medium">{entry.actor.email}</span>
-							{/if}
-						</td>
-						<td class="px-3 py-2 font-mono font-medium whitespace-nowrap">{entry.action}</td>
-						<td class="px-3 py-2 [overflow-wrap:anywhere]">
-							{#if entry.entityType === null && entry.entityId === null}
-								<span aria-hidden="true">–</span>
-							{:else}
-								<span class="font-medium">{entry.entityType ?? ''}</span>
-								{#if entry.entityId !== null}
-									<span class="block font-mono text-ink-muted">{entry.entityId}</span>
-								{/if}
-							{/if}
-						</td>
-						<td class="px-3 py-2">
-							{#if entry.detail.length === 0}
-								<span aria-hidden="true">–</span>
-							{:else}
-								<ul class="grid gap-0.5">
-									{#each entry.detail as line (line.key)}
-										<li class="[overflow-wrap:anywhere]">
-											<span class="font-mono text-ink-muted">{line.key}</span>
-											{line.value}
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</div>
+				</ul>
+			{/if}
+		{/snippet}
+		{#snippet empty()}
+			{#if filtered}
+				<EmptyState
+					icon="audit"
+					title={m.admin_empty_filtered_title()}
+					text={m.admin_audit_empty_filtered_text()}
+				>
+					{#snippet action()}
+						<Link href={resolve('/admin/audit')}>{m.admin_empty_filtered_action()}</Link>
+					{/snippet}
+				</EmptyState>
+			{:else}
+				<EmptyState
+					icon="audit"
+					title={m.admin_audit_empty_title()}
+					text={m.admin_audit_empty_text()}
+				>
+					{#snippet action()}
+						<Link href={resolve('/admin/invitations')}>{m.admin_audit_empty_action()}</Link>
+					{/snippet}
+				</EmptyState>
+			{/if}
+		{/snippet}
+	</Table>
+</div>
 
-	{#if data.hasPrevious || data.nextCursor !== null}
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() takes no query: the path is resolved and the query appended -->
-		<nav aria-label={m.admin_audit_caption()} class="mt-3 flex flex-wrap gap-4">
-			{#if data.hasPrevious}
-				<a href={`${resolve('/admin/audit')}${pageQuery(null)}`} class={link}>
-					{m.admin_page_first()}
-				</a>
-			{/if}
-			{#if data.nextCursor !== null}
-				<a href={`${resolve('/admin/audit')}${pageQuery(data.nextCursor)}`} rel="next" class={link}>
-					{m.admin_page_next()}
-				</a>
-			{/if}
-		</nav>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	{/if}
-{/if}
+<div class="mt-3">
+	<Pagination
+		label={m.admin_audit_caption()}
+		labels={{
+			first: m.admin_page_first(),
+			previous: m.ui_page_previous(),
+			next: m.admin_page_next()
+		}}
+		first={data.hasPrevious ? `${resolve('/admin/audit')}${pageQuery(null)}` : null}
+		next={data.nextCursor !== null
+			? `${resolve('/admin/audit')}${pageQuery(data.nextCursor)}`
+			: null}
+	/>
+</div>

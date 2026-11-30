@@ -13,6 +13,8 @@ export interface TableColumn {
 	/** The cells of this column do not wrap. */
 	nowrap?: boolean;
 	align?: 'start' | 'end';
+	/** The least width of the column, as a CSS length such as "15rem". */
+	minWidth?: string;
 	/** The header is read and not shown, as for a column of buttons. */
 	headerHidden?: boolean;
 }

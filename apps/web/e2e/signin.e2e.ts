@@ -58,7 +58,7 @@ test.describe('the sign-in page', () => {
 	}) => {
 		// Before there is JavaScript every control is disabled and the field is marked for the autofill.
 		const html = await (await request.get('/sign-in')).text();
-		const field = /<input\b[^>]*\bid="email"[^>]*>/.exec(html)?.[0] ?? '';
+		const field = /<input\b[^>]*\bname="email"[^>]*>/.exec(html)?.[0] ?? '';
 		expect(field).toContain('autocomplete="username webauthn"');
 		expect(field).toContain('disabled');
 		const buttons = html.match(/<button\b[^>]*>/g) ?? [];

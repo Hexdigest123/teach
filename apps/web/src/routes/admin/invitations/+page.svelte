@@ -2,27 +2,35 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
+	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
-	import Icon from '#lib/components/Icon.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Link from '#lib/components/Link.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import Table from '#lib/components/Table.svelte';
+	import type { TableColumn } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales } from '#lib/paraglide/runtime.js';
 	import type { Problem } from '#lib/server/admin/invitations.ts';
-	import { tick } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { INVITATION_VALID_DAYS, userRoles, type UserRole } from '@teach/core';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
+	type Invitation = PageProps['data']['invitations'][number];
+
 	const hydrated = useHydrated();
 	const locale = getLocale();
 
-	const field =
-		'min-h-10 w-full rounded-control border-2 border-line-strong bg-surface-raised px-3 text-ink';
 	const days = INVITATION_VALID_DAYS;
 
 	const roleLabel: Record<UserRole, () => string> = {
@@ -38,6 +46,29 @@
 	const states = Object.keys(stateLabel) as (keyof typeof stateLabel)[];
 	// Each language is named in itself, as in the language switch.
 	const languageName: Record<string, string> = { de: 'Deutsch', en: 'English' };
+
+	const roleOptions = $derived(
+		userRoles.map((role) => ({ value: role, label: roleLabel[role]() }))
+	);
+	const languageOptions = locales.map((code) => ({
+		value: code,
+		label: languageName[code] ?? code,
+		lang: code
+	}));
+	const stateOptions = $derived([
+		{ value: '', label: m.admin_filter_all() },
+		...states.map((state) => ({ value: state, label: stateLabel[state]() }))
+	]);
+
+	const columns: TableColumn[] = $derived([
+		{ id: 'address', header: m.admin_col_address(), rowHeader: true, minWidth: '15rem' },
+		{ id: 'role', header: m.admin_col_role() },
+		{ id: 'state', header: m.admin_col_state() },
+		{ id: 'invitedBy', header: m.admin_col_invited_by() },
+		{ id: 'created', header: m.admin_col_created(), nowrap: true },
+		{ id: 'expires', header: m.admin_col_expires(), nowrap: true },
+		{ id: 'actions', header: m.admin_col_actions(), nowrap: true }
+	]);
 
 	const problemText: Record<Problem, (email: string) => string> = {
 		invalid_form: () => m.admin_problem_invalid_form(),
@@ -60,7 +91,7 @@
 	const filtered = $derived(data.filters.q !== '' || data.filters.state !== '');
 
 	let creating = $state(false);
-	let emailInput = $state<HTMLInputElement>();
+	let emailInput = $state<HTMLInputElement | null>(null);
 	let banner = $state<HTMLDivElement>();
 
 	// The message sits above the table; the action may have been taken far below it.
@@ -76,15 +107,13 @@
 		};
 	};
 
-	let dialog = $state<HTMLDialogElement>();
+	let dialogOpen = $state(false);
 	let pending = $state<{ kind: 'resend' | 'revoke'; id: string; email: string } | null>(null);
 	let confirming = $state(false);
 
-	async function ask(kind: 'resend' | 'revoke', row: { id: string; email: string }) {
+	function ask(kind: 'resend' | 'revoke', row: { id: string; email: string }) {
 		pending = { kind, id: row.id, email: row.email };
-		// The dialog picks its first control when it opens, so the controls come first.
-		await tick();
-		dialog?.showModal();
+		dialogOpen = true;
 	}
 
 	const submitConfirmation: SubmitFunction = () => {
@@ -92,9 +121,11 @@
 		return async ({ update }) => {
 			await update();
 			confirming = false;
-			dialog?.close();
+			dialogOpen = false;
 		};
 	};
+
+	const open = (row: Invitation) => row.status === 'pending' || row.status === 'expired';
 
 	/** The query of a page of the table: the filters, and the page when it is not the first. */
 	function pageQuery(cursor: string | null): string {
@@ -117,20 +148,11 @@
 <div bind:this={banner} class="mt-4 scroll-mt-4">
 	<div role="status" aria-live="polite">
 		{#if done}
-			<p
-				class="rounded-control border-2 border-accent-deep bg-accent-tint px-4 py-3 font-medium text-accent-text"
-			>
-				{doneText[done.form](done.email)}
-			</p>
+			<Alert tone="success" live="off">{doneText[done.form](done.email)}</Alert>
 		{/if}
 	</div>
 	{#if problem}
-		<p
-			role="alert"
-			class="rounded-control border-2 border-danger-deep bg-danger-tint px-4 py-3 font-medium text-danger-text"
-		>
-			{problemText[problem.problem](problem.email ?? '')}
-		</p>
+		<Alert tone="error">{problemText[problem.problem](problem.email ?? '')}</Alert>
 	{/if}
 </div>
 
@@ -139,41 +161,39 @@
 		<h2 id="invite-heading" class="text-heading">{m.admin_invite_heading()}</h2>
 		<form method="POST" action="?/create" use:enhance={submitCreate} class="mt-4 grid gap-4">
 			<div class="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-				<label class="grid gap-1 font-medium">
-					{m.admin_invite_email()}
-					<input
-						bind:this={emailInput}
-						id="invite-email"
+				<Field label={m.admin_invite_email()}>
+					<Input
+						bind:ref={emailInput}
 						name="email"
 						type="email"
+						size="dense"
 						required
 						autocomplete="off"
-						spellcheck="false"
-						maxlength="254"
+						spellcheck={false}
+						maxlength={254}
 						value={form?.values?.email ?? ''}
-						class={field}
 					/>
-				</label>
-				<label class="grid gap-1 font-medium">
-					{m.admin_invite_role()}
-					<select name="role" value={form?.values?.role ?? 'member'} class={field}>
-						{#each userRoles as role (role)}
-							<option value={role}>{roleLabel[role]()}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="grid gap-1 font-medium">
-					{m.admin_invite_locale()}
-					<select name="locale" value={form?.values?.locale ?? data.defaultLocale} class={field}>
-						{#each locales as code (code)}
-							<option value={code} lang={code}>{languageName[code]}</option>
-						{/each}
-					</select>
-				</label>
+				</Field>
+				<Field label={m.admin_invite_role()}>
+					<Select
+						name="role"
+						size="dense"
+						options={roleOptions}
+						value={form?.values?.role ?? 'member'}
+					/>
+				</Field>
+				<Field label={m.admin_invite_locale()}>
+					<Select
+						name="locale"
+						size="dense"
+						options={languageOptions}
+						value={form?.values?.locale ?? data.defaultLocale}
+					/>
+				</Field>
 			</div>
 			<p class="max-w-prose text-caption text-ink-muted">{m.admin_invite_hint()}</p>
 			<div>
-				<Button type="submit" size="dense" disabled={creating}>
+				<Button type="submit" size="dense" loading={creating}>
 					{creating ? m.admin_invite_sending() : m.admin_invite_submit()}
 				</Button>
 			</div>
@@ -188,206 +208,141 @@
 		aria-label={m.admin_filter_heading()}
 		class="flex flex-wrap items-end gap-3"
 	>
-		<label class="grid min-w-52 flex-1 gap-1 font-medium">
-			{m.admin_filter_search()}
-			<input name="q" type="search" value={data.filters.q} maxlength="254" class={field} />
-		</label>
-		<label class="grid gap-1 font-medium">
-			{m.admin_filter_state()}
-			<select name="state" value={data.filters.state} class={field}>
-				<option value="">{m.admin_filter_all()}</option>
-				{#each states as state (state)}
-					<option value={state}>{stateLabel[state]()}</option>
-				{/each}
-			</select>
-		</label>
+		<Field label={m.admin_filter_search()} class="min-w-52 flex-1">
+			<Input name="q" type="search" size="dense" value={data.filters.q} maxlength={254} />
+		</Field>
+		<Field label={m.admin_filter_state()}>
+			<Select name="state" size="dense" options={stateOptions} value={data.filters.state} />
+		</Field>
 		<Button type="submit" variant="secondary" size="dense">{m.admin_filter_apply()}</Button>
 		{#if filtered}
-			<a
-				href={resolve('/admin/invitations')}
-				class="inline-flex min-h-8 items-center px-2 font-bold text-accent-text underline"
-			>
-				{m.admin_filter_reset()}
-			</a>
+			<Link href={resolve('/admin/invitations')} class="px-2">{m.admin_filter_reset()}</Link>
 		{/if}
 	</form>
 
-	{#if data.invitations.length === 0}
-		<div class="mt-4">
-			<Card>
-				<div class="flex flex-col items-center gap-2 py-6 text-center">
-					<Icon name="mail" size="xl" class="text-accent-text" />
-					{#if filtered}
-						<h2 class="text-heading">{m.admin_empty_filtered_title()}</h2>
-						<p class="max-w-prose text-ink-muted">{m.admin_empty_filtered_text()}</p>
-						<a
-							href={resolve('/admin/invitations')}
-							class="mt-2 inline-flex min-h-8 items-center font-bold text-accent-text underline"
-						>
-							{m.admin_empty_filtered_action()}
-						</a>
+	<div class="mt-4">
+		<Table
+			caption={m.admin_invitations_caption()}
+			{columns}
+			rows={data.invitations}
+			rowKey={(row: Invitation) => row.id}
+			density="dense"
+			minWidth="48rem"
+			scrollHint={m.ui_table_scroll_hint()}
+		>
+			{#snippet cell(row: Invitation, column: TableColumn)}
+				{#if column.id === 'address'}
+					{row.email}
+				{:else if column.id === 'role'}
+					{roleLabel[row.role]()}
+				{:else if column.id === 'state'}
+					<Chip tone={row.status === 'pending' ? 'accent' : 'neutral'}>
+						{stateLabel[row.status]()}
+					</Chip>
+				{:else if column.id === 'invitedBy'}
+					{row.invitedBy ?? m.admin_invited_by_system()}
+				{:else if column.id === 'created'}
+					<time datetime={row.createdAt}>
+						{formatMoment(row.createdAt, locale, data.timeZone)}
+					</time>
+				{:else if column.id === 'expires'}
+					{#if open(row)}
+						<time datetime={row.expiresAt}>
+							{formatMoment(row.expiresAt, locale, data.timeZone)}
+						</time>
 					{:else}
-						<h2 class="text-heading">{m.admin_empty_title()}</h2>
-						<p class="max-w-prose text-ink-muted">{m.admin_empty_text()}</p>
-						<div class="mt-2">
+						<span aria-hidden="true">–</span>
+					{/if}
+				{:else if open(row)}
+					<Button
+						variant="quiet"
+						size="dense"
+						disabled={!hydrated.current}
+						aria-label={m.admin_resend_for({ email: row.email })}
+						onclick={() => ask('resend', row)}
+					>
+						{m.admin_resend()}
+					</Button>
+					<Button
+						variant="quiet"
+						size="dense"
+						disabled={!hydrated.current}
+						aria-label={m.admin_revoke_for({ email: row.email })}
+						onclick={() => ask('revoke', row)}
+					>
+						{m.admin_revoke()}
+					</Button>
+				{/if}
+			{/snippet}
+			{#snippet empty()}
+				{#if filtered}
+					<EmptyState
+						icon="mail"
+						title={m.admin_empty_filtered_title()}
+						text={m.admin_empty_filtered_text()}
+					>
+						{#snippet action()}
+							<Link href={resolve('/admin/invitations')}>{m.admin_empty_filtered_action()}</Link>
+						{/snippet}
+					</EmptyState>
+				{:else}
+					<EmptyState icon="mail" title={m.admin_empty_title()} text={m.admin_empty_text()}>
+						{#snippet action()}
 							<Button size="dense" disabled={!hydrated.current} onclick={() => emailInput?.focus()}>
 								{m.admin_empty_action()}
 							</Button>
-						</div>
-					{/if}
-				</div>
-			</Card>
-		</div>
-	{:else}
-		<!-- A table that scrolls is reached with the keyboard through its container. -->
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div
-			role="region"
-			aria-label={m.admin_invitations_caption()}
-			tabindex="0"
-			class="mt-4 overflow-x-auto rounded-card border-2 border-line bg-surface-raised"
-		>
-			<table class="w-full min-w-[48rem] border-collapse text-left text-caption">
-				<caption class="sr-only">{m.admin_invitations_caption()}</caption>
-				<thead class="bg-surface-sunken">
-					<tr>
-						{#each [m.admin_col_address(), m.admin_col_role(), m.admin_col_state(), m.admin_col_invited_by(), m.admin_col_created(), m.admin_col_expires(), m.admin_col_actions()] as heading (heading)}
-							<th scope="col" class="px-3 py-2 font-bold whitespace-nowrap">{heading}</th>
-						{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.invitations as row (row.id)}
-						<tr class="border-t-2 border-line align-middle">
-							<th scope="row" class="min-w-60 px-3 py-2 font-medium [overflow-wrap:anywhere]">
-								{row.email}
-							</th>
-							<td class="px-3 py-2">{roleLabel[row.role]()}</td>
-							<td class="px-3 py-2">
-								<Chip tone={row.status === 'pending' ? 'accent' : 'neutral'}>
-									{stateLabel[row.status]()}
-								</Chip>
-							</td>
-							<td class="px-3 py-2">{row.invitedBy ?? m.admin_invited_by_system()}</td>
-							<td class="px-3 py-2 whitespace-nowrap">
-								<time datetime={row.createdAt}>
-									{formatMoment(row.createdAt, locale, data.timeZone)}
-								</time>
-							</td>
-							<td class="px-3 py-2 whitespace-nowrap">
-								{#if row.status === 'pending' || row.status === 'expired'}
-									<time datetime={row.expiresAt}>
-										{formatMoment(row.expiresAt, locale, data.timeZone)}
-									</time>
-								{:else}
-									<span aria-hidden="true">–</span>
-								{/if}
-							</td>
-							<td class="px-3 py-1 whitespace-nowrap">
-								{#if row.status === 'pending' || row.status === 'expired'}
-									<Button
-										variant="quiet"
-										size="dense"
-										disabled={!hydrated.current}
-										aria-label={m.admin_resend_for({ email: row.email })}
-										onclick={() => ask('resend', row)}
-									>
-										{m.admin_resend()}
-									</Button>
-									<Button
-										variant="quiet"
-										size="dense"
-										disabled={!hydrated.current}
-										aria-label={m.admin_revoke_for({ email: row.email })}
-										onclick={() => ask('revoke', row)}
-									>
-										{m.admin_revoke()}
-									</Button>
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
+						{/snippet}
+					</EmptyState>
+				{/if}
+			{/snippet}
+		</Table>
+	</div>
 
-		{#if data.hasPrevious || data.nextCursor !== null}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() takes no query: the path is resolved and the query appended -->
-			<nav aria-label={m.admin_invitations_caption()} class="mt-3 flex flex-wrap gap-4">
-				{#if data.hasPrevious}
-					<a
-						href={`${resolve('/admin/invitations')}${pageQuery(null)}`}
-						class="inline-flex min-h-8 items-center font-bold text-accent-text underline"
-					>
-						{m.admin_page_first()}
-					</a>
-				{/if}
-				{#if data.nextCursor !== null}
-					<a
-						href={`${resolve('/admin/invitations')}${pageQuery(data.nextCursor)}`}
-						rel="next"
-						class="inline-flex min-h-8 items-center font-bold text-accent-text underline"
-					>
-						{m.admin_page_next()}
-					</a>
-				{/if}
-			</nav>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{/if}
-	{/if}
+	<div class="mt-3">
+		<Pagination
+			label={m.admin_invitations_caption()}
+			labels={{
+				first: m.admin_page_first(),
+				previous: m.ui_page_previous(),
+				next: m.admin_page_next()
+			}}
+			first={data.hasPrevious ? `${resolve('/admin/invitations')}${pageQuery(null)}` : null}
+			next={data.nextCursor !== null
+				? `${resolve('/admin/invitations')}${pageQuery(data.nextCursor)}`
+				: null}
+		/>
+	</div>
 </section>
 
-<dialog
-	bind:this={dialog}
-	aria-labelledby="confirm-title"
+<Dialog
+	bind:open={dialogOpen}
+	tone={pending?.kind === 'revoke' ? 'destructive' : 'default'}
+	title={pending?.kind === 'resend' ? m.admin_resend_title() : m.admin_revoke_title()}
+	confirmLabel={pending?.kind === 'resend' ? m.admin_resend_confirm() : m.admin_revoke_confirm()}
+	cancelLabel={m.admin_cancel()}
+	confirmForm="confirm-invitation"
+	busy={confirming}
 	onclose={() => (pending = null)}
-	class="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-sheet border-2 border-line bg-surface-raised p-6 text-ink shadow-xl"
 >
 	{#if pending}
 		<form
+			id="confirm-invitation"
 			method="POST"
 			action={pending.kind === 'resend' ? '?/resend' : '?/revoke'}
 			use:enhance={submitConfirmation}
 			class="grid gap-4"
 		>
-			<input type="hidden" name="id" value={pending.id} />
-			<h2 id="confirm-title" class="text-heading">
-				{pending.kind === 'resend' ? m.admin_resend_title() : m.admin_revoke_title()}
-			</h2>
-			<p class="[overflow-wrap:anywhere]">
+			<Input type="hidden" name="id" value={pending.id} />
+			<p>
 				{pending.kind === 'resend'
 					? m.admin_resend_text({ email: pending.email, days })
 					: m.admin_revoke_text({ email: pending.email })}
 			</p>
 			{#if pending.kind === 'resend'}
-				<label class="grid gap-1 font-medium">
-					{m.admin_invite_locale()}
-					<select name="locale" value={data.defaultLocale} class={field}>
-						{#each locales as code (code)}
-							<option value={code} lang={code}>{languageName[code]}</option>
-						{/each}
-					</select>
-				</label>
+				<Field label={m.admin_invite_locale()}>
+					<Select name="locale" size="dense" options={languageOptions} value={data.defaultLocale} />
+				</Field>
 			{/if}
-			<div class="flex flex-wrap justify-end gap-3">
-				<Button variant="secondary" size="dense" autofocus onclick={() => dialog?.close()}>
-					{m.admin_cancel()}
-				</Button>
-				<Button
-					type="submit"
-					variant={pending.kind === 'resend' ? 'primary' : 'danger'}
-					size="dense"
-					disabled={confirming}
-				>
-					{pending.kind === 'resend' ? m.admin_resend_confirm() : m.admin_revoke_confirm()}
-				</Button>
-			</div>
 		</form>
 	{/if}
-</dialog>
-
-<style>
-	dialog::backdrop {
-		background-color: color-mix(in srgb, var(--ink) 45%, transparent);
-	}
-</style>
+</Dialog>

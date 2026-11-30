@@ -429,7 +429,6 @@
 	"ui_sg_subnav_one": "Einladungen",
 	"ui_sg_subnav_two": "Protokoll",
 	"ui_sg_pagination_label": "Seiten des Protokolls",
-	"ui_sg_pagination_previous": "Vorherige Seite",
 	"ui_sg_link_inline": "Ein Link im Fließtext",
 	"ui_sg_link_external": "Ein externer Link",
 	"ui_sg_links": "Links",
@@ -445,5 +444,6 @@
 	"ui_sg_dialog_cancel": "Abbrechen",
 	"ui_sg_icons_heading": "Symbole und Logo",
 	"ui_sg_icons_text": "Jedes Symbol hat einen Namen nach seiner Bedeutung. Allein stehende Symbole brauchen eine Beschriftung.",
-	"ui_sg_logo_heading": "Logo (Platzhalter)"
+	"ui_sg_logo_heading": "Logo (Platzhalter)",
+	"ui_page_previous": "Vorherige Seite"
 }

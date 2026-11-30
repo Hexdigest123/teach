@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import Link from '#lib/components/Link.svelte';
 	import Logo from '#lib/components/Logo.svelte';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -15,19 +16,14 @@
 	}
 
 	let { user, theme }: Props = $props();
-
-	// The look of a quiet dense Button, so that the links and the sign-out button match.
-	const linkClass =
-		'inline-flex min-h-8 items-center rounded-control px-3 text-sm font-bold text-accent-text hover:bg-accent-tint';
 </script>
 
 <!--
 	@component
-	The top of every page: the logo, the switches and, for someone who
-	is signed in, who they are, the links to their settings and, for admins, to
-	the admin area, and the way out. This is a stopgap that stands until the
-	navigation of the app (bottom bar and left rail) replaces it, so it is kept
-	in one place.
+	The top of every page: the logo, the switches and, for someone who is signed
+	in, who they are, the links to their settings and, for admins, to the admin
+	area, and the way out. This is a stopgap that stands until the navigation of
+	the app (bottom bar and left rail) replaces it, so it is kept in one place.
 -->
 <header class="border-b-2 border-line bg-surface-raised">
 	<div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
@@ -49,9 +45,9 @@
 				>
 					{user.name === '' ? user.email : user.name}
 				</span>
-				<a href={resolve('/settings')} class={linkClass}>{m.shell_settings()}</a>
+				<Link href={resolve('/settings')} variant="quiet">{m.shell_settings()}</Link>
 				{#if user.role === 'admin'}
-					<a href={resolve('/admin')} class={linkClass}>{m.shell_admin()}</a>
+					<Link href={resolve('/admin')} variant="quiet">{m.shell_admin()}</Link>
 				{/if}
 				<form method="POST" action={resolve('/sign-out')}>
 					<Button type="submit" variant="quiet" size="dense">{m.shell_sign_out()}</Button>

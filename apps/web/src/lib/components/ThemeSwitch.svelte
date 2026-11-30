@@ -2,6 +2,8 @@
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { parseTheme, themeCookie, themes, type Theme } from '#lib/theme.ts';
+	import Field from './Field.svelte';
+	import Select from './Select.svelte';
 
 	let { theme }: { theme: Theme } = $props();
 
@@ -12,6 +14,7 @@
 		light: () => m.theme_light(),
 		dark: () => m.theme_dark()
 	};
+	const options = $derived(themes.map((option) => ({ value: option, label: labels[option]() })));
 
 	const maxAgeSeconds = 400 * 24 * 60 * 60;
 
@@ -24,16 +27,14 @@
 	}
 </script>
 
-<label>
-	<span class="sr-only">{m.theme_label()}</span>
-	<select
+<Field label={m.theme_label()} labelHidden>
+	<Select
+		{options}
 		value={theme}
 		onchange={choose}
 		disabled={!hydrated.current}
-		class="min-h-10 rounded-control border-2 border-line-strong bg-surface-raised px-2 text-sm font-medium text-ink disabled:text-ink-muted"
-	>
-		{#each themes as option (option)}
-			<option value={option}>{labels[option]()}</option>
-		{/each}
-	</select>
-</label>
+		size="dense"
+		inline
+		class="text-sm font-medium"
+	/>
+</Field>

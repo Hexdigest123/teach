@@ -3,6 +3,8 @@
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, isLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
+	import Field from './Field.svelte';
+	import Select from './Select.svelte';
 
 	interface Props {
 		/**
@@ -18,6 +20,7 @@
 
 	// Each language is named in itself, whichever one is active.
 	const names: Record<Locale, string> = { de: 'Deutsch', en: 'English' };
+	const options = locales.map((locale) => ({ value: locale, label: names[locale], lang: locale }));
 
 	async function saveForAccount(chosen: Locale): Promise<boolean> {
 		try {
@@ -48,16 +51,14 @@
 	}
 </script>
 
-<label>
-	<span class="sr-only">{m.language_label()}</span>
-	<select
+<Field label={m.language_label()} labelHidden>
+	<Select
+		{options}
 		value={getLocale()}
 		onchange={choose}
 		disabled={!hydrated.current}
-		class="min-h-10 rounded-control border-2 border-line-strong bg-surface-raised px-2 text-sm font-medium text-ink disabled:text-ink-muted"
-	>
-		{#each locales as locale (locale)}
-			<option value={locale} lang={locale}>{names[locale]}</option>
-		{/each}
-	</select>
-</label>
+		size="dense"
+		inline
+		class="text-sm font-medium"
+	/>
+</Field>

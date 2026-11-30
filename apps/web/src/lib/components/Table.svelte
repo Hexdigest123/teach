@@ -111,7 +111,12 @@
 				<thead>
 					<tr>
 						{#each columns as column (column.id)}
-							<th scope="col" aria-sort={ariaSort(column)} data-align={column.align}>
+							<th
+								scope="col"
+								aria-sort={ariaSort(column)}
+								data-align={column.align}
+								style:min-width={column.minWidth}
+							>
 								{#if column.sortable}
 									<button type="button" class="sort" onclick={() => onsort?.(column.id)}>
 										<span class={column.headerHidden ? 'sr-only' : undefined}>{column.header}</span>

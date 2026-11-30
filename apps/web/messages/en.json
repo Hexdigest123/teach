@@ -429,7 +429,6 @@
 	"ui_sg_subnav_one": "Invitations",
 	"ui_sg_subnav_two": "Log",
 	"ui_sg_pagination_label": "Pages of the log",
-	"ui_sg_pagination_previous": "Previous page",
 	"ui_sg_link_inline": "A link in running text",
 	"ui_sg_link_external": "An external link",
 	"ui_sg_links": "Links",
@@ -445,5 +444,6 @@
 	"ui_sg_dialog_cancel": "Cancel",
 	"ui_sg_icons_heading": "Icons and logo",
 	"ui_sg_icons_text": "Every icon has a name by its meaning. An icon that stands alone needs a label.",
-	"ui_sg_logo_heading": "Logo (placeholder)"
+	"ui_sg_logo_heading": "Logo (placeholder)",
+	"ui_page_previous": "Previous page"
 }

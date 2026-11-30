@@ -24,6 +24,11 @@
 			background-color var(--motion-duration-press) var(--motion-ease-out);
 	}
 
+	/* A hidden input carries a value with its form and takes no room. */
+	.ui-control[type='hidden'] {
+		display: none;
+	}
+
 	/* Dense is for review and admin screens: the target is still 40 px high. */
 	.ui-control[data-size='dense'] {
 		--control-height: 2.5rem;

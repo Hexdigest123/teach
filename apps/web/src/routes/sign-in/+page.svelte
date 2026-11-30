@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { pageTitle } from '#lib/brand.ts';
+	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
 	import Logo from '#lib/components/Logo.svelte';
 	import { formatWait } from '#lib/format-wait.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
@@ -37,18 +40,11 @@
 	let wrongCodes = $state(0);
 	let passkeysAvailable = $state(true);
 
-	let codeInput = $state<HTMLInputElement>();
+	let codeInput = $state<HTMLInputElement | null>(null);
 	let promptHeading = $state<HTMLHeadingElement>();
 
 	const spent = $derived(wrongCodes >= data.codeAttempts);
 	const wait = $derived(!hydrated.current || busy !== null);
-
-	const fieldClass =
-		'min-h-12 w-full rounded-control border-2 border-line-strong bg-surface-raised px-3 text-ink read-only:text-ink-muted';
-	const noticeClass =
-		'mt-4 flex items-start gap-3 rounded-control border-2 border-line-strong bg-surface-sunken px-3 py-2 text-ink';
-	const markerClass =
-		'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-ink text-sm leading-none font-black';
 
 	const problem = (text: string) => (notice = { kind: 'error', text });
 	const info = (text: string) => (notice = { kind: 'info', text });
@@ -250,24 +246,18 @@
 
 <!--
 	Two standing regions, so that a message is announced when it arrives: errors
-	at once, information when the person is idle. The marker carries the kind
-	in a shape, and in a word for assistive technology, not in a colour.
+	at once, information when the person is idle. The alerts inside them have no
+	role of their own, and say what kind they are by their icon.
 -->
 {#snippet notices()}
 	<div role="status">
 		{#if notice?.kind === 'info'}
-			<p class={noticeClass}>
-				<span class={markerClass} aria-hidden="true">i</span>
-				<span>{notice.text}</span>
-			</p>
+			<Alert tone="info" live="off" class="mt-4">{notice.text}</Alert>
 		{/if}
 	</div>
 	<div role="alert">
 		{#if notice?.kind === 'error'}
-			<p class={noticeClass}>
-				<span class={markerClass} aria-hidden="true">!</span>
-				<span>{notice.text}</span>
-			</p>
+			<Alert tone="error" live="off" class="mt-4">{notice.text}</Alert>
 		{/if}
 	</div>
 {/snippet}
@@ -282,18 +272,15 @@
 		<div class="mt-6">
 			<Card>
 				<form novalidate onsubmit={sendCode}>
-					<div class="grid gap-1.5">
-						<label for="email" class="font-medium">{m.auth_email_label()}</label>
-						<input
-							id="email"
+					<Field label={m.auth_email_label()}>
+						<Input
 							name="email"
 							type="email"
 							inputmode="email"
 							autocomplete="username webauthn"
 							autocapitalize="none"
-							spellcheck="false"
+							spellcheck={false}
 							required
-							class={fieldClass}
 							bind:value={email}
 							readonly={busy !== null}
 							disabled={!hydrated.current}
@@ -301,18 +288,18 @@
 								if (autofillIdle) void startAutofill();
 							}}
 						/>
-					</div>
+					</Field>
 					{@render notices()}
 					<div class="mt-4 grid gap-4">
 						{#if passkeysAvailable}
-							<Button type="button" disabled={wait} onclick={signInWithPasskey}>
+							<Button type="button" fullWidth disabled={wait} onclick={signInWithPasskey}>
 								{busy === 'passkey' ? m.auth_passkey_waiting() : m.auth_passkey_button()}
 							</Button>
 						{:else}
 							<p class="text-caption text-ink-muted">{m.auth_passkey_unsupported()}</p>
 						{/if}
 						<p class="text-center text-caption text-ink-muted" aria-hidden="true">{m.auth_or()}</p>
-						<Button type="submit" variant="secondary" disabled={wait}>
+						<Button type="submit" variant="secondary" fullWidth disabled={wait}>
 							{busy === 'sending' ? m.auth_code_sending() : m.auth_code_request()}
 						</Button>
 					</div>
@@ -327,10 +314,9 @@
 		<div class="mt-6">
 			<Card>
 				<form novalidate onsubmit={checkCode}>
-					<div class="grid gap-1.5">
-						<label for="code" class="font-medium">{m.auth_code_label()}</label>
-						<input
-							id="code"
+					<Field label={m.auth_code_label()} describedby="code-help">
+						<Input
+							variant="code"
 							name="code"
 							type="text"
 							inputmode="numeric"
@@ -338,17 +324,15 @@
 							maxlength={6}
 							pattern="[0-9]*"
 							required
-							aria-describedby="code-help"
-							class="{fieldClass} text-center font-mono text-counter tracking-[0.4em]"
-							bind:this={codeInput}
-							value={code}
+							bind:ref={codeInput}
+							bind:value={code}
 							oninput={keepDigits}
 							readonly={busy !== null || spent}
 						/>
-					</div>
+					</Field>
 					{@render notices()}
-					<div class="mt-4 grid">
-						<Button type="submit" disabled={wait || spent}>
+					<div class="mt-4">
+						<Button type="submit" fullWidth disabled={wait || spent}>
 							{busy === 'checking' ? m.auth_code_checking() : m.auth_code_submit()}
 						</Button>
 					</div>
@@ -370,10 +354,10 @@
 			<Card>
 				{@render notices()}
 				<div class="mt-4 grid gap-4">
-					<Button disabled={wait} onclick={addPasskey}>
+					<Button fullWidth disabled={wait} onclick={addPasskey}>
 						{busy === 'adding' ? m.auth_prompt_adding() : m.auth_prompt_add()}
 					</Button>
-					<Button variant="quiet" disabled={busy === 'adding'} onclick={leave}>
+					<Button variant="quiet" fullWidth disabled={busy === 'adding'} onclick={leave}>
 						{m.auth_prompt_skip()}
 					</Button>
 				</div>
@@ -384,8 +368,8 @@
 		<div class="mt-6">
 			<Card>
 				{@render notices()}
-				<div class="mt-4 grid">
-					<Button onclick={leave}>{m.auth_prompt_continue()}</Button>
+				<div class="mt-4">
+					<Button fullWidth onclick={leave}>{m.auth_prompt_continue()}</Button>
 				</div>
 			</Card>
 		</div>
