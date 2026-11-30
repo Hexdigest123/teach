@@ -187,3 +187,21 @@ export async function countOpenCaptures(
 		);
 	return row?.count ?? 0;
 }
+
+/** Photos of a person or a course that are still stored, for removing them when the person or the course goes. */
+export async function listStoredAssetsOf(
+	db: Executor,
+	scope: { userId: string } | { courseId: string },
+	limit = 500
+): Promise<AttemptAsset[]> {
+	const owner =
+		'userId' in scope
+			? eq(attemptAsset.userId, scope.userId)
+			: eq(attemptAsset.courseId, scope.courseId);
+	return db
+		.select()
+		.from(attemptAsset)
+		.where(and(owner, isNotNull(attemptAsset.storageKey)))
+		.orderBy(asc(attemptAsset.createdAt))
+		.limit(limit);
+}

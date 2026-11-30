@@ -20,3 +20,11 @@ export type {
 	VisionRequest,
 	VisionResult
 } from './transcribe';
+export {
+	defaultRetention,
+	photoKey,
+	removePhotos,
+	removePhotosOf,
+	runRetention
+} from './retention';
+export type { RemovalResult, RetentionPolicy } from './retention';

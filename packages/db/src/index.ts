@@ -404,6 +404,7 @@ export {
 	listAttemptAssets,
 	listCaptureAssets,
 	listExpiredAssets,
+	listStoredAssetsOf,
 	markPhotoRemoved,
 	recordTranscription,
 	retryTranscription

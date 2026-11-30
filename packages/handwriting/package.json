@@ -13,6 +13,7 @@
 		"evaluate": "bun src/evaluate-cli.ts"
 	},
 	"dependencies": {
+		"@teach/db": "workspace:*",
 		"@teach/llm": "workspace:*",
 		"@teach/prompts": "workspace:*",
 		"@teach/storage": "workspace:*",

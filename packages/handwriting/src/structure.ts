@@ -46,7 +46,7 @@ export interface Transcription {
 /** The layouts of the answer inputs that a photo can fill, and the kind each one is read as. */
 export function handwritingKindOf(layout: {
 	kind: string;
-	gaps?: readonly { options?: readonly string[] | undefined }[];
+	gaps?: readonly { options?: readonly unknown[] | undefined }[];
 }): HandwritingKind | null {
 	switch (layout.kind) {
 		case 'math':
