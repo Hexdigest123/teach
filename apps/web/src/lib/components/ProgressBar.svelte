@@ -63,7 +63,7 @@
 		transform: scaleX(0);
 		transform-origin: left center;
 		/* The overshoot of the curve is the short spring. */
-		transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+		transition: transform var(--motion-duration-progress) var(--motion-ease-spring);
 	}
 
 	.segment.filled::after {

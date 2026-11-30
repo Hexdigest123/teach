@@ -10,6 +10,7 @@
 		"vite.config.ts",
 		"prettier.config.js",
 		"eslint.config.js",
+		"eslint.restrictions.js",
 		"playwright.config.ts",
 		"project.inlang/paraglide.config.js"
 	]

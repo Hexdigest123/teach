@@ -143,6 +143,23 @@
 	/* The focus ring */
 	--focus: var(--accent-text);
 
+	/*
+	 * Motion: how long, how, and how far. Durations are the table in 09, so a
+	 * component says "a press" and not "100ms". The curves are the ones the
+	 * components use; the spring overshoots a little and ends at rest.
+	 */
+	--motion-duration-press: 100ms;
+	--motion-duration-panel: 250ms;
+	--motion-duration-progress: 400ms;
+	--motion-duration-count: 600ms;
+	--motion-duration-burst: 1200ms;
+	--motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
+	--motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	--motion-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+	--motion-distance-small: 4px;
+	--motion-distance-medium: 12px;
+	--motion-distance-large: 32px;
+
 	/* Where no course is set, the accent stands in for the course colour. */
 	--course-tint: var(--accent-tint);
 	--course: var(--accent);
@@ -157,6 +174,37 @@
 
 [data-theme='dark'] {
 	color-scheme: dark;
+}
+
+/*
+ * Reduced motion: every duration and distance collapses, so the components
+ * that read the tokens and the animations in lib/motion stand still. The
+ * operating system's preference does it; data-motion="reduced" does the same
+ * for one element and its subtree, and is where the game elements setting
+ * (calm, off) will attach.
+ */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--motion-duration-press: 0ms;
+		--motion-duration-panel: 0ms;
+		--motion-duration-progress: 0ms;
+		--motion-duration-count: 0ms;
+		--motion-duration-burst: 0ms;
+		--motion-distance-small: 0px;
+		--motion-distance-medium: 0px;
+		--motion-distance-large: 0px;
+	}
+}
+
+[data-motion='reduced'] {
+	--motion-duration-press: 0ms;
+	--motion-duration-panel: 0ms;
+	--motion-duration-progress: 0ms;
+	--motion-duration-count: 0ms;
+	--motion-duration-burst: 0ms;
+	--motion-distance-small: 0px;
+	--motion-distance-medium: 0px;
+	--motion-distance-large: 0px;
 }
 
 /* An element with data-course gives its subtree the identity of that course. */

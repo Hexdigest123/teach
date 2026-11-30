@@ -123,7 +123,12 @@
 		outline-offset: 2px;
 	}
 
-	/* Motion only shows a change of state, and not at all when the person asked for less. */
+	/*
+	 * Motion only shows a change of state, and not at all when the person asked
+	 * for less. The tokens already collapse; this also stops what does not read
+	 * them, such as the utilities of Tailwind and the styles of libraries.
+	 * data-motion="reduced" is the same switch for one subtree.
+	 */
 	@media (prefers-reduced-motion: reduce) {
 		*,
 		::before,
@@ -133,5 +138,15 @@
 			transition-duration: 0.01ms !important;
 			scroll-behavior: auto !important;
 		}
+	}
+
+	[data-motion='reduced'],
+	[data-motion='reduced'] *,
+	[data-motion='reduced'] ::before,
+	[data-motion='reduced'] ::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
 	}
 }

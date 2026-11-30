@@ -52,8 +52,8 @@
 		line-height: 1.2;
 		cursor: pointer;
 		transition:
-			transform 100ms ease-out,
-			box-shadow 100ms ease-out;
+			transform var(--motion-duration-press) var(--motion-ease-out),
+			box-shadow var(--motion-duration-press) var(--motion-ease-out);
 	}
 
 	.button[data-variant='secondary'] {
