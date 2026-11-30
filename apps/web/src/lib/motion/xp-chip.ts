@@ -18,6 +18,8 @@ export interface XpChipOptions {
 	effects?: Effects;
 	/** Overrides the reading of the reduced-motion preference. */
 	reducedMotion?: boolean;
+	/** Milliseconds of the flight. Default: the count-up token. */
+	duration?: number;
 	/** Where the chip is put while it flies. Default: the body. */
 	parent?: HTMLElement;
 }
@@ -70,8 +72,8 @@ export async function flyXpChip(options: XpChipOptions): Promise<XpChipResult> {
 	(options.parent ?? document.body).append(chip);
 	const from = options.from;
 	const flight = effects.flyChip(chip, {
-		duration: motionDuration('count') || 600,
-		from: from instanceof Element ? from.getBoundingClientRect() : (from ?? fallbackRect()),
+		duration: options.duration ?? (motionDuration('count') || 600),
+		from: from && 'getBoundingClientRect' in from ? from.getBoundingClientRect() : (from ?? fallbackRect()),
 		target,
 		small: options.small === true
 	});
