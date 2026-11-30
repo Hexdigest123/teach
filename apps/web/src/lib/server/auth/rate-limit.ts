@@ -1,0 +1,48 @@
+/** At most `max` events in `window` seconds, counted from the first event. */
+export interface RateRule {
+	window: number;
+	max: number;
+}
+
+/**
+ * The limits of docs/08. Better Auth's limiter enforces the two per address
+ * and the one on verifying, because it keys on IP address and path. The per
+ * address limit and the limit on opening an invitation link need the body or
+ * a route that Better Auth does not own, so `createLimiter` counts them.
+ */
+export const rateLimits = {
+	/** Requests for a code, per address. Counted for every address, known or not. */
+	codeRequestPerAddress: { window: 15 * 60, max: 3 },
+	/** Requests for a code, per IP address. */
+	codeRequestPerIp: { window: 60 * 60, max: 10 },
+	/**
+	 * Attempts to sign in with a code, per IP address. The limit that counts is
+	 * `codeAttempts`; this one only keeps a client from hammering the endpoint,
+	 * and is far above what a person needs.
+	 */
+	codeVerificationPerIp: { window: 15 * 60, max: 30 },
+	/** Opening an invitation link, per IP address. */
+	invitationOpenPerIp: { window: 60 * 60, max: 10 }
+} as const satisfies Record<string, RateRule>;
+
+/** Wrong guesses per code. The sixth attempt is refused even with the right code. */
+export const codeAttempts = 5;
+export const codeValidMinutes = 10;
+
+/** A counter that expires; `increment` creates it at 1 with the given lifetime and is atomic. */
+export interface Counter {
+	increment(key: string, ttlSeconds: number): Promise<number>;
+}
+
+export interface Limiter {
+	/** Counts one event and tells whether it is within the rule. */
+	allow(key: string, rule: RateRule): Promise<boolean>;
+}
+
+export function createLimiter(counter: Counter): Limiter {
+	return {
+		async allow(key, rule) {
+			return (await counter.increment(key, rule.window)) <= rule.max;
+		}
+	};
+}
