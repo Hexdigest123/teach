@@ -101,6 +101,20 @@ export const handwritingRetention = defineJob({
 });
 
 /**
+ * The daily reminder (NTF-2): looks at every person who has the reminder on and sends the mail
+ * of the day to those whose chosen time has come and who have checks due. `slot` is the quarter
+ * of an hour in UTC the sweep is for (`2026-12-01T17:15`), so that a slot is run once however
+ * often it is enqueued; a person gets at most one mail per local day whatever the slots are.
+ */
+export const reminderSweep = defineJob({
+	kind: 'reminder.sweep',
+	queue: 'mail',
+	entityType: 'system',
+	input: z.object({ slot: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/) }),
+	retry: { attempts: 3, delayMs: 30_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
@@ -115,6 +129,7 @@ export const jobDefinitions = defineJobs(
 	ingestMapTasks,
 	courseRecompute,
 	handwritingTranscribe,
-	handwritingRetention
+	handwritingRetention,
+	reminderSweep
 );
 export type JobKind = keyof typeof jobDefinitions;

@@ -13,6 +13,7 @@ export {
 	handwritingRetention,
 	handwritingTranscribe,
 	jobDefinitions,
+	reminderSweep,
 	selftest,
 	studyCheck
 } from './definitions';

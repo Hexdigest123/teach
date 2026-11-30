@@ -16,6 +16,7 @@
 		"@teach/handwriting": "workspace:*",
 		"@teach/ingest": "workspace:*",
 		"@teach/jobs": "workspace:*",
+		"@teach/mail": "workspace:*",
 		"@teach/llm": "workspace:*",
 		"@teach/prompts": "workspace:*",
 		"@teach/storage": "workspace:*",
@@ -28,7 +29,6 @@
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"typescript": "catalog:",
-		"vitest": "catalog:",
-		"@teach/mail": "workspace:*"
+		"vitest": "catalog:"
 	}
 }

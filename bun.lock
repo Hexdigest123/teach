@@ -121,6 +121,7 @@
         "@teach/ingest": "workspace:*",
         "@teach/jobs": "workspace:*",
         "@teach/llm": "workspace:*",
+        "@teach/mail": "workspace:*",
         "@teach/prompts": "workspace:*",
         "@teach/storage": "workspace:*",
         "@teach/verify": "workspace:*",
@@ -130,7 +131,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@teach/mail": "workspace:*",
         "@types/node": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:",
