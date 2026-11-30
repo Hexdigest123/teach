@@ -160,6 +160,14 @@ export type {
 	SkillStateRow
 } from './queries/skill-state';
 export {
+	findLatestSessionOfMode,
+	listApprovedRequires,
+	listAttemptedItemIds,
+	listItemUses,
+	setSessionPlan
+} from './queries/diagnosis';
+export type { ItemUse } from './queries/diagnosis';
+export {
 	endStudySession,
 	findStudySession,
 	listStudySessions,

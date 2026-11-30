@@ -1,0 +1,63 @@
+import type { IntroPools, IntroStepKind } from '@teach/core';
+import type { ItemUse } from '@teach/db';
+
+export interface SkillPools {
+	/** Per skill, the items that may be asked as probes, best first. */
+	probes: Map<string, string[]>;
+	/** Per skill, the pools an introduction draws from. */
+	introductions: Map<string, IntroPools>;
+}
+
+/** Tasks the learner has not answered come first; the order of the input decides the rest. */
+const unseenFirst = (uses: readonly ItemUse[], seen: ReadonlySet<string>): ItemUse[] => [
+	...uses.filter((use) => !seen.has(use.itemId)),
+	...uses.filter((use) => seen.has(use.itemId))
+];
+
+const by = (uses: readonly ItemUse[], skillId: string) =>
+	uses.filter((use) => use.skillId === skillId);
+
+/**
+ * Where the items of a course may be used.
+ *
+ * - Probes: items of probe templates. Without one, a task of a check template that is not an
+ *   old exam task. Exam tasks are never probes.
+ * - Introductions: predictions are probes; worked examples are items of worked-example templates
+ *   with a solution; completion and practice tasks are items of practice templates, and until
+ *   the pipeline writes such templates, check tasks that are not exam tasks.
+ */
+export function buildPools(uses: readonly ItemUse[], seen: ReadonlySet<string>): SkillPools {
+	const probes = new Map<string, string[]>();
+	const introductions = new Map<string, IntroPools>();
+	for (const skillId of new Set(uses.map((use) => use.skillId))) {
+		const own = by(uses, skillId);
+		const notExam = own.filter((use) => use.source !== 'exam');
+		const probeTemplates = notExam.filter((use) => use.purpose === 'probe');
+		const checks = notExam.filter((use) => use.purpose === 'check');
+		const probeList = unseenFirst(probeTemplates.length > 0 ? probeTemplates : checks, seen);
+		if (probeList.length > 0)
+			probes.set(
+				skillId,
+				probeList.map((use) => use.itemId)
+			);
+
+		const practice = notExam.filter((use) => use.purpose === 'practice');
+		const tasks = unseenFirst(practice.length > 0 ? practice : checks, seen);
+		const examples = own.filter((use) => use.purpose === 'worked_example' && use.hasSolution);
+		const completion = tasks.filter(
+			(use) => use.answerType === 'gaps' || use.answerType === 'steps'
+		);
+		introductions.set(skillId, {
+			predict: unseenFirst(probeTemplates.length > 0 ? probeTemplates : checks, seen).map(
+				(use) => use.itemId
+			),
+			example: examples.map((use) => use.itemId),
+			completion: completion.map((use) => use.itemId),
+			task: tasks.map((use) => use.itemId)
+		});
+	}
+	return { probes, introductions };
+}
+
+/** What a step of an introduction asks of the learner. */
+export const stepAnswered = (kind: IntroStepKind): boolean => kind !== 'example';

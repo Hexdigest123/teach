@@ -1,0 +1,441 @@
+import { error } from '@sveltejs/kit';
+import {
+	confirmationOrder,
+	defaultDiagnosisOptions,
+	makeGraph,
+	MAX_PROBES,
+	replayDiagnosis,
+	selectProbe,
+	stopReason,
+	summariseDiagnosis,
+	type DiagnosisOptions,
+	type ProbeAnswer,
+	type RequiresEdge,
+	type SkillGraph,
+	type StopReason
+} from '@teach/core';
+import {
+	endStudySession,
+	findLatestSessionOfMode,
+	findMembership,
+	findServerItem,
+	findSessionItemAttempt,
+	listApprovedRequires,
+	listAttemptedItemIds,
+	listItemUses,
+	listSessionAttempts,
+	listSkillStates,
+	listSkills,
+	rebuildSkillStates,
+	setSessionPlan,
+	startStudySession,
+	type Attempt,
+	type Db,
+	type ItemUse,
+	type Skill,
+	type StudySession
+} from '@teach/db';
+import { loadPolicyParams } from './policy.ts';
+import { studiedCourse } from '../study/access.ts';
+import { parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
+import { ownedSession, storeAnswer } from './answer.ts';
+import { buildPools } from './pools.ts';
+import type { ContentLanguage } from '../markdown.ts';
+import type { DiagnoseCourse, DiagnosePage, ProbeSaved, ResultSkill } from '#lib/diagnose/types.ts';
+
+export interface DiagnoseDeps extends StudyDeps {
+	/** The `requires` edges of the course; the approved ones in the database by default. */
+	edges?: (courseId: string) => Promise<RequiresEdge[]>;
+}
+
+type User = { id: string; locale?: string } | null;
+
+const language = (course: { locale: string }): ContentLanguage =>
+	course.locale === 'de' ? 'de' : 'en';
+
+const planOf = (session: StudySession) => session.plan as unknown as DiagnosisPlan;
+
+/** What a diagnosis session keeps in its plan: what it asked and why it ended. */
+interface DiagnosisPlan {
+	schema_version: 1;
+	itemIds?: string[];
+	skipped?: boolean;
+	stop?: StopReason | 'learner';
+}
+
+/** Everything about a course that the diagnosis reads, in one place. */
+interface Context {
+	course: DiagnoseCourse;
+	graph: SkillGraph;
+	skills: Map<string, Skill>;
+	edges: RequiresEdge[];
+	uses: ItemUse[];
+	itemSkill: Map<string, string>;
+	probes: Map<string, string[]>;
+	weights: Map<string, number>;
+	options: DiagnosisOptions;
+	examDate: string | null;
+}
+
+async function loadContext(deps: DiagnoseDeps, user: { id: string }, courseId: string) {
+	const { db } = deps;
+	const membership = await findMembership(db, courseId, user.id);
+	if (!membership) error(404, 'Not found');
+	const course = membership.course;
+	const skills = (await listSkills(db, course.id, { status: 'approved' })).filter(
+		(skill) => skill.status === 'approved'
+	);
+	const edges = await (deps.edges ?? ((id: string) => listApprovedRequires(db, id)))(course.id);
+	const graph = makeGraph(
+		skills.map((skill) => skill.id),
+		edges
+	);
+	const uses = await listItemUses(db, course.id);
+	const seen = await listAttemptedItemIds(db, user.id, course.id);
+	const pools = buildPools(uses, seen);
+	const params = await loadPolicyParams(db);
+	const options: DiagnosisOptions = {
+		...defaultDiagnosisOptions,
+		highConfidence: params.mastery.high_confidence
+	};
+	const context: Context = {
+		course: { id: course.id, title: course.title, locale: course.locale },
+		graph,
+		skills: new Map(skills.map((skill) => [skill.id, skill])),
+		edges,
+		uses,
+		itemSkill: new Map(uses.map((use) => [use.itemId, use.skillId])),
+		probes: pools.probes,
+		weights: new Map(skills.map((skill) => [skill.id, skill.examWeight])),
+		options,
+		examDate: membership.examDate
+	};
+	return context;
+}
+
+/** The answers of a diagnosis session, in order, as the pure logic reads them. */
+function answersOf(context: Context, attempts: readonly Attempt[]): ProbeAnswer[] {
+	return attempts.flatMap((attempt) => {
+		const skillId = context.itemSkill.get(attempt.itemId);
+		if (skillId === undefined) return [];
+		const skipped = (attempt.answer as { skipped?: unknown }).skipped === true;
+		return [
+			{
+				skillId,
+				outcome: attempt.outcome,
+				confidence: skipped ? null : attempt.confidence,
+				skipped
+			}
+		];
+	});
+}
+
+const maxProbes = (context: Context): number =>
+	Math.min(context.options.maxProbes, context.probes.size);
+
+function nextProbe(context: Context, answers: readonly ProbeAnswer[]) {
+	const state = replayDiagnosis(context.graph, answers, context.options);
+	const input = {
+		state,
+		graph: context.graph,
+		available: new Set(context.probes.keys()),
+		weights: context.weights,
+		answers
+	};
+	const stop = stopReason(input, context.options);
+	const choice = stop === null ? selectProbe(input) : null;
+	return { state, stop, choice };
+}
+
+function resultSkill(context: Context, id: string, extra: Partial<ResultSkill> = {}): ResultSkill {
+	return {
+		id,
+		name: context.skills.get(id)?.name ?? id,
+		fragile: false,
+		inferred: false,
+		misconception: false,
+		...extra
+	};
+}
+
+/** Ends the session with its result and brings the stored skill states up to date. */
+async function finish(
+	deps: DiagnoseDeps,
+	user: { id: string },
+	context: Context,
+	session: StudySession,
+	attempts: readonly Attempt[],
+	stop: StopReason | 'learner'
+): Promise<void> {
+	const { db } = deps;
+	if (attempts.length === 0) {
+		// Nothing was answered: that is skipping, and it earns nothing.
+		await setSessionPlan(db, session.id, { schema_version: 1, skipped: true } as never);
+		await endStudySession(db, session.id, { finished: false });
+		return;
+	}
+	await setSessionPlan(db, session.id, {
+		schema_version: 1,
+		itemIds: attempts.map((attempt) => attempt.itemId),
+		stop
+	} as never);
+	await endStudySession(db, session.id, { finished: true });
+	await rebuildSkillStates(db, {
+		userId: user.id,
+		courseId: context.course.id,
+		settings: { edges: context.edges, examDate: context.examDate }
+	});
+}
+
+/** The page of the diagnosis: start, the probe in front of the person, a wait, or the result. */
+export async function loadDiagnosePage(
+	deps: DiagnoseDeps,
+	user: User,
+	courseId: string
+): Promise<DiagnosePage> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const context = await loadContext(deps, user!, course.id);
+	if (context.probes.size === 0) return { state: 'empty', course: context.course };
+
+	const latest = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
+	if (!latest) {
+		return {
+			state: 'start',
+			course: context.course,
+			skills: context.graph.skills.length,
+			max: maxProbes(context),
+			skipped: false
+		};
+	}
+	const plan = planOf(latest);
+	if (latest.endedAt !== null && plan.skipped === true) {
+		return {
+			state: 'start',
+			course: context.course,
+			skills: context.graph.skills.length,
+			max: maxProbes(context),
+			skipped: true
+		};
+	}
+
+	const attempts = await listSessionAttempts(db, latest.id);
+	const answers = answersOf(context, attempts);
+	if (latest.endedAt !== null) return resultPage(deps, user!, context, answers);
+
+	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
+	const { stop, choice } = nextProbe(context, answers);
+	if (stop !== null || choice === null) {
+		if (pending) {
+			return {
+				state: 'waiting',
+				course: context.course,
+				sessionId: latest.id,
+				answered: attempts.length,
+				max: maxProbes(context),
+				attemptId: pending.id
+			};
+		}
+		await finish(deps, user!, context, latest, attempts, stop ?? 'settled');
+		return resultPage(deps, user!, context, answers);
+	}
+	const itemId = context.probes.get(choice.skillId)![0]!;
+	const item = await findServerItem(db, itemId);
+	if (!item) error(404, 'Not found');
+	return {
+		state: 'probe',
+		course: context.course,
+		sessionId: latest.id,
+		answered: attempts.length,
+		max: maxProbes(context),
+		current: taskOf(item, attempts.length + 1, language(context.course), null)
+	};
+}
+
+async function resultPage(
+	deps: DiagnoseDeps,
+	user: { id: string },
+	context: Context,
+	answers: ProbeAnswer[]
+): Promise<DiagnosePage> {
+	const state = replayDiagnosis(context.graph, answers, context.options);
+	const summary = summariseDiagnosis(context.graph, state);
+	const fragile = new Set(summary.fragile);
+	const inferred = new Set(summary.inferred);
+	const misconceptions = new Set(summary.misconceptions);
+	const targets = await confirmationTargets(deps, user, context, summary.known, fragile);
+	return {
+		state: 'result',
+		course: context.course,
+		probes: state.asked.length,
+		known: summary.known.map((id) =>
+			resultSkill(context, id, { fragile: fragile.has(id), inferred: inferred.has(id) })
+		),
+		notKnown: summary.notKnown.map((id) =>
+			resultSkill(context, id, { misconception: misconceptions.has(id) })
+		),
+		untested: summary.untested.map((id) => resultSkill(context, id)),
+		confirmable: targets.length
+	};
+}
+
+/** Starts the diagnosis, or returns to the one that is open. */
+export async function startDiagnosis(
+	deps: DiagnoseDeps,
+	user: User,
+	courseId: string
+): Promise<StudySession> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const context = await loadContext(deps, user!, course.id);
+	if (context.probes.size === 0) error(409, 'The course has no tasks that can serve as probes');
+	const latest = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
+	if (latest && latest.endedAt === null) return latest;
+	if (latest && planOf(latest).skipped !== true) error(409, 'The diagnosis is done');
+	return startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'diagnose',
+		plan: { schema_version: 1, itemIds: [] } as never
+	});
+}
+
+/** Skips the diagnosis: every skill stays unseen, nothing is earned. */
+export async function skipDiagnosis(deps: DiagnoseDeps, user: User, courseId: string) {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const latest = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
+	if (latest && (latest.endedAt === null || planOf(latest).skipped !== true)) {
+		if (latest.endedAt === null) {
+			const attempts = await listSessionAttempts(db, latest.id);
+			if (attempts.length > 0) error(409, 'The diagnosis has begun');
+			await setSessionPlan(db, latest.id, { schema_version: 1, skipped: true } as never);
+			await endStudySession(db, latest.id, { finished: false });
+			return;
+		}
+		error(409, 'The diagnosis is done');
+	}
+	if (latest) return;
+	const session = await startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'diagnose',
+		plan: { schema_version: 1, skipped: true } as never
+	});
+	await endStudySession(db, session.id, { finished: false });
+}
+
+/** The person stops: what was answered is the result; untested skills stay untested. */
+export async function stopDiagnosis(deps: DiagnoseDeps, user: User, courseId: string) {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const latest = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose', {
+		open: true
+	});
+	if (!latest) error(409, 'No diagnosis is open');
+	const context = await loadContext(deps, user!, course.id);
+	const attempts = await listSessionAttempts(db, latest.id);
+	await finish(deps, user!, context, latest, attempts, 'learner');
+}
+
+/**
+ * The answer to a probe. Only the probe that is in front of the person can be answered, and the
+ * answer says nothing about the verdict: the diagnosis shows none.
+ */
+export async function submitProbe(
+	deps: DiagnoseDeps,
+	user: User,
+	courseId: string,
+	rawBody: unknown
+): Promise<ProbeSaved> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const body = parseAnswerBody(rawBody);
+	const session = await ownedSession(db, user!, course, body.sessionId);
+	if (session.mode !== 'diagnose' || session.endedAt !== null) error(409, 'The diagnosis is over');
+	const context = await loadContext(deps, user!, course.id);
+	const existing = await findSessionItemAttempt(db, session.id, body.itemId);
+	if (!existing) {
+		const attempts = await listSessionAttempts(db, session.id);
+		const { choice } = nextProbe(context, answersOf(context, attempts));
+		if (choice === null || context.probes.get(choice.skillId)![0] !== body.itemId) {
+			error(404, 'Not found');
+		}
+	}
+	const item = await findServerItem(db, body.itemId);
+	if (!item || item.courseId !== course.id) error(404, 'Not found');
+	await storeAnswer(deps, user!, course, session, item, body, 'diagnose', existing);
+	return { saved: true };
+}
+
+/**
+ * The skills whose provisional status a confirmation check can settle: known in the diagnosis,
+ * not yet past it in the stored state, and with a check task. In the order of the checks.
+ */
+async function confirmationTargets(
+	deps: DiagnoseDeps,
+	user: { id: string },
+	context: Context,
+	known: readonly string[],
+	fragile: ReadonlySet<string>
+): Promise<{ skillId: string; itemId: string }[]> {
+	const states = await listSkillStates(deps.db, user.id, context.course.id);
+	const past = new Set(
+		states
+			.filter((row) => ['learning', 'consolidating', 'mastered'].includes(row.status))
+			.map((row) => row.skillId)
+	);
+	const seen = await listAttemptedItemIds(deps.db, user.id, context.course.id);
+	const order = confirmationOrder(
+		context.graph,
+		known.filter((id) => !past.has(id)),
+		context.weights,
+		fragile
+	);
+	const targets: { skillId: string; itemId: string }[] = [];
+	for (const skillId of order) {
+		const checks = context.uses.filter((use) => use.skillId === skillId && use.purpose === 'check');
+		const pick = checks.find((use) => !seen.has(use.itemId)) ?? checks[0];
+		if (pick) targets.push({ skillId, itemId: pick.itemId });
+	}
+	return targets;
+}
+
+/**
+ * Starts the confirmation check: an ordinary check session with one task for each provisional
+ * skill. Only a correct answer in it moves a skill on; the check path decides, not this module.
+ */
+export async function startConfirmation(
+	deps: DiagnoseDeps,
+	user: User,
+	courseId: string
+): Promise<StudySession> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const context = await loadContext(deps, user!, course.id);
+	const latest = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
+	if (!latest || latest.endedAt === null || planOf(latest).skipped === true) {
+		error(409, 'There is no diagnosis to confirm');
+	}
+	const answers = answersOf(context, await listSessionAttempts(db, latest.id));
+	const summary = summariseDiagnosis(
+		context.graph,
+		replayDiagnosis(context.graph, answers, context.options)
+	);
+	const targets = await confirmationTargets(
+		deps,
+		user!,
+		context,
+		summary.known,
+		new Set(summary.fragile)
+	);
+	if (targets.length === 0) error(409, 'Nothing is left to confirm');
+	return startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'check',
+		plan: { schema_version: 1, itemIds: targets.map((target) => target.itemId) }
+	});
+}
+
+export { MAX_PROBES };

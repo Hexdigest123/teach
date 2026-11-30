@@ -1,0 +1,142 @@
+import type { IntroStepKind } from '@teach/core';
+import type { CurrentTask, AttemptState } from '#lib/study/types.ts';
+import type { SafeHtml } from '#lib/safe-html.ts';
+
+export interface DiagnoseCourse {
+	id: string;
+	title: string;
+	locale: string;
+}
+
+/** One skill in the result view. */
+export interface ResultSkill {
+	id: string;
+	name: string;
+	/** Answered correctly without confidence. */
+	fragile: boolean;
+	/** Concluded from a harder skill, not asked. */
+	inferred: boolean;
+	/** Answered wrongly with confidence: a likely misconception. */
+	misconception: boolean;
+}
+
+export type DiagnosePage =
+	/** The course has no tasks that can serve as probes. */
+	| { state: 'empty'; course: DiagnoseCourse }
+	| {
+			state: 'start';
+			course: DiagnoseCourse;
+			skills: number;
+			/** The most probes the diagnosis will ask. */
+			max: number;
+			/** The person skipped it before. */
+			skipped: boolean;
+	  }
+	| {
+			state: 'probe';
+			course: DiagnoseCourse;
+			sessionId: string;
+			/** Probes answered so far. */
+			answered: number;
+			max: number;
+			current: CurrentTask;
+	  }
+	| {
+			state: 'waiting';
+			course: DiagnoseCourse;
+			sessionId: string;
+			answered: number;
+			max: number;
+			attemptId: string;
+	  }
+	| {
+			state: 'result';
+			course: DiagnoseCourse;
+			probes: number;
+			known: ResultSkill[];
+			notKnown: ResultSkill[];
+			untested: ResultSkill[];
+			/** Provisional skills that have a check task: the confirmation check. */
+			confirmable: number;
+	  };
+
+/** What the answer route of a probe returns: nothing about the verdict. */
+export interface ProbeSaved {
+	saved: true;
+}
+
+export interface ProbeBody {
+	sessionId: string;
+	itemId: string;
+	confidence?: 1 | 2 | 3 | 4;
+	/** "I don't know". */
+	skipped?: boolean;
+	answer?: unknown;
+	durationMs?: number;
+}
+
+/** The step of an introduction in front of the learner. */
+export interface IntroStepView {
+	kind: IntroStepKind;
+	/** Position among the steps, counted from 1. */
+	position: number;
+	task: CurrentTask;
+	/** A worked example: the task with its solution; nothing is answered. */
+	solutionHtml: SafeHtml | null;
+	/** The attempt of this step, when it was answered. */
+	attempt: AttemptState | null;
+}
+
+export type IntroducePage =
+	| { state: 'choose'; course: DiagnoseCourse; skills: IntroSkill[] }
+	| {
+			state: 'empty';
+			course: DiagnoseCourse;
+			skill: { id: string; name: string };
+	  }
+	| {
+			state: 'ready';
+			course: DiagnoseCourse;
+			skill: { id: string; name: string };
+			level: 'novice' | 'intermediate' | 'advanced';
+			steps: number;
+			/** Prerequisites that are not known yet: starting is then "introduce anyway". */
+			needs: string[];
+			status: IntroSkill['status'];
+	  }
+	| {
+			state: 'step';
+			course: DiagnoseCourse;
+			skill: { id: string; name: string };
+			level: 'novice' | 'intermediate' | 'advanced';
+			sessionId: string;
+			total: number;
+			step: IntroStepView;
+	  }
+	| {
+			state: 'done';
+			course: DiagnoseCourse;
+			skill: { id: string; name: string };
+			level: 'novice' | 'intermediate' | 'advanced';
+	  };
+
+export interface IntroSkill {
+	id: string;
+	name: string;
+	status: 'unseen' | 'provisional' | 'learning' | 'consolidating' | 'mastered';
+	/** The prerequisite gate: every skill it requires is at least provisional. */
+	ready: boolean;
+	/** Names of the prerequisites that are not met, for the "needs X first" link. */
+	needs: string[];
+	/** The skill has material for an introduction. */
+	material: boolean;
+}
+
+export interface IntroAnswerBody {
+	sessionId: string;
+	itemId: string;
+	confidence?: 1 | 2 | 3 | 4;
+	skipped?: boolean;
+	answer?: unknown;
+	durationMs?: number;
+}

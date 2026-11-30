@@ -1,0 +1,52 @@
+import type { ItemUse } from '@teach/db';
+import { describe, expect, it } from 'vitest';
+import { buildPools } from './pools.ts';
+
+const use = (itemId: string, extra: Partial<ItemUse> = {}): ItemUse => ({
+	itemId,
+	skillId: 's1',
+	purpose: 'check',
+	source: 'manual',
+	answerType: 'math',
+	expectedSeconds: 30,
+	hasSolution: true,
+	...extra
+});
+
+describe('where the items of a course may be used', () => {
+	it('never uses an exam task as a probe', () => {
+		const pools = buildPools(
+			[use('a', { source: 'exam' }), use('b', { source: 'sheet' })],
+			new Set()
+		);
+		expect(pools.probes.get('s1')).toEqual(['b']);
+		expect(buildPools([use('a', { source: 'exam' })], new Set()).probes.has('s1')).toBe(false);
+	});
+
+	it('prefers probe templates, and tasks the learner has not seen', () => {
+		const uses = [use('c1'), use('p1', { purpose: 'probe' }), use('p2', { purpose: 'probe' })];
+		expect(buildPools(uses, new Set()).probes.get('s1')).toEqual(['p1', 'p2']);
+		expect(buildPools(uses, new Set(['p1'])).probes.get('s1')).toEqual(['p2', 'p1']);
+	});
+
+	it('takes worked examples only from worked-example templates, and only with a solution', () => {
+		const uses = [
+			use('w1', { purpose: 'worked_example' }),
+			use('w2', { purpose: 'worked_example', hasSolution: false }),
+			use('c1')
+		];
+		const intro = buildPools(uses, new Set()).introductions.get('s1')!;
+		expect(intro.example).toEqual(['w1']);
+		expect(intro.task).toEqual(['c1']);
+	});
+
+	it('sorts completion tasks out of the practice tasks by answer type', () => {
+		const uses = [
+			use('t1', { purpose: 'practice' }),
+			use('g1', { purpose: 'practice', answerType: 'gaps' })
+		];
+		const intro = buildPools(uses, new Set()).introductions.get('s1')!;
+		expect(intro.completion).toEqual(['g1']);
+		expect(intro.task).toEqual(['t1', 'g1']);
+	});
+});
