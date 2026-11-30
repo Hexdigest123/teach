@@ -49,9 +49,9 @@ function files(directory: string): string[] {
 
 /** The route files of this package only call the guarded handlers: no database, no session. */
 describe('the routes of the review screens', () => {
-	const serverFiles = [...files(join(routes, 'review')), ...files(join(routes, 'flag'))].filter(
-		(path) => /\+(page|layout)?\.?server\.ts$|\+server\.ts$/.test(path)
-	);
+	const serverFiles = ['review/templates', 'review/flags', 'review/coverage', 'flag']
+		.flatMap((directory) => files(join(routes, directory)))
+		.filter((path) => /\+(page|layout)?\.?server\.ts$|\+server\.ts$/.test(path));
 
 	it('are all found', () => {
 		expect(serverFiles.length).toBeGreaterThanOrEqual(7);
