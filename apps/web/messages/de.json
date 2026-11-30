@@ -1317,7 +1317,6 @@
 	"summary_xp_kind_diagnosis": "Einstufung",
 	"summary_xp_kind_mock": "Probeklausur",
 	"summary_xp_kind_quest": "Quests",
-	"summary_xp_part_count": "{count} ×",
 	"summary_moved_title": "Was sich bewegt hat",
 	"summary_moved_empty": "Diesmal hat keine Fähigkeit ihren Stand gewechselt.",
 	"summary_moved_change": "{name}: von {from} zu {to}",
@@ -1345,7 +1344,5 @@
 	"summary_card_badge": "Neues Abzeichen",
 	"summary_card_badge_tier": "Stufe {tier}",
 	"summary_announce": "Sitzung beendet. Du hast {xp} XP bekommen.",
-	"summary_announce_streak": "Deine Serie ist {days} Tage lang.",
-	"summary_mascot": "Lemma",
-	"summary_loading": "Die Zusammenfassung lädt"
+	"summary_announce_streak": "Deine Serie ist {days} Tage lang."
 }

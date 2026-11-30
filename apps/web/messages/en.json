@@ -1317,7 +1317,6 @@
 	"summary_xp_kind_diagnosis": "Diagnosis",
 	"summary_xp_kind_mock": "Mock exam sitting",
 	"summary_xp_kind_quest": "Quests",
-	"summary_xp_part_count": "{count} ×",
 	"summary_moved_title": "What moved",
 	"summary_moved_empty": "No skill changed its status this time.",
 	"summary_moved_change": "{name}: from {from} to {to}",
@@ -1345,7 +1344,5 @@
 	"summary_card_badge": "New badge",
 	"summary_card_badge_tier": "Tier {tier}",
 	"summary_announce": "Session finished. You earned {xp} XP.",
-	"summary_announce_streak": "Your streak is {days} days.",
-	"summary_mascot": "Lemma",
-	"summary_loading": "Loading the summary"
+	"summary_announce_streak": "Your streak is {days} days."
 }

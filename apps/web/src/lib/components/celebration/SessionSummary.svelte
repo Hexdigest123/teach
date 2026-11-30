@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { beforeNavigate } from '$app/navigation';
 	import { onDestroy, onMount, untrack } from 'svelte';
-	import { questText, questGlyph, streakText } from '#lib/game-text.ts';
+	import { questText, questGlyph } from '#lib/game-text.ts';
 	import { useSound } from '#lib/game-elements.ts';
 	import { effectsFor } from '#lib/motion/play.ts';
 	import { motionDuration, prefersReducedMotion } from '#lib/motion/index.ts';
@@ -185,8 +184,7 @@
 		queue.next();
 	}
 
-	// Nothing that was queued is shown on another page.
-	beforeNavigate(() => queue.clear());
+	// Nothing that was queued is shown on another page: leaving the page ends the component.
 	onDestroy(() => {
 		running.forEach((effect) => effect.skip());
 		queue.clear();
@@ -244,7 +242,11 @@
 						<span class="flame" bind:this={flame}>
 							<GameGlyph name="flame" tone="streak" lit />
 						</span>
-						<span class="figure" data-streak>{streakText(streakShown)}</span>
+						<span class="figure" data-streak>
+							{streakShown === 1
+								? m.game_streak_days_one()
+								: m.game_streak_days_other({ days: streakShown })}
+						</span>
 					</div>
 					<div class="counter">
 						<XpCounter value={xpShown} label={m.summary_xp_earned({ xp: game.xp.earned })} />
