@@ -153,7 +153,7 @@ export function taskOf(
 	position: number,
 	language: ContentLanguage,
 	attempt: AttemptState | null,
-	hints: HintState | null
+	hints: HintState | null = null
 ): CurrentTask {
 	const client = toClientItem(item);
 	const layout = client.layout;

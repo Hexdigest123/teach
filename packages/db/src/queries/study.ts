@@ -4,7 +4,7 @@ import {
 	type PolicyParams,
 	type SkillStateRecord
 } from '@teach/core';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
 import {
 	attempt,
@@ -109,6 +109,8 @@ export async function listSkillPracticeItems(
 			and(
 				eq(item.courseId, courseId),
 				eq(item.status, 'active'),
+				// A proof is answered on its own screen, not in the task player.
+				ne(item.answerType, 'proof'),
 				eq(itemSkill.skillId, skillId),
 				eq(itemSkill.role, 'primary')
 			)
@@ -184,7 +186,9 @@ export async function listActiveItemsWithSkill(
 		})
 		.from(item)
 		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
-		.where(and(eq(item.courseId, courseId), eq(item.status, 'active')))
+		.where(
+			and(eq(item.courseId, courseId), eq(item.status, 'active'), ne(item.answerType, 'proof'))
+		)
 		.orderBy(asc(item.createdAt), asc(item.id));
 }
 
