@@ -15,6 +15,7 @@
 		"@teach/config": "workspace:*",
 		"@teach/core": "workspace:*",
 		"@teach/db": "workspace:*",
+		"@teach/llm": "workspace:*",
 		"@teach/mail": "workspace:*",
 		"ioredis": "^6.1.0"
 	},
