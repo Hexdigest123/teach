@@ -232,7 +232,8 @@ test.describe('the admin area for an admin', () => {
 		});
 
 		await test.step('the log offers no way to change or delete an entry', async () => {
-			await expect(page.locator('form[method="POST" i]')).toHaveCount(0);
+			// In the page itself: the header has the form that signs the person out.
+			await expect(page.locator('main form[method="POST" i]')).toHaveCount(0);
 			await expect(
 				page.getByRole('button', { name: /lösch|bearbeit|ändern|delete|edit/i })
 			).toHaveCount(0);

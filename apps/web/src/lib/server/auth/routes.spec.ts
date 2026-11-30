@@ -61,6 +61,6 @@ describe('the routes of the app', () => {
 			.map(([id]) => id)
 			.sort();
 		// The list of open routes is short on purpose: it is reviewed here.
-		expect(open).toEqual(['/', '/health', '/invite/[token]', '/sign-in', '/styleguide']);
+		expect(open).toEqual(['/health', '/invite/[token]', '/sign-in', '/styleguide']);
 	});
 });

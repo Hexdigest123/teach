@@ -6,6 +6,7 @@ import { getDb, getMailer, getRedis } from '../connections.ts';
 import type { EventAudit } from './audit.ts';
 import { bootstrapFirstAdmin } from './bootstrap.ts';
 import { createAuthServices, type AuthServices } from './config.ts';
+import { createSignOut } from './sign-out.ts';
 
 let services: AuthServices | undefined;
 
@@ -29,6 +30,10 @@ export function getAuth(): AuthServices['auth'] {
 /** Accepts an invitation for the person behind this request and signs them in; see createInvitationAcceptor. */
 export const acceptInvitationFromEvent: AuthServices['acceptInvitation'] = (event, input) =>
 	getAuthServices().acceptInvitation(event, input);
+
+/** Ends the session of the person behind this request; see createSignOut. */
+export const signOutFromEvent: ReturnType<typeof createSignOut> = (event) =>
+	createSignOut(getAuth())(event);
 
 /**
  * Writes an audit entry for what the person behind this request did: the actor

@@ -1,18 +1,21 @@
 import { expect, test } from '@playwright/test';
 
+// These tests open the sign-in page: the shell around it is the same on every page, and
+// it is the one page that works for someone who is not signed in.
+
 test.describe('language', () => {
 	test('a German browser starts in German and can switch to English', async ({ page }) => {
-		await page.goto('/');
+		await page.goto('/sign-in');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Heute');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden');
 
 		await page.getByLabel('Sprache').selectOption('en');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
 
 		// The choice is kept, although the browser still asks for German.
 		await page.reload();
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
 		await expect(page.getByLabel('Language')).toHaveValue('en');
 	});
 
@@ -20,9 +23,9 @@ test.describe('language', () => {
 		test.use({ locale: 'en-GB' });
 
 		test('starts in English', async ({ page }) => {
-			await page.goto('/');
+			await page.goto('/sign-in');
 			await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Today');
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
 		});
 	});
 
@@ -30,9 +33,9 @@ test.describe('language', () => {
 		test.use({ locale: 'fr-FR' });
 
 		test('falls back to German', async ({ page }) => {
-			await page.goto('/');
+			await page.goto('/sign-in');
 			await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Heute');
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden');
 		});
 	});
 });
@@ -46,7 +49,7 @@ test.describe('theme', () => {
 		const body = page.locator('body');
 
 		await page.emulateMedia({ colorScheme: 'dark' });
-		await page.goto('/');
+		await page.goto('/sign-in');
 		await expect(html).toHaveAttribute('data-theme', 'system');
 		await expect(body).toHaveCSS('background-color', dark);
 
@@ -65,14 +68,14 @@ test.describe('theme', () => {
 	});
 
 	test('the server renders the theme from the cookie', async ({ request }) => {
-		const response = await request.get('/', { headers: { cookie: 'theme=dark' } });
+		const response = await request.get('/sign-in', { headers: { cookie: 'theme=dark' } });
 		const page = await response.text();
 		expect(page).toContain('data-theme="dark"');
 		expect(page).toContain('<meta name="color-scheme" content="dark"');
 	});
 
 	test('a cookie with an unknown value is not written into the page', async ({ request }) => {
-		const response = await request.get('/', {
+		const response = await request.get('/sign-in', {
 			headers: { cookie: 'theme=dark%22%3E%3Cscript%3Ealert(1)%3C/script%3E' }
 		});
 		const page = await response.text();
@@ -83,7 +86,7 @@ test.describe('theme', () => {
 
 test.describe('before the page is interactive', () => {
 	test('controls that need JavaScript are disabled', async ({ request }) => {
-		const response = await request.get('/');
+		const response = await request.get('/sign-in');
 		const selects = (await response.text()).match(/<select[^>]*>/g) ?? [];
 		expect(selects).toHaveLength(2);
 		for (const select of selects) expect(select).toContain('disabled');
@@ -92,7 +95,7 @@ test.describe('before the page is interactive', () => {
 
 test.describe('keyboard', () => {
 	test('the first tab stop skips to the content', async ({ page }) => {
-		await page.goto('/');
+		await page.goto('/sign-in');
 		await page.keyboard.press('Tab');
 		const skip = page.getByRole('link', { name: 'Zum Inhalt springen' });
 		await expect(skip).toBeFocused();

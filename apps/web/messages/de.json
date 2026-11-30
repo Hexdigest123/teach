@@ -189,5 +189,9 @@
 	"auth_prompt_failed": "Der Passkey konnte nicht hinzugefügt werden. Du kannst es später in den Einstellungen noch einmal versuchen.",
 	"auth_prompt_continue": "Weiter",
 	"auth_leaving": "Du bist angemeldet. Einen Moment …",
-	"auth_prompt_done_title": "Fertig"
+	"auth_prompt_done_title": "Fertig",
+	"shell_account": "Konto",
+	"shell_settings": "Einstellungen",
+	"shell_admin": "Verwaltung",
+	"shell_sign_out": "Abmelden"
 }

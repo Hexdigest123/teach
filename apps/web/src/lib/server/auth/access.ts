@@ -13,14 +13,16 @@ export type Access = 'public' | 'user' | 'admin';
  * group names, with parameters in brackets.
  */
 export const routeAccess = {
-	// A placeholder until the shell of the app replaces it, when it needs a user.
-	'/': 'public',
+	// The start page of a signed-in person. A placeholder until the Today screen replaces it.
+	'/': 'user',
 	'/health': 'public',
 	'/styleguide': 'public',
 	// Where a person signs in, and where an invitation link leads. Everyone must
 	// be able to open both.
 	'/sign-in': 'public',
 	'/invite/[token]': 'public',
+	// A form that is posted. Someone who is not signed in is sent to the sign-in page.
+	'/sign-out': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',

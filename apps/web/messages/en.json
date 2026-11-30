@@ -189,5 +189,9 @@
 	"auth_prompt_failed": "The passkey could not be added. You can try again later in the settings.",
 	"auth_prompt_continue": "Continue",
 	"auth_leaving": "You are signed in. One moment…",
-	"auth_prompt_done_title": "All set"
+	"auth_prompt_done_title": "All set",
+	"shell_account": "Account",
+	"shell_settings": "Settings",
+	"shell_admin": "Admin",
+	"shell_sign_out": "Sign out"
 }
