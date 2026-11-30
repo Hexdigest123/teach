@@ -46,7 +46,7 @@
 			size="dense"
 			options={kindOptions}
 			value={shownKind}
-			onchange={(value) => (chosenKind = value)}
+			onchange={(value: string) => (chosenKind = value)}
 		/>
 	</Field>
 	{#if shownKind === 'exam'}
@@ -56,7 +56,7 @@
 				size="dense"
 				options={roleOptions}
 				value={shownRole}
-				onchange={(value) => (chosenRole = value)}
+				onchange={(value: string) => (chosenRole = value)}
 			/>
 		</Field>
 	{/if}
