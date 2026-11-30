@@ -34,6 +34,12 @@ export const routeAccess = {
 	'/courses/[id]/study': 'user',
 	'/courses/[id]/study/answer': 'user',
 	'/courses/[id]/study/attempt/[attemptId]': 'user',
+	// The proof screens: the same rule, with the person's own attempts.
+	'/courses/[id]/study/proof': 'user',
+	'/courses/[id]/study/proof/[itemId]': 'user',
+	'/courses/[id]/study/proof/[itemId]/[attemptId]': 'user',
+	'/courses/[id]/study/proof/[itemId]/answer': 'user',
+	'/courses/[id]/study/proof/attempt/[attemptId]': 'user',
 	// The summary of a finished session: the person whose session it is, and nobody else.
 	'/courses/[id]/study/summary': 'user',
 	// The photo of a handwritten answer: its own captures only, each route asks for a member of the course.

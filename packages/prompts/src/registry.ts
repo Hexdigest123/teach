@@ -7,12 +7,14 @@ import { ingestSkillEdges } from './prompts/ingest-skill-edges';
 import { ingestSkillMisconceptions } from './prompts/ingest-skill-misconceptions';
 import { ingestMapTasks } from './prompts/ingest-map-tasks';
 import { adminSlotTest } from './prompts/admin-slot-test';
+import { assessProof } from './prompts/assess-proof';
 import { explainAttempt } from './prompts/explain-attempt';
 import { handwritingTranscribe } from './prompts/handwriting-transcribe';
 
 /** Every prompt, by id. A prompt that is not listed here has no version lock and is not shipped. */
 export const prompts = {
 	[adminSlotTest.id]: adminSlotTest,
+	[assessProof.id]: assessProof,
 	[explainAttempt.id]: explainAttempt,
 	[ingestTranscribePage.id]: ingestTranscribePage,
 	[ingestExtractTasks.id]: ingestExtractTasks,

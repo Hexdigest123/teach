@@ -27,6 +27,7 @@
         "@teach/db": "workspace:*",
         "@teach/llm": "workspace:*",
         "@teach/mail": "workspace:*",
+        "@teach/proofs": "workspace:*",
         "ioredis": "^6.1.0",
       },
       "devDependencies": {

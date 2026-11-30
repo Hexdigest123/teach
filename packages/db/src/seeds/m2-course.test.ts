@@ -16,7 +16,9 @@ describe('the course of M2', () => {
 
 	it('has about twenty items that cover every answer type, each with an answer pair', () => {
 		expect(m2Items.length).toBeGreaterThanOrEqual(18);
-		expect(new Set(m2Items.map((item) => item.answerType))).toEqual(new Set(answerTypes));
+		expect(new Set(m2Items.map((item) => item.answerType))).toEqual(
+			new Set(answerTypes.filter((type) => type !== 'proof'))
+		);
 		expect(new Set(m2Items.map((item) => item.key)).size).toBe(m2Items.length);
 		for (const item of m2Items) expect(m2Answers[item.key]).toBeDefined();
 	});

@@ -9,6 +9,7 @@ export type {
 } from './definition';
 export {
 	courseRecompute,
+	assessProof as assessProofJob,
 	explainAttempt,
 	handwritingRetention,
 	handwritingTranscribe,

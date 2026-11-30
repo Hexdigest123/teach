@@ -32,7 +32,9 @@ export const answerTypes = [
 	'choice',
 	'ordering',
 	'gaps',
-	'code'
+	'code',
+	/** A free-text proof, judged against a rubric (docs/07, tier 3). Answered on its own screen. */
+	'proof'
 ] as const;
 export type AnswerType = (typeof answerTypes)[number];
 

@@ -19,6 +19,7 @@
 		"@teach/mail": "workspace:*",
 		"@teach/llm": "workspace:*",
 		"@teach/prompts": "workspace:*",
+		"@teach/proofs": "workspace:*",
 		"@teach/storage": "workspace:*",
 		"@teach/verify": "workspace:*",
 		"bullmq": "^6.7.10",

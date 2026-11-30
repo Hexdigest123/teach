@@ -115,6 +115,22 @@ export const reminderSweep = defineJob({
 });
 
 /**
+ * One of the two independent assessments of a free-text proof against its rubric (PRF-2). The
+ * `grader` and the `validator` slot each run their own job and never see the other's reply; the
+ * second to finish writes the `ai` verdict. Enqueue with the learner as `userId`.
+ */
+export const assessProof = defineJob({
+	kind: 'proof.assess',
+	queue: 'verdict',
+	entityType: 'attempt',
+	input: z.object({
+		attemptId: z.uuid(),
+		assessor: z.enum(['grader', 'validator'])
+	}),
+	retry: { attempts: 3, delayMs: 2_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
@@ -130,6 +146,7 @@ export const jobDefinitions = defineJobs(
 	courseRecompute,
 	handwritingTranscribe,
 	handwritingRetention,
-	reminderSweep
+	reminderSweep,
+	assessProof
 );
 export type JobKind = keyof typeof jobDefinitions;

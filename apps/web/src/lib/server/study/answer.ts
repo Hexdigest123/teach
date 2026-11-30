@@ -182,6 +182,9 @@ export function toCheckerAnswer(item: ServerItem, raw: unknown): unknown {
 		case 'code':
 			if (typeof raw !== 'string') return shapeError('the code is not text');
 			return raw;
+		case 'proof':
+			// Judged against a rubric, on the screen of the proof (routes/courses/[id]/study/proof).
+			return shapeError('a proof is answered on its own screen');
 	}
 }
 
@@ -235,5 +238,7 @@ export function displayOf(layout: ClientLayout, raw: unknown): DisplayLine[] {
 		}
 		case 'code':
 			return [{ kind: 'code', text: clip(raw as string, 20_000) }];
+		case 'proof':
+			return [{ kind: 'text', text: clip(String(raw ?? ''), 20_000) }];
 	}
 }

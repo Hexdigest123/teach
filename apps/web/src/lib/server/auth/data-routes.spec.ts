@@ -153,6 +153,17 @@ const llmAdminStepUp: Proof[] = [
 		test: 'refuses an admin without a step-up the changes of keys and budgets, and changes nothing'
 	}
 ];
+const proofProof: Proof[] = [
+	{
+		spec: '../proofs/service.spec.ts',
+		test: 'refuses everyone who is not signed in or not a member, with the same answer'
+	},
+	{
+		spec: '../proofs/service.spec.ts',
+		test: 'keeps the assessment back until the learner has assessed themself, and keeps attempts private'
+	}
+];
+
 const studyProof: Proof[] = [
 	{
 		spec: '../study/service.spec.ts',
@@ -382,6 +393,26 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			identifier: 'the ids of a course, an exam and a part',
 			proof: mockProof
 		}
+	},
+	'courses/[id]/study/proof/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: proofProof }
+	},
+	'courses/[id]/study/proof/[itemId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the ids of a course and of a proof task', proof: proofProof }
+	},
+	'courses/[id]/study/proof/[itemId]/[attemptId]/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the ids of a course, a proof task and an attempt',
+			proof: proofProof
+		}
+	},
+	'courses/[id]/study/proof/[itemId]/answer/+server.ts': {
+		POST: { access: 'own', identifier: 'the ids of a course and of a proof task', proof: proofProof }
+	},
+	'courses/[id]/study/proof/attempt/[attemptId]/+server.ts': {
+		GET: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: proofProof },
+		POST: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: proofProof }
 	},
 	'events/+server.ts': {
 		GET: {
@@ -1094,6 +1125,12 @@ describe('the data routes of the app', () => {
 			'courses/[id]/study/photo/[captureId]/page/[page]/+server.ts: GET',
 			'courses/[id]/study/photo/[captureId]/retry/+server.ts: POST',
 			'courses/[id]/study/photo/upload/+server.ts: POST',
+			'courses/[id]/study/proof/+page.server.ts: load',
+			'courses/[id]/study/proof/[itemId]/+page.server.ts: load',
+			'courses/[id]/study/proof/[itemId]/[attemptId]/+page.server.ts: load',
+			'courses/[id]/study/proof/[itemId]/answer/+server.ts: POST',
+			'courses/[id]/study/proof/attempt/[attemptId]/+server.ts: GET',
+			'courses/[id]/study/proof/attempt/[attemptId]/+server.ts: POST',
 			'courses/[id]/study/summary/+page.server.ts: load',
 			'courses/join/[token]/+page.server.ts: actions.default',
 			'courses/join/[token]/+page.server.ts: load',

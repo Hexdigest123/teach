@@ -5,6 +5,7 @@ import { createIngestHandlers, defaultIngestRuntime } from './ingest';
 import { recomputeHandler } from './recompute';
 import { retentionHandler, transcribeHandler } from './handwriting';
 import { reminderSweepHandler } from './reminder';
+import { proofAssessHandler } from './proof-assess';
 import { selftestHandler } from './selftest';
 import { studyCheckHandler } from './study-check';
 
@@ -14,6 +15,7 @@ export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'handwriting.retention': retentionHandler,
 	'handwriting.transcribe': transcribeHandler,
 	'reminder.sweep': reminderSweepHandler,
+	'proof.assess': proofAssessHandler,
 	'study.check': studyCheckHandler,
 	'course.recompute': recomputeHandler,
 	'system.selftest': selftestHandler,

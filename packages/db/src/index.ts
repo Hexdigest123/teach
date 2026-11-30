@@ -185,7 +185,7 @@ export type {
 	UserSummary
 } from './queries/user';
 export * as schema from './schema';
-export type { JobStatus, Versioned } from './schema';
+export type { JobStatus, ProofAssessor, Versioned } from './schema';
 export {
 	budgetStandings,
 	clearModelSlot,
@@ -486,3 +486,5 @@ export type {
 	NewMockPart,
 	NewSitting
 } from './queries/mock';
+export { insertProofAssessment, listProofAssessments, lockAttempt } from './queries/proof';
+export type { NewProofAssessment, ProofAssessmentRow } from './queries/proof';

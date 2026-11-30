@@ -66,7 +66,8 @@ export const modalityOf: Record<AnswerType, Modality> = {
 	choice: 'choice',
 	ordering: 'choice',
 	gaps: 'choice',
-	code: 'code'
+	code: 'code',
+	proof: 'text'
 };
 
 /** The order of the tasks of a session: the ids of its items. */
@@ -98,7 +99,10 @@ export async function startCheckSession(
 	courseId: string
 ): Promise<StudySession> {
 	const course = await studiedCourse(deps.db, user, courseId);
-	const items = await listServerItems(deps.db, course.id, { status: 'active' });
+	// A proof is answered on its own screen and judged by a rubric, not by the checker.
+	const items = (await listServerItems(deps.db, course.id, { status: 'active' })).filter(
+		(item) => item.answerType !== 'proof'
+	);
 	if (items.length === 0) error(409, 'The course has no tasks yet');
 	return startStudySession(deps.db, {
 		userId: user!.id,
@@ -287,7 +291,9 @@ export async function loadStudyPage(
 			? await openCheckSession(db, user!.id, course.id)
 			: await ownedSession(db, user!, course, sessionId);
 	if (!session) {
-		const items = await listServerItems(db, course.id, { status: 'active' });
+		const items = (await listServerItems(db, course.id, { status: 'active' })).filter(
+			(item) => item.answerType !== 'proof'
+		);
 		return {
 			state: 'start',
 			course: { id: course.id, title: course.title },

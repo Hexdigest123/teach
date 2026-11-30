@@ -140,6 +140,7 @@ export type ClientLayout =
 	| { kind: 'choice'; multiple: boolean; options: ClientOption[] }
 	| { kind: 'ordering'; pieces: ClientOption[] }
 	| { kind: 'gaps'; gaps: ClientGap[] }
+	| { kind: 'proof' }
 	| {
 			kind: 'code';
 			language: string;
@@ -236,6 +237,8 @@ function layoutOf(item: ServerItem): ClientLayout {
 			return { kind: 'ordering', pieces: options(choices?.pieces) };
 		case 'gaps':
 			return { kind: 'gaps', gaps: gaps(choices?.gaps) };
+		case 'proof':
+			return { kind: 'proof' };
 		case 'code':
 			return {
 				kind: 'code',

@@ -3,6 +3,10 @@
 		"version": 1,
 		"hash": "53b520aa62d549ec"
 	},
+	"assess.proof": {
+		"version": 1,
+		"hash": "cb375a24c4401804"
+	},
 	"explain.attempt": {
 		"version": 1,
 		"hash": "8b57cd8371f518c9"

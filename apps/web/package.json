@@ -50,6 +50,7 @@
 		"@teach/handwriting": "workspace:*",
 		"@teach/jobs": "workspace:*",
 		"@teach/prompts": "workspace:*",
+		"@teach/proofs": "workspace:*",
 		"@teach/llm": "workspace:*",
 		"@teach/mail": "workspace:*",
 		"@teach/storage": "workspace:*",

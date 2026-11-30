@@ -1,6 +1,8 @@
 export { definePrompt, promptHash, promptRoles, untrusted, untrustedDataRule } from './define';
 export type { Prompt, PromptDefinition, PromptRef, PromptRole } from './define';
 export { adminSlotTest, slotTestMessage } from './prompts/admin-slot-test';
+export { assessProof, assessProofMessage } from './prompts/assess-proof';
+export type { AssessProofMessageInput } from './prompts/assess-proof';
 export {
 	explainAttempt,
 	explainMessage,
