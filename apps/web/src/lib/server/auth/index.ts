@@ -31,6 +31,10 @@ export function getAuth(): AuthServices['auth'] {
 export const acceptInvitationFromEvent: AuthServices['acceptInvitation'] = (event, input) =>
 	getAuthServices().acceptInvitation(event, input);
 
+/** Looks up the invitation of a link, counting the visit against the address; see createInvitationOpener. */
+export const openInvitation: AuthServices['openInvitation'] = (token, address, now) =>
+	getAuthServices().openInvitation(token, address, now);
+
 /** Ends the session of the person behind this request; see createSignOut. */
 export const signOutFromEvent: ReturnType<typeof createSignOut> = (event) =>
 	createSignOut(getAuth())(event);

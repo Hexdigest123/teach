@@ -33,7 +33,7 @@ export const routeAccess = {
  * Routes that have a line above before their files exist. The work that adds a
  * route removes it from this list; routes.spec.ts requires that.
  */
-export const announcedRoutes: readonly string[] = ['/invite/[token]'];
+export const announcedRoutes: readonly string[] = [];
 
 /**
  * The access a route needs. A route that has no line needs a signed-in user,

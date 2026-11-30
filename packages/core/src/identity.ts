@@ -20,16 +20,29 @@ const forbiddenInName = /[\p{Cc}\p{Zl}\p{Zp}‪-‮⁦-⁩]/u;
 // Spaces and invisible format characters, which show nothing on their own.
 const invisible = /[\p{Z}\p{Cf}]/gu;
 
+/** Why a display name was not accepted. */
+export type DisplayNameProblem = 'missing' | 'too_long' | 'invalid_characters';
+
 /**
- * The display name as it is stored: Unicode in normal form C and without
- * space at either end. Undefined when nothing visible is left, when it is
- * longer than DISPLAY_NAME_MAX_LENGTH characters, or when it holds a control
+ * Checks a display name as a person typed it. A name that passes comes back as
+ * it is stored: Unicode in normal form C and without space at either end.
+ * Otherwise the problem says what is wrong: nothing visible is left, it is
+ * longer than DISPLAY_NAME_MAX_LENGTH characters, or it holds a control
  * character.
  */
-export function normaliseDisplayName(raw: string): string | undefined {
+export function checkDisplayName(
+	raw: string
+): { name: string; problem?: undefined } | { name?: undefined; problem: DisplayNameProblem } {
 	const name = raw.normalize('NFC').trim();
-	if (name.replace(invisible, '') === '' || forbiddenInName.test(name)) return undefined;
-	return [...name].length > DISPLAY_NAME_MAX_LENGTH ? undefined : name;
+	if (name.replace(invisible, '') === '') return { problem: 'missing' };
+	if (forbiddenInName.test(name)) return { problem: 'invalid_characters' };
+	if ([...name].length > DISPLAY_NAME_MAX_LENGTH) return { problem: 'too_long' };
+	return { name };
+}
+
+/** The display name as it is stored, or undefined when it is not acceptable; see checkDisplayName. */
+export function normaliseDisplayName(raw: string): string | undefined {
+	return checkDisplayName(raw).name;
 }
 
 /** Whether the name is an IANA time zone that the runtime knows, such as Europe/Berlin. */

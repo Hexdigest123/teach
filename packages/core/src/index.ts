@@ -1,4 +1,5 @@
 export {
+	checkDisplayName,
 	DISPLAY_NAME_MAX_LENGTH,
 	invitationCourseRoles,
 	isTimeZone,
@@ -6,7 +7,7 @@ export {
 	normaliseDisplayName,
 	userRoles
 } from './identity';
-export type { InvitationCourseRole, Locale, UserRole } from './identity';
+export type { DisplayNameProblem, InvitationCourseRole, Locale, UserRole } from './identity';
 export {
 	INVITATION_VALID_DAYS,
 	invitationExpiresAt,

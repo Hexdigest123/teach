@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DISPLAY_NAME_MAX_LENGTH, isTimeZone, normaliseDisplayName } from './identity';
+import {
+	checkDisplayName,
+	DISPLAY_NAME_MAX_LENGTH,
+	isTimeZone,
+	normaliseDisplayName
+} from './identity';
 
 describe('isTimeZone', () => {
 	it.each(['UTC', 'Europe/Berlin', 'America/New_York', 'Asia/Kolkata'])('accepts %s', (name) => {
@@ -50,5 +55,20 @@ describe('normaliseDisplayName', () => {
 		['a right-to-left override', 'Ada\u202eLovelace']
 	])('refuses %s', (_, name) => {
 		expect(normaliseDisplayName(name)).toBeUndefined();
+	});
+});
+
+describe('checkDisplayName', () => {
+	it('says what is wrong with a name', () => {
+		expect(checkDisplayName('')).toEqual({ problem: 'missing' });
+		expect(checkDisplayName(' \u200b ')).toEqual({ problem: 'missing' });
+		expect(checkDisplayName('a'.repeat(DISPLAY_NAME_MAX_LENGTH + 1))).toEqual({
+			problem: 'too_long'
+		});
+		expect(checkDisplayName('Ada\nLovelace')).toEqual({ problem: 'invalid_characters' });
+	});
+
+	it('gives the stored form of a good name', () => {
+		expect(checkDisplayName(' Ada ')).toEqual({ name: 'Ada' });
 	});
 });
