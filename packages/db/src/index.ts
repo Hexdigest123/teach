@@ -395,3 +395,23 @@ export {
 export type { EnrollmentSettings, SkillEdgeRow } from './queries/enrollment';
 export { enrollmentAccents } from './schema';
 export type { EnrollmentAccent } from './schema';
+export {
+	confirmCapture,
+	countOpenCaptures,
+	failTranscription,
+	findAttemptAsset,
+	insertAttemptAsset,
+	listAttemptAssets,
+	listCaptureAssets,
+	listExpiredAssets,
+	markPhotoRemoved,
+	recordTranscription,
+	retryTranscription
+} from './queries/attempt-asset';
+export type {
+	AttemptAsset,
+	ExpiryCutoffs,
+	NewAttemptAsset,
+	TranscriptionResult
+} from './queries/attempt-asset';
+export type { TranscriptionStatus } from './schema';

@@ -1,4 +1,6 @@
 export { auditLog } from './audit-log';
+export { attemptAsset, transcriptionStatuses } from './attempt-asset';
+export type { TranscriptionStatus } from './attempt-asset';
 export { account, passkey, session, verification } from './auth';
 export type { Versioned } from './columns';
 export { course, skill } from './course';
