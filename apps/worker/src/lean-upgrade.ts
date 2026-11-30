@@ -30,8 +30,8 @@ export async function recompileStatements(db: Db, lean: LeanClient): Promise<Rec
 	if (engine.kernel !== 'lean')
 		throw new Error('The recompilation needs the real kernel, not the fake one');
 	for (const statement of statements) {
-		let reason = 'error';
-		let accepted = false;
+		let reason: string;
+		let accepted: boolean;
 		try {
 			const result = await lean.prove(
 				{ imports: statement.imports, opens: statement.opens, source: statement.leanSource },
@@ -41,6 +41,7 @@ export async function recompileStatements(db: Db, lean: LeanClient): Promise<Rec
 			reason = result.reason;
 		} catch (error) {
 			if (!(error instanceof LeanRefusedError)) throw error;
+			accepted = false;
 			reason = `refused_${error.code}`;
 		}
 		if (accepted) {

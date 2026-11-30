@@ -101,6 +101,8 @@ export const routeAccess = {
 	'/unsubscribe/[token]': 'public',
 	// Which provider and model processes what: for every person who is signed in.
 	'/transparency': 'user',
+	// The review of the Lean statements: for those who build the course, as the sources are.
+	'/courses/[id]/review/statements': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',

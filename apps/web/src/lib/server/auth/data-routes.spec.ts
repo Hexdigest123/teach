@@ -229,6 +229,21 @@ const authorGuard: Proof[] = [
 	}
 ];
 
+const leanReviewGuard: Proof[] = [
+	{
+		spec: '../lean/review.spec.ts',
+		test: 'shows the page to the owner and the editor, and to nobody else'
+	},
+	{
+		spec: '../lean/review.spec.ts',
+		test: 'does not let a learner, a stranger or anyone signed out decide or author again'
+	},
+	{
+		spec: '../lean/review.spec.ts',
+		test: 'does not touch the statement of another course through this one'
+	}
+];
+
 const dataRoutes: Record<string, Record<string, Row>> = {
 	'+layout.server.ts': {
 		load: {
@@ -520,6 +535,24 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 					test: 'removes a source and its file for those who build the course only'
 				}
 			]
+		}
+	},
+	// The review of the Lean statements: the owner and the editors; a learner gets 403 and a stranger 404.
+	'courses/[id]/review/statements/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: leanReviewGuard
+		},
+		'actions.decide': {
+			access: 'own',
+			identifier: 'the id of a course in the address and the id of a statement in the form',
+			proof: leanReviewGuard
+		},
+		'actions.again': {
+			access: 'own',
+			identifier: 'the id of a course in the address and the id of a statement in the form',
+			proof: leanReviewGuard
 		}
 	},
 	// The authoring screens: only the owner and the editors of a course; a learner gets 403 and a stranger 404.
@@ -1112,6 +1145,9 @@ describe('the data routes of the app', () => {
 			'courses/[id]/mock/[examId]/answer/+server.ts: PUT',
 			'courses/[id]/mock/calibration/+page.server.ts: load',
 			'courses/[id]/progress/+page.server.ts: load',
+			'courses/[id]/review/statements/+page.server.ts: actions.again',
+			'courses/[id]/review/statements/+page.server.ts: actions.decide',
+			'courses/[id]/review/statements/+page.server.ts: load',
 			'courses/[id]/settings/+page.server.ts: actions.save',
 			'courses/[id]/settings/+page.server.ts: load',
 			'courses/[id]/skills/+page.server.ts: load',

@@ -7,7 +7,15 @@ import { providerSdks } from './eslint.provider-sdks.js';
 
 export default defineConfig(
 	// apps/web lints itself with the Svelte rules.
-	globalIgnores(['**/node_modules/', 'apps/web/', 'docs/', 'packages/db/migrations/']),
+	// Python environments and the Lean build of Mathlib (services/lean/project/.lake) ship JavaScript of their own.
+	globalIgnores([
+		'**/node_modules/',
+		'**/.lake/',
+		'**/.venv/',
+		'apps/web/',
+		'docs/',
+		'packages/db/migrations/'
+	]),
 	js.configs.recommended,
 	ts.configs.recommendedTypeChecked,
 	prettier,
