@@ -79,6 +79,19 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: [{ spec: shell, test: 'hands the page the person of the request and nobody else' }]
 		}
 	},
+	// The courses of the person, as cards on the Today screen.
+	'+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'lists only the courses of the person who asks'
+				}
+			]
+		}
+	},
 	'admin/+layout.server.ts': { load: { access: 'admin', proof: adminShell } },
 	'admin/+page.server.ts': { load: { access: 'admin', proof: adminShell } },
 	'admin/audit/+page.server.ts': {
@@ -563,7 +576,6 @@ describe('the data routes of the app', () => {
 			)
 		);
 		expect(identifiers.sort()).toEqual([
-			'events/+server.ts: GET',
 			'courses/[id]/+page.server.ts: actions.archive',
 			'courses/[id]/+page.server.ts: actions.update',
 			'courses/[id]/+page.server.ts: load',
@@ -572,6 +584,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/sources/+page.server.ts: actions.remove',
 			'courses/[id]/sources/+page.server.ts: actions.upload',
 			'courses/[id]/sources/+page.server.ts: load',
+			'events/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',
 			'settings/sessions/+page.server.ts: actions.end',
