@@ -232,5 +232,12 @@ export async function requestCode(t: TestAuth, email: string, ip = uniqueIp()): 
 		ip
 	});
 	if (response.status !== 200) throw new Error(`The code was refused: ${response.status}`);
-	return codeIn((await t.mailer.waitFor(before + 1))[before]);
+	// The mails are sent after the answer, so a notice about an earlier step can arrive between
+	// the request and its code: take the code for this address, not whatever comes next.
+	const isCode = (message: MailMessage) =>
+		message.kind === 'sign-in-code' && message.to.toLowerCase() === email.toLowerCase();
+	for (let count = before + 1; ; count += 1) {
+		const found = (await t.mailer.waitFor(count)).slice(before).find(isCode);
+		if (found !== undefined) return codeIn(found);
+	}
 }
