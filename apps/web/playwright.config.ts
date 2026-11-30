@@ -13,7 +13,10 @@ export default defineConfig({
 	webServer: {
 		command: 'bun run build && bun run start',
 		url: origin,
-		env: { PORT: String(port), ORIGIN: origin },
+		// The limits per IP address read the address of the client from this header, as
+		// they will behind the proxy. Without it every test would share the address of
+		// the test machine, so a test that needs its own address sends X-Forwarded-For.
+		env: { PORT: String(port), ORIGIN: origin, ADDRESS_HEADER: 'x-forwarded-for' },
 		reuseExistingServer: !process.env.CI
 	}
 });
