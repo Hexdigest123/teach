@@ -34,6 +34,7 @@ export { reviewLog, skillState } from './skill-state';
 export type { StoredCard } from './skill-state';
 export { courseMember, enrollment, enrollmentAccents, sourceDocument } from './source';
 export type { EnrollmentAccent } from './source';
+export { boardMembership, courseInvitation, notificationSettings, reminderLog } from './sharing';
 export { user } from './user';
 export {
 	budget,

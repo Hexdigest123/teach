@@ -417,3 +417,40 @@ export type {
 	TranscriptionResult
 } from './queries/attempt-asset';
 export type { TranscriptionStatus } from './schema';
+export {
+	MIN_STATISTICS_ANSWERS,
+	SharingError,
+	acceptCourseInvitation,
+	changeMemberRole,
+	claimReminder,
+	confirmReminder,
+	createCourseInvitation,
+	defaultNotificationSettings,
+	disableDailyReminder,
+	findCourseInvitationByToken,
+	getNotificationSettings,
+	hashCourseInvitationToken,
+	isOnBoard,
+	isSharedCourse,
+	itemStatistics,
+	joinBoard,
+	leaveBoard,
+	listCourseInvitations,
+	listCourseMembers,
+	listReminderCandidates,
+	loadBoardInputs,
+	releaseReminder,
+	removeMember,
+	revokeCourseInvitation,
+	setNotificationSettings
+} from './queries/sharing';
+export type {
+	BoardInputRow,
+	CourseInvitationRecord,
+	CourseInvitationView,
+	CourseMemberEntry,
+	ItemStatistic,
+	NotificationSettingsRecord,
+	ReminderCandidate,
+	SharingErrorCode
+} from './queries/sharing';
