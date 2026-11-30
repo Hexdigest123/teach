@@ -445,7 +445,10 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		load: { access: 'admin', proof: llmAdminReads },
 		'actions.save': { access: 'admin', proof: llmAdminReads },
 		'actions.clear': { access: 'admin', proof: llmAdminReads },
-		'actions.test': { access: 'admin', proof: llmAdminReads }
+		'actions.test': { access: 'admin', proof: llmAdminReads },
+		'actions.discover': { access: 'admin', proof: llmAdminReads },
+		'actions.preview': { access: 'admin', proof: llmAdminReads },
+		'actions.apply': { access: 'admin', proof: llmAdminReads }
 	},
 	'admin/budgets/+page.server.ts': {
 		load: { access: 'admin', proof: llmAdminReads },
