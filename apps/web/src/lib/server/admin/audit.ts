@@ -1,8 +1,7 @@
-import { isTimeZone } from '@teach/core';
+import { detailLines, isTimeZone } from '@teach/core';
 import { listAuditActions, listAuditEntries, type Db } from '@teach/db';
 import { z } from 'zod';
 import { requireAdmin, type GuardEvent } from '../auth/guard.ts';
-import { detailLines } from './audit-detail.ts';
 import { displayName } from './invitations.ts';
 
 export interface AuditDeps {

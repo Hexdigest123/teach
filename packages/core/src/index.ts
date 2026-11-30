@@ -1,3 +1,5 @@
+export { detailLines, hidden, maskDetail } from './audit-detail';
+export type { DetailLine } from './audit-detail';
 export {
 	checkDisplayName,
 	DISPLAY_NAME_MAX_LENGTH,

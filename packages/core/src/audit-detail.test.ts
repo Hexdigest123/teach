@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailLines, hidden, maskDetail } from './audit-detail.ts';
+import { detailLines, hidden, maskDetail } from './audit-detail';
 
 describe('maskDetail', () => {
 	it.each([
