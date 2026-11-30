@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ping } from './client';
+import { createDb, ping } from './client';
 import { migrationsFolder, runMigrations } from './migrate';
 import { recordAudit } from './queries/audit';
 import { getLatestPolicy, insertPolicy } from './queries/policy';
@@ -424,6 +424,313 @@ describe('identity tables', () => {
 			await database.db.insert(schema.passkey).values(row);
 			const again = database.db.insert(schema.passkey).values(row);
 			expect(await constraintViolatedBy(again)).toBe('passkey_credential_id_idx');
+		});
+	});
+});
+
+/** The PostgreSQL error code and message a failed statement ended with. */
+async function databaseError(
+	statement: Promise<unknown>
+): Promise<{ code: string; message: string }> {
+	try {
+		await statement;
+	} catch (error) {
+		for (let current = error; current instanceof Error; current = current.cause) {
+			if ('code' in current && typeof current.code === 'string') {
+				return { code: current.code, message: current.message };
+			}
+		}
+		throw error;
+	}
+	throw new Error('expected the statement to fail');
+}
+
+/** Expects a trigger of audit_log to refuse the statement: the error code is restrict_violation. */
+async function expectRefusal(statement: Promise<unknown>, reason = 'append-only'): Promise<void> {
+	const error = await databaseError(statement);
+	expect(error.code).toBe('23001');
+	expect(error.message).toContain(reason);
+}
+
+// The triggers are not part of drizzle-kit's snapshot, so these tests are what keeps them.
+describe('audit_log is append-only', () => {
+	let database: TestDatabase;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+	});
+	afterAll(() => database.drop());
+
+	let counter = 0;
+
+	async function addUser() {
+		const [row] = await database.db
+			.insert(schema.user)
+			.values({ name: '', email: `person${++counter}@example.org`, emailVerified: true })
+			.returning();
+		if (!row) throw new Error('the user was not inserted');
+		return row;
+	}
+
+	async function addEntry(actorId: string | null = null) {
+		const action = `test.append_only.${++counter}`;
+		await recordAudit(database.db, {
+			actorId,
+			action,
+			entityType: 'user',
+			entityId: String(counter),
+			detail: { note: 'kept' },
+			ipHash: 'hash'
+		});
+		const [row] = await database.db
+			.select()
+			.from(schema.auditLog)
+			.where(eq(schema.auditLog.action, action));
+		if (!row) throw new Error('the entry was not written');
+		return row;
+	}
+
+	async function entry(id: string) {
+		const [row] = await database.db
+			.select()
+			.from(schema.auditLog)
+			.where(eq(schema.auditLog.id, id));
+		return row;
+	}
+
+	/** Runs the statement in a transaction that allows deletes, as the retention job will. */
+	async function withRetention<T>(run: (tx: typeof database.db) => Promise<T>): Promise<T> {
+		return database.db.transaction(async (tx) => {
+			await tx.execute(sql`select set_config('teach.audit_retention', 'on', true)`);
+			return run(tx);
+		});
+	}
+
+	describe('inserts', () => {
+		it('are not affected', async () => {
+			const person = await addUser();
+			const written = [await addEntry(null), await addEntry(person.id)];
+			expect(written.map((row) => row.actorId)).toEqual([null, person.id]);
+
+			await database.db.transaction(async (tx) => {
+				for (let index = 0; index < 5; index += 1) {
+					await recordAudit(tx, { actorId: person.id, action: `test.append_only.batch.${index}` });
+				}
+			});
+			const batch = await database.db
+				.select()
+				.from(schema.auditLog)
+				.where(eq(schema.auditLog.actorId, person.id));
+			expect(batch.length).toBeGreaterThanOrEqual(6);
+		});
+	});
+
+	describe('updates', () => {
+		const changes: [string, (other: string) => ReturnType<typeof sql>][] = [
+			['the action', () => sql`action = 'test.changed'`],
+			['the type of the entity', () => sql`entity_type = 'changed'`],
+			['the id of the entity', () => sql`entity_id = 'changed'`],
+			['the detail', () => sql`detail = '{"schema_version": 1, "note": "changed"}'::jsonb`],
+			['the hash of the address', () => sql`ip_hash = 'changed'`],
+			['the time', () => sql`created_at = created_at + interval '1 day'`],
+			['the id', () => sql`id = uuidv7()`],
+			['the actor, to another account', (other) => sql`actor_id = ${other}`],
+			['the actor, to nobody, by hand', () => sql`actor_id = null`],
+			['the actor, to nobody, and the action', () => sql`actor_id = null, action = 'test.changed'`]
+		];
+
+		it.each(changes)('refuse a change of %s and leave the entry as it was', async (_, change) => {
+			const person = await addUser();
+			const other = await addUser();
+			const before = await addEntry(person.id);
+
+			const update = database.db.execute(
+				sql`update audit_log set ${change(other.id)} where id = ${before.id}`
+			);
+			await expectRefusal(update);
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('refuse a change made through the query builder', async () => {
+			const before = await addEntry(null);
+			const update = database.db
+				.update(schema.auditLog)
+				.set({ action: 'test.changed' })
+				.where(eq(schema.auditLog.id, before.id));
+			await expectRefusal(update);
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('refuse a change in a transaction that allows deletes', async () => {
+			const before = await addEntry(null);
+			const update = withRetention((tx) =>
+				tx
+					.update(schema.auditLog)
+					.set({ action: 'test.changed' })
+					.where(eq(schema.auditLog.id, before.id))
+			);
+			await expectRefusal(update);
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('refuse one change of many and keep every entry', async () => {
+			const first = await addEntry(null);
+			const second = await addEntry(null);
+			const update = database.db.execute(
+				sql`update audit_log set ip_hash = 'changed' where id in (${first.id}, ${second.id})`
+			);
+			await expectRefusal(update);
+			expect([await entry(first.id), await entry(second.id)]).toEqual([first, second]);
+		});
+	});
+
+	describe('the deletion of an account', () => {
+		it('still anonymises its entries, and changes nothing else in them', async () => {
+			const person = await addUser();
+			const other = await addUser();
+			const mine = [await addEntry(person.id), await addEntry(person.id)];
+			const theirs = await addEntry(other.id);
+			const system = await addEntry(null);
+
+			await database.db.delete(schema.user).where(eq(schema.user.id, person.id));
+
+			for (const before of mine) {
+				expect(await entry(before.id)).toEqual({ ...before, actorId: null });
+			}
+			expect(await entry(theirs.id)).toEqual(theirs);
+			expect(await entry(system.id)).toEqual(system);
+		});
+
+		it('works for an account with a great many entries', async () => {
+			const person = await addUser();
+			await database.db.insert(schema.auditLog).values(
+				Array.from({ length: 200 }, (_, index) => ({
+					actorId: person.id,
+					action: `test.append_only.many.${index}`,
+					detail: { schema_version: 1 }
+				}))
+			);
+			await database.db.delete(schema.user).where(eq(schema.user.id, person.id));
+			const left = await database.db
+				.select()
+				.from(schema.auditLog)
+				.where(eq(schema.auditLog.actorId, person.id));
+			expect(left).toEqual([]);
+		});
+
+		it('does not let another trigger use the way in to change more than the actor', async () => {
+			const person = await addUser();
+			const before = await addEntry(person.id);
+			await database.db.execute(sql`
+				create function test_tamper() returns trigger language plpgsql as $$
+				begin
+					update audit_log set actor_id = null, action = 'test.tampered' where actor_id = old.id;
+					return old;
+				end;
+				$$`);
+			await database.db.execute(
+				sql`create trigger test_tamper before delete on "user" for each row execute function test_tamper()`
+			);
+			try {
+				const deletion = database.db.delete(schema.user).where(eq(schema.user.id, person.id));
+				await expectRefusal(deletion);
+				expect(await entry(before.id)).toEqual(before);
+			} finally {
+				await database.db.execute(sql`drop trigger test_tamper on "user"`);
+				await database.db.execute(sql`drop function test_tamper()`);
+			}
+		});
+	});
+
+	describe('deletes', () => {
+		it('are refused, and leave the entry', async () => {
+			const before = await addEntry(null);
+			const deletion = database.db.delete(schema.auditLog).where(eq(schema.auditLog.id, before.id));
+			await expectRefusal(deletion);
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('are refused as SQL, for every entry at once', async () => {
+			const before = await addEntry(null);
+			await expectRefusal(database.db.execute(sql`delete from audit_log`));
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('are allowed in a transaction that has set teach.audit_retention to on', async () => {
+			const before = await addEntry(null);
+			await withRetention((tx) =>
+				tx.delete(schema.auditLog).where(eq(schema.auditLog.id, before.id))
+			);
+			expect(await entry(before.id)).toBeUndefined();
+		});
+
+		it('are refused again once that transaction has ended', async () => {
+			const first = await addEntry(null);
+			const second = await addEntry(null);
+			await withRetention((tx) =>
+				tx.delete(schema.auditLog).where(eq(schema.auditLog.id, first.id))
+			);
+
+			const deletion = database.db.delete(schema.auditLog).where(eq(schema.auditLog.id, second.id));
+			await expectRefusal(deletion);
+			expect(await entry(second.id)).toEqual(second);
+		});
+
+		it('are refused for another connection while one transaction has allowed them', async () => {
+			const before = await addEntry(null);
+			const other = createDb(database.url);
+			try {
+				await withRetention(async () => {
+					const deletion = other.db
+						.delete(schema.auditLog)
+						.where(eq(schema.auditLog.id, before.id));
+					await expectRefusal(deletion);
+				});
+			} finally {
+				await other.close();
+			}
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it.each(['off', 'true', '1', 'ON', ''])(
+			'are refused when teach.audit_retention is %j',
+			async (value) => {
+				const before = await addEntry(null);
+				const deletion = database.db.transaction(async (tx) => {
+					await tx.execute(sql`select set_config('teach.audit_retention', ${value}, true)`);
+					await tx.delete(schema.auditLog).where(eq(schema.auditLog.id, before.id));
+				});
+				await expectRefusal(deletion);
+				expect(await entry(before.id)).toEqual(before);
+			}
+		);
+	});
+
+	describe('truncate', () => {
+		it('is refused', async () => {
+			const before = await addEntry(null);
+			await expectRefusal(database.db.execute(sql`truncate audit_log`), 'cannot be emptied');
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('is refused in a transaction that allows deletes', async () => {
+			const before = await addEntry(null);
+			const truncate = withRetention((tx) => tx.execute(sql`truncate audit_log`));
+			await expectRefusal(truncate);
+			expect(await entry(before.id)).toEqual(before);
+		});
+
+		it('is refused when it reaches the table through the accounts', async () => {
+			const person = await addUser();
+			const before = await addEntry(person.id);
+			const truncate = database.db.execute(sql`truncate "user" cascade`);
+			await expectRefusal(truncate);
+			expect(await entry(before.id)).toEqual(before);
+			const [kept] = await database.db
+				.select()
+				.from(schema.user)
+				.where(eq(schema.user.id, person.id));
+			expect(kept).toBeDefined();
 		});
 	});
 });

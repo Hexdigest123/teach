@@ -5,7 +5,9 @@ import { user } from './user';
 /**
  * Append-only record of security-relevant actions. `actor_id` is empty for
  * actions of the system itself, and when the account of the actor was deleted,
- * which anonymises the entry.
+ * which anonymises the entry. Triggers (migration 0002) refuse every other
+ * update, every delete outside a transaction that has set `teach.audit_retention`
+ * to `on`, and every truncate.
  */
 export const auditLog = pgTable(
 	'audit_log',
