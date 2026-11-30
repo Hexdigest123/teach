@@ -10,6 +10,8 @@ export { attempt, feedback, studySession, verdict } from './learning';
 export { jobRun, jobStatuses } from './job-run';
 export type { JobStatus } from './job-run';
 export { policy } from './policy';
+export { reviewLog, skillState } from './skill-state';
+export type { StoredCard } from './skill-state';
 export { user } from './user';
 export {
 	budget,
