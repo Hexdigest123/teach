@@ -13,7 +13,7 @@ import {
 	ingestMapTasks,
 	ingestParse,
 	ingestSegment,
-	mailCourseProcessed,
+	mailCourseProcessed
 } from './ingest-definitions';
 
 /**
