@@ -1654,8 +1654,6 @@
 	"transparency_not_eu": "Mindestens ein Anbieter verarbeitet Daten außerhalb der EU oder an einem unbekannten Ort.",
 	"transparency_none": "Es ist kein Modellanbieter eingerichtet.",
 	"transparency_mail": "Der E-Mail-Anbieter erhält deine E-Mail-Adresse und den Text jeder E-Mail.",
-<<<<<<< HEAD
-<<<<<<< HEAD
 	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet.",
 	"mock_page_title": "Probeklausuren · {course}",
 	"mock_heading": "Probeklausuren",
@@ -1776,13 +1774,7 @@
 	"mock_band_calibrated": "Verschoben durch deine früheren Probeklausuren",
 	"mock_band_thin": "{count} von {total} Fähigkeiten hatten wenig Belege",
 	"mock_band_pending": "Der Vergleich folgt, sobald jede Aufgabe entschieden ist.",
-	"mock_result_back": "Zurück zu den Probeklausuren"
-=======
-	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet."
-=======
-=======
-	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet.",
->>>>>>> 27c5992 (Add the migration of the proof assessments and the proof answer type)
+	"mock_result_back": "Zurück zu den Probeklausuren",
 	"proofs_page_title": "Beweis · {course}",
 	"proofs_index_heading": "Beweise",
 	"proofs_index_empty_title": "Noch keine Beweise",
@@ -1817,9 +1809,4 @@
 	"proofs_self_assessed": "Selbst eingeschätzt",
 	"proofs_self_assessed_title": "Gezählt aus einer KI-Bewertung und deiner eigenen, nicht aus einem Lösungsschlüssel",
 	"author_type_proof": "Beweis"
-<<<<<<< HEAD
->>>>>>> 6825cfd (Add the proof screen: free-text input, self-assessment, result and its routes)
->>>>>>> e0098cb (Add the proof screen: free-text input, self-assessment, result and its routes)
-=======
->>>>>>> 27c5992 (Add the migration of the proof assessments and the proof answer type)
 }
