@@ -1,0 +1,359 @@
+import { MAX_HINT_RUNG } from '@teach/core';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Executor } from '../client';
+import { attempt, enrollment, item, itemSkill, skill, studySession } from '../schema';
+
+/**
+ * Queries of the study routes: the hint rung of a session, practice history, what the composer
+ * needs of a learner's course. The rung and the order of a practice session live in
+ * `study_session.plan`, which only these functions write after the session was created.
+ */
+
+/**
+ * Climbs one rung of the hint ladder for an item of an open session, in one statement, so that
+ * two requests at once climb two rungs and never skip or repeat one. Returns the rung now
+ * reached; undefined when the session has ended or does not exist.
+ */
+export async function climbHint(
+	db: Executor,
+	sessionId: string,
+	itemId: string
+): Promise<number | undefined> {
+	const result = await db.execute<{ rung: number }>(sql`
+		update study_session
+		set plan = jsonb_set(
+			plan,
+			'{hints}',
+			coalesce(plan -> 'hints', '{}'::jsonb) || jsonb_build_object(
+				${itemId}::text,
+				least(coalesce((plan -> 'hints' ->> ${itemId}::text)::int, 0) + 1, ${MAX_HINT_RUNG}::int)
+			),
+			true
+		)
+		where id = ${sessionId} and ended_at is null
+		returning (plan -> 'hints' ->> ${itemId}::text)::int as rung
+	`);
+	return result.rows[0]?.rung;
+}
+
+/**
+ * Adds the next item to the plan of a session, when the plan still has `expectedLength` items:
+ * of two requests at once only one adds. Returns whether this call added it.
+ */
+export async function appendPlanItem(
+	db: Executor,
+	sessionId: string,
+	itemId: string,
+	expectedLength: number
+): Promise<boolean> {
+	const result = await db.execute<{ id: string }>(sql`
+		update study_session
+		set plan = jsonb_set(plan, '{itemIds}', coalesce(plan -> 'itemIds', '[]'::jsonb) || to_jsonb(${itemId}::text))
+		where id = ${sessionId}
+			and ended_at is null
+			and jsonb_array_length(coalesce(plan -> 'itemIds', '[]'::jsonb)) = ${expectedLength}::int
+		returning id
+	`);
+	return result.rows.length === 1;
+}
+
+/** Replaces the plan of a session that has not ended; the composed session hands its rest on this way. */
+export async function replacePlan(
+	db: Executor,
+	sessionId: string,
+	plan: { schema_version: number; [key: string]: unknown }
+): Promise<void> {
+	await db
+		.update(studySession)
+		.set({ plan })
+		.where(and(eq(studySession.id, sessionId), sql`${studySession.endedAt} is null`));
+}
+
+export interface PracticeCandidateRow {
+	itemId: string;
+	expectedSeconds: number;
+	answerType: string;
+}
+
+/** The active items whose primary skill is the given one. */
+export async function listSkillPracticeItems(
+	db: Executor,
+	courseId: string,
+	skillId: string
+): Promise<PracticeCandidateRow[]> {
+	return db
+		.select({
+			itemId: item.id,
+			expectedSeconds: item.expectedSeconds,
+			answerType: item.answerType
+		})
+		.from(item)
+		.innerJoin(itemSkill, eq(itemSkill.itemId, item.id))
+		.where(
+			and(
+				eq(item.courseId, courseId),
+				eq(item.status, 'active'),
+				eq(itemSkill.skillId, skillId),
+				eq(itemSkill.role, 'primary')
+			)
+		)
+		.orderBy(asc(item.createdAt), asc(item.id));
+}
+
+export interface PracticeHistory {
+	/** Items of the skill the learner has attempted in any mode. */
+	seen: Set<string>;
+	/** Practice attempts on the skill, oldest first, with what decides whether they went well. */
+	recent: { outcome: string; hintRung: number; revealed: boolean; answerType: string }[];
+}
+
+/** What the next practice task of a skill is chosen from: variants seen, and how it has been going. */
+export async function loadPracticeHistory(
+	db: Executor,
+	userId: string,
+	courseId: string,
+	skillId: string
+): Promise<PracticeHistory> {
+	const rows = await db
+		.select({
+			itemId: attempt.itemId,
+			mode: attempt.mode,
+			outcome: attempt.outcome,
+			hintRung: attempt.hintRung,
+			revealed: attempt.revealed,
+			answerType: item.answerType
+		})
+		.from(attempt)
+		.innerJoin(item, eq(item.id, attempt.itemId))
+		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.where(
+			and(
+				eq(attempt.userId, userId),
+				eq(attempt.courseId, courseId),
+				eq(itemSkill.skillId, skillId)
+			)
+		)
+		.orderBy(asc(attempt.submittedAt), asc(attempt.id));
+	return {
+		seen: new Set(rows.map((row) => row.itemId)),
+		recent: rows
+			.filter((row) => row.mode === 'practice')
+			.map(({ outcome, hintRung, revealed, answerType }) => ({
+				outcome,
+				hintRung,
+				revealed,
+				answerType
+			}))
+	};
+}
+
+export interface ActiveItemRow {
+	itemId: string;
+	skillId: string;
+	answerType: string;
+	expectedSeconds: number;
+}
+
+/** Every active item of the course with its primary skill: what a session can be filled from. */
+export async function listActiveItemsWithSkill(
+	db: Executor,
+	courseId: string
+): Promise<ActiveItemRow[]> {
+	return db
+		.select({
+			itemId: item.id,
+			skillId: itemSkill.skillId,
+			answerType: item.answerType,
+			expectedSeconds: item.expectedSeconds
+		})
+		.from(item)
+		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.where(and(eq(item.courseId, courseId), eq(item.status, 'active')))
+		.orderBy(asc(item.createdAt), asc(item.id));
+}
+
+/** When the learner last attempted each item, in milliseconds. */
+export async function lastAttemptTimes(
+	db: Executor,
+	userId: string,
+	courseId: string
+): Promise<Map<string, number>> {
+	const rows = await db
+		.select({ itemId: attempt.itemId, at: sql<Date>`max(${attempt.submittedAt})` })
+		.from(attempt)
+		.where(and(eq(attempt.userId, userId), eq(attempt.courseId, courseId)))
+		.groupBy(attempt.itemId);
+	return new Map(rows.map((row) => [row.itemId, new Date(row.at).getTime()]));
+}
+
+export interface StudySettings {
+	examDate: string | null;
+	targetRetention: number;
+	dailyMinutes: number;
+}
+
+/** The enrolment settings the composer reads; the defaults of the table when there is no row. */
+export async function loadStudySettings(
+	db: Executor,
+	userId: string,
+	courseId: string
+): Promise<StudySettings> {
+	const [row] = await db
+		.select({
+			examDate: enrollment.examDate,
+			targetRetention: enrollment.targetRetention,
+			dailyMinutes: enrollment.dailyMinutes
+		})
+		.from(enrollment)
+		.where(and(eq(enrollment.userId, userId), eq(enrollment.courseId, courseId)))
+		.limit(1);
+	return row ?? { examDate: null, targetRetention: 0.9, dailyMinutes: 20 };
+}
+
+export interface StudyEdge {
+	from: string;
+	to: string;
+	type: 'requires' | 'confusable';
+}
+
+/**
+ * The approved edges of the skill graph. The graph tables come with the ingestion pipeline; until
+ * `skill_edge` exists there are none, and every skill stands alone.
+ */
+export async function listStudyEdges(db: Executor, courseId: string): Promise<StudyEdge[]> {
+	const present = await db.execute<{ present: string | null }>(
+		sql`select to_regclass('public.skill_edge')::text as present`
+	);
+	if (present.rows[0]?.present == null) return [];
+	const rows = await db.execute<{ from: string; to: string; type: string }>(
+		sql`select from_skill_id as "from", to_skill_id as "to", type from skill_edge
+			where course_id = ${courseId} and status = 'approved'
+			order by type, from_skill_id, to_skill_id`
+	);
+	return rows.rows.flatMap((row) =>
+		row.type === 'requires' || row.type === 'confusable'
+			? [{ from: row.from, to: row.to, type: row.type }]
+			: []
+	);
+}
+
+export interface PassageRow {
+	id: string;
+	documentId: string;
+	filename: string;
+	pageFrom: number;
+	pageTo: number;
+	contentMd: string;
+}
+
+const noPassages = async (db: Executor): Promise<boolean> => {
+	const present = await db.execute<{ present: string | null }>(
+		sql`select to_regclass('public.source_chunk')::text as present`
+	);
+	return present.rows[0]?.present == null;
+};
+
+/**
+ * The passages of the course material that the given skills were drawn from (`skill.origin`
+ * names their chunks), for an explanation to cite. Empty until the ingestion tables exist.
+ */
+export async function listSkillPassages(
+	db: Executor,
+	courseId: string,
+	skillIds: readonly string[],
+	limit = 8
+): Promise<PassageRow[]> {
+	if (skillIds.length === 0 || (await noPassages(db))) return [];
+	const origins = await db
+		.select({ origin: skill.origin })
+		.from(skill)
+		.where(and(eq(skill.courseId, courseId), inArray(skill.id, [...skillIds])));
+	const chunkIds = [
+		...new Set(
+			origins.flatMap((row) =>
+				Array.isArray(row.origin.chunk_ids)
+					? row.origin.chunk_ids.filter((id): id is string => typeof id === 'string')
+					: []
+			)
+		)
+	].slice(0, limit);
+	if (chunkIds.length === 0) return [];
+	const rows = await db.execute<{
+		id: string;
+		document_id: string;
+		filename: string;
+		page_from: number;
+		page_to: number;
+		content_md: string;
+	}>(sql`
+		select c.id, c.document_id, d.filename, c.page_from, c.page_to, c.content_md
+		from source_chunk c join source_document d on d.id = c.document_id
+		where c.course_id = ${courseId} and c.id in (${sql.join(
+			chunkIds.map((id) => sql`${id}::uuid`),
+			sql`, `
+		)})
+		order by c.document_id, c.ordinal
+	`);
+	return rows.rows.map((row) => ({
+		id: row.id,
+		documentId: row.document_id,
+		filename: row.filename,
+		pageFrom: row.page_from,
+		pageTo: row.page_to,
+		contentMd: row.content_md
+	}));
+}
+
+/** One passage of a course, or undefined; also when the ingestion tables do not exist yet. */
+export async function findPassage(
+	db: Executor,
+	courseId: string,
+	passageId: string
+): Promise<PassageRow | undefined> {
+	if (await noPassages(db)) return undefined;
+	const rows = await db.execute<{
+		id: string;
+		document_id: string;
+		filename: string;
+		page_from: number;
+		page_to: number;
+		content_md: string;
+	}>(sql`
+		select c.id, c.document_id, d.filename, c.page_from, c.page_to, c.content_md
+		from source_chunk c join source_document d on d.id = c.document_id
+		where c.course_id = ${courseId} and c.id = ${passageId}::uuid
+		limit 1
+	`);
+	const row = rows.rows[0];
+	return (
+		row && {
+			id: row.id,
+			documentId: row.document_id,
+			filename: row.filename,
+			pageFrom: row.page_from,
+			pageTo: row.page_to,
+			contentMd: row.content_md
+		}
+	);
+}
+
+/** The newest session of a learner in a course that has not ended, in any of the given modes. */
+export async function findOpenSession(
+	db: Executor,
+	userId: string,
+	courseId: string
+): Promise<typeof studySession.$inferSelect | undefined> {
+	const [row] = await db
+		.select()
+		.from(studySession)
+		.where(
+			and(
+				eq(studySession.userId, userId),
+				eq(studySession.courseId, courseId),
+				sql`${studySession.endedAt} is null`
+			)
+		)
+		.orderBy(desc(studySession.startedAt), desc(studySession.id))
+		.limit(1);
+	return row;
+}

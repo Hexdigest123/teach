@@ -196,6 +196,28 @@ export {
 } from './queries/study-session';
 export type { NewStudySession, StudySession } from './queries/study-session';
 export {
+	appendPlanItem,
+	climbHint,
+	findOpenSession,
+	findPassage,
+	lastAttemptTimes,
+	listActiveItemsWithSkill,
+	listSkillPassages,
+	listSkillPracticeItems,
+	listStudyEdges,
+	loadPracticeHistory,
+	loadStudySettings,
+	replacePlan
+} from './queries/study';
+export type {
+	ActiveItemRow,
+	PassageRow,
+	PracticeCandidateRow,
+	PracticeHistory,
+	StudyEdge,
+	StudySettings
+} from './queries/study';
+export {
 	changeUserEmail,
 	countUsers,
 	findUserByEmail,
