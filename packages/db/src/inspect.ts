@@ -30,7 +30,7 @@ export async function databaseContents(db: Executor): Promise<Contents> {
 			and n.nspname not like 'pg\_temp%'
 			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
 		order by 1
-		limit 50`);
+		limit 1000`);
 	const schemas = await db.execute<{ name: string }>(sql`
 		select nspname as name
 		from pg_namespace
