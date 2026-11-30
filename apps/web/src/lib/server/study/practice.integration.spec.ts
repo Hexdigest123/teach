@@ -215,7 +215,8 @@ describe('practice with hints and a tutor against the stub provider', () => {
 
 		// Practice is no evidence: the skill is not mastered and the schedule did not move.
 		const states = await listSkillStates(db, owner.id, courseId);
-		expect(states.every((state) => state.status !== 'mastered')).toBe(true);
+		expect(states).toHaveLength(1);
+		expect(states[0]!.status).not.toBe('mastered');
 		const reviews = await db.select().from(schema.reviewLog);
 		expect(reviews).toHaveLength(0);
 
@@ -252,12 +253,16 @@ describe('practice with hints and a tutor against the stub provider', () => {
 		expect(await status(takeHint(deps, owner, courseId, body))).toBe(403);
 		expect(provider.requests.length).toBe(calls);
 
-		// Exam mode is a check session too.
-		const answered = await submitAnswer(deps, owner, courseId, {
+		// A check, unlike practice, moves the schedule: the skill state is written with the verdict.
+		const entry = m2Items.find((candidate) => candidate.promptMd === page.current!.item.promptMd)!;
+		const result = await submitAnswer(deps, owner, courseId, {
 			...body,
-			confidence: 2,
-			answer: rawAnswer(m2Items[0].key, true)
-		}).catch(() => null);
-		void answered;
+			confidence: 3,
+			answer: rawAnswer(entry.key, true)
+		});
+		expect(result).toMatchObject({ status: 'resolved', verdict: { outcome: 'correct' } });
+		const states = await listSkillStates(db, owner.id, courseId);
+		expect(states.length).toBeGreaterThan(0);
+		expect(await db.select().from(schema.reviewLog)).toHaveLength(1);
 	});
 });

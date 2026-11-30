@@ -197,6 +197,7 @@ export {
 export type { NewStudySession, StudySession } from './queries/study-session';
 export {
 	appendPlanItem,
+	attemptXp,
 	climbHint,
 	findOpenSession,
 	findPassage,
@@ -208,7 +209,8 @@ export {
 	loadComposerState,
 	loadPracticeHistory,
 	loadStudySettings,
-	replacePlan
+	replacePlan,
+	sessionXp
 } from './queries/study';
 export type {
 	ActiveItemRow,

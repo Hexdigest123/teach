@@ -24,6 +24,8 @@
 	let leaving = $state(false);
 	/** The task in front has an answer that the page data does not count yet. */
 	let answeredHere = $state<string | null>(null);
+	/** The XP of the verdict the person has just seen, which the page data does not count yet. */
+	let gained = $state(0);
 	const done = $derived(
 		data.state === 'session'
 			? data.answered +
@@ -33,6 +35,14 @@
 			: 0
 	);
 	const loadingNext = $derived(navigating.to !== null);
+	const xp = $derived(
+		data.state === 'session' && data.game.mode !== 'off'
+			? data.game.xp +
+					(answeredHere !== null && answeredHere === data.current?.item.id && !data.current.attempt
+						? gained
+						: 0)
+			: null
+	);
 
 	async function next() {
 		await invalidateAll();
@@ -88,6 +98,8 @@
 							mode={data.mode}
 							lang={data.course.locale}
 							last={data.current.position === data.total}
+							gameMode={data.game.mode}
+							onxp={(amount) => (gained = amount)}
 							onanswered={() => (answeredHere = data.current?.item.id ?? null)}
 							onnext={next}
 						/>

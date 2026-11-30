@@ -19,6 +19,7 @@ const verdict = (patch: Partial<VerdictView> = {}): VerdictView => ({
 		{ kind: 'math', html: html('line two') }
 	],
 	referenceHtml: html('the reference text'),
+	xp: 0,
 	explanation: null,
 	...patch
 });

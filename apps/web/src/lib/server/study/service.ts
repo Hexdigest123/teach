@@ -1,7 +1,11 @@
 import { error } from '@sveltejs/kit';
 import { toClientItem, type AnswerType, type Modality, type ServerItem } from '@teach/core';
 import {
+	applyAttemptXp,
+	attemptXp,
 	createAttempt,
+	getGameSetting,
+	sessionXp,
 	findAttempt,
 	findOpenSession,
 	findServerItem,
@@ -229,8 +233,23 @@ export async function verdictViewOf(
 		referenceHtml: item.key.referenceSolutionMd
 			? renderMarkdown(item.key.referenceSolutionMd, language)
 			: null,
+		xp: 0,
 		explanation
 	};
+}
+
+/**
+ * Counts the attempt in the game layer, once, and says what it earned. The summary counts it
+ * again and changes nothing. The game layer is read-only toward the rest of the system: if it
+ * fails, the verdict stands and earns nothing yet.
+ */
+async function xpOf(db: Db, attemptId: string): Promise<number> {
+	try {
+		await applyAttemptXp(db, attemptId);
+		return await attemptXp(db, attemptId);
+	} catch {
+		return 0;
+	}
 }
 
 /** The citations of a stored explanation: passage ids and sentences, nothing else is trusted. */
@@ -267,6 +286,7 @@ async function stateOf(
 ): Promise<AttemptState> {
 	if (attempt.outcome === 'pending') return { status: 'pending', attemptId: attempt.id };
 	const verdict = await verdictViewOf(deps.db, attempt, item, language);
+	verdict.xp = await xpOf(deps.db, attempt.id);
 	if (verdict.explanation === null && explainable(verdict)) {
 		if ((await explanationJobState(deps.db, attempt.id)) === 'none') {
 			try {
@@ -390,6 +410,7 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 		progress,
 		current,
 		finished,
+		game: { mode: (await getGameSetting(db, user.id)).mode, xp: await sessionXp(db, session.id) },
 		next,
 		practice:
 			mode === 'practice' ? { skillName: skill?.name ?? null, difficulty: plan.difficulty } : null

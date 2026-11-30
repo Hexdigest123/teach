@@ -1,5 +1,6 @@
 import type { ClientItem } from '@teach/core';
 import type { SafeHtml } from '#lib/safe-html.ts';
+import type { GameMode } from '@teach/core';
 import type { DifficultyChoice } from './difficulty.ts';
 import type { HintRung, RungKind } from './hints.ts';
 
@@ -25,6 +26,8 @@ export interface VerdictView {
 	/** What the person entered, to show it again beside the verdict. */
 	display: DisplayView[] | null;
 	referenceHtml: SafeHtml | null;
+	/** The XP the verdict earned, as the game layer has counted it. */
+	xp: number;
 	/** The explanation arrives from its own job: absent, expected, or here. */
 	explanation:
 		{ state: 'pending' } | { state: 'ready'; html: SafeHtml; citations: CitationView[] } | null;
@@ -120,6 +123,8 @@ export type StudyPage =
 			progress: ('correct' | 'incorrect' | 'partial' | 'inconclusive' | 'pending')[];
 			current: CurrentTask | null;
 			finished: boolean;
+			/** The game elements setting and the XP the session has earned, for the counter in the band. */
+			game: { mode: GameMode; xp: number };
 			/** The session that follows in a composed day, when this one is done. */
 			next: string | null;
 			/** Practice: the skill and the difficulty chosen. */

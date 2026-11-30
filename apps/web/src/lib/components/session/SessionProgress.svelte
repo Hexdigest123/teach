@@ -2,6 +2,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '../Button.svelte';
 	import Icon from '../Icon.svelte';
+	import XpCounter from '../game/XpCounter.svelte';
 	import ProgressBar from '../ProgressBar.svelte';
 
 	interface Props {
@@ -11,9 +12,11 @@
 		onleave: () => void;
 		/** The mode in words and colour: check is violet and has no help, practice is teal and has a tutor. */
 		mode?: 'check' | 'practice';
+		/** The XP of this session so far; the counter that the chip of a verdict flies to. Absent at the setting off. */
+		xp?: number | null;
 	}
 
-	let { total, done, onleave, mode = 'check' }: Props = $props();
+	let { total, done, onleave, mode = 'check', xp = null }: Props = $props();
 </script>
 
 <!--
@@ -43,7 +46,10 @@
 				edge="var(--mode-ink)"
 			/>
 		</div>
-		<p class="count">{m.progress_of({ done, total })}</p>
+		<p class="count">
+			{#if xp !== null}<XpCounter value={xp} label={m.summary_xp_earned({ xp })} />{/if}
+			<span>{m.progress_of({ done, total })}</span>
+		</p>
 	</div>
 </header>
 
@@ -111,6 +117,10 @@
 
 	.count {
 		grid-area: count;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin: 0;
 		font-variant-numeric: tabular-nums;
 		font-weight: 900;
 		white-space: nowrap;

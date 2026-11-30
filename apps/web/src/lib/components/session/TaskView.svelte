@@ -2,8 +2,10 @@
 	import { resolve } from '$app/paths';
 	import { handwritingKindOf } from '@teach/handwriting/kind';
 	import { onDestroy, tick } from 'svelte';
+	import { flyXpChip } from '#lib/motion/xp-chip.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { watchAttempt } from '#lib/study/watch.ts';
+	import type { GameMode } from '@teach/core';
 	import type { AttemptState, CurrentTask, HintState, StudyMode } from '#lib/study/types.ts';
 	import Alert from '../Alert.svelte';
 	import Button from '../Button.svelte';
@@ -29,6 +31,10 @@
 		onnext: () => void | Promise<void>;
 		/** The answer was stored: the progress counts it before the page data does. */
 		onanswered?: () => void;
+		/** The game elements setting, which decides whether the XP chip flies. */
+		gameMode?: GameMode;
+		/** The verdict is final and earned this many XP: the counter shows them before the page data does. */
+		onxp?: (amount: number) => void;
 	}
 
 	let {
@@ -39,7 +45,9 @@
 		lang,
 		last = false,
 		onnext,
-		onanswered
+		onanswered,
+		gameMode = 'full',
+		onxp
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -79,13 +87,27 @@
 				: m.study_checking_cas()
 	);
 
+	/** A verdict that arrived in front of the person is final: its XP goes to the counter. */
+	function settled(state: AttemptState) {
+		if (state.status !== 'resolved' || state.verdict.xp <= 0) return;
+		onxp?.(state.verdict.xp);
+		void flyXpChip({
+			amount: state.verdict.xp,
+			mode: gameMode,
+			small: state.verdict.outcome !== 'correct'
+		});
+	}
+
 	function watch(next: AttemptState) {
 		stopWatching?.();
 		if (next.status !== 'pending') return;
 		stopWatching = watchAttempt({
 			courseId,
 			attemptId: next.attemptId,
-			onstate: (state) => (attempt = state)
+			onstate: (state) => {
+				attempt = state;
+				settled(state);
+			}
 		});
 	}
 
@@ -142,6 +164,7 @@
 			} else {
 				attempt = (await response.json()) as AttemptState;
 				onanswered?.();
+				settled(attempt);
 				watch(attempt);
 			}
 		} catch {

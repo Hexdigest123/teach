@@ -6,7 +6,16 @@ import {
 } from '@teach/core';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { attempt, course, enrollment, item, itemSkill, skill, studySession } from '../schema';
+import {
+	attempt,
+	course,
+	enrollment,
+	item,
+	itemSkill,
+	skill,
+	studySession,
+	xpEvent
+} from '../schema';
 import { getPolicy } from './policy';
 import { listSkillStates, loadCourseSnapshot } from './skill-state';
 
@@ -418,4 +427,23 @@ export async function loadComposerState(
 			])
 		)
 	};
+}
+
+/** The XP of one attempt, as the game layer has counted it; 0 before it is counted. */
+export async function attemptXp(db: Executor, attemptId: string): Promise<number> {
+	const [row] = await db
+		.select({ total: sql<number>`coalesce(sum(${xpEvent.xp}), 0)::int` })
+		.from(xpEvent)
+		.where(eq(xpEvent.attemptId, attemptId));
+	return row?.total ?? 0;
+}
+
+/** The XP the attempts of one session have earned so far. */
+export async function sessionXp(db: Executor, sessionId: string): Promise<number> {
+	const [row] = await db
+		.select({ total: sql<number>`coalesce(sum(${xpEvent.xp}), 0)::int` })
+		.from(xpEvent)
+		.innerJoin(attempt, eq(attempt.id, xpEvent.attemptId))
+		.where(eq(attempt.studySessionId, sessionId));
+	return row?.total ?? 0;
 }

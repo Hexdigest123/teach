@@ -3,12 +3,12 @@ import type { Executor } from '../client';
 import { attempt, jobRun } from '../schema';
 import {
 	addVerdict,
-	resolveAttempt,
 	type Attempt,
 	type NewVerdict,
 	type ResolveOptions,
 	type Verdict
 } from './attempt';
+import { resolveAttemptAndUpdateState } from './skill-state';
 
 export interface SettledAttempt {
 	attempt: Attempt;
@@ -17,8 +17,8 @@ export interface SettledAttempt {
 }
 
 /**
- * Writes the verdict of a check and resolves the attempt, in one transaction under a lock on the
- * attempt. An attempt that has an outcome already is returned as it is and nothing is written:
+ * Writes the verdict of a check, resolves the attempt and brings the state of its skill up to
+ * date, in one transaction under a lock on the attempt. An attempt that has an outcome already is returned as it is and nothing is written:
  * the check of a request and the check of the worker may both finish, and only the first counts.
  */
 export async function settleAttempt(
@@ -37,7 +37,11 @@ export async function settleAttempt(
 		if (!current) throw new Error('attempt not found');
 		if (current.outcome !== 'pending') return { attempt: current, verdict: null };
 		const verdict = await addVerdict(tx, { ...input, attemptId });
-		const resolved = await resolveAttempt(tx, attemptId, options);
+		// The outcome and the state of the skill are written together: what the learner knows is a
+		// function of the log, and the log has this attempt in it from now on.
+		const resolved = await resolveAttemptAndUpdateState(tx, attemptId, {
+			...(options.correction === undefined ? {} : { correction: options.correction })
+		});
 		return { attempt: resolved.attempt, verdict };
 	});
 }
