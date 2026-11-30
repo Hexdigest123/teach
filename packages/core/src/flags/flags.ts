@@ -1,7 +1,13 @@
 import type { VerdictOutcome, VerdictSource } from '../learning';
 import { resolveOutcome, type ResolutionRules, type VerdictInput } from '../verdict';
 
-export const flagKinds = ['wrong_answer', 'ambiguous', 'off_topic', 'verdict_appeal', 'other'] as const;
+export const flagKinds = [
+	'wrong_answer',
+	'ambiguous',
+	'off_topic',
+	'verdict_appeal',
+	'other'
+] as const;
 export type FlagKind = (typeof flagKinds)[number];
 
 export const flagStatuses = ['open', 'accepted', 'dismissed'] as const;
@@ -57,8 +63,7 @@ export function suspensionReason(
 ): SuspensionReason | null {
 	const accepted = flags.some(
 		(flag) =>
-			flag.status === 'accepted' &&
-			(flag.kind !== 'verdict_appeal' || flag.checkerAtFault === true)
+			flag.status === 'accepted' && (flag.kind !== 'verdict_appeal' || flag.checkerAtFault === true)
 	);
 	if (accepted) return 'accepted';
 	const learners = new Set(
@@ -73,6 +78,8 @@ export interface TemplateFlagCount {
 	variants: number;
 	/** Variants with a flag that is not dismissed. */
 	flaggedVariants: number;
+	/** Different learners behind those flags: one learner alone does not suspend a template. */
+	learners: number;
 }
 
 /**
@@ -87,6 +94,7 @@ export function templatesToSuspend(
 	for (const template of counts) {
 		if (template.variants === 0) continue;
 		if (template.flaggedVariants < rules.templateMinFlaggedVariants) continue;
+		if (template.learners < rules.suspendItemAtLearners) continue;
 		const rate = template.flaggedVariants / template.variants;
 		if (rate < rules.templateMinRate) continue;
 		const others = counts.filter((other) => other.templateId !== template.templateId);

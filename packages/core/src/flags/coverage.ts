@@ -112,7 +112,8 @@ export function coverageReport(
 			: rows.filter(pick).reduce((sum, row) => sum + row.examWeight, 0) / totalWeight;
 	const coveredShare = share((row) => row.covered);
 	const bySource = emptySources();
-	for (const row of rows) for (const source of coverageSources) bySource[source] += row.bySource[source];
+	for (const row of rows)
+		for (const source of coverageSources) bySource[source] += row.bySource[source];
 	return {
 		skills: rows,
 		totalWeight,

@@ -4,12 +4,7 @@ import { resolveOutcome, type VerdictInput } from '../verdict';
 import { seededRandom } from '../random';
 import { BULK_MAX, bulkProblem, drawSample, sampleSize } from './bulk';
 import { coverageReport, verdictSourceOfPrimitive } from './coverage';
-import {
-	correctionVerdicts,
-	suspensionReason,
-	templatesToSuspend,
-	type FlagFact
-} from './flags';
+import { correctionVerdicts, suspensionReason, templatesToSuspend, type FlagFact } from './flags';
 
 const rules = POLICY_V1;
 const flag = (userId: string, patch: Partial<FlagFact> = {}): FlagFact => ({
@@ -47,7 +42,8 @@ describe('suspension of a template', () => {
 		flagged.map((flaggedVariants, index) => ({
 			templateId: `t${index}`,
 			variants: 10,
-			flaggedVariants
+			flaggedVariants,
+			learners: 2
 		}));
 
 	it('picks the template far above the others', () => {
@@ -62,8 +58,17 @@ describe('suspension of a template', () => {
 		expect(templatesToSuspend(counts([2, 0, 0]))).toEqual([]);
 		expect(
 			templatesToSuspend([
-				{ templateId: 'a', variants: 100, flaggedVariants: 3 },
-				{ templateId: 'b', variants: 10, flaggedVariants: 0 }
+				{ templateId: 'a', variants: 100, flaggedVariants: 3, learners: 3 },
+				{ templateId: 'b', variants: 10, flaggedVariants: 0, learners: 0 }
+			])
+		).toEqual([]);
+	});
+
+	it('needs flags of more than one learner', () => {
+		expect(
+			templatesToSuspend([
+				{ templateId: 'a', variants: 10, flaggedVariants: 5, learners: 1 },
+				{ templateId: 'b', variants: 10, flaggedVariants: 0, learners: 0 }
 			])
 		).toEqual([]);
 	});
@@ -136,7 +141,9 @@ describe('the sample of a bulk approval', () => {
 		expect(bulkProblem(base)).toBe('sample_open');
 		expect(bulkProblem({ ...base, reviewed: sample.slice(1) })).toBe('sample_open');
 		expect(bulkProblem({ ...base, reviewed: sample })).toBeNull();
-		expect(bulkProblem({ ...base, reviewed: sample, rejected: [sample[0]!] })).toBe('sample_failed');
+		expect(bulkProblem({ ...base, reviewed: sample, rejected: [sample[0]!] })).toBe(
+			'sample_failed'
+		);
 		expect(bulkProblem({ ...base, members: [] })).toBe('empty');
 		expect(bulkProblem({ ...base, sample: sample.slice(1), reviewed: sample })).toBe(
 			'sample_invalid'
@@ -189,8 +196,8 @@ describe('the coverage report', () => {
 	});
 
 	it('names the source from the primitive', () => {
-		expect(['number', 'choice', 'ordering', 'code_io', 'steps', undefined].map(verdictSourceOfPrimitive)).toEqual(
-			['cas', 'key', 'key', 'tests', 'cas', 'cas']
-		);
+		expect(
+			['number', 'choice', 'ordering', 'code_io', 'steps', undefined].map(verdictSourceOfPrimitive)
+		).toEqual(['cas', 'key', 'key', 'tests', 'cas', 'cas']);
 	});
 });

@@ -25,6 +25,7 @@ export {
 	taskRoles
 } from './ingest';
 export { invitation } from './invitation';
+export { itemFlag, templateBulkReview } from './flag';
 export { item, itemSkill, itemTemplate, templateSkill } from './item';
 export { attempt, feedback, studySession, verdict } from './learning';
 export { jobRun, jobStatuses } from './job-run';

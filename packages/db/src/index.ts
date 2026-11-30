@@ -582,3 +582,56 @@ export {
 	latestIngestJobAt
 } from './queries/processing';
 export type { CourseJobRow, CourseSpend } from './queries/processing';
+export {
+	applyItemRules,
+	applyTemplateRules,
+	countOpenFlags,
+	createFlag,
+	FLAGS_PER_DAY,
+	FlagError,
+	findFlagDetail,
+	flagSorts,
+	loadCourseSettings,
+	queryFlagTable,
+	reinstateItem,
+	reinstateTemplate,
+	resolveFlag
+} from './queries/flag';
+export type {
+	CreatedFlag,
+	FlagDetail,
+	FlagErrorCode,
+	FlagRow,
+	FlagSort,
+	FlagTableFilter,
+	ItemFlag,
+	NewFlag,
+	Resolved as ResolvedFlag,
+	Resolution as FlagResolution
+} from './queries/flag';
+export {
+	applyBulkReview,
+	BulkError,
+	countReviewTemplates,
+	countTemplateVariants,
+	findBulkReview,
+	listCleanTemplates,
+	loadCoverageData,
+	markSampleReviewed,
+	queryReviewTemplates,
+	rejectSampled,
+	reviewSorts,
+	reviewStatuses,
+	startBulkReview
+} from './queries/template-review';
+export type {
+	BulkErrorCode,
+	BulkMember,
+	BulkResult,
+	BulkReview,
+	CleanTemplate,
+	CoverageData,
+	ReviewRow,
+	ReviewSort,
+	ReviewTableFilter
+} from './queries/template-review';
