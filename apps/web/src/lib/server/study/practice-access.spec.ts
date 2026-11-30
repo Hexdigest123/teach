@@ -6,10 +6,17 @@ import { VerifierUnavailableError, type VerifierClient } from '@teach/verify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { streamTutor } from '../tutor/service.ts';
 import { takeHint } from './hints.ts';
+import { startTodaySession } from './compose.ts';
 import { loadPassage } from './passage.ts';
 import { startPracticeSession } from './practice.ts';
 import { rawAnswer } from './raw-answers.ts';
-import { loadAttemptState, loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
+import {
+	completeSession,
+	loadAttemptState,
+	loadStudyPage,
+	submitAnswer,
+	type StudyDeps
+} from './service.ts';
 
 // Who may ask the hint ladder, the tutor and the passage viewer for what. None of these calls
 // reaches a model: the tutor is refused before the gateway is looked at.
@@ -180,6 +187,18 @@ describe('access to practice', () => {
 					})
 				)
 			).toBe(422);
+		});
+	});
+
+	describe('the end of a session without tasks', () => {
+		it('refuses another person the end of a session that is not theirs', async () => {
+			const own = await startTodaySession(deps, owner, courseId);
+			expect(await status(completeSession(deps, null, courseId, own.id))).toBe(401);
+			expect(await status(completeSession(deps, stranger, courseId, own.id))).toBe(404);
+			expect(await status(completeSession(deps, member, courseId, own.id))).toBe(404);
+			expect(await status(completeSession(deps, owner, otherCourseId, own.id))).toBe(404);
+			// The session of the person is still open: nothing of the above ended it.
+			expect((await loadStudyPage(deps, owner, courseId, own.id)).state).toBe('mode');
 		});
 	});
 

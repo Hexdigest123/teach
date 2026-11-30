@@ -178,6 +178,42 @@ const studyProof: Proof[] = [
 		test: 'refuses a session of another person, and a session of another course'
 	}
 ];
+const hintProof: Proof[] = [
+	{
+		spec: '../study/practice-access.spec.ts',
+		test: 'asks for a signed-in person, and says the same 404 to every other person'
+	},
+	{
+		spec: '../study/practice-access.spec.ts',
+		test: 'refuses a body that does not fit, and a task that is not in the session'
+	}
+];
+const tutorProof: Proof[] = [
+	{
+		spec: '../study/practice-access.spec.ts',
+		test: "asks for a signed-in person, and refuses sessions that are not the person's own"
+	},
+	{
+		spec: '../study/practice.integration.spec.ts',
+		test: 'refuses the tutor, and the hints, in a check session, before the model is asked anything'
+	}
+];
+const passageProof: Proof[] = [
+	{
+		spec: '../study/practice-access.spec.ts',
+		test: 'is for members of the course, and a passage that is not there is a 404 for everyone'
+	},
+	{
+		spec: '../study/practice-access.spec.ts',
+		test: 'open a passage of the course for its members, and for nobody else'
+	}
+];
+const continueProof: Proof[] = [
+	{
+		spec: '../study/practice-access.spec.ts',
+		test: 'refuses another person the end of a session that is not theirs'
+	}
+];
 const summaryProof: Proof[] = [
 	{ spec: '../summary/service.spec.ts', test: 'is only for the person whose session it is' }
 ];
@@ -354,7 +390,29 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	// identifiers; another person gets the 404 of a course that is not there.
 	'courses/[id]/study/+page.server.ts': {
 		load: { access: 'own', identifier: 'the id of a course and of a session', proof: studyProof },
-		'actions.start': { access: 'own', identifier: 'the id of a course', proof: studyProof }
+		'actions.start': { access: 'own', identifier: 'the id of a course', proof: studyProof },
+		'actions.continue': {
+			access: 'own',
+			identifier: 'the ids of a course and of a session',
+			proof: continueProof
+		}
+	},
+	'courses/[id]/study/hint/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course, a session and an item',
+			proof: hintProof
+		}
+	},
+	'courses/[id]/study/tutor/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course, a session and an item',
+			proof: tutorProof
+		}
+	},
+	'courses/[id]/study/passage/[passageId]/+server.ts': {
+		GET: { access: 'own', identifier: 'the ids of a course and of a passage', proof: passageProof }
 	},
 	'courses/[id]/study/answer/+server.ts': {
 		POST: {
@@ -1229,10 +1287,13 @@ describe('the data routes of the app', () => {
 			'courses/[id]/sources/+page.server.ts: actions.upload',
 			'courses/[id]/sources/+page.server.ts: load',
 			'courses/[id]/statistics/+page.server.ts: load',
+			'courses/[id]/study/+page.server.ts: actions.continue',
 			'courses/[id]/study/+page.server.ts: actions.start',
 			'courses/[id]/study/+page.server.ts: load',
 			'courses/[id]/study/answer/+server.ts: POST',
 			'courses/[id]/study/attempt/[attemptId]/+server.ts: GET',
+			'courses/[id]/study/hint/+server.ts: POST',
+			'courses/[id]/study/passage/[passageId]/+server.ts: GET',
 			'courses/[id]/study/photo/+page.server.ts: load',
 			'courses/[id]/study/photo/[captureId]/+server.ts: GET',
 			'courses/[id]/study/photo/[captureId]/confirm/+server.ts: POST',
@@ -1246,6 +1307,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/study/proof/attempt/[attemptId]/+server.ts: GET',
 			'courses/[id]/study/proof/attempt/[attemptId]/+server.ts: POST',
 			'courses/[id]/study/summary/+page.server.ts: load',
+			'courses/[id]/study/tutor/+server.ts: POST',
 			'courses/join/[token]/+page.server.ts: actions.default',
 			'courses/join/[token]/+page.server.ts: load',
 			'events/+server.ts: GET',

@@ -71,7 +71,7 @@ describe('Citations', () => {
 			expect.objectContaining({ headers: { accept: 'application/json' } })
 		);
 		await userEvent.keyboard('{Escape}');
-		await expect.poll(() => screen.getByText('the lecturer wrote this').elements().length).toBe(0);
+		await expect.element(screen.getByText('the lecturer wrote this')).not.toBeVisible();
 	});
 
 	it('says in words when the passage is gone or cannot be loaded', async () => {

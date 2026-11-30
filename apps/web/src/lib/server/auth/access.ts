@@ -34,6 +34,11 @@ export const routeAccess = {
 	'/courses/[id]/study': 'user',
 	'/courses/[id]/study/answer': 'user',
 	'/courses/[id]/study/attempt/[attemptId]': 'user',
+	// Practice: the hint ladder, the tutor and the passages an explanation cites. Each asks for a
+	// signed-in person with a session or a course of their own.
+	'/courses/[id]/study/hint': 'user',
+	'/courses/[id]/study/tutor': 'user',
+	'/courses/[id]/study/passage/[passageId]': 'user',
 	// The proof screens: the same rule, with the person's own attempts.
 	'/courses/[id]/study/proof': 'user',
 	'/courses/[id]/study/proof/[itemId]': 'user',

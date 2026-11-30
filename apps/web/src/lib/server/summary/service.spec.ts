@@ -110,7 +110,10 @@ describe('the session summary', () => {
 	it('has no summary while the session is open', async () => {
 		const summary = await loadSessionSummary(db, owner, courseId, sessionId);
 		expect(summary).toEqual({ state: 'open', courseId, sessionId });
-		expect(await listXpEvents(db, owner.id)).toEqual([]);
+		// The XP of an answer is counted when its verdict is shown; nothing of the session as a whole
+		// (the goal, the quests, the streak) is counted before it ends.
+		const counted = await listXpEvents(db, owner.id);
+		expect(counted.every((event) => event.attemptId !== null)).toBe(true);
 	});
 
 	it('says what the XP consisted of, what moved and when skills return, as the tables say', async () => {

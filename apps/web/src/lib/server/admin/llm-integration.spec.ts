@@ -202,7 +202,7 @@ describe('the model gateway, the admin screens and the worker together', () => {
 			bodyMd: 'A matrix with three distinct eigenvalues is diagonalisable.',
 			misconceptionId: misconceptionIds[1],
 			model: 'mock-model',
-			promptVersion: 'explain.attempt@1'
+			promptVersion: 'explain.attempt@2'
 		});
 
 		// The learner's channel heard of it, and the event carries the job, not the text.
