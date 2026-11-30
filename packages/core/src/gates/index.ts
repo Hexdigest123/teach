@@ -1,5 +1,6 @@
 export { equivalentForms, mapEntries, perturbations } from './forms';
 export type { Variant } from './forms';
+export { formatMath, renderPrompt } from './render';
 export { ResolveError, resolveChecker, withStandIns } from './resolve';
 export { buildProgram, CASE_ENTRY } from './prelude';
 export {
@@ -39,6 +40,7 @@ export type {
 	GateStatus,
 	GateTemplate,
 	GateVerifier,
+	ReportSample,
 	ReportOutcome,
 	Sample,
 	SchemaIssues,

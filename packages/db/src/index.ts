@@ -330,3 +330,4 @@ export type {
 	TemplateSort,
 	TemplateTableFilter
 } from './queries/authoring';
+export { violatedConstraint } from './queries/errors';

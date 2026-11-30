@@ -12,6 +12,7 @@ import {
 	type GatePorts,
 	type GateResult,
 	type GateTemplate,
+	type ReportSample,
 	type Sample,
 	type ValidationReport
 } from './types';
@@ -20,6 +21,7 @@ import {
 export const G2_SEEDS = Array.from({ length: 20 }, (_, index) => 101 + index * 7);
 export const G4_SAMPLES = 5;
 export const G5_SAMPLES = 8;
+const REPORT_SAMPLES = 3;
 /** A distractor that the checker accepts on more than this share of the sets is not a distractor. */
 export const DEGENERATE_SHARE = 0.25;
 const CONCURRENCY = 4;
@@ -458,6 +460,7 @@ export async function runGates(
 ): Promise<ValidationReport> {
 	const gates: GateResult[] = [];
 	let isolation: string | null = null;
+	let samples: ReportSample[] = [];
 
 	const g1Failures = checkSchema(template, ports.schemas);
 	const g1 = finish('G1', g1Failures, {});
@@ -480,6 +483,11 @@ export async function runGates(
 		const execution = await runExecution(prepared, ports);
 		execution.result.duration_ms = Math.max(0, Math.round(options.clock() - began));
 		isolation = execution.isolation;
+		samples = execution.samples.slice(0, REPORT_SAMPLES).map((sample) => ({
+			seed: sample.seed,
+			params: sample.output.params,
+			answer: sample.output.answer
+		}));
 		gates.push(execution.result);
 		if (execution.result.status === 'passed') {
 			gates.push(await timed(() => runAcceptance(prepared, execution.samples, ports)));
@@ -503,7 +511,8 @@ export async function runGates(
 		isolation,
 		engine: ports.verifier.engine ?? null,
 		fingerprint: options.fingerprint,
-		gates
+		gates,
+		samples
 	};
 }
 

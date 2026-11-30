@@ -63,6 +63,14 @@ export interface ValidationReport extends VersionedJson {
 	/** Identifies the content of the template the gates ran on. */
 	fingerprint: string;
 	gates: GateResult[];
+	/** A few of the sampled parameter sets with the answer the solver computed, to look at. */
+	samples: ReportSample[];
+}
+
+export interface ReportSample {
+	seed: number;
+	params: Json;
+	answer: Json;
 }
 
 /** The parts of a template that the gates read. */

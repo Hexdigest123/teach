@@ -30,7 +30,8 @@ const report = (overall: ValidationReport['overall']): ValidationReport => ({
 	isolation: null,
 	engine: null,
 	fingerprint: 'f',
-	gates: []
+	gates: [],
+	samples: []
 });
 
 describe('authoring queries', () => {

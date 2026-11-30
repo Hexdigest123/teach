@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { equivalentForms, perturbations } from './forms';
 import { buildProgram } from './prelude';
+import { formatMath, renderPrompt } from './render';
 import { ResolveError, resolveChecker, withStandIns } from './resolve';
 import { G2_SEEDS, runGates, statusAfterRun } from './run';
 import { checkSchema } from './schema';
@@ -261,6 +262,19 @@ describe('resolving the checker', () => {
 	});
 });
 
+describe('rendering', () => {
+	it('writes MathJSON as text and fills the placeholders of a prompt', () => {
+		expect(formatMath(['List', ['List', 1, 2], ['List', ['Rational', 3, 8], ['Sqrt', 2]]])).toBe(
+			'[[1, 2], [3/8, sqrt(2)]]'
+		);
+		expect(formatMath({ num: '0.375' })).toBe('0.375');
+		expect(formatMath(['Add', 'x', ['Negate', 1]])).toBe('(x + -1)');
+		expect(renderPrompt('Find {{ A }} and {{b}} and {{c}}.', { A: ['List', 1, 2], b: 5 })).toBe(
+			'Find [1, 2] and 5 and {{c}}.'
+		);
+	});
+});
+
 describe('the program for the runner', () => {
 	it('embeds the sources as literals, quotes and line breaks included', () => {
 		const program = buildProgram({
@@ -288,6 +302,12 @@ describe('runGates', () => {
 			'G5:passed'
 		]);
 		expect(report.fingerprint).toBe('f');
+		expect(report.samples).toHaveLength(3);
+		expect(report.samples[0]).toEqual({
+			seed: G2_SEEDS[0],
+			params: { s: 3, p: 2 },
+			answer: [1, 2]
+		});
 		expect(report.engine).toBe('fake/1');
 		expect(report.isolation).toBe('fake');
 		// Twenty sets, each run twice in one execution, for the check of determinism.
