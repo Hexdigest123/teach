@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-bun';
@@ -36,6 +37,21 @@ export default defineConfig({
 		testTimeout: 30_000,
 		hookTimeout: 30_000,
 		projects: [
+			{
+				// Components are tested in a real browser: focus, dialogs and keys are the browser's.
+				extends: './vite.config.ts',
+				test: {
+					name: 'client',
+					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+					setupFiles: ['./src/lib/components/browser-setup.ts'],
+					browser: {
+						enabled: true,
+						headless: true,
+						provider: playwright(),
+						instances: [{ browser: 'chromium' }]
+					}
+				}
+			},
 			{
 				extends: './vite.config.ts',
 				test: {

@@ -1,0 +1,99 @@
+import type { Component } from 'svelte';
+import type { LucideProps } from '@lucide/svelte';
+import ArrowDown from '@lucide/svelte/icons/arrow-down';
+import ArrowUp from '@lucide/svelte/icons/arrow-up';
+import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
+import Check from '@lucide/svelte/icons/check';
+import ChevronDown from '@lucide/svelte/icons/chevron-down';
+import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+import ChevronRight from '@lucide/svelte/icons/chevron-right';
+import ChevronUp from '@lucide/svelte/icons/chevron-up';
+import CircleCheck from '@lucide/svelte/icons/circle-check';
+import Copy from '@lucide/svelte/icons/copy';
+import ExternalLink from '@lucide/svelte/icons/external-link';
+import FingerprintPattern from '@lucide/svelte/icons/fingerprint-pattern';
+import Inbox from '@lucide/svelte/icons/inbox';
+import Info from '@lucide/svelte/icons/info';
+import KeyRound from '@lucide/svelte/icons/key-round';
+import Languages from '@lucide/svelte/icons/languages';
+import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+import LogIn from '@lucide/svelte/icons/log-in';
+import LogOut from '@lucide/svelte/icons/log-out';
+import Mail from '@lucide/svelte/icons/mail';
+import Monitor from '@lucide/svelte/icons/monitor';
+import OctagonExclamationPoint from '@lucide/svelte/icons/octagon-exclamation-point';
+import Pencil from '@lucide/svelte/icons/pencil';
+import Plus from '@lucide/svelte/icons/plus';
+import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+import ScrollText from '@lucide/svelte/icons/scroll-text';
+import Search from '@lucide/svelte/icons/search';
+import Send from '@lucide/svelte/icons/send';
+import Settings from '@lucide/svelte/icons/settings';
+import ShieldCheck from '@lucide/svelte/icons/shield-check';
+import Smartphone from '@lucide/svelte/icons/smartphone';
+import SunMoon from '@lucide/svelte/icons/sun-moon';
+import Trash from '@lucide/svelte/icons/trash';
+import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
+import User from '@lucide/svelte/icons/user';
+import Users from '@lucide/svelte/icons/users';
+import X from '@lucide/svelte/icons/x';
+
+/**
+ * The icons of the interface, by what they mean and not by what they look
+ * like. A screen asks for `error`, never for an octagon, so that a different
+ * set or a different drawing is a change in this file only. This and Icon.svelte
+ * are the only files that import the icon package.
+ *
+ * Verdict and game icons are not here: they are drawn separately on purpose,
+ * so that a reward and a verdict never look alike (09, "Two layers").
+ */
+export const icons = {
+	// Things a person has or does
+	passkey: FingerprintPattern,
+	key: KeyRound,
+	mail: Mail,
+	session: Monitor,
+	device: Smartphone,
+	user: User,
+	users: Users,
+	invitation: Send,
+	audit: ScrollText,
+	settings: Settings,
+	shield: ShieldCheck,
+	language: Languages,
+	theme: SunMoon,
+
+	// Messages. The four kinds of Alert.
+	info: Info,
+	success: CircleCheck,
+	warning: TriangleExclamationPoint,
+	error: OctagonExclamationPoint,
+
+	// Actions
+	plus: Plus,
+	edit: Pencil,
+	trash: Trash,
+	copy: Copy,
+	search: Search,
+	refresh: RotateCcw,
+	'sign-in': LogIn,
+	'sign-out': LogOut,
+	external: ExternalLink,
+	close: X,
+
+	// Parts of controls
+	check: Check,
+	'chevron-up': ChevronUp,
+	'chevron-down': ChevronDown,
+	'chevron-left': ChevronLeft,
+	'chevron-right': ChevronRight,
+	sort: ArrowUpDown,
+	'sort-ascending': ArrowUp,
+	'sort-descending': ArrowDown,
+	loading: LoaderCircle,
+	empty: Inbox
+} satisfies Record<string, Component<LucideProps>>;
+
+export type IconName = keyof typeof icons;
+
+export const iconNames = Object.keys(icons) as IconName[];

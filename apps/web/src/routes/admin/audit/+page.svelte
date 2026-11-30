@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { formatMoment } from '#lib/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -86,19 +87,7 @@
 	<div class="mt-4">
 		<Card>
 			<div class="flex flex-col items-center gap-2 py-6 text-center">
-				<svg
-					aria-hidden="true"
-					viewBox="0 0 48 48"
-					class="size-14 text-accent-text"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<rect x="9" y="6" width="30" height="36" rx="6" />
-					<path d="M16 16h16M16 24h16M16 32h9" />
-				</svg>
+				<Icon name="audit" size="xl" class="text-accent-text" />
 				{#if filtered}
 					<h2 class="text-heading">{m.admin_empty_filtered_title()}</h2>
 					<p class="max-w-prose text-ink-muted">{m.admin_audit_empty_filtered_text()}</p>

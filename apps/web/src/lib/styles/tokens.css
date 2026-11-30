@@ -143,6 +143,19 @@
 	/* The focus ring */
 	--focus: var(--accent-text);
 
+	/* Icons: four sizes, and a stroke that is as wide at every size, as a pen would draw it. */
+	--icon-size-sm: 1rem;
+	--icon-size-md: 1.25rem;
+	--icon-size-lg: 1.5rem;
+	--icon-size-xl: 3.5rem;
+	--icon-stroke: 2px;
+	--icon-stroke-xl: 3px;
+
+	/* The logo: the height of the mark. The wordmark follows it. */
+	--logo-size-sm: 1.5rem;
+	--logo-size-md: 2rem;
+	--logo-size-lg: 3.5rem;
+
 	/*
 	 * Motion: how long, how, and how far. Durations are the table in 09, so a
 	 * component says "a press" and not "100ms". The curves are the ones the

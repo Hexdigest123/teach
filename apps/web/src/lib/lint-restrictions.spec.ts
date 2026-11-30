@@ -63,3 +63,34 @@ describe('GSAP', () => {
 		expect(await flagged(`import { onMount } from 'svelte';`, 'src/lib/format.ts')).toEqual([]);
 	});
 });
+
+describe('the icon package', () => {
+	const script = (from: string) => `<script lang="ts">import Check from '${from}';</script>`;
+
+	it.each(['@lucide/svelte', '@lucide/svelte/icons/check'])(
+		'cannot be imported from %s in a screen, a component or the motion folder',
+		async (from) => {
+			expect(await flagged(script(from), screen)).toEqual(['no-restricted-imports']);
+			expect(await flagged(script(from), component)).toEqual(['no-restricted-imports']);
+			expect(await flagged(`import Check from '${from}';`, 'src/lib/motion/burst.ts')).toEqual([
+				'no-restricted-imports'
+			]);
+		}
+	);
+
+	it.each(['src/lib/components/Icon.svelte', 'src/lib/components/icons.ts'])(
+		'can be imported in %s, the registry',
+		async (file) => {
+			const code = file.endsWith('.ts')
+				? `import Check from '@lucide/svelte/icons/check';`
+				: script('@lucide/svelte/icons/check');
+			expect(await flagged(code, file)).toEqual([]);
+		}
+	);
+
+	it('still keeps GSAP out of the registry', async () => {
+		expect(await flagged(`import { gsap } from 'gsap';`, 'src/lib/components/icons.ts')).toEqual([
+			'no-restricted-imports'
+		]);
+	});
+});

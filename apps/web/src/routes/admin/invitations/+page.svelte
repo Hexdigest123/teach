@@ -4,6 +4,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { formatMoment } from '#lib/format.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -214,19 +215,7 @@
 		<div class="mt-4">
 			<Card>
 				<div class="flex flex-col items-center gap-2 py-6 text-center">
-					<svg
-						aria-hidden="true"
-						viewBox="0 0 48 48"
-						class="size-14 text-accent-text"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.5"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<rect x="6" y="10" width="36" height="28" rx="6" />
-						<path d="m8 15 16 12 16-12" />
-					</svg>
+					<Icon name="mail" size="xl" class="text-accent-text" />
 					{#if filtered}
 						<h2 class="text-heading">{m.admin_empty_filtered_title()}</h2>
 						<p class="max-w-prose text-ink-muted">{m.admin_empty_filtered_text()}</p>

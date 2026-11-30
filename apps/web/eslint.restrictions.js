@@ -9,6 +9,12 @@ const gsap = {
 	message: 'GSAP is used only inside src/lib/motion. Add the effect there and import it from there.'
 };
 
+const icons = {
+	group: ['@lucide/svelte', '@lucide/svelte/*'],
+	message:
+		'Screens do not import the icon package. Add the icon to src/lib/components/icons.ts and use <Icon name="..." />.'
+};
+
 /**
  * @param {...{ group: string[]; message: string }} patterns
  * @returns {import('eslint').Linter.RulesRecord}
@@ -17,10 +23,15 @@ const noImports = (...patterns) => ({ 'no-restricted-imports': ['error', { patte
 
 /** @type {import('eslint').Linter.Config[]} */
 export const restrictions = [
-	{ name: 'restrictions/imports', rules: noImports(gsap) },
+	{ name: 'restrictions/imports', rules: noImports(gsap, icons) },
 	{
 		name: 'restrictions/imports/motion',
 		files: ['src/lib/motion/**'],
-		rules: { 'no-restricted-imports': 'off' }
+		rules: noImports(icons)
+	},
+	{
+		name: 'restrictions/imports/icons',
+		files: ['src/lib/components/Icon.svelte', 'src/lib/components/icons.ts'],
+		rules: noImports(gsap)
 	}
 ];
