@@ -20,15 +20,14 @@ function text(node: Json, depth: number): string {
 		return String(node);
 	if (Array.isArray(node)) {
 		const [head, ...rest] = node;
-		if (head === 'List')
-			return `[${rest.map((entry) => text(entry as Json, depth + 1)).join(', ')}]`;
+		if (head === 'List') return `[${rest.map((entry) => text(entry, depth + 1)).join(', ')}]`;
 		if (head === 'Rational' && rest.length === 2)
 			return `${text(rest[0] as Json, depth + 1)}/${text(rest[1] as Json, depth + 1)}`;
 		if (typeof head === 'string' && head in infix && rest.length === 2)
 			return `(${text(rest[0] as Json, depth + 1)} ${infix[head]} ${text(rest[1] as Json, depth + 1)})`;
 		if (head === 'Negate' && rest.length === 1) return `-${text(rest[0] as Json, depth + 1)}`;
 		if (typeof head === 'string')
-			return `${head.toLowerCase()}(${rest.map((entry) => text(entry as Json, depth + 1)).join(', ')})`;
+			return `${head.toLowerCase()}(${rest.map((entry) => text(entry, depth + 1)).join(', ')})`;
 		return `{${node.map((entry) => text(entry, depth + 1)).join(', ')}}`;
 	}
 	if ('num' in node && typeof node['num'] === 'string') return node['num'];
