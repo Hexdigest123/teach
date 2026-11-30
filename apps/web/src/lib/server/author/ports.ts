@@ -58,7 +58,11 @@ export const gateSchemas: GateSchemas = {
 /** What a call returned, when the program returned one JSON text. */
 function toCall(result: CallResult): CaseCall {
 	if (!result.ok)
-		return { ok: false, error: { type: result.error.type, message: result.error.message }, stdout: result.stdout };
+		return {
+			ok: false,
+			error: { type: result.error.type, message: result.error.message },
+			stdout: result.stdout
+		};
 	return typeof result.value === 'string'
 		? { ok: true, value: result.value, stdout: result.stdout }
 		: {
@@ -81,7 +85,9 @@ export function createGatePorts(services: GateServices, engine?: string): GatePo
 			...(engine === undefined ? {} : { engine }),
 			async check(spec: CheckerSpec, answer: Json) {
 				try {
-					const result = await services.verifier.check(verifierSpec(spec) as never, answer, { timeoutMs: 8000 });
+					const result = await services.verifier.check(verifierSpec(spec) as never, answer, {
+						timeoutMs: 8000
+					});
 					return {
 						verdict: result.verdict,
 						reason: result.reason,
@@ -114,7 +120,10 @@ export function createGatePorts(services: GateServices, engine?: string): GatePo
 					status: response.status,
 					...(response.loadError ? { loadError: response.loadError.error } : {}),
 					results: response.results.map(toCall),
-					isolation: response.isolation.level === 'gvisor' ? response.isolation.name : `${response.isolation.name} (${response.isolation.level})`
+					isolation:
+						response.isolation.level === 'gvisor'
+							? response.isolation.name
+							: `${response.isolation.name} (${response.isolation.level})`
 				};
 			}
 		}
