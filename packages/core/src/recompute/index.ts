@@ -1,12 +1,14 @@
 export {
 	applyAttempt,
+	canonicalJson,
 	buildStates,
 	comparePolicies,
 	contextFor,
 	courseGraph,
 	diffStates,
 	foldsOf,
-	recomputeCourse
+	recomputeCourse,
+	sameState
 } from './recompute';
 export type {
 	Applied,

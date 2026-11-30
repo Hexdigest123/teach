@@ -132,6 +132,30 @@ export {
 } from './queries/skill';
 export type { NewSkill, Skill } from './queries/skill';
 export {
+	checkSkillStates,
+	findSkillState,
+	listDueSkillStates,
+	listReviewLog,
+	listSkillStates,
+	loadCourseSnapshot,
+	loadSkillLog,
+	rebuildSkillStates,
+	resolveAttemptAndUpdateState,
+	runRecomputeJob,
+	saveSkillStates
+} from './queries/skill-state';
+export type {
+	ConsistencyReport,
+	CourseSettings,
+	LogFilter,
+	RebuildResult,
+	RecomputeJobInput,
+	RecomputeJobResult,
+	ResolvedWithState,
+	ReviewLogRow,
+	SkillStateRow
+} from './queries/skill-state';
+export {
 	endStudySession,
 	findStudySession,
 	listStudySessions,

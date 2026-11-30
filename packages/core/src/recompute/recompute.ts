@@ -186,6 +186,22 @@ export function applyAttempt(input: {
 	return { ...buildStates(folds, course), review, rebuilt };
 }
 
+/** JSON with the keys of every object in order: a stored `jsonb` value does not keep its key order. */
+export function canonicalJson(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+	if (value !== null && typeof value === 'object') {
+		const entries = Object.entries(value as Record<string, unknown>)
+			.filter(([, v]) => v !== undefined)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+		return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+	}
+	return JSON.stringify(value) ?? 'null';
+}
+
+/** Two rows of `skill_state` hold the same state, whatever the order of their keys. */
+export const sameState = (a: SkillStateRecord, b: SkillStateRecord): boolean =>
+	canonicalJson(a) === canonicalJson(b);
+
 export type StateDifference =
 	| { skillId: string; kind: 'missing'; expected: SkillStateRecord }
 	| { skillId: string; kind: 'extra'; stored: SkillStateRecord }
@@ -219,8 +235,7 @@ export function diffStates(
 			continue;
 		}
 		const fields: string[] = comparedFields.filter((field) => have[field] !== expected[field]);
-		if (JSON.stringify(have.counters) !== JSON.stringify(expected.counters))
-			fields.push('counters');
+		if (canonicalJson(have.counters) !== canonicalJson(expected.counters)) fields.push('counters');
 		if (fields.length > 0) differences.push({ skillId, kind: 'changed', fields });
 	}
 	for (const [skillId, have] of stored) {
