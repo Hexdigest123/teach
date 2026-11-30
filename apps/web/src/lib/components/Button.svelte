@@ -197,9 +197,11 @@
 	/* Flat: the edge is as thin as the rest of the border. */
 	.button:disabled,
 	.button[aria-disabled='true'] {
-		--fill: var(--surface-sunken);
-		--edge: var(--line);
-		--label: var(--ink-muted);
+		/* Flat, a faint step off the card, and muted ink, the same in both themes. The sunken surface
+			is darker than a card in the dark theme and made a disabled button look like the strongest one. */
+		--fill: color-mix(in srgb, var(--ink) 8%, var(--surface-raised));
+		--edge: transparent;
+		--label: color-mix(in srgb, var(--ink) 60%, var(--surface-raised));
 		border-block-end-width: 2px;
 		cursor: not-allowed;
 	}
