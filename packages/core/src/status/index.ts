@@ -6,6 +6,7 @@ export {
 	emptyFold,
 	entryGatePassed,
 	foldAttempt,
+	gradeOf,
 	isInOrder,
 	masteryPassed,
 	DURATION_WINDOW,

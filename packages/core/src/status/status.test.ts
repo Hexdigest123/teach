@@ -161,6 +161,8 @@ describe('mastery rule', () => {
 		const result = derive([...consolidating(), ...log], { selfAssessed: true });
 		expect(result.fold.status).toBe('mastered');
 		expect(result.fold.selfAssessedChecks).toBe(3);
+		// Self-assessed checks feed the schedule as well.
+		expect(result.reviews).toHaveLength(3);
 	});
 
 	it('ignores inconclusive checks', () => {

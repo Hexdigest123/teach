@@ -179,6 +179,29 @@ export function masteryPassed(
 const insertSorted = (values: string[], value: string): string[] =>
 	values.includes(value) ? values : [...values, value].sort();
 
+/**
+ * The FSRS grade the attempt gets when it is folded next: null when it is not a counted check or
+ * says nothing (inconclusive). Used by the resolving transaction to write `attempt.fsrs_grade`
+ * with the outcome, from the same fold that the state update then applies.
+ */
+export function gradeOf(
+	fold: Pick<SkillFold, 'durations'>,
+	a: LogAttempt,
+	policy: PolicyParams,
+	context: Pick<SkillContext, 'selfAssessed'> = { selfAssessed: false }
+): FsrsGrade | null {
+	if (!countsAsCheck(a, policy, context)) return null;
+	return gradeCheck(
+		{
+			outcome: a.outcome,
+			confidence: a.confidence,
+			durationMs: a.durationMs,
+			expectedSeconds: expectedSeconds(policy, fold.durations, a.expectedSeconds)
+		},
+		policy
+	);
+}
+
 export interface Folded {
 	fold: SkillFold;
 	review: ReviewEvent | null;
@@ -260,16 +283,7 @@ export function foldAttempt(
 		case 'mock': {
 			if (!countsAsCheck(a, policy, context)) break;
 			const correct = a.outcome === 'correct';
-			const expected = expectedSeconds(policy, fold.durations, a.expectedSeconds);
-			const grade = gradeCheck(
-				{
-					outcome: a.outcome,
-					confidence: a.confidence,
-					durationMs: a.durationMs,
-					expectedSeconds: expected
-				},
-				policy
-			);
+			const grade = gradeOf(fold, a, policy, context);
 			if (grade !== null) {
 				const params = scheduleParams(policy, context);
 				const reviewed = reviewCard(fold.card, grade, at, params);
