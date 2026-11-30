@@ -400,6 +400,7 @@ export {
 	countOpenCaptures,
 	failTranscription,
 	findAttemptAsset,
+	findLatestCapture,
 	insertAttemptAsset,
 	listAttemptAssets,
 	listCaptureAssets,

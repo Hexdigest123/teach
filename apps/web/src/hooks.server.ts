@@ -9,6 +9,7 @@ import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
 import { closeIngestQueue, startIngestQueue } from '#lib/server/courses/ingest-queue.ts';
+import { closeHandwritingDeps } from '#lib/server/handwriting/deps.ts';
 import { closeStudyDeps } from '#lib/server/study/deps.ts';
 import { followLanguage, withLanguage } from '#lib/server/language.ts';
 import { assertProductionOrigin } from '#lib/server/production-origin.ts';
@@ -29,7 +30,10 @@ export const init: ServerInit = () => {
 	// The adapter emits this after a stop signal, once pending requests are done.
 	process.once(
 		'sveltekit:shutdown',
-		() => void Promise.all([closeIngestQueue(), closeStudyDeps()]).then(closeConnections)
+		() =>
+			void Promise.all([closeIngestQueue(), closeStudyDeps(), closeHandwritingDeps()]).then(
+				closeConnections
+			)
 	);
 };
 

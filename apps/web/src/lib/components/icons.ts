@@ -52,6 +52,7 @@ import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Trash from '@lucide/svelte/icons/trash';
 import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
 import Upload from '@lucide/svelte/icons/upload';
+import Camera from '@lucide/svelte/icons/camera';
 import User from '@lucide/svelte/icons/user';
 import Users from '@lucide/svelte/icons/users';
 import X from '@lucide/svelte/icons/x';
@@ -118,6 +119,7 @@ export const icons = {
 	close: X,
 	archive: Archive,
 	upload: Upload,
+	camera: Camera,
 	download: Download,
 
 	// Parts of controls

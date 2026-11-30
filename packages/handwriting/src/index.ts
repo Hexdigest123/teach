@@ -5,7 +5,6 @@ export { downscalePng, readPngHeader } from './png';
 export {
 	canonicalLatex,
 	draftOf,
-	handwritingKindOf,
 	normaliseTranscription,
 	regionsOf,
 	transcriptionMd
@@ -28,3 +27,4 @@ export {
 	runRetention
 } from './retention';
 export type { RemovalResult, RetentionPolicy } from './retention';
+export { handwritingKindOf } from './kind';

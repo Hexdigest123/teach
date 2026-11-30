@@ -123,6 +123,21 @@ const summaryProof: Proof[] = [
 	{ spec: '../summary/service.spec.ts', test: 'is only for the person whose session it is' }
 ];
 
+const photoProof: Proof[] = [
+	{
+		spec: '../handwriting/service.spec.ts',
+		test: 'refuses a visitor who is not signed in, on every function'
+	},
+	{
+		spec: '../handwriting/service.spec.ts',
+		test: 'shows a photo, its reading and its confirmation to the person who took it and to nobody else'
+	},
+	{
+		spec: '../handwriting/service.spec.ts',
+		test: 'refuses an upload for a session, a task or a course of another person'
+	}
+];
+
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
 const authorGuard: Proof[] = [
 	{
@@ -246,6 +261,29 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	},
 	'courses/[id]/study/summary/+page.server.ts': {
 		load: { access: 'own', identifier: 'the ids of a course and of a session', proof: summaryProof }
+];
+
+	'courses/[id]/study/photo/+page.server.ts': {
+		load: { access: 'own', identifier: 'the ids of a course and of a session', proof: photoProof }
+	},
+	'courses/[id]/study/photo/upload/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course, a session and an item',
+			proof: photoProof
+		}
+	},
+	'courses/[id]/study/photo/[captureId]/+server.ts': {
+		GET: { access: 'own', identifier: 'the ids of a course and of a capture', proof: photoProof }
+	},
+	'courses/[id]/study/photo/[captureId]/page/[page]/+server.ts': {
+		GET: { access: 'own', identifier: 'the ids of a course and of a capture', proof: photoProof }
+	},
+	'courses/[id]/study/photo/[captureId]/retry/+server.ts': {
+		POST: { access: 'own', identifier: 'the ids of a course and of a capture', proof: photoProof }
+	},
+	'courses/[id]/study/photo/[captureId]/confirm/+server.ts': {
+		POST: { access: 'own', identifier: 'the ids of a course and of a capture', proof: photoProof }
 	},
 	'events/+server.ts': {
 		GET: {
@@ -892,6 +930,14 @@ describe('the data routes of the app', () => {
 			'courses/[id]/study/answer/+server.ts: POST',
 			'courses/[id]/study/attempt/[attemptId]/+server.ts: GET',
 			'courses/[id]/study/summary/+page.server.ts: load',
+];
+
+			'courses/[id]/study/photo/+page.server.ts: load',
+			'courses/[id]/study/photo/[captureId]/+server.ts: GET',
+			'courses/[id]/study/photo/[captureId]/confirm/+server.ts: POST',
+			'courses/[id]/study/photo/[captureId]/page/[page]/+server.ts: GET',
+			'courses/[id]/study/photo/[captureId]/retry/+server.ts: POST',
+			'courses/[id]/study/photo/upload/+server.ts: POST',
 			'events/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',

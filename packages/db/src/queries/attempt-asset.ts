@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { attemptAsset } from '../schema';
 import type { TranscriptionStatus, Versioned } from '../schema';
@@ -204,4 +204,25 @@ export async function listStoredAssetsOf(
 		.where(and(owner, isNotNull(attemptAsset.storageKey)))
 		.orderBy(asc(attemptAsset.createdAt))
 		.limit(limit);
+}
+
+/** The newest capture of a learner for one task of a session: its first page. */
+export async function findLatestCapture(
+	db: Executor,
+	target: { userId: string; studySessionId: string; itemId: string }
+): Promise<AttemptAsset | undefined> {
+	const [row] = await db
+		.select()
+		.from(attemptAsset)
+		.where(
+			and(
+				eq(attemptAsset.userId, target.userId),
+				eq(attemptAsset.studySessionId, target.studySessionId),
+				eq(attemptAsset.itemId, target.itemId),
+				eq(attemptAsset.page, 0)
+			)
+		)
+		.orderBy(desc(attemptAsset.createdAt), desc(attemptAsset.id))
+		.limit(1);
+	return row;
 }

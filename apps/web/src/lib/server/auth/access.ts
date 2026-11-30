@@ -36,6 +36,13 @@ export const routeAccess = {
 	'/courses/[id]/study/attempt/[attemptId]': 'user',
 	// The summary of a finished session: the person whose session it is, and nobody else.
 	'/courses/[id]/study/summary': 'user',
+	// The photo of a handwritten answer: its own captures only, each route asks for a member of the course.
+	'/courses/[id]/study/photo': 'user',
+	'/courses/[id]/study/photo/upload': 'user',
+	'/courses/[id]/study/photo/[captureId]': 'user',
+	'/courses/[id]/study/photo/[captureId]/page/[page]': 'user',
+	'/courses/[id]/study/photo/[captureId]/retry': 'user',
+	'/courses/[id]/study/photo/[captureId]/confirm': 'user',
 	// The settings of a signed-in person. Each load, action and endpoint under them asks for one as well.
 	'/settings': 'user',
 	'/settings/profile': 'user',

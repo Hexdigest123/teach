@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { handwritingKindOf } from '@teach/handwriting/kind';
 	import { onDestroy, tick } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { watchAttempt } from '#lib/study/watch.ts';
@@ -7,6 +9,7 @@
 	import Button from '../Button.svelte';
 	import Icon from '../Icon.svelte';
 	import RenderedContent from '../RenderedContent.svelte';
+
 	import AnswerArea from './AnswerArea.svelte';
 	import ConfidenceInput from './ConfidenceInput.svelte';
 	import VerdictPanel from './VerdictPanel.svelte';
@@ -44,6 +47,11 @@
 
 	const locked = $derived(attempt !== null);
 	const layoutKind = $derived(task.item.layout.kind);
+	const photoLink = $derived(
+		handwritingKindOf(task.item.layout) === null
+			? null
+			: `${resolve('/courses/[id]/study/photo', { id: courseId })}?session=${sessionId}`
+	);
 	const checkingText = $derived(
 		layoutKind === 'code'
 			? m.study_checking_tests()
@@ -168,6 +176,12 @@
 		}}
 	/>
 
+	{#if !locked && photoLink}
+		<div class="photo-link">
+			<Button variant="quiet" icon="camera" href={photoLink}>{m.handwriting_task_link()}</Button>
+		</div>
+	{/if}
+
 	{#if !locked}
 		<ConfidenceInput
 			bind:this={confidenceInput}
@@ -202,6 +216,10 @@
 </div>
 
 <style>
+	.photo-link {
+		display: flex;
+	}
+
 	.task {
 		display: flex;
 		flex-direction: column;

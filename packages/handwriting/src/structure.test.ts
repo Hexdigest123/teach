@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	canonicalLatex,
 	draftOf,
-	handwritingKindOf,
 	normaliseTranscription,
 	transcriptionMd
 } from './structure';
+import { handwritingKindOf } from './kind';
 import { outputFromDraft } from './stub';
 
 const part = (text: string, extra: Partial<HandwritingPart> = {}): HandwritingPart => ({
