@@ -63,6 +63,15 @@ describe('VerdictPanel', () => {
 		await expect
 			.element(pending.getByText(/Erklärung wird vorbereitet|explanation is being prepared/))
 			.toBeVisible();
+		// AI text is labelled as such, in words.
+		await expect.element(pending.getByText(/Von KI geschrieben|Written by AI/)).toBeVisible();
+		pending.unmount();
+		const ready = await render(VerdictPanel, {
+			verdict: verdict({ explanation: { state: 'ready', html: html('why it is wrong') } }),
+			onnext: vi.fn()
+		});
+		await expect.element(ready.getByText('why it is wrong')).toBeVisible();
+		await expect.element(ready.getByText(/Von KI geschrieben|Written by AI/)).toBeVisible();
 	});
 
 	it('says that a verdict that was not decided does not count, and has no wrong line', async () => {

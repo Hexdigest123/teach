@@ -1,12 +1,22 @@
 import type { AttemptState } from './types.ts';
 
+/** What of an EventSource the wait uses, so that a test can stand in for it. */
+export interface EventSourceLike {
+	addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
+	close(): void;
+}
+
 export interface WatchOptions {
 	courseId: string;
 	attemptId: string;
 	onstate: (state: AttemptState) => void;
+	/** The kind of job whose end is heard on the event stream. Default: the queued check. */
+	kind?: string;
+	/** When the state is the one that was waited for. Default: the attempt has a verdict. */
+	done?: (state: AttemptState) => boolean;
 	fetch?: typeof fetch;
 	/** Browsers have EventSource; a test passes its own. */
-	eventSource?: (url: string) => Pick<EventSource, 'addEventListener' | 'close'>;
+	eventSource?: (url: string) => EventSourceLike;
 	/** How often the attempt is asked for when no event has come. */
 	pollMs?: number;
 }
@@ -31,7 +41,7 @@ export function watchAttempt(options: WatchOptions): () => void {
 			);
 			if (!response.ok || stopped) return;
 			const state = (await response.json()) as AttemptState;
-			if (state.status === 'resolved') {
+			if (options.done ? options.done(state) : state.status === 'resolved') {
 				stopped = true;
 				cleanup();
 				options.onstate(state);
@@ -41,16 +51,20 @@ export function watchAttempt(options: WatchOptions): () => void {
 		}
 	}
 
-	const open = options.eventSource ?? ((url: string) => new EventSource(url));
+	const open: (url: string) => EventSourceLike =
+		options.eventSource ?? ((url: string) => new EventSource(url) as unknown as EventSourceLike);
 	let source: ReturnType<typeof open> | undefined;
 	try {
 		source = open('/events');
-		const heard = (event: Event) => {
+		const heard = (event: MessageEvent<string>) => {
 			try {
-				const body = JSON.parse((event as MessageEvent<string>).data) as {
+				const body = JSON.parse(event.data) as {
 					data?: { kind?: string; entityId?: string };
 				};
-				if (body.data?.kind === 'study.check' && body.data.entityId === options.attemptId) {
+				if (
+					body.data?.kind === (options.kind ?? 'study.check') &&
+					body.data.entityId === options.attemptId
+				) {
 					void read();
 				}
 			} catch {

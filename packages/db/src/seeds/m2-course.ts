@@ -1,5 +1,6 @@
-import { createCourse, type Course } from '../queries/course';
-import type { Executor } from '../client';
+import type { Db } from '../client';
+import type { Course } from '../queries/course';
+import { createCourseWithOwner } from '../queries/course-member';
 import { createItem } from '../queries/item';
 import { createItemTemplate } from '../queries/item-template';
 import { createSkill } from '../queries/skill';
@@ -17,9 +18,10 @@ export const m2CourseTitle = 'Fundamentals check';
  * each task, every item with its own template. Not idempotent: a second call makes a second
  * course, which the command refuses by looking for the title first.
  */
-export async function seedM2Course(db: Executor, ownerId: string): Promise<SeededCourse> {
+export async function seedM2Course(db: Db, ownerId: string): Promise<SeededCourse> {
+	// The owner is the first member of the course and is enrolled in it.
+	const course = await createCourseWithOwner(db, { ownerId, title: m2CourseTitle, locale: 'en' });
 	return db.transaction(async (tx) => {
-		const course = await createCourse(tx, { ownerId, title: m2CourseTitle, locale: 'en' });
 		const skillIds = new Map<string, string>();
 		for (const [slug, name] of Object.entries(m2Skills)) {
 			const skill = await createSkill(tx, { courseId: course.id, slug, name, status: 'approved' });

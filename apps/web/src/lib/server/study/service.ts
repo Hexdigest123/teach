@@ -7,7 +7,7 @@ import {
 	findServerItem,
 	findSessionItemAttempt,
 	findStudySession,
-	hasExplanationJob,
+	explanationJobState,
 	LearningError,
 	listFeedback,
 	listServerItems,
@@ -44,9 +44,16 @@ export interface StudyDeps {
 	check: CheckDeps;
 	/** Queues the check of an attempt that the request could not decide. */
 	enqueueCheck(target: { attemptId: string; userId: string; courseId: string }): Promise<void>;
+	/** Asks for the explanation of an attempt that has a verdict: the job `explain.attempt` of the learner. */
+	enqueueExplanation(target: {
+		attemptId: string;
+		userId: string;
+		courseId: string;
+		locale: 'de' | 'en';
+	}): Promise<void>;
 }
 
-type User = { id: string } | null;
+type User = { id: string; locale?: string } | null;
 
 const contentLanguage = (course: Pick<Course, 'locale'>): ContentLanguage =>
 	course.locale === 'de' ? 'de' : 'en';
@@ -207,7 +214,8 @@ export async function verdictViewOf(
 	const feedback = (await listFeedback(db, attempt.id))[0];
 	let explanation: VerdictView['explanation'] = null;
 	if (feedback) explanation = { state: 'ready', html: renderMarkdown(feedback.bodyMd, language) };
-	else if (await hasExplanationJob(db, attempt.id)) explanation = { state: 'pending' };
+	else if ((await explanationJobState(db, attempt.id)) === 'active')
+		explanation = { state: 'pending' };
 	const source = attempt.outcomeSource ?? deciding?.source ?? null;
 	return {
 		attemptId: attempt.id,
@@ -227,14 +235,41 @@ export async function verdictViewOf(
 	};
 }
 
+/** A verdict that says something about the answer can be explained; a skip and an undecided one cannot. */
+const explainable = (view: VerdictView): boolean =>
+	!view.skipped &&
+	(view.outcome === 'correct' || view.outcome === 'incorrect' || view.outcome === 'partial');
+
+/**
+ * Where an attempt stands. With a verdict in place, the explanation is asked for once (the job is
+ * the learner's own, so that their channel hears when it is done); asking again changes nothing.
+ * A queue that cannot be reached never takes the verdict away: the panel then has no explanation.
+ */
 async function stateOf(
-	db: Db,
+	deps: StudyDeps,
+	user: { id: string; locale?: string },
 	attempt: Attempt,
 	item: ServerItem,
 	language: ContentLanguage
 ): Promise<AttemptState> {
 	if (attempt.outcome === 'pending') return { status: 'pending', attemptId: attempt.id };
-	return { status: 'resolved', verdict: await verdictViewOf(db, attempt, item, language) };
+	const verdict = await verdictViewOf(deps.db, attempt, item, language);
+	if (verdict.explanation === null && explainable(verdict)) {
+		if ((await explanationJobState(deps.db, attempt.id)) === 'none') {
+			try {
+				await deps.enqueueExplanation({
+					attemptId: attempt.id,
+					userId: user.id,
+					courseId: attempt.courseId,
+					locale: user.locale === 'en' ? 'en' : 'de'
+				});
+				verdict.explanation = { state: 'pending' };
+			} catch {
+				// No explanation then; the verdict stands.
+			}
+		}
+	}
+	return { status: 'resolved', verdict };
 }
 
 /** The page of the session player: the start screen, or the session with the task in front. */
@@ -279,7 +314,7 @@ export async function loadStudyPage(
 				item,
 				plan.indexOf(nextId) + 1,
 				language,
-				attempt ? await stateOf(db, attempt, item, language) : null
+				attempt ? await stateOf(deps, user!, attempt, item, language) : null
 			);
 		}
 	}
@@ -339,7 +374,7 @@ export async function submitAnswer(
 	const language = contentLanguage(course);
 
 	const existing = await findSessionItemAttempt(db, session.id, item.id);
-	if (existing) return finish(deps, user!.id, course, item, existing, language);
+	if (existing) return finish(deps, user!, course, item, existing, language);
 
 	const skipped = body.skipped === true;
 	let stored: StoredAnswer = { schema_version: 1, skipped: true };
@@ -375,17 +410,17 @@ export async function submitAnswer(
 	} catch (caught) {
 		if (caught instanceof LearningError && caught.code === 'already_answered') {
 			const again = await findSessionItemAttempt(db, session.id, item.id);
-			if (again) return finish(deps, user!.id, course, item, again, language);
+			if (again) return finish(deps, user!, course, item, again, language);
 		}
 		throw caught;
 	}
-	return finish(deps, user!.id, course, item, attempt, language);
+	return finish(deps, user!, course, item, attempt, language);
 }
 
 /** Checks a pending attempt in the time of the request, or queues it. */
 async function finish(
 	deps: StudyDeps,
-	userId: string,
+	user: { id: string; locale?: string },
 	course: Course,
 	item: ServerItem,
 	attempt: Attempt,
@@ -395,12 +430,12 @@ async function finish(
 	if (current.outcome === 'pending') {
 		const outcome = await checkAttempt(deps.db, deps.check, current.id);
 		if (outcome.kind === 'retry') {
-			await deps.enqueueCheck({ attemptId: current.id, userId, courseId: course.id });
+			await deps.enqueueCheck({ attemptId: current.id, userId: user.id, courseId: course.id });
 			return { status: 'pending', attemptId: current.id };
 		}
 		current = outcome.attempt;
 	}
-	return stateOf(deps.db, current, item, language);
+	return stateOf(deps, user, current, item, language);
 }
 
 /** The state of one attempt, for the page that waits for the queued check. */
@@ -418,5 +453,5 @@ export async function loadAttemptState(
 	}
 	const item = await findServerItem(db, attempt.itemId);
 	if (!item) error(404, 'Not found');
-	return stateOf(db, attempt, item, contentLanguage(course));
+	return stateOf(deps, user!, attempt, item, contentLanguage(course));
 }

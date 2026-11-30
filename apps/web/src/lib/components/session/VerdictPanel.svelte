@@ -197,7 +197,10 @@
 
 			{#if verdict.explanation?.state === 'pending'}
 				<section class="explanation" aria-label={m.study_explanation()}>
-					<h3 class="label">{m.study_explanation()}</h3>
+					<h3 class="label">
+						{m.study_explanation()}
+						<span class="ai">{m.study_explanation_ai()}</span>
+					</h3>
 					<p class="pending">
 						<Icon name="loading" size="sm" />
 						{m.study_explanation_pending()}
@@ -205,7 +208,10 @@
 				</section>
 			{:else if verdict.explanation?.state === 'ready'}
 				<section class="explanation" aria-label={m.study_explanation()}>
-					<h3 class="label">{m.study_explanation()}</h3>
+					<h3 class="label">
+						{m.study_explanation()}
+						<span class="ai">{m.study_explanation_ai()}</span>
+					</h3>
 					<RenderedContent html={verdict.explanation.html} {lang} />
 				</section>
 			{/if}
@@ -330,6 +336,22 @@
 		font-size: 0.875rem;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+
+	/* AI text looks like AI text: a dashed frame and its own label, nothing of a verdict's colours. */
+	.explanation {
+		padding: 0.75rem 1rem;
+		border: 2px dashed var(--line-strong);
+		border-radius: var(--radius-control);
+	}
+
+	.ai {
+		margin-inline-start: 0.5rem;
+		padding: 0.125rem 0.5rem;
+		border: 2px solid var(--line-strong);
+		border-radius: 9999px;
+		color: var(--ink);
+		font-size: 0.75rem;
 	}
 
 	.pending {

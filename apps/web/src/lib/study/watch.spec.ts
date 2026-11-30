@@ -8,10 +8,11 @@ const resolved = {
 } as unknown as AttemptState;
 
 function fakes(answers: AttemptState[]) {
-	const listeners = new Map<string, (event: Event) => void>();
+	const listeners = new Map<string, (event: MessageEvent<string>) => void>();
 	const source = {
-		addEventListener: (name: string, listener: (event: Event) => void) =>
-			listeners.set(name, listener),
+		addEventListener: (name: string, listener: (event: MessageEvent<string>) => void) => {
+			listeners.set(name, listener);
+		},
 		close: vi.fn()
 	};
 	const fetched: string[] = [];
@@ -23,7 +24,8 @@ function fakes(answers: AttemptState[]) {
 	return { listeners, source, fetched, send };
 }
 
-const message = (data: unknown) => ({ data: JSON.stringify({ channel: 'user:x', data }) }) as Event;
+const message = (data: unknown) =>
+	({ data: JSON.stringify({ channel: 'user:x', data }) }) as MessageEvent<string>;
 
 describe('watchAttempt', () => {
 	beforeEach(() => vi.useFakeTimers());
@@ -67,6 +69,38 @@ describe('watchAttempt', () => {
 		const calls = f.fetched.length;
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(f.fetched).toHaveLength(calls);
+	});
+
+	it('waits for the job of the explanation when it is told to, and for the explanation', async () => {
+		const pending = {
+			status: 'resolved',
+			verdict: { attemptId: 'a1', explanation: { state: 'pending' } }
+		} as unknown as AttemptState;
+		const ready = {
+			status: 'resolved',
+			verdict: { attemptId: 'a1', explanation: { state: 'ready' } }
+		} as unknown as AttemptState;
+		const f = fakes([pending, ready]);
+		const onstate = vi.fn();
+		watchAttempt({
+			courseId: 'c1',
+			attemptId: 'a1',
+			kind: 'explain.attempt',
+			done: (state) =>
+				state.status === 'resolved' && state.verdict.explanation?.state !== 'pending',
+			onstate,
+			fetch: f.send,
+			eventSource: () => f.source
+		});
+		// The end of the check job is not the end of this wait.
+		f.listeners.get('job.succeeded')!(message({ kind: 'study.check', entityId: 'a1' }));
+		expect(f.fetched).toHaveLength(0);
+		f.listeners.get('job.succeeded')!(message({ kind: 'explain.attempt', entityId: 'a1' }));
+		await vi.waitFor(() => expect(f.fetched).toHaveLength(1));
+		// Still pending: it goes on waiting, and the next event or poll brings the text.
+		expect(onstate).not.toHaveBeenCalled();
+		f.listeners.get('job.succeeded')!(message({ kind: 'explain.attempt', entityId: 'a1' }));
+		await vi.waitFor(() => expect(onstate).toHaveBeenCalledWith(ready));
 	});
 
 	it('stops asking when it is stopped', async () => {

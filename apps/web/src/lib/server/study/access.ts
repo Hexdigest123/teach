@@ -1,11 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { findCourse, type Course, type Db } from '@teach/db';
+import { findMembership, type Course, type Db } from '@teach/db';
+import { isId } from '../courses/access.ts';
 
 /**
- * The course a person may study. Until course membership exists (M4) the owner is the only
- * learner; this function is the one place that changes then. A course that does not exist and
- * one that belongs to somebody else are the same 404, so that the answer tells nothing about
- * other people's courses.
+ * The course a person may study: any member of it, whatever their role. A course that does not
+ * exist and one the person does not belong to are the same 404, so that the answer tells
+ * nothing about other people's courses.
  */
 export async function studiedCourse(
 	db: Db,
@@ -13,7 +13,8 @@ export async function studiedCourse(
 	courseId: string
 ): Promise<Course> {
 	if (user === null) error(401, 'Sign in to continue');
-	const course = /^[0-9a-f-]{36}$/i.test(courseId) ? await findCourse(db, courseId) : undefined;
-	if (!course || course.ownerId !== user.id) error(404, 'Not found');
-	return course;
+	if (!isId(courseId)) error(404, 'Not found');
+	const membership = await findMembership(db, courseId, user.id);
+	if (membership === undefined) error(404, 'Not found');
+	return membership.course;
 }

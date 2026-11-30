@@ -1,4 +1,4 @@
-import { and, eq, like, inArray } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { attempt, jobRun } from '../schema';
 import {
@@ -56,18 +56,22 @@ export async function findSessionItemAttempt(
 	return row;
 }
 
-/** Whether an explanation of the attempt is queued or running (jobs of kind `explain.*`). */
-export async function hasExplanationJob(db: Executor, attemptId: string): Promise<boolean> {
-	const [row] = await db
-		.select({ id: jobRun.id })
+export type ExplanationJobState = 'none' | 'active' | 'succeeded' | 'failed';
+
+/**
+ * Where the explanation of an attempt stands (jobs of kind `explain.*`): never asked for, queued
+ * or running, done, or failed. The player shows a placeholder only for an explanation that is
+ * on its way, and asks for one only when none was ever asked for.
+ */
+export async function explanationJobState(
+	db: Executor,
+	attemptId: string
+): Promise<ExplanationJobState> {
+	const rows = await db
+		.select({ status: jobRun.status })
 		.from(jobRun)
-		.where(
-			and(
-				eq(jobRun.entityId, attemptId),
-				like(jobRun.kind, 'explain.%'),
-				inArray(jobRun.status, ['queued', 'running'])
-			)
-		)
-		.limit(1);
-	return row !== undefined;
+		.where(and(eq(jobRun.entityId, attemptId), like(jobRun.kind, 'explain.%')));
+	if (rows.length === 0) return 'none';
+	if (rows.some((row) => row.status === 'queued' || row.status === 'running')) return 'active';
+	return rows.some((row) => row.status === 'succeeded') ? 'succeeded' : 'failed';
 }

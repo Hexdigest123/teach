@@ -93,8 +93,8 @@ export type {
 	ResolvedAttempt,
 	Verdict
 } from './queries/attempt';
-export { findSessionItemAttempt, hasExplanationJob, settleAttempt } from './queries/check';
-export type { SettledAttempt } from './queries/check';
+export { explanationJobState, findSessionItemAttempt, settleAttempt } from './queries/check';
+export type { ExplanationJobState, SettledAttempt } from './queries/check';
 export {
 	createCourse,
 	findCourse,

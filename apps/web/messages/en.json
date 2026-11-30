@@ -996,5 +996,6 @@
 	"study_error_text": "Try again. Your answers so far are kept.",
 	"study_error_retry": "Try again",
 	"study_loading": "Loading the task",
-	"study_gap_choose": "Choose"
+	"study_gap_choose": "Choose",
+	"study_explanation_ai": "Written by AI"
 }

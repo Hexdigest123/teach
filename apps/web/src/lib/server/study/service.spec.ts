@@ -1,5 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
-import { listVerdicts, schema, type Db } from '@teach/db';
+import { addFeedback, insertJobRun, listVerdicts, schema, type Db } from '@teach/db';
 import { m2Items, seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type CheckResult, type VerifierClient } from '@teach/verify';
@@ -55,6 +55,7 @@ describe('the session player service', () => {
 	let db: Db;
 	const verifier = { down: false, calls: 0 };
 	const queued: { attemptId: string; userId: string; courseId: string }[] = [];
+	const explained: { attemptId: string; userId: string; courseId: string; locale: string }[] = [];
 	let deps: StudyDeps;
 	let owner: { id: string };
 	let other: { id: string };
@@ -90,6 +91,20 @@ describe('the session player service', () => {
 			enqueueCheck: (target) => {
 				queued.push(target);
 				return Promise.resolve();
+			},
+			// What the queue does: one row per attempt and kind.
+			enqueueExplanation: async (target) => {
+				explained.push(target);
+				await insertJobRun(db, {
+					kind: 'explain.attempt',
+					queue: 'verdict',
+					entityType: 'attempt',
+					entityId: target.attemptId,
+					userId: target.userId,
+					courseId: target.courseId,
+					inputHash: 'x',
+					input: { schema_version: 1, attemptId: target.attemptId, locale: target.locale }
+				});
 			}
 		};
 	});
@@ -141,7 +156,8 @@ describe('the session player service', () => {
 			display: [{ kind: 'math' }]
 		});
 		expect(result.verdict.referenceHtml).toContain('12');
-		expect(result.verdict.explanation).toBeNull();
+		// The explanation is on its way, and is the learner's own job.
+		expect(result.verdict.explanation).toEqual({ state: 'pending' });
 
 		const wrong = await submitAnswer(
 			deps,
@@ -168,7 +184,10 @@ describe('the session player service', () => {
 			submitAnswer(deps, owner, courseId, answerBody(session.id, key)),
 			submitAnswer(deps, owner, courseId, answerBody(session.id, key))
 		]);
-		expect(both[0]).toEqual(both[1]);
+		// Whichever of the two asks for the explanation first, the verdict they return is the same.
+		const plain = (state: (typeof both)[number]) =>
+			state.status === 'resolved' ? { ...state.verdict, explanation: null } : state;
+		expect(plain(both[0])).toEqual(plain(both[1]));
 		if (both[0].status !== 'resolved') throw new Error('expected a verdict');
 		expect(await listVerdicts(db, both[0].verdict.attemptId)).toHaveLength(1);
 	});
@@ -199,6 +218,74 @@ describe('the session player service', () => {
 		await checkAttempt(db, deps.check, result.attemptId, { final: false });
 		const settled = await loadAttemptState(deps, owner, courseId, result.attemptId);
 		expect(settled).toMatchObject({ status: 'resolved', verdict: { outcome: 'correct' } });
+	});
+
+	it('asks for the explanation of a verdict once, as the learner, and not for a skip or a verdict not decided', async () => {
+		const person = { ...owner, locale: 'en' };
+		const session = await startCheckSession(deps, person, courseId);
+		const before = explained.length;
+		const first = await submitAnswer(deps, person, courseId, answerBody(session.id, 'set-roots'));
+		if (first.status !== 'resolved') throw new Error('expected a verdict');
+		expect(explained).toHaveLength(before + 1);
+		expect(explained.at(-1)).toMatchObject({
+			attemptId: first.verdict.attemptId,
+			userId: owner.id,
+			courseId,
+			locale: 'en'
+		});
+		// Reading it again, from the page or from the wait for a queued check, asks for nothing new,
+		// and says that the explanation is on its way.
+		const again = await loadAttemptState(deps, person, courseId, first.verdict.attemptId);
+		expect(again).toMatchObject({
+			status: 'resolved',
+			verdict: { explanation: { state: 'pending' } }
+		});
+		expect(explained).toHaveLength(before + 1);
+		// A skip says nothing about an answer, so nothing is explained.
+		await submitAnswer(deps, person, courseId, {
+			sessionId: session.id,
+			itemId: idOf('interval-abs'),
+			confidence: 2,
+			skipped: true
+		});
+		expect(explained).toHaveLength(before + 1);
+	});
+
+	it('shows the explanation when the job has written it, and no placeholder when it failed', async () => {
+		const session = await startCheckSession(deps, owner, courseId);
+		const first = await submitAnswer(
+			deps,
+			owner,
+			courseId,
+			answerBody(session.id, 'matrix-transpose')
+		);
+		if (first.status !== 'resolved') throw new Error('expected a verdict');
+		await addFeedback(db, {
+			attemptId: first.verdict.attemptId,
+			bodyMd: 'Rows become **columns**.',
+			model: 'stub'
+		});
+		const ready = await loadAttemptState(deps, owner, courseId, first.verdict.attemptId);
+		if (ready.status !== 'resolved') throw new Error('expected a verdict');
+		expect(ready.verdict.explanation).toMatchObject({ state: 'ready' });
+		expect(JSON.stringify(ready.verdict.explanation)).toContain('<strong>columns</strong>');
+
+		// A job that failed leaves no placeholder behind, and is not asked for again.
+		const second = await submitAnswer(
+			deps,
+			owner,
+			courseId,
+			answerBody(session.id, 'matrix-product')
+		);
+		if (second.status !== 'resolved') throw new Error('expected a verdict');
+		await database.pool.query("update job_run set status = 'failed' where entity_id = $1", [
+			second.verdict.attemptId
+		]);
+		const count = explained.length;
+		const failed = await loadAttemptState(deps, owner, courseId, second.verdict.attemptId);
+		if (failed.status !== 'resolved') throw new Error('expected a verdict');
+		expect(failed.verdict.explanation).toBeNull();
+		expect(explained).toHaveLength(count);
 	});
 
 	it('counts a skip as incorrect with the lowest confidence, from the key', async () => {

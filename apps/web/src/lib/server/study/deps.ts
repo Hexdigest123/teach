@@ -31,6 +31,13 @@ export function getStudyDeps(): StudyDeps {
 				{ attemptId },
 				{ entityId: attemptId, userId, courseId }
 			);
+		},
+		async enqueueExplanation({ attemptId, userId, courseId, locale }) {
+			await jobSystem().enqueue(
+				'explain.attempt',
+				{ attemptId, locale },
+				{ entityId: attemptId, userId, courseId }
+			);
 		}
 	};
 	return deps;

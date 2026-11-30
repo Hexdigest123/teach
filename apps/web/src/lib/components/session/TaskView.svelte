@@ -66,6 +66,20 @@
 	$effect(() => {
 		if (task.attempt?.status === 'pending') watch(task.attempt);
 	});
+	// With the verdict in, the explanation is on its way: its job is heard on the same stream.
+	$effect(() => {
+		const current = attempt;
+		if (current?.status !== 'resolved' || current.verdict.explanation?.state !== 'pending') return;
+		const stop = watchAttempt({
+			courseId,
+			attemptId: current.verdict.attemptId,
+			kind: 'explain.attempt',
+			done: (state) =>
+				state.status === 'resolved' && state.verdict.explanation?.state !== 'pending',
+			onstate: (state) => (attempt = state)
+		});
+		return stop;
+	});
 	onDestroy(() => stopWatching?.());
 
 	async function send(skipped: boolean) {

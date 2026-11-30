@@ -996,5 +996,6 @@
 	"study_error_text": "Versuche es noch einmal. Deine bisherigen Antworten bleiben erhalten.",
 	"study_error_retry": "Noch einmal versuchen",
 	"study_loading": "Die Aufgabe wird geladen",
-	"study_gap_choose": "Wählen"
+	"study_gap_choose": "Wählen",
+	"study_explanation_ai": "Von KI geschrieben"
 }
