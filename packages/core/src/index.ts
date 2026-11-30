@@ -95,3 +95,4 @@ export * from './game';
 export * from './recompute';
 export * from './schedule';
 export * from './status';
+export * from './composer';
