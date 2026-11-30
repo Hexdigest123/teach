@@ -169,6 +169,84 @@ describe('passkeys', () => {
 		expect(response.headers.getSetCookie()).toEqual([]);
 	});
 
+	it('refuses a credential id that is held already with one calm answer, whoever holds it', async () => {
+		const first = await createPerson(t);
+		const second = await createPerson(t);
+		const original = createVirtualAuthenticator(t.origin);
+		const before = t.mailer.sent.length;
+		expect((await register(first, original, 'Original')).status).toBe(200);
+		// The mail about the passkey is sent in the background.
+		await t.mailer.waitFor(before + 1);
+		const mailed = t.mailer.sent.length;
+		const audited = async () =>
+			(await t.database.pool.query("select 1 from audit_log where action = 'auth.passkey.add'"))
+				.rowCount;
+		const audits = await audited();
+
+		const attempt = async (person: TestPerson, authenticator: VirtualAuthenticator) => {
+			const options = await call(t, '/passkey/generate-register-options', {
+				cookie: person.cookie
+			});
+			const answer = authenticator.register((await jsonOf(options)) as never) as {
+				id: string;
+				rawId: string;
+			};
+			return { options, answer };
+		};
+		const send = async (
+			person: TestPerson,
+			options: Response,
+			answer: unknown
+		): Promise<{ status: number; body: string }> => {
+			const response = await call(t, '/passkey/verify-registration', {
+				cookie: `${person.cookie}; ${cookieOf(options)}`,
+				body: { response: answer, name: 'Again' }
+			});
+			return { status: response.status, body: await response.text() };
+		};
+
+		const clash = createVirtualAuthenticator(t.origin, { credentialId: original.credentialId });
+		// Held by another person.
+		const byOther = await attempt(second, clash);
+		const ofOther = await send(second, byOther.options, byOther.answer);
+		// Held by the same person, as a second registration of the passkey they have.
+		const bySelf = await attempt(first, clash);
+		const ofSelf = await send(first, bySelf.options, bySelf.answer);
+		// The request names another id than the attestation holds: the attestation counts.
+		const lying = await attempt(second, clash);
+		const fresh = createVirtualAuthenticator(t.origin).credentialId;
+		const ofLiar = await send(second, lying.options, {
+			...(lying.answer as object),
+			id: fresh,
+			rawId: fresh
+		});
+
+		expect(ofOther.status).toBe(400);
+		expect(JSON.parse(ofOther.body)).toEqual({
+			message: 'This passkey could not be added',
+			code: 'PASSKEY_NOT_ADDED'
+		});
+		expect(ofSelf).toEqual(ofOther);
+		expect(ofLiar).toEqual(ofOther);
+		for (const secret of [first.id, first.email, second.id, original.credentialId]) {
+			expect(ofOther.body).not.toContain(secret);
+		}
+
+		// Nothing was added, changed, mailed or written down.
+		const { rows } = await t.database.pool.query<{ user_id: string; name: string }>(
+			'select user_id, name from passkey where credential_id = $1',
+			[original.credentialId]
+		);
+		expect(rows).toEqual([{ user_id: first.id, name: 'Original' }]);
+		const none = await t.database.pool.query('select 1 from passkey where credential_id = $1', [
+			fresh
+		]);
+		expect(none.rowCount).toBe(0);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(t.mailer.sent).toHaveLength(mailed);
+		expect(await audited()).toBe(audits);
+	});
+
 	it('does not let a person register a passkey for someone else', async () => {
 		const alice = await createPerson(t);
 		const mallory = await createPerson(t);

@@ -174,9 +174,14 @@ describe('what the paths that the browser calls tell a second person', () => {
 			cookie: `${second.cookie}; ${cookieOf(options)}`,
 			body: { response: clash.register((await jsonOf(options)) as never), name: 'Taken over' }
 		});
-		expect(response.ok).toBe(false);
+		// The answer is the calm one for any duplicate, and it is not the 500 of a database.
+		expect(response.status).toBe(400);
 		// Nothing of the first person is in the answer.
 		const text = await response.text();
+		expect(JSON.parse(text)).toEqual({
+			message: 'This passkey could not be added',
+			code: 'PASSKEY_NOT_ADDED'
+		});
 		for (const secret of [first.id, first.email, firstKey.credentialId]) {
 			expect(text).not.toContain(secret);
 		}

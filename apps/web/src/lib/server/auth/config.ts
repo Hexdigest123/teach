@@ -78,6 +78,9 @@ const uniformRefusals: Record<
 	}
 };
 
+/** The answer to a passkey that cannot be added, because its credential id is held already. */
+const passkeyNotAdded = { message: 'This passkey could not be added', code: 'PASSKEY_NOT_ADDED' };
+
 const sessionScopes: Record<string, 'one' | 'all' | 'others'> = {
 	'/revoke-session': 'one',
 	'/revoke-sessions': 'all',
@@ -398,7 +401,22 @@ export function createAuthServices(deps: AuthDeps) {
 				origin,
 				// Discoverable credentials, so the browser can offer them in the email
 				// field, and a check of the person at the device.
-				authenticatorSelection: { residentKey: 'required', userVerification: 'required' }
+				authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+				registration: {
+					// A credential id is the id of the passkey in the authenticator, and is unique. Asked
+					// for a second time it is refused with one calm answer, whoever the first holder is,
+					// and not with the error of the database. The id is the one inside the attestation,
+					// which the authenticator signed, and not the one the request names.
+					afterVerification: async ({ ctx, verification }) => {
+						const id = verification.registrationInfo?.credential.id;
+						if (id === undefined) return;
+						const held = await ctx.context.adapter.findOne({
+							model: 'passkey',
+							where: [{ field: 'credentialID', value: id }]
+						});
+						if (held !== null) throw new APIError('BAD_REQUEST', passkeyNotAdded);
+					}
+				}
 			}),
 			emailOTP({
 				otpLength: 6,
