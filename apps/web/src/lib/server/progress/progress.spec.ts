@@ -14,7 +14,7 @@ import {
 } from '@teach/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPerson, createTestAuth, type TestAuth, type TestPerson } from '../auth/testing.ts';
-import { eventFor, thrownBy, type TestEvent } from '../settings/testing.ts';
+import { eventFor, thrownBy } from '../settings/testing.ts';
 import { loadProgress, loadSkillPage, loadSkills, type ProgressDeps } from './progress.ts';
 import { loadSettings, saveSettingsAction } from './settings.ts';
 
@@ -28,8 +28,7 @@ const START = Date.UTC(2026, 2, 2, 12, 0, 0);
 /** The moment the learner looks at the screens: day 7. */
 const NOW = new Date(START + 7 * DAY);
 
-type Outcome = (typeof outcomes)[number];
-const outcomes = ['correct', 'incorrect'] as const;
+type Outcome = 'correct' | 'incorrect';
 
 interface Step {
 	skill: 0 | 1;
@@ -80,7 +79,7 @@ describe('progress, skills and settings of a course', () => {
 	const get = (person: TestPerson | null, path: string) => eventFor(t, { person, path });
 	const post = async (person: TestPerson | null, form: Record<string, string>) => {
 		const base = await eventFor(t, { person, path: `/courses/${courseId}/settings`, form });
-		return base as TestEvent;
+		return base;
 	};
 	const settingsForm = (change: Record<string, string> = {}) => ({
 		examDate: '2026-06-30',
@@ -147,7 +146,7 @@ describe('progress, skills and settings of a course', () => {
 				.values({
 					userId: learner.id,
 					courseId,
-					itemId: items[step.skill]![step.item]!,
+					itemId: items[step.skill][step.item],
 					mode: step.mode,
 					answer: { schema_version: 1, choice: 'yes' },
 					modality: 'choice',
@@ -158,12 +157,12 @@ describe('progress, skills and settings of a course', () => {
 				})
 				.returning();
 			await addVerdict(db, {
-				attemptId: row!.id,
+				attemptId: row.id,
 				source: 'key',
 				outcome: step.outcome,
 				engineVersion: 'key-1'
 			});
-			await resolveAttemptAndUpdateState(db, row!.id);
+			await resolveAttemptAndUpdateState(db, row.id);
 		}
 		await rebuildSkillStates(db, { userId: learner.id, courseId });
 	});
@@ -201,7 +200,7 @@ describe('progress, skills and settings of a course', () => {
 						deps,
 						await get(person, `/courses/${courseId}/skills/${skillIds[0]}`),
 						courseId,
-						skillIds[0]!
+						skillIds[0]
 					)
 			],
 			[
@@ -360,7 +359,7 @@ describe('progress, skills and settings of a course', () => {
 
 		// The forecast: fourteen days from the day of the learner, every planned check on its day.
 		expect(data.forecast.days).toHaveLength(14);
-		expect(data.forecast.days[0]!.day).toBe('2026-03-09');
+		expect(data.forecast.days[0].day).toBe('2026-03-09');
 		const planned = states.filter((row) => row.dueAt !== null);
 		const shown = data.forecast.days.reduce((sum, day) => sum + day.count, 0);
 		expect(shown + data.forecast.later).toBe(planned.length);
@@ -376,11 +375,11 @@ describe('progress, skills and settings of a course', () => {
 			deps,
 			await get(learner, `/courses/${courseId}/skills/${skillIds[1]}`),
 			courseId,
-			skillIds[1]!
+			skillIds[1]
 		);
 		expect(one.numbers.delayed).toEqual({ value: 0, n: 1 });
 		expect(one.history).toHaveLength(2);
-		expect(one.history[0]!.source).toBe('key');
-		expect(one.skill.status).toBe(stored[skillIds[1]!] ?? 'unseen');
+		expect(one.history[0].source).toBe('key');
+		expect(one.skill.status).toBe(stored[skillIds[1]] ?? 'unseen');
 	});
 });
