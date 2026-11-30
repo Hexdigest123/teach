@@ -1,0 +1,25 @@
+{
+	"name": "@teach/proofs",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./store": "./src/store.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@teach/core": "workspace:*",
+		"@teach/db": "workspace:*",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"fast-check": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}
