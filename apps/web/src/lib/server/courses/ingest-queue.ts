@@ -8,7 +8,13 @@ import { setSourceUploadHandler } from './parse-hook.ts';
 let system: JobSystem | undefined;
 
 function getJobSystem(): JobSystem {
-	system ??= createJobSystem({ db: getDb(), redisUrl: REDIS_URL, definitions: jobDefinitions });
+	// JOB_QUEUE_PREFIX is for tests that need queue keys of their own; it is empty in every deployment.
+	system ??= createJobSystem({
+		db: getDb(),
+		redisUrl: REDIS_URL,
+		definitions: jobDefinitions,
+		prefix: process.env.JOB_QUEUE_PREFIX || undefined
+	});
 	return system;
 }
 
@@ -28,6 +34,15 @@ export function startIngestQueue(): void {
 			{ entityId: document.id, courseId: document.courseId, userId: document.uploadedBy }
 		);
 	});
+}
+
+/** Puts work in the queue of the worker, for the screens that start steps of the pipeline again. */
+export function enqueueIngest(
+	kind: string,
+	input: unknown,
+	target: { entityId: string; courseId: string; userId: string | null }
+) {
+	return getJobSystem().enqueue(kind, input, target);
 }
 
 export async function closeIngestQueue(): Promise<void> {

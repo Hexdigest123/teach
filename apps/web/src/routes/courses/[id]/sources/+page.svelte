@@ -12,6 +12,7 @@
 	import Link from '#lib/components/Link.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import BuildNav from '#lib/components/review/BuildNav.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import type { Notice, TableColumn } from '#lib/components/types.ts';
 	import { formatBytes } from '#lib/courses/format-bytes.ts';
@@ -93,6 +94,7 @@
 	{data.course.title}
 </Link>
 <PageHeader title={m.courses_sources_title()} class="mt-2" />
+<BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />
 
@@ -139,6 +141,18 @@
 						{formatBytes(source.bytes, locale)}
 					{:else if column.id === 'state'}
 						<Chip>{parseLabel[source.parseStatus]()}</Chip>
+						{#if source.openable && source.parseStatus === 'parsed'}
+							<Link
+								href={resolve('/courses/[id]/sources/[docId]', {
+									id: data.course.id,
+									docId: source.id
+								})}
+								variant="inline"
+								class="ml-2"
+							>
+								{m.review_preview()}
+							</Link>
+						{/if}
 					{:else}
 						<Button variant="quiet" size="dense" icon="trash" onclick={() => ask(source)}>
 							{m.courses_remove()}

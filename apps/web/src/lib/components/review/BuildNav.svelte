@@ -1,0 +1,52 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import SubNav from '../SubNav.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+
+	interface Props {
+		courseId: string;
+		class?: string;
+	}
+
+	let { courseId, class: className }: Props = $props();
+
+	const items = $derived.by(() => {
+		const path = page.url.pathname;
+		const base = `/courses/${courseId}`;
+		return [
+			{
+				href: resolve('/courses/[id]/sources', { id: courseId }),
+				label: m.review_nav_sources(),
+				current: path.startsWith(`${base}/sources`)
+			},
+			{
+				href: resolve('/courses/[id]/processing', { id: courseId }),
+				label: m.review_nav_processing(),
+				current: path.startsWith(`${base}/processing`)
+			},
+			{
+				href: resolve('/courses/[id]/review/graph', { id: courseId }),
+				label: m.review_nav_graph(),
+				current: path.startsWith(`${base}/review/graph`)
+			},
+			{
+				href: resolve('/courses/[id]/review/mapping', { id: courseId }),
+				label: m.review_nav_mapping(),
+				current: path.startsWith(`${base}/review/mapping`)
+			},
+			{
+				href: resolve('/courses/[id]/review/weights', { id: courseId }),
+				label: m.review_nav_weights(),
+				current: path.startsWith(`${base}/review/weights`)
+			}
+		];
+	});
+</script>
+
+<!--
+	@component
+	The steps of building a course, side by side: the files, the processing, and the three
+	reviews that follow it. Every page of that work carries it.
+-->
+<SubNav label={m.review_nav_label()} {items} size="dense" class={className} />

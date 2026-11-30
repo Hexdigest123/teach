@@ -41,7 +41,9 @@ async function lockMail(tx: Tx, courseId: string): Promise<void> {
 export function createCourseProcessedHandler(
 	deps: CourseMailDeps
 ): JobHandler<InputOf<typeof mailCourseProcessed>> {
-	return async ({ db, run, input, commit }) => {
+	return async (context) => {
+		const { db, run, input } = context;
+		const commit = (effect?: Parameters<typeof context.commit>[0]) => context.commit(effect);
 		const course = await findCourse(db, input.courseId);
 		if (course === undefined) {
 			await commit();

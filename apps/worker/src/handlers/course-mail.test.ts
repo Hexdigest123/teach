@@ -22,7 +22,7 @@ let course: Course;
 const sent: MailMessage[] = [];
 const mailer: Mailer = {
 	send: (message) => {
-		sent.push(message as MailMessage);
+		sent.push(message);
 		return Promise.resolve();
 	},
 	verify: () => Promise.resolve(),
