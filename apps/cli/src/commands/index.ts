@@ -6,6 +6,7 @@ import { dbExport, dbMigrate, dbRestore } from './database';
 import { keysGenerate, keysRotate, keysStatus } from './keys';
 import { invitationsList, invitationsRevoke } from './invitations';
 import { monitor } from './monitor';
+import { seedM2 } from './seed';
 import { status } from './status';
 import { userSetEmail, userSignOut } from './user';
 import { usersList } from './users';
@@ -33,5 +34,6 @@ export const commands: readonly Command[] = [
 	keysStatus,
 	keysRotate,
 	keysGenerate,
-	monitor
+	monitor,
+	seedM2
 ];
