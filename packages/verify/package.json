@@ -1,0 +1,20 @@
+{
+	"name": "@teach/verify",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./runner": "./src/runner/index.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run"
+	},
+	"devDependencies": {
+		"fast-check": "catalog:",
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

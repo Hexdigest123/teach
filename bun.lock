@@ -161,6 +161,16 @@
         "vitest": "catalog:",
       },
     },
+    "packages/verify": {
+      "name": "@teach/verify",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "fast-check": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
   },
   "catalog": {
     "@eslint/js": "^10.0.1",
@@ -529,6 +539,8 @@
     "@teach/db": ["@teach/db@workspace:packages/db"],
 
     "@teach/mail": ["@teach/mail@workspace:packages/mail"],
+
+    "@teach/verify": ["@teach/verify@workspace:packages/verify"],
 
     "@teach/web": ["@teach/web@workspace:apps/web"],
 
