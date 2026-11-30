@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -21,6 +22,22 @@
 	let { user, theme }: Props = $props();
 
 	const who = $derived(user === null ? '' : user.name === '' ? user.email : user.name);
+
+	// The places a signed-in person goes to most, until the rail and the bottom bar take them.
+	const places = $derived([
+		{
+			href: resolve('/'),
+			label: m.today_title(),
+			icon: 'today' as const,
+			current: page.route.id === '/'
+		},
+		{
+			href: resolve('/courses'),
+			label: m.courses_title(),
+			icon: 'course' as const,
+			current: page.route.id?.startsWith('/courses') ?? false
+		}
+	]);
 </script>
 
 <!--
@@ -31,11 +48,22 @@
 	and the way out. This is a stopgap that stands until the navigation of the
 	app (bottom bar and left rail) replaces it, so it is kept in one place.
 -->
-<header class="border-b-2 border-line bg-surface-raised">
-	<div class="mx-auto flex max-w-5xl items-center gap-1 px-4 py-2 sm:gap-2">
-		<a href={resolve('/')} class="mr-auto rounded-control">
+<header class="app-header">
+	<div class="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2 sm:gap-2">
+		<a href={resolve('/')} class="logo-link rounded-control">
 			<Logo size="sm" />
 		</a>
+		{#if user !== null}
+			<nav aria-label={m.shell_places()} class="places">
+				{#each places as place (place.href)}
+					<a href={place.href} class="place" aria-current={place.current ? 'page' : undefined}>
+						<Icon name={place.icon} />
+						<span class="place-label">{place.label}</span>
+					</a>
+				{/each}
+			</nav>
+		{/if}
+		<span class="mr-auto"></span>
 		<LanguageSwitch signedIn={user !== null} />
 		<ThemeSwitch {theme} />
 		{#if user !== null}
@@ -65,3 +93,69 @@
 		{/if}
 	</div>
 </header>
+
+<style>
+	/* It stays at the top while the page scrolls, and lets the colour of the page show through. */
+	.app-header {
+		position: sticky;
+		top: 0;
+		z-index: 20;
+		border-block-end: 2px solid var(--line);
+		background-color: color-mix(in oklab, var(--surface-raised) 86%, transparent);
+		backdrop-filter: blur(12px) saturate(1.4);
+	}
+
+	.logo-link {
+		margin-inline-end: 0.75rem;
+	}
+
+	.places {
+		display: flex;
+		gap: 0.25rem;
+	}
+
+	.place {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.75rem;
+		padding-inline: 0.875rem;
+		border: 2px solid transparent;
+		border-radius: var(--radius-control);
+		color: var(--ink);
+		font-weight: 700;
+		transition: background-color var(--motion-duration-press) var(--motion-ease-out);
+	}
+
+	.place:hover {
+		background-color: var(--surface-sunken);
+	}
+
+	.place[aria-current='page'] {
+		border-color: var(--accent-deep);
+		border-block-end-width: 3px;
+		background-color: var(--accent-tint);
+		color: var(--accent-text);
+	}
+
+	/* On a phone the logo shows its mark and the places their icon alone; the names are still read. */
+	@media (max-width: 40rem) {
+		.logo-link {
+			margin-inline-end: 0;
+		}
+
+		.place {
+			padding-inline: 0.5rem;
+		}
+
+		.logo-link :global(.word),
+		.place-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+</style>

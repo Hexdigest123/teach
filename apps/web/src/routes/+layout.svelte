@@ -19,6 +19,14 @@
 
 	// The mascot, the game components and the sound switch follow the setting of the person.
 	provideGameSetting(() => data.game);
+
+	// The page behind the content: review, admin and settings sit on a neutral surface, a page of a
+	// course on the colour the person gave the course, every other page on the accent.
+	const neutral = $derived(
+		/^\/(admin|settings|transparency|styleguide)(\/|$)/.test(page.route.id ?? '') ||
+			/^\/courses\/\[id\]\/(review|author|sources|processing)(\/|$)/.test(page.route.id ?? '')
+	);
+	const courseAccent = $derived((page.data as { courseAccent?: string }).courseAccent);
 </script>
 
 <svelte:head>
@@ -38,9 +46,20 @@
 		{@render children()}
 	</div>
 {:else}
-	<AppHeader user={data.user} theme={data.theme} />
+	<div
+		class="shell"
+		data-surface={neutral ? 'neutral' : undefined}
+		data-course={neutral ? undefined : courseAccent}
+	>
+		<AppHeader user={data.user} theme={data.theme} />
 
-	<main id="main" tabindex="-1" class="mx-auto max-w-5xl px-4 py-8" data-game={data.game.mode}>
-		{@render children()}
-	</main>
+		<main
+			id="main"
+			tabindex="-1"
+			class="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:pt-10"
+			data-game={data.game.mode}
+		>
+			{@render children()}
+		</main>
+	</div>
 {/if}
