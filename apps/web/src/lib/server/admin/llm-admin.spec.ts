@@ -213,7 +213,8 @@ describe('the admin screens for models and jobs', () => {
 				const asNobody = await thrownBy(() => route.load(eventFor(null) as never));
 				expect(isRedirect(asNobody), name).toBe(true);
 				if ('actions' in route) {
-					for (const [action, run] of Object.entries(route.actions)) {
+					const actions: Record<string, (event: never) => unknown> = route.actions;
+					for (const [action, run] of Object.entries(actions)) {
 						const refused = await thrownBy(() => run(eventFor(member) as never));
 						expect(isHttpError(refused) && refused.status, `${name} ${action}`).toBe(403);
 					}

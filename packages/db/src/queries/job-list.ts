@@ -69,7 +69,8 @@ export async function queryJobTable(
 	const total = counted?.total ?? 0;
 	const { page, pageSize, offset } = placePage(filter, total);
 
-	const direction = filter.direction ?? (filter.sort === 'kind' || filter.sort === 'status' ? 'asc' : 'desc');
+	const direction =
+		filter.direction ?? (filter.sort === 'kind' || filter.sort === 'status' ? 'asc' : 'desc');
 	const order = direction === 'asc' ? asc : desc;
 	const orderBy: SQL[] = (() => {
 		switch (filter.sort) {
