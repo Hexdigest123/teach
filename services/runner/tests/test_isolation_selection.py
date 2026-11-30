@@ -38,8 +38,15 @@ def test_a_garbled_flag_is_an_error_not_a_default():
         load_settings({"REQUIRE_SANDBOX": "maybe"})
 
 
-def test_gvisor_detection_is_false_on_a_normal_kernel():
-    from runner.isolation import detect_gvisor
+def test_proc_version_marker_matches_real_runsc():
+    from runner.isolation import _proc_version_is_gvisor
 
-    # OPEN: the positive case needs a real runsc sandbox.
-    assert detect_gvisor() in (True, False)
+    # Observed under runsc release 20261123.2: the "-gvisor" marker is the stable part
+    # of /proc/version; the version number itself moved from 4.4.0 to 4.19.0.
+    assert _proc_version_is_gvisor("Linux version 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016")
+
+
+def test_proc_version_marker_rejects_a_host_kernel():
+    from runner.isolation import _proc_version_is_gvisor
+
+    assert not _proc_version_is_gvisor("Linux version 6.12.8-arch1-1 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux")

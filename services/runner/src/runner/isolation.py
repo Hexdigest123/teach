@@ -28,8 +28,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-# What gVisor reports for /proc/version, independent of the host kernel.
-GVISOR_PROC_VERSION = "Linux version 4.4.0 #1 SMP Sun Jan 10 15:06:54 PST 2016"
+# gVisor's /proc/version carries a "-gvisor" marker, independent of the host kernel.
+# Observed under runsc release 20261123.2: "Linux version 4.19.0-gvisor #1 SMP Sun Jan 10
+# 15:06:54 PST 2016". The marker is the stable part; the version number has moved before.
+GVISOR_PROC_MARKER = "-gvisor"
 
 
 class IsolationError(RuntimeError):
@@ -148,16 +150,19 @@ def symlinks_on_path(path: str) -> list[tuple[str, str]]:
     return found
 
 
+def _proc_version_is_gvisor(text: str) -> bool:
+    return GVISOR_PROC_MARKER in text.lower()
+
+
 def detect_gvisor() -> bool:
     """True when this process runs under gVisor.
 
-    OPEN: written from gVisor's documented behaviour (a synthetic kernel log that
-    starts with "Starting gVisor", a fixed /proc/version). It has not been run
-    against a real runsc, which is not installed on the development machine.
+    /proc/version is checked for gVisor's "-gvisor" marker (validated against runsc
+    release 20261123.2); the kernel log is the fallback for older builds.
     """
     try:
         text = Path("/proc/version").read_text(encoding="utf-8", errors="replace").strip()
-        if text.startswith(GVISOR_PROC_VERSION):
+        if _proc_version_is_gvisor(text):
             return True
     except OSError:
         pass

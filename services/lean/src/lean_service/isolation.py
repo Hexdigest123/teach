@@ -24,7 +24,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-GVISOR_PROC_VERSION = "Linux version 4.4.0 #1 SMP Sun Jan 10 15:06:54 PST 2016"
+# gVisor's /proc/version carries a "-gvisor" marker, independent of the host kernel.
+# Observed under runsc release 20261123.2: "Linux version 4.19.0-gvisor #1 SMP Sun Jan 10
+# 15:06:54 PST 2016". The marker is the stable part; the version number has moved before.
+GVISOR_PROC_MARKER = "-gvisor"
 
 
 class IsolationError(RuntimeError):
@@ -78,12 +81,12 @@ def _system_mounts() -> list[str]:
 def detect_gvisor() -> bool:
     """True when this process runs under gVisor.
 
-    OPEN: written from gVisor's documented behaviour (a fixed /proc/version, a synthetic
-    kernel log). It has not been run against a real runsc, which is not installed here.
+    /proc/version is checked for gVisor's "-gvisor" marker (validated against runsc
+    release 20261123.2); the kernel log is the fallback for older builds.
     """
     try:
         text = Path("/proc/version").read_text(encoding="utf-8", errors="replace").strip()
-        if text.startswith(GVISOR_PROC_VERSION):
+        if GVISOR_PROC_MARKER in text.lower():
             return True
     except OSError:
         pass
