@@ -7,6 +7,8 @@ export type {
 	CallArgs,
 	CallContext,
 	CallMeta,
+	EmbedArgs,
+	EmbedResult,
 	Failure,
 	FailureReason,
 	GatewayOptions,
@@ -29,6 +31,8 @@ export type { SlotTestResult } from './test-call';
 export { ProviderError } from './types';
 export type {
 	FinishReason,
+	EmbeddingRequest,
+	EmbeddingResponse,
 	ImagePart,
 	Message,
 	ModelRequest,

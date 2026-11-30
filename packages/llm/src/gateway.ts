@@ -84,6 +84,15 @@ export type FailureReason = Failure['reason'];
 export type Outcome<Value> =
 	({ ok: true } & Value & CallMeta) | ({ ok: false } & Failure & Partial<CallMeta>);
 
+export interface EmbedArgs {
+	prompt: { id: string; version: number };
+	texts: string[];
+	context?: CallContext;
+	signal?: AbortSignal;
+}
+
+export type EmbedResult = Outcome<{ vectors: number[][] }>;
+
 export type ObjectResult<T> = Outcome<{ value: T }>;
 export type TextResult = Outcome<{ text: string; finishReason: FinishReason }>;
 
@@ -363,6 +372,74 @@ export class Gateway {
 			latencyMs: 0,
 			repairRounds: 0
 		});
+	}
+
+	/**
+	 * Embeddings through the `embed` slot, one `llm_call` row for the whole batch. Anthropic has
+	 * no embeddings call: a slot on such a provider is `slot_misconfigured`. The caller keeps the
+	 * batch small enough for the provider (the ingest package sends at most 64 texts).
+	 */
+	async embed(args: EmbedArgs): Promise<EmbedResult> {
+		const callArgs: CallArgs = {
+			role: 'embed',
+			prompt: { id: args.prompt.id, version: args.prompt.version },
+			messages: [],
+			context: args.context,
+			signal: args.signal
+		};
+		const gate = await this.#prepare(callArgs);
+		if (!gate.ok) {
+			await this.#logBlocked(callArgs, gate.slot, gate.failure);
+			return { ok: false, ...gate.failure };
+		}
+		const prepared = gate.prepared;
+		if (!prepared.adapter.embed) {
+			return {
+				ok: false,
+				reason: 'slot_misconfigured',
+				message: 'This provider has no embeddings call'
+			};
+		}
+		const started = performance.now();
+		const record = async (
+			status: 'ok' | 'error',
+			usage: Usage,
+			errorCode?: string
+		): Promise<CallMeta> => {
+			const latencyMs = Math.round(performance.now() - started);
+			const cost = costMicroUsd(usage, prepared.price);
+			const callId = await this.#log(callArgs, prepared.slot, {
+				status,
+				errorCode,
+				usage,
+				cost,
+				latencyMs,
+				repairRounds: 0
+			});
+			return this.#meta(prepared, callArgs, { callId, usage, cost, latencyMs, repairRounds: 0 });
+		};
+		try {
+			const response = await prepared.adapter.embed(
+				{ model: prepared.slot.model, input: args.texts },
+				args.signal
+			);
+			const meta = await record('ok', response.usage);
+			return { ok: true, vectors: response.embeddings, ...meta };
+		} catch (error) {
+			const code =
+				error instanceof ProviderError
+					? error.code
+					: ((error as Error | undefined)?.name ?? 'error');
+			const meta = await record('error', { inputTokens: 0, outputTokens: 0 }, code);
+			return {
+				ok: false,
+				reason: 'provider_error',
+				code,
+				status: error instanceof ProviderError ? error.status : undefined,
+				message: error instanceof ProviderError ? error.message : 'The embeddings call failed',
+				...meta
+			};
+		}
 	}
 
 	/**

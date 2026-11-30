@@ -1,6 +1,8 @@
 import { readSse } from '../sse';
 import {
 	ProviderError,
+	type EmbeddingRequest,
+	type EmbeddingResponse,
 	type FinishReason,
 	type Message,
 	type ModelRequest,
@@ -117,6 +119,30 @@ export class ChatCompletionsAdapter implements ProviderAdapter {
 			this.#body(request, stream),
 			signal
 		);
+	}
+
+	/** POST {base}/embeddings with `{model, input}`; the vectors come back in `data[].embedding`. */
+	async embed(request: EmbeddingRequest, signal?: AbortSignal): Promise<EmbeddingResponse> {
+		const response = await postJson(
+			this.#config.http,
+			joinUrl(this.#config.baseUrl, 'embeddings'),
+			{ authorization: `Bearer ${this.#config.apiKey}` },
+			{ model: request.model, input: request.input },
+			signal
+		);
+		const json = asRecord(await readJson(response));
+		const data = Array.isArray(json.data) ? json.data.map(asRecord) : [];
+		const ordered = [...data].sort((a, b) => asNumber(a.index) - asNumber(b.index));
+		const embeddings = ordered.map((row) =>
+			Array.isArray(row.embedding) ? row.embedding.map(asNumber) : []
+		);
+		if (embeddings.length !== request.input.length || embeddings.some((v) => v.length === 0))
+			throw new ProviderError('malformed_response', response.status);
+		const usage = asRecord(json.usage);
+		return {
+			embeddings,
+			usage: { inputTokens: asNumber(usage.prompt_tokens ?? usage.total_tokens), outputTokens: 0 }
+		};
 	}
 
 	async complete(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {

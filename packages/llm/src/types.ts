@@ -47,9 +47,22 @@ export interface ModelResponse {
 export type StreamEvent =
 	{ type: 'text'; delta: string } | { type: 'done'; usage: Usage; finishReason: FinishReason };
 
+export interface EmbeddingRequest {
+	model: string;
+	input: string[];
+}
+
+export interface EmbeddingResponse {
+	/** One vector per input, in the order of the input. */
+	embeddings: number[][];
+	usage: Usage;
+}
+
 /** One wire format. An adapter knows nothing of budgets, slots or logs. */
 export interface ProviderAdapter {
 	readonly kind: ProviderKind;
+	/** Absent where the wire format has no embeddings call (Anthropic). */
+	embed?(request: EmbeddingRequest, signal?: AbortSignal): Promise<EmbeddingResponse>;
 	complete(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse>;
 	stream(request: ModelRequest, signal?: AbortSignal): AsyncGenerator<StreamEvent>;
 }
