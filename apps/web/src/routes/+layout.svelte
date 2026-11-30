@@ -13,7 +13,12 @@
 	let { data, children }: LayoutProps = $props();
 
 	// During a check nothing but the task is on screen: the session player brings its own header and main.
-	const session = $derived(page.route.id === '/courses/[id]/study');
+	const session = $derived(
+		page.route.id === '/courses/[id]/study' ||
+			// The mock exam while it is sat; its start and its result have the header.
+			(page.route.id === '/courses/[id]/mock/[examId]' &&
+				(page.data as { state?: string }).state === 'sitting')
+	);
 
 	// The mascot, the game components and the sound switch follow the setting of the person.
 	provideGameSetting(() => data.game);
