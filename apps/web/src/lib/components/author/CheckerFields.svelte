@@ -19,12 +19,13 @@
 	const choices = $derived(primitives.map((name) => ({ value: name, label: name })));
 </script>
 
-<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+<div class="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 	<Field label={m.author_field_checker()} error={problemOf(form, 'checkerPrimitive')}>
 		<Select name="checkerPrimitive" size="dense" options={choices} value={primitive} />
 	</Field>
 	<Field
-		label={template ? m.author_field_checker_options_template() : m.author_field_checker_options()}
+		label={m.author_field_checker_options()}
+		hint={template ? m.author_field_checker_hint() : undefined}
 		error={problemOf(form, 'checkerOptions')}
 	>
 		<Textarea

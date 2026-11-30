@@ -293,6 +293,14 @@ interface Verdict {
 	accepted: boolean;
 	verdict: string;
 	reason: string | null;
+	message: string | null;
+}
+
+/** What the checker said about why, for the report. */
+function verdictEvidence(verdict: Verdict): Json {
+	return verdict.message === null
+		? { reason: verdict.reason }
+		: { reason: verdict.reason, message: verdict.message };
 }
 
 async function ask(ports: GatePorts, spec: CheckerSpec, answer: Json): Promise<Verdict> {
@@ -306,7 +314,8 @@ async function ask(ports: GatePorts, spec: CheckerSpec, answer: Json): Promise<V
 	return {
 		accepted: outcome.verdict === 'correct',
 		verdict: outcome.verdict,
-		reason: outcome.reason
+		reason: outcome.reason,
+		message: outcome.message
 	};
 }
 
@@ -350,7 +359,7 @@ async function runAcceptance(
 							: `The checker rejects the answer in the form "${variant.label}".`,
 					seed: sample.seed,
 					counterexample: example(variant.label, sample, variant.answer, verdict.verdict),
-					...(verdict.reason === null ? {} : { evidence: { reason: verdict.reason } })
+					...(verdict.reason === null ? {} : { evidence: verdictEvidence(verdict) })
 				});
 			}
 		});
@@ -395,7 +404,7 @@ async function runRejection(
 							distractor.answer,
 							verdict.verdict
 						),
-						...(verdict.reason === null ? {} : { evidence: { reason: verdict.reason } })
+						...(verdict.reason === null ? {} : { evidence: verdictEvidence(verdict) })
 					});
 				}
 			}
