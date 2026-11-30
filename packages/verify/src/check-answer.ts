@@ -35,9 +35,16 @@ export class AnswerShapeError extends Error {
 	override readonly name = 'AnswerShapeError';
 }
 
+/** A stored specification carries the version of its own format; the checker's schema does not know it. */
+function withoutVersion(spec: unknown): unknown {
+	if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) return spec;
+	const { schema_version: _version, ...rest } = spec as Record<string, unknown>;
+	return rest;
+}
+
 /** The primitive whose answer schema reads the answer of an item. */
 export function primitiveOf(spec: unknown): Primitive {
-	const parsed = checkerSpecSchema.safeParse(spec);
+	const parsed = checkerSpecSchema.safeParse(withoutVersion(spec));
 	if (!parsed.success)
 		throw new AnswerShapeError('the checker specification of the item is invalid');
 	return answerPrimitive(parsed.data);
@@ -90,7 +97,7 @@ export async function checkAnswer(
 	budget: CheckBudget = inlineBudget
 ): Promise<CheckResult> {
 	validateAnswer(item, answer);
-	const spec = checkerSpecSchema.parse(item.key.checkerSpec);
+	const spec = checkerSpecSchema.parse(withoutVersion(item.key.checkerSpec));
 	if (spec.primitive !== 'code_io') {
 		return deps.verifier.check(spec, answer, { timeoutMs: budget.timeoutMs });
 	}
