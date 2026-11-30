@@ -111,6 +111,6 @@ def main() -> None:
     uvicorn.run(
         create_app(),
         host=os.environ.get("VERIFIER_HOST", "127.0.0.1"),
-        port=int(os.environ.get("VERIFIER_PORT", "8100")),
+        port=int(os.environ.get("VERIFIER_PORT", "8001")),
         log_level=os.environ.get("VERIFIER_LOG_LEVEL", "info"),
     )

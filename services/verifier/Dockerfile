@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=0 \
     VERIFIER_HOST=0.0.0.0 \
-    VERIFIER_PORT=8100
+    VERIFIER_PORT=8001
 
 RUN pip install --no-cache-dir uv==0.13.10
 
@@ -19,5 +19,5 @@ RUN uv sync --frozen --no-dev && chmod -R a+rX /app
 RUN useradd --system --uid 10001 --no-create-home verifier
 USER verifier
 
-EXPOSE 8100
+EXPOSE 8001
 CMD ["/app/.venv/bin/python", "-m", "verifier"]

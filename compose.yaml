@@ -46,13 +46,13 @@ services:
     environment:
       VERIFIER_WORKERS: '4'
     ports:
-      - '127.0.0.1:8100:8100'
+      - '127.0.0.1:8001:8001'
     healthcheck:
       test:
         - CMD
         - /app/.venv/bin/python
         - -c
-        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=2).status == 200 else 1)"
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2).status == 200 else 1)"
       interval: 5s
       timeout: 3s
       retries: 12

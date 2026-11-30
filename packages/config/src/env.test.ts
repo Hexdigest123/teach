@@ -133,10 +133,10 @@ describe('parseEnv', () => {
 		const env = parseEnv({
 			...valid,
 			RUNNER_URL: 'http://runner.internal:8002',
-			VERIFIER_URL: 'http://verifier.internal:8100'
+			VERIFIER_URL: 'http://verifier.internal:8001'
 		});
 		expect(env.RUNNER_URL).toBe('http://runner.internal:8002');
-		expect(env.VERIFIER_URL).toBe('http://verifier.internal:8100');
+		expect(env.VERIFIER_URL).toBe('http://verifier.internal:8001');
 		expect(parseEnv({ ...valid, VERIFIER_URL: '' }).VERIFIER_URL).toBeUndefined();
 	});
 

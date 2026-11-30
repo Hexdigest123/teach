@@ -7,7 +7,7 @@ import type { CheckResult, VerifierHealth } from './result';
 export const defaultCheckTimeoutMs = 1500;
 /** What the HTTP request may take beyond the time limit the verifier is given. */
 const transportSlackMs = 500;
-export const defaultVerifierUrl = 'http://localhost:8100';
+export const defaultVerifierUrl = 'http://localhost:8001';
 
 /** The verifier cannot be reached or did not answer in time. The attempt stays pending. */
 export class VerifierUnavailableError extends Error {
@@ -36,7 +36,7 @@ export class VerifierProtocolError extends Error {
 }
 
 export interface VerifierClientOptions {
-	/** Default `VERIFIER_URL` or http://localhost:8100. */
+	/** Default `VERIFIER_URL` or http://localhost:8001. */
 	baseUrl?: string;
 	fetch?: typeof fetch;
 	/** Time limit of a check unless the call sets one. */

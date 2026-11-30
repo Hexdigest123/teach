@@ -5,11 +5,11 @@ specification and returns a verdict. It runs no code from templates or learners.
 separate service.
 
 ```
-bun run verifier:dev      # http://localhost:8100, or the `verifier` service of compose.yaml
+bun run verifier:dev      # http://localhost:8001, or the `verifier` service of compose.yaml
 bun run verifier:test     # pytest, the TypeScript unit tests and the integration test
 ```
 
-Environment: `VERIFIER_HOST` (127.0.0.1), `VERIFIER_PORT` (8100), `VERIFIER_WORKERS` (4),
+Environment: `VERIFIER_HOST` (127.0.0.1), `VERIFIER_PORT` (8001), `VERIFIER_WORKERS` (4),
 `VERIFIER_MEMORY_MB` (2048 per worker), `VERIFIER_MAX_TIMEOUT_MS` (10000), `VERIFIER_LOG_LEVEL`.
 Python and every dependency are pinned in `pyproject.toml` and `uv.lock`.
 

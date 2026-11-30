@@ -87,7 +87,7 @@ export const envSchema = {
 		)
 		.optional(),
 	// The code runner and the verifier. Unset means the development address that their clients
-	// default to (http://127.0.0.1:8002 and http://localhost:8100).
+	// default to (http://127.0.0.1:8002 and http://localhost:8001).
 	RUNNER_URL: z.url({ protocol: /^https?$/ }).optional(),
 	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional()
 } as const;
