@@ -74,7 +74,11 @@ describe('the explanation after a checked answer', () => {
 
 		const store = memoryStore({ slots: { explainer: {} } });
 		const provider = stubProvider(() =>
-			reply({ misconceptionId: null, explanationMd: 'Multiplication comes before subtraction.', citations: [] })
+			reply({
+				misconceptionId: null,
+				explanationMd: 'Multiplication comes before subtraction.',
+				citations: []
+			})
 		);
 		const gateway = createGateway({ store, adapterFor: () => provider });
 		const events: { run: JobRun; type: string; data: unknown }[] = [];

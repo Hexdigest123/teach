@@ -8,7 +8,11 @@ const text = 'The matrix has three eigenvalues. They are distinct, so it is diag
 describe('the citations of an explanation', () => {
 	it('keeps a passage that was offered, with the sentence that rests on it', () => {
 		expect(
-			validCitations([{ passageId: a, sentence: 'They are distinct, so it is diagonalisable.' }], text, [a])
+			validCitations(
+				[{ passageId: a, sentence: 'They are distinct, so it is diagonalisable.' }],
+				text,
+				[a]
+			)
 		).toEqual([{ passageId: a, sentence: 'They are distinct, so it is diagonalisable.' }]);
 	});
 

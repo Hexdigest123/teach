@@ -67,8 +67,7 @@ export function tutorMessages(
 		for (const turn of input.history.slice(-MAX_TUTOR_TURNS)) {
 			const last = messages[messages.length - 1]!;
 			const role = turn.role === 'tutor' ? 'assistant' : 'user';
-			const content =
-				turn.role === 'tutor' ? turn.text : untrusted('learner message', turn.text);
+			const content = turn.role === 'tutor' ? turn.text : untrusted('learner message', turn.text);
 			if (last.role === role) last.content += `\n\n${content}`;
 			else messages.push({ role, content });
 		}
