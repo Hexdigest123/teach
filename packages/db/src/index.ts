@@ -499,6 +499,8 @@ export {
 	latestGoldenRun,
 	leanCoverage,
 	listFormalStatements,
+	listRecompilable,
+	recordRecompile,
 	rejectFormalStatement,
 	saveAuthoredStatement
 } from './queries/formal-statement';
@@ -509,5 +511,6 @@ export type {
 	LeanCheckInput,
 	LeanCoverage,
 	LeanGoldenRun,
-	NewGoldenRun
+	NewGoldenRun,
+	RecompilableStatement
 } from './queries/formal-statement';

@@ -272,3 +272,69 @@ export async function findTemplateForStatement(
 		.where(eq(itemTemplate.id, templateId));
 	return row;
 }
+
+export interface RecompilableStatement {
+	id: string;
+	templateId: string;
+	status: FormalStatementStatus;
+	imports: string[];
+	opens: string[];
+	leanSource: string;
+	referenceProof: string;
+}
+
+/**
+ * Every statement that has a Lean text and a reference proof, in the states in which the text
+ * is in use or may be approved. The upgrade procedure of Lean and Mathlib compiles each of them
+ * again (docs/13).
+ */
+export async function listRecompilable(db: Executor): Promise<RecompilableStatement[]> {
+	const rows = await db
+		.select()
+		.from(formalStatement)
+		.where(inArray(formalStatement.status, ['verified', 'approved']))
+		.orderBy(asc(formalStatement.createdAt));
+	return rows.flatMap((row) =>
+		row.leanSource && row.referenceProof
+			? [
+					{
+						id: row.id,
+						templateId: row.templateId,
+						status: row.status,
+						imports: row.imports,
+						opens: row.opens,
+						leanSource: row.leanSource,
+						referenceProof: row.referenceProof
+					}
+				]
+			: []
+	);
+}
+
+/**
+ * The result of compiling a statement again. A statement that compiles takes the versions it
+ * was compiled with. One that does not is unavailable, and an approval it had is gone: a person
+ * looks at the new statement before it is used again.
+ */
+export async function recordRecompile(
+	db: Executor,
+	id: string,
+	result: { ok: true; toolchain: string; mathlibRev: string } | { ok: false }
+): Promise<void> {
+	if (result.ok) {
+		await db
+			.update(formalStatement)
+			.set({ toolchain: result.toolchain, mathlibRev: result.mathlibRev })
+			.where(eq(formalStatement.id, id));
+		return;
+	}
+	await db
+		.update(formalStatement)
+		.set({
+			status: 'unavailable',
+			reason: 'no_longer_compiles',
+			approvedBy: null,
+			approvedAt: null
+		})
+		.where(eq(formalStatement.id, id));
+}

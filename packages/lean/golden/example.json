@@ -1,0 +1,81 @@
+{
+	"schema_version": 1,
+	"statements": [
+		{
+			"id": "linear-equation",
+			"statement": {
+				"imports": ["Mathlib.Tactic.Linarith"],
+				"opens": [],
+				"source": "theorem t2 (x : ℤ) (h : 2 * x + 1 = 7) : x = 3"
+			}
+		},
+		{
+			"id": "positive-sum",
+			"statement": {
+				"imports": ["Mathlib.Tactic.Positivity"],
+				"opens": [],
+				"source": "theorem t3 (a b : ℕ) (ha : 0 < a) : 0 < a + b"
+			}
+		}
+	],
+	"cases": [
+		{
+			"id": "linear-correct",
+			"statementId": "linear-equation",
+			"label": "correct",
+			"author": "example",
+			"answer": "Aus 2x + 1 = 7 folgt durch Subtraktion von 1, dass 2x = 6 gilt. Teilen durch 2 ergibt x = 3."
+		},
+		{
+			"id": "linear-correct-unusual",
+			"statementId": "linear-equation",
+			"label": "correct_unusual",
+			"author": "example",
+			"answer": "Wäre x ≤ 2, dann 2x + 1 ≤ 5 < 7. Wäre x ≥ 4, dann 2x + 1 ≥ 9 > 7. Also x = 3."
+		},
+		{
+			"id": "linear-false-step",
+			"statementId": "linear-equation",
+			"label": "false_step",
+			"firstFalseStep": 1,
+			"author": "example",
+			"answer": "Aus 2x + 1 = 7 folgt 2x = 8. Teilen durch 2 ergibt x = 4. Also x = 3."
+		},
+		{
+			"id": "linear-gap",
+			"statementId": "linear-equation",
+			"label": "gap",
+			"author": "example",
+			"answer": "Nach dem Satz von Vieta ist die Lösung eindeutig, also x = 3."
+		},
+		{
+			"id": "linear-wrong-conclusion",
+			"statementId": "linear-equation",
+			"label": "wrong_conclusion",
+			"author": "example",
+			"answer": "Aus 2x + 1 = 7 folgt 2x = 6. Also ist x gerade."
+		},
+		{
+			"id": "positive-correct",
+			"statementId": "positive-sum",
+			"label": "correct",
+			"author": "example",
+			"answer": "Da a > 0 und b ≥ 0 gilt, ist a + b ≥ a > 0."
+		},
+		{
+			"id": "positive-false-step",
+			"statementId": "positive-sum",
+			"label": "false_step",
+			"firstFalseStep": 1,
+			"author": "example",
+			"answer": "Es gilt a + b = a - b. Da a > 0, folgt a + b > 0."
+		},
+		{
+			"id": "positive-gap",
+			"statementId": "positive-sum",
+			"label": "gap",
+			"author": "example",
+			"answer": "Offensichtlich ist die Summe positiv."
+		}
+	]
+}
