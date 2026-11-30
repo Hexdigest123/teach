@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { GatePorts } from '@teach/core';
 import {
 	createCourseWithOwner,
@@ -172,7 +171,7 @@ describe.skipIf(!servicesAvailable())('the item factory on the fixture course', 
 		await upload('lecture.tex', bytes('lecture.tex'), 'lecture', null, 'application/x-tex');
 		for (const name of ['sheet.md', 'solutions.md', 'exam-mock.md']) {
 			const file = text(name);
-			await upload(name, file.bytes, file.kind as 'sheet', file.examRole, file.mime);
+			await upload(name, file.bytes, file.kind, file.examRole, file.mime);
 		}
 		await runDraftGraph(stage);
 		const approved = await applyGraphEdit(database.db, courseId, approveAll);
@@ -224,7 +223,10 @@ describe.skipIf(!servicesAvailable())('the item factory on the fixture course', 
 		expect(withOrigin).toHaveLength(2);
 		// A solution that could not be read says why, so that G3 is skipped for a reason.
 		const unread = fromTasks.find((t) => !withOrigin.includes(t))!;
-		expect(unread.originExtract).toMatchObject({ code: '', unavailable: expect.any(String) });
+		expect(unread.originExtract).toMatchObject({
+			code: '',
+			unavailable: expect.any(String) as string
+		});
 		// Distractors name catalogued misconceptions.
 		const eigen = templates.find((t) =>
 			t.promptTemplateMd.startsWith('Berechnen Sie alle Eigenwerte')

@@ -433,8 +433,12 @@ describe('the authoring of a course', () => {
 			expect(page.report!.gates.map((g) => `${g.id}:${g.status}`)).toEqual([
 				'G1:passed',
 				'G2:passed',
+				'G3:skipped',
 				'G4:passed',
-				'G5:passed'
+				'G5:passed',
+				'G6:skipped',
+				'G7:passed',
+				'G8:passed'
 			]);
 			expect(page.variants).toHaveLength(3);
 			expect(page.variants[0]).toMatchObject({

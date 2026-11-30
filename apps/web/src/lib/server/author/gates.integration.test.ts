@@ -199,8 +199,12 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 		expect(t.report.gates.map((g) => `${g.id}:${g.status}`)).toEqual([
 			'G1:passed',
 			'G2:passed',
+			'G3:skipped',
 			'G4:passed',
-			'G5:passed'
+			'G5:passed',
+			'G6:skipped',
+			'G7:passed',
+			'G8:passed'
 		]);
 		expect(t.gate('G2').stats).toMatchObject({ sets: 20, ran: 20 });
 		// The checker took the solver's answer in other forms, and refused the wrong ones.
@@ -223,7 +227,12 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 			expect(t.report.overall).toBe('failed');
 			expect(t.gate('G1')).toMatchObject({ status: 'failed' });
 			expect(t.gate('G1').failures.map((f) => f.code)).toContain('solver_entry');
+			// A schema that fails stops every gate after it.
 			expect(t.report.gates.slice(1).map((g) => g.status)).toEqual([
+				'skipped',
+				'skipped',
+				'skipped',
+				'skipped',
 				'skipped',
 				'skipped',
 				'skipped'

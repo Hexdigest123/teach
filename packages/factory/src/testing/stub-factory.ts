@@ -327,9 +327,10 @@ function reviewText(request: ModelRequest) {
 	const task = section(body, 'task');
 	const german = /Language of the course: de/.test(body);
 	const notes: string[] = [];
-	const ambiguous = /\b(some|any|a suitable|something|irgendeine?|geeignete[rn]?|etwas|einige|manche)\b/i.test(
-		task
-	);
+	const ambiguous =
+		/\b(some|any|a suitable|something|irgendeine?|geeignete[rn]?|etwas|einige|manche)\b/i.test(
+			task
+		);
 	if (ambiguous) notes.push('The task does not say which one is meant.');
 	const missing =
 		/(figure|table|see above|lecture notes|Abbildung|Tabelle|siehe oben|Skript)/i.test(task);

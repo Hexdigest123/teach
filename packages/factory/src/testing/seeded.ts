@@ -176,7 +176,7 @@ export function seededCases(): SeededCase[] {
 
 	const checker = (spec: Record<string, unknown>): GateTemplate => ({
 		...good,
-		checkerSpec: { schema_version: 1, ...spec } as GateTemplate['checkerSpec'] & object
+		checkerSpec: { schema_version: 1, ...spec }
 	});
 	add(
 		'checker_tolerance_abs',
@@ -229,7 +229,7 @@ export function seededCases(): SeededCase[] {
 				schema_version: 1,
 				primitive: 'number_set',
 				expected: { $param: 'd' }
-			} as GateTemplate['checkerSpec'] & object
+			}
 		},
 		lecturerOrigin
 	);

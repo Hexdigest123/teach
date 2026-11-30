@@ -198,7 +198,7 @@ describe('readTemplateOutput', () => {
 		expect(read(output({ answer_type: 'essay' }))).toMatchObject({ ok: false });
 		expect(read(output({ answer_type: 'code' }))).toMatchObject({
 			ok: false,
-			reason: expect.stringContaining('code tasks')
+			reason: expect.stringContaining('code tasks') as string
 		});
 	});
 

@@ -19,11 +19,8 @@ import {
 } from './kit';
 import { checkSchema, declaredParams, readDistractors, type ParamType } from './schema';
 import {
-	GateInfrastructureError,
 	type CaseOutput,
-	type Counterexample,
 	type GateFailure,
-	type GateId,
 	type GatePorts,
 	type DuplicateCandidate,
 	type GateResult,

@@ -18,9 +18,9 @@ import { checkDepsFromEnvironment } from './study-check';
 /** What the factory handlers need from the outside. The tests bring their own. */
 export interface FactoryRuntime {
 	/** The gateway and the queue for a database. Made once per database. */
-	forDb(db: Db): { gateway: ModelGateway; enqueue: Enqueue };
+	forDb: (db: Db) => { gateway: ModelGateway; enqueue: Enqueue };
 	/** The verifier and the runner. The validator model is added per call. */
-	ports(): GatePorts;
+	ports: () => GatePorts;
 }
 
 type FactoryKind =
@@ -81,7 +81,7 @@ export function createFactoryHandlers(
 
 /** The runtime of the worker process: the gateway and the queue of the ingestion, the verifier and the runner of the environment. */
 export function defaultFactoryRuntime(ingest: {
-	forDb(db: Db): { gateway: ModelGateway; enqueue: Enqueue };
+	forDb: (db: Db) => { gateway: ModelGateway; enqueue: Enqueue };
 }): FactoryRuntime {
 	return {
 		forDb: (db) => ingest.forDb(db),
