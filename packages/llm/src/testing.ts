@@ -285,3 +285,6 @@ export function memoryStore(
 		}
 	};
 }
+
+/** A small recorded excerpt of https://models.dev/api.json (Mistral, Anthropic, OpenRouter), 2026-11-30. */
+export { default as modelsDevExcerpt } from './discovery/fixtures/models-dev-excerpt.json';

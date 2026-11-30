@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
 	import { pageTitle } from '#lib/brand.ts';
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -76,6 +77,23 @@
 		if (values?.kind) kind = values.kind;
 	});
 
+	// A kind with a hosted default fills its address, which stays editable. An address that was
+	// typed is left alone when the kind changes.
+	const defaultFor = (key: string): string =>
+		(data.defaultBaseUrls as Record<string, string | undefined>)[key] ?? '';
+	let baseUrl = $state(defaultFor('mistral'));
+	let filled = defaultFor('mistral');
+	$effect(() => {
+		const next = defaultFor(kind);
+		untrack(() => {
+			if (baseUrl === '' || baseUrl === filled) baseUrl = next;
+			filled = next;
+		});
+	});
+	$effect(() => {
+		if (values?.baseUrl !== undefined) baseUrl = values.baseUrl;
+	});
+
 	const submit = submitWithStepUp({
 		asker: () => stepUp,
 		busy: (value) => (busy = value),
@@ -84,6 +102,8 @@
 				editOpen = false;
 				removeOpen = false;
 				await update({ reset: true });
+				baseUrl = defaultFor(kind);
+				filled = baseUrl;
 				const label = String(result.data.label ?? '');
 				notice = {
 					tone: 'success',
@@ -189,7 +209,7 @@
 						autocomplete="off"
 						spellcheck={false}
 						placeholder="https://"
-						value={values?.baseUrl ?? ''}
+						bind:value={baseUrl}
 					/>
 				</Field>
 				<Field label={m.admin_providers_api_key()}>
@@ -303,7 +323,7 @@
 					required={editing.kind === 'openai_compatible'}
 					maxlength={300}
 					spellcheck={false}
-					value={editing.baseUrl ?? ''}
+					value={editing.baseUrl ?? defaultFor(editing.kind)}
 				/>
 			</Field>
 			<Field label={m.admin_providers_new_key()} hint={m.admin_providers_new_key_hint()}>

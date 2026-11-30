@@ -35,7 +35,15 @@ import {
 	rotateKeysAction,
 	updateProviderAction
 } from './providers.ts';
-import { clearSlotAction, loadSlots, saveSlotAction, testSlotAction } from './slots.ts';
+import {
+	applyPresetAction,
+	clearSlotAction,
+	discoverSlotAction,
+	loadSlots,
+	previewPresetAction,
+	saveSlotAction,
+	testSlotAction
+} from './slots.ts';
 import { loadUsage } from './usage.ts';
 
 // Authorisation of every route of the model and job screens: a visitor is sent to sign in, a
@@ -154,6 +162,15 @@ describe('the admin screens for models and jobs', () => {
 		'slots save': (user) => saveSlotAction(deps(), eventFor(user, { role: 'tutor' })),
 		'slots clear': (user) => clearSlotAction(deps(), eventFor(user, { role: 'tutor' })),
 		'slots test': (user) => testSlotAction(deps(), eventFor(user, { role: 'tutor' })),
+		'slots discover': (user) =>
+			discoverSlotAction(deps(), eventFor(user, { providerId: crypto.randomUUID(), model: 'x' })),
+		'slots preview': (user) =>
+			previewPresetAction(deps(), eventFor(user, { providerId: crypto.randomUUID() })),
+		'slots apply': (user) =>
+			applyPresetAction(
+				deps(),
+				eventFor(user, { providerId: crypto.randomUUID(), role: 'author' })
+			),
 		'budgets load': (user) => loadBudgets(deps(), eventFor(user)),
 		'budgets set': (user) =>
 			setBudgetAction(deps(), eventFor(user, { scope: 'instance', limit: '5' })),

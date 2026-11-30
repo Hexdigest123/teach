@@ -1,6 +1,6 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { listPasskeys, recordAudit, type Actor, type Db } from '@teach/db';
-import type { Gateway, Keyring } from '@teach/llm';
+import type { DiscoveryServices, Gateway, Keyring } from '@teach/llm';
 import type { JobSystem } from '@teach/jobs/queue';
 import type { SessionUser } from '../auth/types.ts';
 
@@ -15,6 +15,8 @@ export interface LlmAdminDeps {
 	/** The master keys. Throws a KeyringError when MASTER_KEY is not set. */
 	keyring: () => Keyring;
 	gateway: () => Gateway;
+	/** The catalogue and the fetch settings of model discovery; without it, real ones with no cache. */
+	discovery?: () => DiscoveryServices;
 	jobs: () => Pick<JobSystem, 'enqueue'>;
 	/** The check that the session confirmed itself in the last ten minutes; throws the 403 that asks for it. */
 	stepUp: { require: (event: LlmAdminEvent) => Promise<void> };

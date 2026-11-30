@@ -8,7 +8,13 @@ import {
 	updateProvider,
 	type ProviderSummary
 } from '@teach/db';
-import { KeyringError, keyVersionsInUse, rotateProviderKeys } from '@teach/llm';
+import {
+	defaultBaseUrls,
+	isPrivateHost,
+	KeyringError,
+	keyVersionsInUse,
+	rotateProviderKeys
+} from '@teach/llm';
 import { z } from 'zod';
 import { requireAdmin } from '../auth/guard.ts';
 import {
@@ -32,42 +38,7 @@ export function lastCharacters(key: string): string {
 	return key.length <= SHOWN_CHARACTERS ? '' : key.slice(-SHOWN_CHARACTERS);
 }
 
-/** Whether a host is on the machine or in a private network: refused as a base URL unless allowed. */
-export function isPrivateHost(hostname: string): boolean {
-	const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-	if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
-	if (
-		host.endsWith('.internal') ||
-		host.endsWith('.lan') ||
-		(!host.includes('.') && !host.includes(':'))
-	) {
-		return true;
-	}
-	const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-	if (v4) {
-		const [a, b] = [Number(v4[1]), Number(v4[2])];
-		return (
-			a === 10 ||
-			a === 127 ||
-			a === 0 ||
-			(a === 169 && b === 254) ||
-			(a === 172 && b >= 16 && b <= 31) ||
-			(a === 192 && b === 168) ||
-			(a === 100 && b >= 64 && b <= 127)
-		);
-	}
-	if (host.includes(':')) {
-		return (
-			host === '::1' ||
-			host === '::' ||
-			host.startsWith('fe80:') ||
-			host.startsWith('fc') ||
-			host.startsWith('fd') ||
-			host.startsWith('::ffff:')
-		);
-	}
-	return false;
-}
+export { isPrivateHost };
 
 /**
  * The base URL of an OpenAI-compatible provider, cleaned, or the reason it is refused. Only
@@ -138,6 +109,7 @@ export async function loadProviders(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	return {
 		stepUp: await stepUpInfo(deps, admin),
 		providers,
+		defaultBaseUrls,
 		masterKey,
 		currentKeyVersion: keyring?.currentVersion ?? null,
 		// Rows that still use a retired key: the rotation has something to do.
@@ -175,7 +147,8 @@ export async function createProviderAction(deps: LlmAdminDeps, event: LlmAdminEv
 	if (kind.data === 'openai_compatible' || rawUrl !== '') {
 		const checked = checkBaseUrl(rawUrl, data.get('allowPrivate') === 'on');
 		if (!checked.ok) return refuse('create', checked.problem, { values });
-		baseUrl = checked.url;
+		// The hosted address of the kind is the default: it is stored as no address at all.
+		baseUrl = checked.url === defaultBaseUrls[kind.data] ? null : checked.url;
 	}
 	const ready = keyringOrProblem(deps);
 	if (!ready.keyring) return refuse('create', ready.problem, { values });
@@ -227,7 +200,7 @@ export async function updateProviderAction(deps: LlmAdminDeps, event: LlmAdminEv
 	if (existing.kind === 'openai_compatible' || rawUrl !== '') {
 		const checked = checkBaseUrl(rawUrl, data.get('allowPrivate') === 'on');
 		if (!checked.ok) return refuse('update', checked.problem, { id: id.data });
-		baseUrl = checked.url;
+		baseUrl = checked.url === defaultBaseUrls[existing.kind] ? null : checked.url;
 	} else {
 		baseUrl = null;
 	}
