@@ -250,6 +250,7 @@ export {
 	settleQuests
 } from './queries/game';
 export type { BadgeAwardRow, GameOptions, GameStateRecord, XpEventRow } from './queries/game';
+export { isFirstFinishedOfDay } from './queries/session-summary';
 export {
 	forecastCourse,
 	getGameSetting,
