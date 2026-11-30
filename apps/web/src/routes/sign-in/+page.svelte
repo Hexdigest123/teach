@@ -159,13 +159,6 @@
 		event.currentTarget.value = code;
 	}
 
-	function wrongCodeNotice(): string {
-		const remaining = data.codeAttempts - wrongCodes;
-		return `${m.auth_error_code_wrong()} ${
-			remaining > 0 ? m.auth_attempts_left({ remaining }) : m.auth_error_code_spent()
-		}`;
-	}
-
 	// Once for each browser session, whatever the answer was.
 	const promptedKey = 'teach.passkey-offered';
 	function wasOffered(): boolean {
@@ -204,13 +197,11 @@
 		}
 		switch (result.reason) {
 			case 'wrong_code':
+				// The server says the same for every refusal and does not count for the page: the
+				// page counts, and after the last try it offers a new code in place of another try.
 				wrongCodes += 1;
-				problem(wrongCodeNotice());
+				problem(spent ? m.auth_error_code_spent() : m.auth_error_code_wrong());
 				code = '';
-				break;
-			case 'too_many_attempts':
-				wrongCodes = data.codeAttempts;
-				problem(`${m.auth_error_code_wrong()} ${m.auth_error_code_spent()}`);
 				break;
 			case 'rate_limited':
 				problem(tooManyTries(result.retryAfterSeconds));
@@ -316,15 +307,23 @@
 					</Field>
 					<Notices {notice} class="mt-4" />
 					<div class="mt-4">
-						<Button type="submit" fullWidth disabled={wait || spent}>
-							{busy === 'checking' ? m.auth_code_checking() : m.auth_code_submit()}
-						</Button>
+						{#if spent}
+							<Button fullWidth disabled={wait} onclick={resend}>
+								{busy === 'sending' ? m.auth_code_sending() : m.auth_code_resend()}
+							</Button>
+						{:else}
+							<Button type="submit" fullWidth disabled={wait}>
+								{busy === 'checking' ? m.auth_code_checking() : m.auth_code_submit()}
+							</Button>
+						{/if}
 					</div>
 				</form>
 				<div class="mt-4 flex flex-wrap gap-x-2">
-					<Button variant="quiet" disabled={wait} onclick={resend}>
-						{busy === 'sending' ? m.auth_code_sending() : m.auth_code_resend()}
-					</Button>
+					{#if !spent}
+						<Button variant="quiet" disabled={wait} onclick={resend}>
+							{busy === 'sending' ? m.auth_code_sending() : m.auth_code_resend()}
+						</Button>
+					{/if}
 					<Button variant="quiet" disabled={wait} onclick={otherAddress}>
 						{m.auth_code_other_address()}
 					</Button>

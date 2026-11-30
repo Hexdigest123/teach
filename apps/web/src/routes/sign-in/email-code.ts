@@ -33,10 +33,10 @@ export type CodeSignInResult =
 	| {
 			ok: false;
 			/**
-			 * `wrong_code`: not the code, or no longer valid. The server does not tell the two apart.
-			 * `too_many_attempts`: the code is used up.
+			 * `wrong_code`: not the code, or no longer valid. The server does not tell the two apart,
+			 * and does not say that a code is used up: it answers every refusal the same way.
 			 */
-			reason: 'wrong_code' | 'too_many_attempts' | 'rate_limited' | 'failed';
+			reason: 'wrong_code' | 'rate_limited' | 'failed';
 			retryAfterSeconds?: number;
 	  };
 
@@ -47,9 +47,6 @@ function refusal(answer: Answer | undefined): Extract<CodeSignInResult, { ok: fa
 	}
 	if (answer?.status === 400 && (code === 'INVALID_OTP' || code === 'OTP_EXPIRED')) {
 		return { ok: false, reason: 'wrong_code' };
-	}
-	if (answer?.status === 403 && code === 'TOO_MANY_ATTEMPTS') {
-		return { ok: false, reason: 'too_many_attempts' };
 	}
 	return { ok: false, reason: 'failed' };
 }

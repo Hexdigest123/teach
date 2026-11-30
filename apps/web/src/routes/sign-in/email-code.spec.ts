@@ -73,7 +73,6 @@ describe('signing in with a code', () => {
 		const refusals: [Response, string][] = [
 			[Response.json({ code: 'INVALID_OTP' }, { status: 400 }), 'wrong_code'],
 			[Response.json({ code: 'OTP_EXPIRED' }, { status: 400 }), 'wrong_code'],
-			[Response.json({ code: 'TOO_MANY_ATTEMPTS' }, { status: 403 }), 'too_many_attempts'],
 			[Response.json({}, { status: 429 }), 'rate_limited'],
 			[Response.json({ code: 'INVALID_ORIGIN' }, { status: 403 }), 'failed'],
 			[Response.json({}, { status: 500 }), 'failed']

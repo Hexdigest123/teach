@@ -259,7 +259,7 @@ test.describe('the sign-in page', () => {
 		await expect(waitForMessage(stranger, { timeoutMs: 300 })).rejects.toThrow('No message');
 	});
 
-	test('shows a wrong code with the attempts left, and the code works afterwards', async ({
+	test('shows one calm message for a wrong code and offers a new one, and the code works afterwards', async ({
 		page
 	}) => {
 		const person = await createAcceptedPerson();
@@ -270,8 +270,11 @@ test.describe('the sign-in page', () => {
 		await page.getByLabel(de.code).fill(wrong);
 		await page.getByRole('button', { name: de.submitCode }).click();
 		const alert = page.getByRole('alert');
-		await expect(alert).toContainText('Der Code stimmt nicht oder ist abgelaufen.');
-		await expect(alert).toContainText('Versuche übrig: 4');
+		await expect(alert).toContainText('Der Code stimmt nicht oder gilt nicht mehr.');
+		await expect(alert).toContainText('Du kannst dir einen neuen Code schicken.');
+		// The server does not say how many tries are left, and the page does not guess aloud.
+		await expect(alert).not.toContainText('Versuche');
+		await expect(page.getByRole('button', { name: de.resend })).toBeVisible();
 		// The field is empty and has the focus for the next try.
 		await expect(page.getByLabel(de.code)).toHaveValue('');
 		await expect(page.getByLabel(de.code)).toBeFocused();
@@ -281,7 +284,7 @@ test.describe('the sign-in page', () => {
 		await expect(page.getByRole('heading', offer)).toBeVisible();
 	});
 
-	test('says that a code is used up after five wrong tries, the same for both kinds of address', async ({
+	test('offers a new code in place of another try after five wrong tries, the same for both kinds of address', async ({
 		page
 	}) => {
 		const person = await createAcceptedPerson();
@@ -301,12 +304,21 @@ test.describe('the sign-in page', () => {
 				await page.getByLabel(de.code).fill(wrong);
 				await page.getByRole('button', { name: de.submitCode }).click();
 				await expect(page.getByRole('alert')).toContainText(
-					attempt < 5 ? `Versuche übrig: ${5 - attempt}` : 'keine Versuche mehr'
+					attempt < 5
+						? 'Der Code stimmt nicht oder gilt nicht mehr.'
+						: 'Der Code hat mehrmals nicht gestimmt.'
 				);
 				seen.push(await page.getByRole('alert').innerText());
 			}
-			// Nothing more can be sent with this code: the button is off until a new one is asked for.
-			await expect(page.getByRole('button', { name: de.submitCode })).toBeDisabled();
+			// The first four answers are the same: nothing is counted aloud.
+			expect(new Set(seen.slice(0, 4)).size).toBe(1);
+			// Nothing more can be tried with this code: a new one takes the place of the sign-in button.
+			await expect(page.getByRole('button', { name: de.submitCode })).toHaveCount(0);
+			await expect(page.getByRole('button', { name: de.resend })).toHaveAttribute(
+				'data-variant',
+				'primary'
+			);
+			await expect(page.getByLabel(de.code)).toHaveAttribute('readonly', '');
 			return seen;
 		};
 
@@ -316,16 +328,16 @@ test.describe('the sign-in page', () => {
 		expect(unknown).toEqual(known);
 	});
 
-	test('asks for a new code with the resend button, and starts counting again', async ({
-		page
-	}) => {
+	test('asks for a new code with the resend button, and can try again', async ({ page }) => {
 		const person = await createAcceptedPerson();
 		await openSignIn(page);
 		const first = await requestCodeOnPage(page, person.email);
 		const wrong = first === '000000' ? '000001' : '000000';
 		await page.getByLabel(de.code).fill(wrong);
 		await page.getByRole('button', { name: de.submitCode }).click();
-		await expect(page.getByRole('alert')).toContainText('Versuche übrig: 4');
+		await expect(page.getByRole('alert')).toContainText(
+			'Der Code stimmt nicht oder gilt nicht mehr.'
+		);
 
 		const since = new Date();
 		await page.getByRole('button', { name: de.resend }).click();
@@ -553,7 +565,7 @@ test.describe('on a phone', () => {
 test.describe('in English', () => {
 	test.use({ locale: 'en-GB' });
 
-	test('says the same in English, with the attempts left', async ({ page }) => {
+	test('says the same in English', async ({ page }) => {
 		// The mail follows the language of the account, not of the browser.
 		const person = await createAcceptedPerson({ locale: 'en' });
 		await page.goto('/sign-in');
@@ -573,9 +585,9 @@ test.describe('in English', () => {
 		await page.getByLabel('Six-digit code').fill(wrong);
 		await page.getByRole('button', { name: 'Sign in' }).click();
 		await expect(page.getByRole('alert')).toContainText(
-			'That code is not right, or it has expired.'
+			'That code is not right, or it is no longer valid.'
 		);
-		await expect(page.getByRole('alert')).toContainText('Attempts left: 4');
+		await expect(page.getByRole('alert')).toContainText('You can send yourself a new one.');
 
 		await page.getByLabel('Six-digit code').fill(code);
 		await page.getByRole('button', { name: 'Sign in' }).click();
