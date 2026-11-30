@@ -271,3 +271,9 @@ export {
 	setParseStatus
 } from './queries/source-document';
 export type { NewSourceDocument, SourceDocument } from './queries/source-document';
+export { listBudgetRefusals, spendingByScope, usageByDay } from './queries/admin-usage';
+export type { BudgetRefusal, UsageDayRow } from './queries/admin-usage';
+export { findExplanationInput, insertExplanationOnce } from './queries/explain';
+export type { ExplanationInput, NewExplanation } from './queries/explain';
+export { listJobKinds, listJobRuns } from './queries/job-list';
+export type { JobListFilter, JobListItem, JobListPage } from './queries/job-list';

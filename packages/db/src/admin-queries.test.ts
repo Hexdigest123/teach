@@ -1,0 +1,138 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAttemptFixture } from './fixtures';
+import { listBudgetRefusals, spendingByScope, usageByDay } from './queries/admin-usage';
+import { findExplanationInput, insertExplanationOnce } from './queries/explain';
+import { listJobKinds, listJobRuns } from './queries/job-list';
+import { insertJobRun, markJobRunFailed } from './queries/job-run';
+import { insertLlmCall, type NewLlmCall } from './queries/llm';
+import { listFeedback } from './queries/attempt';
+import { createTestDatabase, type TestDatabase } from './testing';
+
+const call = (overrides: Partial<NewLlmCall> = {}): NewLlmCall => ({
+	role: 'explainer',
+	providerId: null,
+	model: 'm',
+	promptId: 'p',
+	promptVersion: 1,
+	inputTokens: 10,
+	outputTokens: 5,
+	costMicroUsd: 100,
+	latencyMs: 20,
+	repairRounds: 0,
+	status: 'ok',
+	...overrides
+});
+
+describe('queries of the admin screens', () => {
+	let database: TestDatabase;
+	beforeAll(async () => {
+		database = await createTestDatabase();
+	});
+	afterAll(() => database.drop());
+
+	it('sums usage by day and role, and counts the calls that did not succeed', async () => {
+		const { db } = database;
+		await insertLlmCall(db, call({ createdAt: new Date('2026-11-10T08:00:00Z') }));
+		await insertLlmCall(
+			db,
+			call({ createdAt: new Date('2026-11-10T23:59:00Z'), costMicroUsd: 50 })
+		);
+		await insertLlmCall(
+			db,
+			call({ createdAt: new Date('2026-11-10T09:00:00Z'), status: 'error', costMicroUsd: 0 })
+		);
+		await insertLlmCall(db, call({ createdAt: new Date('2026-11-11T00:00:00Z'), role: 'author' }));
+		const rows = await usageByDay(db, {
+			from: new Date('2026-11-01T00:00:00Z'),
+			to: new Date('2026-12-01T00:00:00Z')
+		});
+		const tenth = rows.find((row) => row.day === '2026-11-10' && row.role === 'explainer');
+		expect(tenth).toMatchObject({ calls: 3, failedCalls: 1, costMicroUsd: 150, inputTokens: 30 });
+		expect(rows[0]?.day).toBe('2026-11-11');
+		const none = await usageByDay(db, {
+			from: new Date('2027-01-01T00:00:00Z'),
+			to: new Date('2027-02-01T00:00:00Z')
+		});
+		expect(none).toEqual([]);
+	});
+
+	it('lists the calls a budget stopped and the spending per person', async () => {
+		const { db } = database;
+		const { learner } = await createAttemptFixture(db);
+		await insertLlmCall(
+			db,
+			call({
+				status: 'budget_reached',
+				errorCode: 'budget_user',
+				userId: learner.id,
+				costMicroUsd: 0
+			})
+		);
+		await insertLlmCall(db, call({ userId: learner.id, costMicroUsd: 700 }));
+		const refusals = await listBudgetRefusals(db);
+		expect(refusals[0]).toMatchObject({ errorCode: 'budget_user', userId: learner.id });
+		expect(refusals[0]?.userLabel).toBe('Learner');
+		const spending = await spendingByScope(db, {
+			from: new Date(Date.now() - 3_600_000),
+			to: new Date(Date.now() + 3_600_000)
+		});
+		expect(spending).toContainEqual({ scope: 'user', scopeId: learner.id, costMicroUsd: 700 });
+	});
+
+	it('pages job runs newest first without their input', async () => {
+		const { db } = database;
+		for (let index = 0; index < 5; index += 1) {
+			await insertJobRun(db, {
+				kind: index % 2 === 0 ? 'system.selftest' : 'explain.attempt',
+				queue: 'schedule',
+				entityType: 'system',
+				entityId: `e${index}`,
+				inputHash: `h${index}`,
+				input: { schema_version: 1, token: 'do-not-list' }
+			});
+		}
+		const first = await listJobRuns(db, { limit: 2 });
+		expect(first.items).toHaveLength(2);
+		expect(first.nextCursor).not.toBeNull();
+		expect(JSON.stringify(first)).not.toContain('do-not-list');
+		const second = await listJobRuns(db, { limit: 2, cursor: first.nextCursor ?? '' });
+		const third = await listJobRuns(db, { limit: 2, cursor: second.nextCursor ?? '' });
+		const ids = [...first.items, ...second.items, ...third.items].map((row) => row.id);
+		expect(new Set(ids).size).toBe(5);
+		expect(third.nextCursor).toBeNull();
+		expect(await listJobKinds(db)).toEqual(['explain.attempt', 'system.selftest']);
+
+		const some = first.items[0];
+		if (!some) throw new Error('no run');
+		await markJobRunFailed(db, some.id, 'boom');
+		const failed = await listJobRuns(db, { status: 'failed' });
+		expect(failed.items.map((row) => row.id)).toEqual([some.id]);
+		expect(await listJobRuns(db, { kind: 'explain.attempt' })).toMatchObject({
+			items: expect.any(Array) as unknown
+		});
+	});
+
+	it('reads what the explainer needs and writes the explanation once', async () => {
+		const { db } = database;
+		const { attempt } = await createAttemptFixture(db, { verdict: 'incorrect' });
+		const found = await findExplanationInput(db, attempt.id);
+		expect(found?.verdicts).toHaveLength(1);
+		expect(found?.item.referenceSolutionMd).toContain('eigenvalues');
+		expect(await findExplanationInput(db, '0197a0a0-0000-7000-8000-0000000000ff')).toBeUndefined();
+
+		const write = (body: string) =>
+			db.transaction((tx) =>
+				insertExplanationOnce(tx, {
+					attemptId: attempt.id,
+					bodyMd: body,
+					model: 'm',
+					promptVersion: 'explain.attempt@1',
+					misconceptionId: null
+				})
+			);
+		expect(await write('first')).toBe(true);
+		expect(await write('second')).toBe(false);
+		const rows = await listFeedback(db, attempt.id);
+		expect(rows.map((row) => row.bodyMd)).toEqual(['first']);
+	});
+});

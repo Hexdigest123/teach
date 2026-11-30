@@ -220,6 +220,8 @@ export const feedback = pgTable(
 			.default(sql`'{"schema_version": 1, "items": []}'::jsonb`),
 		model: text('model'),
 		promptVersion: text('prompt_version'),
+		/** The misconception the explainer chose from the candidates of the item; empty for "no match". Becomes a foreign key with `misconception` (M4). */
+		misconceptionId: uuid('misconception_id'),
 		createdAt: createdAt()
 	},
 	(table) => [
