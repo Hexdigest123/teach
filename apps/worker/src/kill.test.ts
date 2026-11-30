@@ -19,7 +19,7 @@ import {
 
 // M3 exit criterion: killing the worker in the middle of a job and restarting it completes the
 // job exactly once. The workers here are real processes (bun testing/child.ts) and the kill is
-// SIGKILL: nothing in the process gets a chance to clean up. Redis database 9, keys of the
+// SIGKILL: nothing in the process gets a chance to clean up. Redis database 10, keys of the
 // test's own prefix and of its own channels only.
 
 const redisUrl = testRedisUrl();

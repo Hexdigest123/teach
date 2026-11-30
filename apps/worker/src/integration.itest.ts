@@ -156,6 +156,10 @@ afterAll(async () => {
 	server?.kill('SIGTERM');
 	await system?.close();
 	if (redis !== undefined) {
+		// The session the dev server kept for the person, and the queue and event keys of this run.
+		const index = `auth:active-sessions-${userId}`;
+		const sessions = JSON.parse((await redis.get(index)) ?? '[]') as { token: string }[];
+		await redis.unlink(index, ...sessions.map((entry) => `auth:${entry.token}`));
 		await deleteKeys(redis, `${prefix}:*`, `evt:*${userId}`);
 		redis.disconnect();
 	}
