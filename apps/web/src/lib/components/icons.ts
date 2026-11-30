@@ -18,6 +18,7 @@ import Download from '@lucide/svelte/icons/download';
 import ExternalLink from '@lucide/svelte/icons/external-link';
 import FileText from '@lucide/svelte/icons/file-text';
 import FingerprintPattern from '@lucide/svelte/icons/fingerprint-pattern';
+import Gamepad2 from '@lucide/svelte/icons/gamepad-2';
 import House from '@lucide/svelte/icons/house';
 import Inbox from '@lucide/svelte/icons/inbox';
 import Info from '@lucide/svelte/icons/info';
@@ -80,6 +81,7 @@ export const icons = {
 	'theme-light': Sun,
 	'theme-dark': Moon,
 	today: CalendarCheck,
+	game: Gamepad2,
 
 	// Messages. The four kinds of Alert.
 	info: Info,

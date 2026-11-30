@@ -220,6 +220,18 @@
 	--motion-distance-large: 0px;
 }
 
+/*
+ * The game elements setting at calm or off: nothing animates beyond state changes. The counts, the
+ * bursts and the large distances stand still; hover, press, panels and the progress bar still move.
+ * The layout puts data-game on the main area.
+ */
+[data-game='calm'],
+[data-game='off'] {
+	--motion-duration-count: 0ms;
+	--motion-duration-burst: 0ms;
+	--motion-distance-large: 0px;
+}
+
 /* An element with data-course gives its subtree the identity of that course. */
 [data-course='red'] {
 	--course-tint: var(--course-red-tint);
