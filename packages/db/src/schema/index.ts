@@ -4,6 +4,23 @@ export type { Versioned } from './columns';
 export { course, skill } from './course';
 export type { SkillOrigin } from './course';
 export { badgeAward, gameState, xpEvent } from './game';
+export {
+	EMBEDDING_DIMENSIONS,
+	chunkKinds,
+	documentDraft,
+	edgeStatuses,
+	edgeTypes,
+	mappingRoles,
+	misconception,
+	misconceptionStatuses,
+	pageMethods,
+	pairings,
+	skillEdge,
+	sourceChunk,
+	sourcePage,
+	sourceTask,
+	sourceTaskSkill
+} from './ingest';
 export { invitation } from './invitation';
 export { item, itemSkill, itemTemplate, templateSkill } from './item';
 export { attempt, feedback, studySession, verdict } from './learning';

@@ -331,3 +331,48 @@ export type {
 	TemplateTableFilter
 } from './queries/authoring';
 export { violatedConstraint } from './queries/errors';
+export {
+	chunksForDrafting,
+	chunksForPipeline,
+	chunksWithoutEmbedding,
+	correctPage,
+	draftableDocumentIds,
+	markParseFailed,
+	markParsed,
+	markParsing,
+	nearestChunks,
+	pageCounts,
+	pagesForPipeline,
+	primaryTaskCounts,
+	readableDocumentIds,
+	reviewChunks,
+	reviewPages,
+	reviewTasks,
+	saveChunks,
+	saveMappingAndWeights,
+	savePages,
+	saveTasks,
+	setChunkEmbeddings,
+	tasksForMapping,
+	tasksForPipeline
+} from './queries/ingest';
+export type {
+	NewChunk,
+	NewPage,
+	NewTask,
+	PipelineTask,
+	SourceChunk,
+	SourcePage,
+	SourceTask,
+	TaskMapping
+} from './queries/ingest';
+export {
+	EMBEDDING_DIMENSIONS,
+	documentDraft,
+	misconception,
+	skillEdge,
+	sourceChunk,
+	sourcePage,
+	sourceTask,
+	sourceTaskSkill
+} from './schema';
