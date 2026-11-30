@@ -10,7 +10,7 @@ import {
 	reinstateTemplate,
 	resolveFlag
 } from './queries/flag';
-import { createItem } from './queries/item';
+import { createItem, listServerItems } from './queries/item';
 import { createItemTemplate } from './queries/item-template';
 import { createSkill } from './queries/skill';
 import {
@@ -141,6 +141,10 @@ describe('flags, appeals and bulk approval against the real database', () => {
 			const second = await flag(w, b.id, 1, 'wrong_answer');
 			expect(second.itemSuspended).toBe(true);
 			expect(await statusOf(w.items[1]!.id)).toBe('suspended');
+			// What a session is drawn from no longer holds it.
+			const served = await listServerItems(db, w.course.id, { status: 'active' });
+			expect(served.map((entry) => entry.id)).not.toContain(w.items[1]!.id);
+			expect(served).toHaveLength(w.items.length - 1);
 		});
 
 		it("refuses a note that is too long, an item of another course and a stranger's attempt", async () => {
