@@ -1,7 +1,7 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { passkey } from '@better-auth/passkey';
-import { redisStorage } from '@better-auth/redis-storage';
 import type { RequestEvent } from '@sveltejs/kit';
+import { authKeyPrefix, createAuthStorage, sessionSettings } from '@teach/auth';
 import { assertSecretIsOwn } from '@teach/config';
 import { isTimeZone, locales, normaliseDisplayName, normaliseEmail } from '@teach/core';
 import { findUserByEmail, findUserById, schema, type Db, type UserSummary } from '@teach/db';
@@ -28,8 +28,6 @@ import {
 } from './rate-limit.ts';
 import { createSecurityEvents, type Limited } from './security-events.ts';
 import { createStepUp } from './step-up.ts';
-
-const DAY = 24 * 60 * 60;
 
 /** The endpoints that end a session; the audit entry needs the person from before they ran. */
 const sessionEndingPaths: ReadonlySet<string> = new Set([
@@ -134,12 +132,21 @@ export interface AuthDeps {
  * because handler.ts forwards only the paths the app uses.
  */
 export function createAuthServices(deps: AuthDeps) {
-	const { db, redis, mailer, origin, secret, keyPrefix = 'auth:', getRequestEvent, now } = deps;
+	const {
+		db,
+		redis,
+		mailer,
+		origin,
+		secret,
+		keyPrefix = authKeyPrefix,
+		getRequestEvent,
+		now
+	} = deps;
 	// Whoever calls this, the secret of .env.example does not sign the cookies of a site on https.
 	assertSecretIsOwn(origin, secret);
 	const secure = origin.startsWith('https://');
 
-	const storage = redisStorage({ client: redis, keyPrefix });
+	const storage = createAuthStorage(redis, keyPrefix);
 	const limiter = createLimiter(storage);
 	const hashIp = createKeyedHasher(secret, 'audit-ip');
 	const hashKey = createKeyedHasher(secret, 'rate-limit');
@@ -222,7 +229,7 @@ export function createAuthServices(deps: AuthDeps) {
 		},
 
 		// Thirty days, renewed when the session is used after a day of not being used.
-		session: { expiresIn: 30 * DAY, updateAge: DAY },
+		session: sessionSettings,
 		// Codes are kept in PostgreSQL, as the plan says, and not in Redis.
 		verification: { storeInDatabase: true },
 

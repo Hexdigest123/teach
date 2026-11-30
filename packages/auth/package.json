@@ -1,0 +1,26 @@
+{
+	"name": "@teach/auth",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@better-auth/drizzle-adapter": "1.7.29",
+		"@better-auth/redis-storage": "1.7.29",
+		"@teach/config": "workspace:*",
+		"@teach/db": "workspace:*",
+		"better-auth": "1.7.29"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"ioredis": "^6.1.0",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}
