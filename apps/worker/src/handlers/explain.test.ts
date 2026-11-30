@@ -1,4 +1,5 @@
-import { listFeedback } from '@teach/db';
+import { listFeedback, schema } from '@teach/db';
+import { eq } from 'drizzle-orm';
 import { createAttemptFixture } from '@teach/db/fixtures';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { explainAttempt as definition } from '@teach/jobs';
@@ -62,7 +63,11 @@ describe('the explanation job', () => {
 			params: { misconceptions: misconceptions(3) }
 		});
 		const { run, provider, store } = setup(() =>
-			reply({ misconceptionId: id(2), explanationMd: 'The eigenvalues are distinct.', citations: [] })
+			reply({
+				misconceptionId: id(2),
+				explanationMd: 'The eigenvalues are distinct.',
+				citations: []
+			})
 		);
 		const row = await insertRun(
 			database,
@@ -121,7 +126,9 @@ describe('the explanation job', () => {
 
 	it('is idempotent: the same job twice, and a second job for the same attempt, write one row', async () => {
 		const { attempt } = await createAttemptFixture(database.db, { verdict: 'incorrect' });
-		const { run, provider } = setup(() => reply({ misconceptionId: null, explanationMd: 'Once.', citations: [] }));
+		const { run, provider } = setup(() =>
+			reply({ misconceptionId: null, explanationMd: 'Once.', citations: [] })
+		);
 		const first = await insertRun(
 			database,
 			definition,
@@ -191,5 +198,74 @@ describe('the candidates of an item', () => {
 		const found = candidatesOf({ misconceptions: list });
 		expect(found).toHaveLength(5);
 		expect(found.map((c) => c.id)).toEqual([id(1), id(2), id(3), id(4), id(5)]);
+	});
+});
+
+describe('the citations of an explanation', () => {
+	it('cites the passages the skill was drawn from, drops an invented id, and links the sentence', async () => {
+		const { attempt, learner, course, item } = await createAttemptFixture(database.db, {
+			verdict: 'incorrect'
+		});
+		const skillId = item.skillIds[0]!;
+		const [document] = await database.db
+			.insert(schema.sourceDocument)
+			.values({
+				courseId: course.id,
+				kind: 'lecture',
+				filename: 'lecture-3.pdf',
+				mime: 'application/pdf',
+				bytes: 10,
+				sha256: 'a'.repeat(64),
+				storageKey: 'k'
+			})
+			.returning();
+		const [chunk] = await database.db
+			.insert(schema.sourceChunk)
+			.values({
+				documentId: document!.id,
+				courseId: course.id,
+				ordinal: 1,
+				pageFrom: 7,
+				pageTo: 8,
+				kind: 'theorem',
+				contentMd: 'A matrix with $n$ distinct eigenvalues is diagonalisable.',
+				contentHash: 'h'
+			})
+			.returning();
+		await database.db
+			.update(schema.skill)
+			.set({ origin: { schema_version: 1, chunk_ids: [chunk!.id] } })
+			.where(eq(schema.skill.id, skillId));
+
+		const text = 'Three distinct eigenvalues are enough. Check the multiplicities otherwise.';
+		const { run, provider } = setup(() =>
+			reply({
+				misconceptionId: null,
+				explanationMd: text,
+				citations: [
+					{ passageId: chunk!.id, sentence: 'Three distinct eigenvalues are enough.' },
+					{ passageId: id(99), sentence: 'An invented passage.' }
+				]
+			})
+		);
+		const row = await insertRun(
+			database,
+			definition,
+			{ attemptId: attempt.id, locale: 'en' },
+			{ entityId: attempt.id, userId: learner.id }
+		);
+		await run(jobFor(row.id));
+
+		// The passage was offered to the model with its id and where it is from.
+		const sent = JSON.stringify(provider.requests[0]);
+		expect(sent).toContain(chunk!.id);
+		expect(sent).toContain('lecture-3.pdf, pp. 7-8');
+		expect(sent).toContain('distinct eigenvalues is diagonalisable');
+
+		const [feedback] = await listFeedback(database.db, attempt.id);
+		expect(feedback!.citations).toEqual({
+			schema_version: 1,
+			items: [{ passage_id: chunk!.id, sentence: 'Three distinct eigenvalues are enough.' }]
+		});
 	});
 });

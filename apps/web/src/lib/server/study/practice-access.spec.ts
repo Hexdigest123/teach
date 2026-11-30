@@ -1,5 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
-import { endStudySession, schema, type Db } from '@teach/db';
+import { addFeedback, endStudySession, schema, settleAttempt, type Db } from '@teach/db';
 import { m2Items, seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type VerifierClient } from '@teach/verify';
@@ -9,7 +9,7 @@ import { takeHint } from './hints.ts';
 import { loadPassage } from './passage.ts';
 import { startPracticeSession } from './practice.ts';
 import { rawAnswer } from './raw-answers.ts';
-import { loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
+import { loadAttemptState, loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
 
 // Who may ask the hint ladder, the tutor and the passage viewer for what. None of these calls
 // reaches a model: the tutor is refused before the gateway is looked at.
@@ -190,6 +190,76 @@ describe('access to practice', () => {
 			expect(await status(loadPassage(deps, stranger, courseId, id))).toBe(404);
 			expect(await status(loadPassage(deps, owner, courseId, id))).toBe(404);
 			expect(await status(loadPassage(deps, member, courseId, 'nope'))).toBe(404);
+		});
+	});
+
+	describe('the citations of an explanation', () => {
+		it('open a passage of the course for its members, and for nobody else', async () => {
+			const [document] = await db
+				.insert(schema.sourceDocument)
+				.values({
+					courseId,
+					kind: 'lecture',
+					filename: 'lecture-1.pdf',
+					mime: 'application/pdf',
+					bytes: 10,
+					sha256: 'b'.repeat(64),
+					storageKey: 'k'
+				})
+				.returning();
+			const [chunk] = await db
+				.insert(schema.sourceChunk)
+				.values({
+					documentId: document!.id,
+					courseId,
+					ordinal: 1,
+					pageFrom: 2,
+					pageTo: 3,
+					kind: 'theorem',
+					contentMd: 'Let $x > 0$. Then $x^2 > 0$.',
+					contentHash: 'h'
+				})
+				.returning();
+
+			const passage = await loadPassage(deps, member, courseId, chunk!.id);
+			expect(passage).toMatchObject({
+				id: chunk!.id,
+				filename: 'lecture-1.pdf',
+				pageFrom: 2,
+				pageTo: 3,
+				documentId: document!.id
+			});
+			// The lecturer's notation is set, by the same renderer as every other text.
+			expect(passage.html).toContain('katex');
+			expect(await status(loadPassage(deps, stranger, courseId, chunk!.id))).toBe(404);
+			// A passage of one course is not found through another course.
+			expect(await status(loadPassage(deps, stranger, otherCourseId, chunk!.id))).toBe(404);
+
+			// The explanation of an attempt carries its citations to the verdict panel.
+			const [attempt] = await db.select().from(schema.attempt);
+			// The verifier of this file is down, so the attempt waits; the key decides it here.
+			await settleAttempt(db, attempt!.id, {
+				source: 'key',
+				outcome: 'correct',
+				engineVersion: 'test'
+			});
+			await addFeedback(db, {
+				attemptId: attempt!.id,
+				bodyMd: 'It rests on the lecture.',
+				citations: {
+					schema_version: 1,
+					items: [
+						{ passage_id: chunk!.id, sentence: 'It rests on the lecture.' },
+						{ passage_id: 'not an id' }
+					]
+				}
+			});
+			const state = await loadAttemptState(deps, owner, courseId, attempt!.id);
+			if (state.status !== 'resolved') throw new Error('expected a verdict');
+			expect(state.verdict.explanation).toMatchObject({
+				state: 'ready',
+				citations: [{ passageId: chunk!.id, sentence: 'It rests on the lecture.' }]
+			});
 		});
 	});
 });

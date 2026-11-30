@@ -205,7 +205,6 @@ export {
 	listActiveItemsWithSkill,
 	listSkillPassages,
 	listSkillPracticeItems,
-	listStudyEdges,
 	loadComposerState,
 	loadPracticeHistory,
 	loadStudySettings,
@@ -218,7 +217,6 @@ export type {
 	PassageRow,
 	PracticeCandidateRow,
 	PracticeHistory,
-	StudyEdge,
 	StudySettings
 } from './queries/study';
 export {

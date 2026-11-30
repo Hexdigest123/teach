@@ -226,33 +226,6 @@ export async function loadStudySettings(
 	return row ?? { examDate: null, targetRetention: 0.9, dailyMinutes: 20 };
 }
 
-export interface StudyEdge {
-	from: string;
-	to: string;
-	type: 'requires' | 'confusable';
-}
-
-/**
- * The approved edges of the skill graph. The graph tables come with the ingestion pipeline; until
- * `skill_edge` exists there are none, and every skill stands alone.
- */
-export async function listStudyEdges(db: Executor, courseId: string): Promise<StudyEdge[]> {
-	const present = await db.execute<{ present: string | null }>(
-		sql`select to_regclass('public.skill_edge')::text as present`
-	);
-	if (present.rows[0]?.present == null) return [];
-	const rows = await db.execute<{ from: string; to: string; type: string }>(
-		sql`select from_skill_id as "from", to_skill_id as "to", type from skill_edge
-			where course_id = ${courseId} and status = 'approved'
-			order by type, from_skill_id, to_skill_id`
-	);
-	return rows.rows.flatMap((row) =>
-		row.type === 'requires' || row.type === 'confusable'
-			? [{ from: row.from, to: row.to, type: row.type }]
-			: []
-	);
-}
-
 export interface PassageRow {
 	id: string;
 	documentId: string;
@@ -262,16 +235,9 @@ export interface PassageRow {
 	contentMd: string;
 }
 
-const noPassages = async (db: Executor): Promise<boolean> => {
-	const present = await db.execute<{ present: string | null }>(
-		sql`select to_regclass('public.source_chunk')::text as present`
-	);
-	return present.rows[0]?.present == null;
-};
-
 /**
  * The passages of the course material that the given skills were drawn from (`skill.origin`
- * names their chunks), for an explanation to cite. Empty until the ingestion tables exist.
+ * names their chunks), for an explanation to cite. Empty when the skills carry no origin.
  */
 export async function listSkillPassages(
 	db: Executor,
@@ -279,7 +245,7 @@ export async function listSkillPassages(
 	skillIds: readonly string[],
 	limit = 8
 ): Promise<PassageRow[]> {
-	if (skillIds.length === 0 || (await noPassages(db))) return [];
+	if (skillIds.length === 0) return [];
 	const origins = await db
 		.select({ origin: skill.origin })
 		.from(skill)
@@ -326,7 +292,6 @@ export async function findPassage(
 	courseId: string,
 	passageId: string
 ): Promise<PassageRow | undefined> {
-	if (await noPassages(db)) return undefined;
 	const rows = await db.execute<{
 		id: string;
 		document_id: string;

@@ -14,7 +14,7 @@ import {
 	listSkillPracticeItems,
 	listActiveItemsWithSkill,
 	listSkills,
-	listStudyEdges,
+	listSkillEdges,
 	loadComposerState,
 	loadStudySettings,
 	startStudySession,
@@ -56,7 +56,7 @@ export async function startTodaySession(
 	const course = await studiedCourse(db, user, courseId);
 	const [settings, edges, items] = await Promise.all([
 		loadStudySettings(db, user!.id, course.id),
-		listStudyEdges(db, course.id),
+		listSkillEdges(db, course.id),
 		listActiveItemsWithSkill(db, course.id)
 	]);
 	const requires = edges.filter((edge) => edge.type === 'requires');
@@ -191,12 +191,13 @@ export async function startIntroduction(
 	const course = await studiedCourse(db, user, courseId);
 	const found = await findSkill(db, skillId);
 	if (!found || found.courseId !== course.id || found.status === 'retired') error(404, 'Not found');
-	const [settings, tasks] = await Promise.all([
+	const [settings, tasks, edges] = await Promise.all([
 		loadStudySettings(db, user!.id, course.id),
-		listSkillPracticeItems(db, course.id, found.id)
+		listSkillPracticeItems(db, course.id, found.id),
+		listSkillEdges(db, course.id)
 	]);
 	const state = await loadComposerState(db, user!.id, course.id, {
-		edges: [],
+		edges: edges.filter((edge) => edge.type === 'requires'),
 		examDate: settings.examDate,
 		targetRetention: settings.targetRetention
 	});
