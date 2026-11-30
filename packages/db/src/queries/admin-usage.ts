@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { llmCall, provider, user, type ModelRole } from '../schema';
+import { course, llmCall, provider, user, type ModelRole } from '../schema';
 
 export interface UsageDayRow {
 	/** The day in UTC, `YYYY-MM-DD`. */
@@ -126,4 +126,75 @@ export async function spendingByScope(
 				: [{ scope: 'course' as const, scopeId: row.scopeId, costMicroUsd: Number(row.cost) }]
 		)
 	];
+}
+
+export interface ScopeUsageRow {
+	scopeId: string;
+	/** The name of the person (their address while they have none), or the title of the course. */
+	label: string | null;
+	calls: number;
+	inputTokens: number;
+	outputTokens: number;
+	costMicroUsd: number;
+}
+
+/**
+ * Calls, tokens and cost of a month per person or per course, the most expensive first, at most
+ * fifty. A call without a person or a course is not counted here; the totals of the screen have it.
+ */
+export async function usageByScope(
+	db: Executor,
+	kind: 'user' | 'course',
+	range: { from: Date; to: Date }
+): Promise<ScopeUsageRow[]> {
+	const window = and(gte(llmCall.createdAt, range.from), lt(llmCall.createdAt, range.to));
+	const sums = {
+		calls: sql<string>`count(*)`,
+		inputTokens: sql<string>`coalesce(sum(${llmCall.inputTokens}), 0)`,
+		outputTokens: sql<string>`coalesce(sum(${llmCall.outputTokens}), 0)`,
+		costMicroUsd: sql<string>`coalesce(sum(${llmCall.costMicroUsd}), 0)`
+	};
+	const rows =
+		kind === 'user'
+			? await db
+					.select({
+						scopeId: llmCall.userId,
+						name: user.name,
+						email: user.email,
+						...sums
+					})
+					.from(llmCall)
+					.leftJoin(user, eq(user.id, llmCall.userId))
+					.where(window)
+					.groupBy(llmCall.userId, user.name, user.email)
+					.orderBy(desc(sql`sum(${llmCall.costMicroUsd})`))
+					.limit(50)
+					.then((found) =>
+						found.map(({ name, email, ...row }) => ({
+							...row,
+							label: email === null ? null : name === '' || name === null ? email : name
+						}))
+					)
+			: await db
+					.select({ scopeId: llmCall.courseId, label: course.title, ...sums })
+					.from(llmCall)
+					.leftJoin(course, eq(course.id, llmCall.courseId))
+					.where(window)
+					.groupBy(llmCall.courseId, course.title)
+					.orderBy(desc(sql`sum(${llmCall.costMicroUsd})`))
+					.limit(50);
+	return rows.flatMap((row) =>
+		row.scopeId === null
+			? []
+			: [
+					{
+						scopeId: row.scopeId,
+						label: row.label,
+						calls: Number(row.calls),
+						inputTokens: Number(row.inputTokens),
+						outputTokens: Number(row.outputTokens),
+						costMicroUsd: Number(row.costMicroUsd)
+					}
+				]
+	);
 }

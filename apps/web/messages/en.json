@@ -912,5 +912,9 @@
 	"admin_jobs_done_retry": "{kind} is queued again.",
 	"admin_jobs_problem_not_failed": "Only a failed job can be retried.",
 	"admin_jobs_problem_not_found": "This job does not exist any more.",
-	"admin_jobs_problem_failed": "That did not work. Try again."
+	"admin_jobs_problem_failed": "That did not work. Try again.",
+	"admin_usage_by_person": "By person",
+	"admin_usage_by_course": "By course",
+	"admin_usage_person_gone": "Account removed",
+	"admin_usage_course_gone": "Course removed"
 }

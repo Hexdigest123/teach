@@ -1,4 +1,11 @@
-import { modelRoles, monthBounds, usageByDay, type UsageDayRow } from '@teach/db';
+import {
+	modelRoles,
+	monthBounds,
+	usageByDay,
+	usageByScope,
+	type ScopeUsageRow,
+	type UsageDayRow
+} from '@teach/db';
 import { finishView, readTableState, type TableSpec } from '../../table-query.ts';
 import { requireAdmin } from '../auth/guard.ts';
 import { clock, type LlmAdminDeps, type LlmAdminEvent } from './llm-shared.ts';
@@ -97,8 +104,14 @@ export async function loadUsage(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	const { end: to } = monthBounds(from);
 
 	let rows: UsageDayRow[] | null = null;
+	let people: ScopeUsageRow[] = [];
+	let courses: ScopeUsageRow[] = [];
 	try {
-		rows = await usageByDay(deps.db, { from, to });
+		[rows, people, courses] = await Promise.all([
+			usageByDay(deps.db, { from, to }),
+			usageByScope(deps.db, 'user', { from, to }),
+			usageByScope(deps.db, 'course', { from, to })
+		]);
 	} catch (error) {
 		console.error(
 			JSON.stringify({
@@ -152,6 +165,8 @@ export async function loadUsage(deps: LlmAdminDeps, event: LlmAdminEvent) {
 		total,
 		roles: [...byRole].map(([role, sums]) => ({ role, ...sums })),
 		providers: [...byProvider].map(([id, sums]) => ({ id: id === '' ? null : id, ...sums })),
+		people,
+		courses,
 		rows: shown.map((row) => ({
 			key: `${row.day}|${row.role}|${row.providerId ?? ''}|${row.model}`,
 			day: row.day,

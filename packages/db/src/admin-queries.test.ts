@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAttemptFixture } from './fixtures';
-import { listBudgetRefusals, spendingByScope, usageByDay } from './queries/admin-usage';
+import {
+	listBudgetRefusals,
+	spendingByScope,
+	usageByDay,
+	usageByScope
+} from './queries/admin-usage';
 import { findExplanationInput, insertExplanationOnce } from './queries/explain';
 import { listJobKinds, queryJobTable } from './queries/job-list';
 import { insertJobRun, markJobRunFailed } from './queries/job-run';
@@ -77,6 +82,32 @@ describe('queries of the admin screens', () => {
 			to: new Date(Date.now() + 3_600_000)
 		});
 		expect(spending).toContainEqual({ scope: 'user', scopeId: learner.id, costMicroUsd: 700 });
+	});
+
+	it('sums a month per person and per course, the dearest first', async () => {
+		const { db } = database;
+		const first = await createAttemptFixture(db);
+		const second = await createAttemptFixture(db);
+		const at = new Date('2026-06-10T10:00:00Z');
+		const row = (overrides: Partial<NewLlmCall>) =>
+			insertLlmCall(db, call({ createdAt: at, ...overrides }));
+		await row({ userId: first.learner.id, courseId: first.course.id, costMicroUsd: 100 });
+		await row({ userId: first.learner.id, courseId: first.course.id, costMicroUsd: 50 });
+		await row({ userId: second.learner.id, courseId: second.course.id, costMicroUsd: 900 });
+		await row({ costMicroUsd: 7 });
+		const range = { from: new Date('2026-06-01T00:00:00Z'), to: new Date('2026-07-01T00:00:00Z') };
+		const people = await usageByScope(db, 'user', range);
+		expect(people.map((entry) => [entry.scopeId, entry.calls, entry.costMicroUsd])).toEqual([
+			[second.learner.id, 1, 900],
+			[first.learner.id, 2, 150]
+		]);
+		expect(people[0]?.label).toBe('Learner');
+		const courses = await usageByScope(db, 'course', range);
+		expect(courses.map((entry) => entry.label)).toEqual(['Linear algebra', 'Linear algebra']);
+		expect(courses[0]?.costMicroUsd).toBe(900);
+		expect(
+			await usageByScope(db, 'user', { from: range.to, to: new Date('2026-08-01T00:00:00Z') })
+		).toEqual([]);
 	});
 
 	it('pages, searches, filters and orders job runs without their input', async () => {

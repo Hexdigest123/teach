@@ -912,5 +912,9 @@
 	"admin_jobs_done_retry": "{kind} wurde erneut eingereiht.",
 	"admin_jobs_problem_not_failed": "Nur ein fehlgeschlagener Job kann wiederholt werden.",
 	"admin_jobs_problem_not_found": "Diesen Job gibt es nicht mehr.",
-	"admin_jobs_problem_failed": "Das hat nicht geklappt. Versuche es noch einmal."
+	"admin_jobs_problem_failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+	"admin_usage_by_person": "Nach Person",
+	"admin_usage_by_course": "Nach Kurs",
+	"admin_usage_person_gone": "Konto entfernt",
+	"admin_usage_course_gone": "Kurs entfernt"
 }

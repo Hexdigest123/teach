@@ -583,6 +583,9 @@ describe('the admin screens for models and jobs', () => {
 			);
 			expect(filtered.rows.map((row) => row.role)).toEqual(['tutor']);
 			expect(filtered.table.total).toBe(1);
+			// Per person and per course: the call of the test above has neither, so these are empty.
+			expect(page.people).toEqual([]);
+			expect(page.courses).toEqual([]);
 			const other = await loadUsage(deps(), eventFor(admin, {}, '?month=2024-01'));
 			expect(other.rows).toEqual([]);
 		});

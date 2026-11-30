@@ -17,8 +17,15 @@
 	let { data }: PageProps = $props();
 
 	type Row = PageProps['data']['rows'][number];
-	type RoleSum = PageProps['data']['roles'][number];
-	type ProviderSum = PageProps['data']['providers'][number];
+	/** One line of the tables of sums: the slot, the provider, the person or the course. */
+	type Sum = {
+		key: string;
+		calls: number;
+		inputTokens: number;
+		outputTokens: number;
+		costMicroUsd: number;
+		[more: string]: unknown;
+	};
 
 	const locale = getLocale();
 	const path = resolve('/admin/usage');
@@ -142,20 +149,20 @@
 	</Card>
 </dl>
 
-<div class="mt-8 grid gap-8 lg:grid-cols-2">
-	<section aria-labelledby="by-slot-heading">
-		<h2 id="by-slot-heading" class="text-heading">{m.admin_usage_by_slot()}</h2>
+{#snippet sums(id: string, title: string, rows: Sum[], nameOf: (row: Sum) => string)}
+	<section aria-labelledby="{id}-heading">
+		<h2 id="{id}-heading" class="text-heading">{title}</h2>
 		<div class="mt-3">
 			<Table
-				caption={m.admin_usage_by_slot()}
+				caption={title}
 				columns={sumColumns}
-				rows={data.roles}
-				rowKey={(row: RoleSum) => row.role}
+				{rows}
+				rowKey={(row: Sum) => row.key}
 				density="dense"
 			>
-				{#snippet cell(row: RoleSum, column: TableColumn)}
+				{#snippet cell(row: Sum, column: TableColumn)}
 					{#if column.id === 'name'}
-						{roleLabel[row.role]?.() ?? row.role}
+						<span class="[overflow-wrap:anywhere]">{nameOf(row)}</span>
 					{:else if column.id === 'calls'}
 						<span class="tabular-nums">{formatCount(row.calls, locale)}</span>
 					{:else if column.id === 'input'}
@@ -172,36 +179,33 @@
 			</Table>
 		</div>
 	</section>
+{/snippet}
 
-	<section aria-labelledby="by-provider-heading">
-		<h2 id="by-provider-heading" class="text-heading">{m.admin_usage_by_provider()}</h2>
-		<div class="mt-3">
-			<Table
-				caption={m.admin_usage_by_provider()}
-				columns={sumColumns}
-				rows={data.providers}
-				rowKey={(row: ProviderSum) => row.id ?? 'none'}
-				density="dense"
-			>
-				{#snippet cell(row: ProviderSum, column: TableColumn)}
-					{#if column.id === 'name'}
-						{row.label ?? m.admin_usage_provider_gone()}
-					{:else if column.id === 'calls'}
-						<span class="tabular-nums">{formatCount(row.calls, locale)}</span>
-					{:else if column.id === 'input'}
-						<span class="tabular-nums">{formatCount(row.inputTokens, locale)}</span>
-					{:else if column.id === 'output'}
-						<span class="tabular-nums">{formatCount(row.outputTokens, locale)}</span>
-					{:else}
-						<span class="tabular-nums">{formatCost(row.costMicroUsd, locale)}</span>
-					{/if}
-				{/snippet}
-				{#snippet empty()}
-					<EmptyState icon="empty" headingLevel={3} compact title={m.admin_usage_empty_title()} />
-				{/snippet}
-			</Table>
-		</div>
-	</section>
+<div class="mt-8 grid gap-8 lg:grid-cols-2">
+	{@render sums(
+		'by-slot',
+		m.admin_usage_by_slot(),
+		data.roles.map((row) => ({ ...row, key: row.role })),
+		(row) => roleLabel[row.role as string]?.() ?? String(row.role)
+	)}
+	{@render sums(
+		'by-provider',
+		m.admin_usage_by_provider(),
+		data.providers.map((row) => ({ ...row, key: row.id ?? 'none' })),
+		(row) => (row.label as string | null) ?? m.admin_usage_provider_gone()
+	)}
+	{@render sums(
+		'by-person',
+		m.admin_usage_by_person(),
+		data.people.map((row) => ({ ...row, key: row.scopeId })),
+		(row) => (row.label as string | null) ?? m.admin_usage_person_gone()
+	)}
+	{@render sums(
+		'by-course',
+		m.admin_usage_by_course(),
+		data.courses.map((row) => ({ ...row, key: row.scopeId })),
+		(row) => (row.label as string | null) ?? m.admin_usage_course_gone()
+	)}
 </div>
 
 <section class="mt-8" aria-labelledby="by-day-heading">
