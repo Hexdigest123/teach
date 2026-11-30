@@ -9,11 +9,15 @@
 	},
 	"scripts": {
 		"check": "tsc",
-		"test": "vitest --run"
+		"test": "vitest --run",
+		"test:integration": "vitest --run --config vitest.integration.config.ts"
+	},
+	"dependencies": {
+		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"fast-check": "catalog:",
 		"@types/node": "catalog:",
+		"fast-check": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}

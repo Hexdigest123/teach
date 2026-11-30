@@ -40,7 +40,10 @@
 		"db:generate": "bun run --filter @teach/db generate",
 		"db:migrate": "bun run --filter @teach/db migrate",
 		"infra:up": "docker compose up -d --wait",
-		"infra:down": "docker compose down"
+		"infra:down": "docker compose down",
+		"verifier:dev": "uv run --directory services/verifier python -m verifier",
+		"verifier:pytest": "uv run --directory services/verifier pytest",
+		"verifier:test": "bun run verifier:pytest && bun run --filter @teach/verify test && bun run --filter @teach/verify test:integration"
 	},
 	"devDependencies": {
 		"@eslint/js": "catalog:",
