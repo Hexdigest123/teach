@@ -384,11 +384,11 @@ export interface CoverageData {
 	openFlags: number;
 }
 
-/** The raw rows of the coverage report: skills of the course that are not retired, their templates and items. */
+/** The raw rows of the coverage report: the approved skills of the course, their templates and items. */
 export async function loadCoverageData(db: Executor, courseId: string): Promise<CoverageData> {
 	const skills = (await db.execute(sql`
 		select id, name, exam_weight as "examWeight" from skill
-		where course_id = ${courseId} and status <> 'retired' order by id
+		where course_id = ${courseId} and status = 'approved' order by id
 	`)) as unknown as { rows: { id: string; name: string; examWeight: number }[] };
 	const templates = (await db.execute(sql`
 		select ts.skill_id as "skillId", t.status from item_template t

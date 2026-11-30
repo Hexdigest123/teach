@@ -166,7 +166,7 @@ describe('the review of a course', () => {
 		});
 		templateId = template.id;
 		skillId = skill.id;
-		await updateSkill(db, skill.id, { examWeight: 1 });
+		await updateSkill(db, skill.id, { examWeight: 1, status: 'approved' });
 		const item = await createItem(db, {
 			templateId,
 			variantKey: 'v1',
@@ -422,8 +422,8 @@ describe('the review of a course', () => {
 			await setCourseStatus(db, course.id, 'review');
 			const heavy = await createSkill(db, { courseId: course.id, slug: 'h', name: 'Heavy' });
 			const light = await createSkill(db, { courseId: course.id, slug: 'l', name: 'Light' });
-			await updateSkill(db, heavy.id, { examWeight: 0.7 });
-			await updateSkill(db, light.id, { examWeight: 0.3 });
+			await updateSkill(db, heavy.id, { examWeight: 0.7, status: 'approved' });
+			await updateSkill(db, light.id, { examWeight: 0.3, status: 'approved' });
 			const template = await createItemTemplate(db, {
 				courseId: course.id,
 				answerType: 'choice',
