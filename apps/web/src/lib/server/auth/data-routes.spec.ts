@@ -453,6 +453,7 @@ describe('the data routes of the app', () => {
 			)
 		);
 		expect(identifiers.sort()).toEqual([
+			'events/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',
 			'settings/sessions/+page.server.ts: actions.end',
