@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from lean_service.isolation import Isolation, probe_bubblewrap  # noqa: E402
+from lean_service.isolation import Isolation, detect_gvisor, probe_bubblewrap  # noqa: E402
 from lean_service.kernel import FakeKernel, LeanKernel  # noqa: E402
 from lean_service.service import LeanService  # noqa: E402
 
@@ -45,13 +45,17 @@ def _lean_bin() -> str | None:
 @pytest.fixture(scope="session")
 def real_kernel() -> LeanKernel:
     lean = _lean_bin()
-    bwrap = probe_bubblewrap()
-    if lean is None or bwrap is None:
-        pytest.skip("the pinned Lean toolchain or bubblewrap is not available here")
+    if detect_gvisor():
+        isolation = Isolation("gvisor", "gvisor", "test")
+    else:
+        bwrap = probe_bubblewrap()
+        isolation = Isolation("bubblewrap", "weak", "test", bwrap=bwrap) if bwrap else None
+    if lean is None or isolation is None:
+        pytest.skip("the pinned Lean toolchain, or gVisor and bubblewrap, are not available here")
     kernel = LeanKernel(
         lean_bin=lean,
         project_dir=str(ROOT / "project"),
-        isolation=Isolation("bubblewrap", "weak", "test", bwrap=bwrap),
+        isolation=isolation,
         memory_mb=4096,
     )
     if not kernel.available():

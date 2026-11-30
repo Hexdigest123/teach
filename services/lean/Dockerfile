@@ -2,6 +2,7 @@
 # check refuses to serve unless REQUIRE_SANDBOX=false. The toolchain and the Mathlib build are
 # pinned by services/lean/project (lean-toolchain, lake-manifest.json) and are fetched at build
 # time only: the running container has no route out.
+# The cache extracts files as mode 600 and the service runs as uid 10001, hence the chmod below.
 FROM python:3.14-slim-trixie AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates \
@@ -14,7 +15,8 @@ WORKDIR /lean/project
 COPY project/lean-toolchain project/lakefile.toml project/lake-manifest.json project/TeachLean.lean ./
 RUN mkdir TeachLean && elan toolchain install "$(cat lean-toolchain)" \
  && lake exe cache get TeachLean \
- && rm -rf .lake/packages/*/.git
+ && rm -rf .lake/packages/*/.git \
+ && chmod -R a+rX /lean/project /opt/elan/toolchains
 
 FROM python:3.14-slim-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap \

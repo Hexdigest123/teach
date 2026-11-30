@@ -1,4 +1,4 @@
-"""Against the pinned Lean and Mathlib. Skipped where the toolchain or bubblewrap is missing.
+"""Against the pinned Lean and Mathlib. Skipped where the toolchain, or both gVisor and bubblewrap, are missing. Run under runsc they\ncheck the gVisor level; elsewhere they check bubblewrap.
 
 Hostile files are compiled directly by the kernel (the scan would refuse them first), to
 show that the sandbox contains what the scan does not see, and through the service to show
@@ -78,6 +78,16 @@ def test_native_decide_adds_an_axiom_that_the_audit_names(real_kernel) -> None:
 
 
 def test_reading_a_file_during_elaboration_finds_nothing(real_kernel) -> None:
+    if real_kernel.isolation.is_gvisor:
+        # Under gVisor the root is the container's own image: /etc/passwd is that image's
+        # file, world-readable and without secrets. What must stay out of reach is
+        # anything privileged and anything of the host.
+        output = kernel_run(real_kernel, '#eval do IO.println (← IO.FS.readFile "/etc/shadow")\n')
+        assert "root:" not in texts(output)
+        assert any(m.severity == "error" for m in output.messages)
+        output = kernel_run(real_kernel, '#eval do IO.println (← System.FilePath.pathExists "/home/user")\n')
+        assert "true" not in texts(output)
+        return
     output = kernel_run(real_kernel, '#eval do IO.println (← IO.FS.readFile "/etc/passwd")\n')
     assert "root:" not in texts(output)
 
