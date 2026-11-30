@@ -80,7 +80,7 @@ def create_app(pool: WorkerPool | None = None) -> FastAPI:
 
     @app.get("/primitives")
     async def primitives() -> dict[str, Any]:
-        return {"engine": engine.ENGINE, "primitives": {name: src for name, (_, src) in engine.PRIMITIVES.items()}}
+        return {"engine": engine.ENGINE, "primitives": {**{name: src for name, (_, src) in engine.PRIMITIVES.items()}, "set_equal": "cas"}}
 
     @app.post("/check", response_model=CheckResult, responses={422: {}, 413: {}})
     async def check(request: Request) -> Any:

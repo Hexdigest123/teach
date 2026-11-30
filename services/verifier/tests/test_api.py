@@ -58,6 +58,7 @@ def test_primitives_list_the_verdict_source_of_each(server: str) -> None:
     assert primitives["expression"] == "cas"
     assert primitives["choice"] == "key"
     assert primitives["code_io"] == "tests"
+    assert primitives["set_equal"] == "cas"
 
 
 def test_check_returns_a_verdict_with_source_and_engine(server: str) -> None:

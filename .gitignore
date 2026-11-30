@@ -19,6 +19,7 @@ dist/
 .venv/
 __pycache__/
 .pytest_cache/
+.hypothesis/
 
 # lean (services/)
 .lake/
