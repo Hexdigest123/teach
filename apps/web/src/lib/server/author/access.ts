@@ -1,6 +1,6 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { canAuthor, type AuthoringRole, type GatePorts } from '@teach/core';
-import { findCourse, type Actor, type Course, type Db } from '@teach/db';
+import { findCourse, findMembership, type Actor, type Course, type Db } from '@teach/db';
 import { requireUser, type GuardEvent } from '../auth/guard.ts';
 import type { SessionUser } from '../auth/types.ts';
 
@@ -19,6 +19,12 @@ export interface AuthorDeps {
 	actorOf: (event: AuthorEvent) => Actor;
 	clock?: () => number;
 }
+
+/** The role of a person in a course from the membership table; undefined for somebody who is not a member. */
+export const memberRole =
+	(db: Db): AuthorDeps['roleOf'] =>
+	async (courseId, userId) =>
+		(await findMembership(db, courseId, userId))?.role;
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

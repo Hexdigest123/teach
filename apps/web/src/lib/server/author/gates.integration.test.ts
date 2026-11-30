@@ -9,11 +9,11 @@ import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import type { ValidationReport } from '@teach/core';
-import { createCourse, createSkill, findItemTemplate, schema, type Db } from '@teach/db';
+import { createCourseWithOwner, createSkill, findItemTemplate, schema, type Db } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SessionUser } from '../auth/types.ts';
-import type { AuthorDeps, AuthorEvent } from './access.ts';
+import { memberRole, type AuthorDeps, type AuthorEvent } from './access.ts';
 import { connectGateServices } from './ports.ts';
 import {
 	loadTemplate,
@@ -114,7 +114,7 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 			locale: 'de',
 			timeZone: 'Europe/Berlin'
 		};
-		const course = await createCourse(db, { ownerId: owner.id, title: 'Linear algebra' });
+		const course = await createCourseWithOwner(db, { ownerId: owner.id, title: 'Linear algebra' });
 		courseId = course.id;
 		skillId = (await createSkill(db, { courseId, slug: 'eigenvalues', name: 'Eigenvalues' })).id;
 		const ports = await connectGateServices({
@@ -123,8 +123,7 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 		});
 		deps = {
 			db,
-			roleOf: (course, user) =>
-				Promise.resolve(course === courseId && user === owner.id ? 'owner' : undefined),
+			roleOf: memberRole(db),
 			gatePorts: () => Promise.resolve(ports),
 			actorOf: () => ({ id: owner.id })
 		};

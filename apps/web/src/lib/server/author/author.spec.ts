@@ -1,8 +1,9 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import type { CaseOutput, CheckOutcome, GatePorts, Json } from '@teach/core';
 import {
+	addCourseMember,
 	createItemTemplate,
-	createCourse,
+	createCourseWithOwner,
 	createSkill,
 	findItemTemplate,
 	listItemTemplates,
@@ -12,7 +13,7 @@ import {
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SessionUser } from '../auth/types.ts';
-import type { AuthorDeps, AuthorEvent } from './access.ts';
+import { memberRole, type AuthorDeps, type AuthorEvent } from './access.ts';
 import { loadItemForm, loadItems, reviewItemAction, saveItemAction } from './items.ts';
 import { loadSkillForm, loadSkills, saveSkillAction } from './skills.ts';
 import {
@@ -160,18 +161,15 @@ describe('the authoring of a course', () => {
 		editor = await person('editor');
 		learner = await person('learner');
 		stranger = await person('stranger');
-		const roles = new Map<string, string>();
-		const course = await createCourse(db, { ownerId: owner.id, title: 'Linear algebra' });
-		const other = await createCourse(db, { ownerId: stranger.id, title: 'Other' });
+		const course = await createCourseWithOwner(db, { ownerId: owner.id, title: 'Linear algebra' });
+		const other = await createCourseWithOwner(db, { ownerId: stranger.id, title: 'Other' });
 		courseId = course.id;
 		otherCourseId = other.id;
-		roles.set(`${courseId}:${owner.id}`, 'owner');
-		roles.set(`${courseId}:${editor.id}`, 'editor');
-		roles.set(`${courseId}:${learner.id}`, 'learner');
-		roles.set(`${otherCourseId}:${stranger.id}`, 'owner');
+		await addCourseMember(db, courseId, editor.id, 'editor');
+		await addCourseMember(db, courseId, learner.id, 'learner');
 		deps = {
 			db,
-			roleOf: (course, user) => Promise.resolve(roles.get(`${course}:${user}`)),
+			roleOf: memberRole(db),
 			gatePorts: () => Promise.resolve(fakePorts()),
 			actorOf: (e) => ({ id: e.locals.user?.id ?? null })
 		};
