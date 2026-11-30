@@ -151,7 +151,8 @@
 	}
 
 	.dialog::backdrop {
-		background-color: color-mix(in srgb, var(--ink) 45%, transparent);
+		/* Dims the page in both themes; the ink token flips in the dark one and would wash it out. */
+		background-color: rgb(10 8 24 / 0.55);
 	}
 
 	/* The page behind a dialog does not scroll. */
