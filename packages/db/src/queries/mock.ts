@@ -422,3 +422,45 @@ export async function listCalibrationTaskIds(
 		)
 		.orderBy(asc(item.createdAt), asc(item.id));
 }
+
+/**
+ * Stores the points a learner gave themselves for one part of a submitted sitting. The row of the
+ * part is made when the learner never typed an answer. Returns false when the sitting is not
+ * submitted yet, or the points are above what the part is worth.
+ */
+export async function saveSelfPoints(
+	db: Executor,
+	input: { sittingId: string; partId: string; points: number; now: Date }
+): Promise<boolean> {
+	return db.transaction(async (tx) => {
+		const [sitting] = await tx
+			.select()
+			.from(mockSitting)
+			.where(eq(mockSitting.id, input.sittingId))
+			.for('update')
+			.limit(1);
+		if (!sitting || sitting.submittedAt === null || sitting.gradedAt !== null) return false;
+		const [part] = await tx
+			.select()
+			.from(mockExamPart)
+			.where(eq(mockExamPart.id, input.partId))
+			.limit(1);
+		if (!part || part.mockExamId !== sitting.mockExamId) return false;
+		if (input.points < 0 || input.points > part.points) return false;
+		await tx
+			.insert(mockSittingAnswer)
+			.values({
+				sittingId: input.sittingId,
+				partId: input.partId,
+				answer: { schema_version: 1, raw: null },
+				savedAt: input.now,
+				selfPoints: input.points,
+				selfAssessedAt: input.now
+			})
+			.onConflictDoUpdate({
+				target: [mockSittingAnswer.sittingId, mockSittingAnswer.partId],
+				set: { selfPoints: input.points, selfAssessedAt: input.now }
+			});
+		return true;
+	});
+}

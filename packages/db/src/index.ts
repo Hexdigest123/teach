@@ -470,6 +470,7 @@ export {
 	markSittingGraded,
 	markSittingSubmitted,
 	primarySkillsOf,
+	saveSelfPoints,
 	saveSittingAnswer,
 	setMockExamStatus
 } from './queries/mock';

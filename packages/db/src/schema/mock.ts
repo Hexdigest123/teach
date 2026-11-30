@@ -145,7 +145,7 @@ export const mockSitting = pgTable(
 	]
 );
 
-/** The answer a learner has typed so far to one part of an open sitting; saved continuously, replaced on every save. */
+/** The answer a learner has typed so far to one part of an open sitting, saved continuously and replaced on every save; later also their own points for it. */
 export const mockSittingAnswer = pgTable(
 	'mock_sitting_answer',
 	{
@@ -156,10 +156,22 @@ export const mockSittingAnswer = pgTable(
 			.notNull()
 			.references(() => mockExamPart.id, { onDelete: 'cascade' }),
 		answer: jsonb('answer').$type<Versioned>().notNull(),
-		savedAt: timestamptz('saved_at').notNull()
+		savedAt: timestamptz('saved_at').notNull(),
+		/**
+		 * The points the learner gave themselves after the sitting, for a part graded by self-assessment
+		 * or one that no checker could decide. A self-assessment alone never resolves an attempt (the
+		 * outcome needs an AI verdict that agrees), so these parts are not attempts and stay out of the
+		 * schedule.
+		 */
+		selfPoints: doublePrecision('self_points'),
+		selfAssessedAt: timestamptz('self_assessed_at')
 	},
 	(table) => [
 		primaryKey({ columns: [table.sittingId, table.partId] }),
+		check(
+			'mock_sitting_answer_self_points',
+			sql`(${table.selfPoints} is null) = (${table.selfAssessedAt} is null) and (${table.selfPoints} is null or ${table.selfPoints} >= 0)`
+		),
 		check('mock_sitting_answer_schema_version', hasSchemaVersion(table.answer))
 	]
 );
