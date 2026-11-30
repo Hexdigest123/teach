@@ -27,6 +27,11 @@ export const routeAccess = {
 	'/sign-out': 'user',
 	// Where a new account lands to add a passkey. It needs the session the invitation started.
 	'/welcome': 'user',
+	// The session player. Each load, action and endpoint under it asks for a signed-in person and for
+	// a course that is theirs.
+	'/courses/[id]/study': 'user',
+	'/courses/[id]/study/answer': 'user',
+	'/courses/[id]/study/attempt/[attemptId]': 'user',
 	// The settings of a signed-in person. Each load, action and endpoint under them asks for one as well.
 	'/settings': 'user',
 	'/settings/profile': 'user',

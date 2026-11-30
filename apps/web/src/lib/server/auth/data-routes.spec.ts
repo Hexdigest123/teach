@@ -86,6 +86,20 @@ const llmAdminStepUp: Proof[] = [
 		test: 'refuses an admin without a step-up the changes of keys and budgets, and changes nothing'
 	}
 ];
+const studyProof: Proof[] = [
+	{
+		spec: '../study/service.spec.ts',
+		test: 'refuses a visitor who is not signed in, on every function'
+	},
+	{
+		spec: '../study/service.spec.ts',
+		test: 'refuses another person the course, its sessions and its answers'
+	},
+	{
+		spec: '../study/service.spec.ts',
+		test: 'refuses a session of another person, and a session of another course'
+	}
+];
 
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
 const dataRoutes: Record<string, Record<string, Row>> = {
@@ -165,6 +179,22 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	},
 	// The stream of events that the worker publishes. The channel names in the query are the
 	// identifiers: a person gets their own, and a course's when they belong to it.
+	// The session player: the course in the address and the session or attempt in the request are the
+	// identifiers; another person gets the 404 of a course that is not there.
+	'courses/[id]/study/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course and of a session', proof: studyProof },
+		'actions.start': { access: 'own', identifier: 'the id of a course', proof: studyProof }
+	},
+	'courses/[id]/study/answer/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course, a session and an item',
+			proof: studyProof
+		}
+	},
+	'courses/[id]/study/attempt/[attemptId]/+server.ts': {
+		GET: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: studyProof }
+	},
 	'events/+server.ts': {
 		GET: {
 			access: 'own',
@@ -630,6 +660,10 @@ describe('the data routes of the app', () => {
 			'courses/[id]/sources/+page.server.ts: actions.remove',
 			'courses/[id]/sources/+page.server.ts: actions.upload',
 			'courses/[id]/sources/+page.server.ts: load',
+			'courses/[id]/study/+page.server.ts: actions.start',
+			'courses/[id]/study/+page.server.ts: load',
+			'courses/[id]/study/answer/+server.ts: POST',
+			'courses/[id]/study/attempt/[attemptId]/+server.ts: GET',
 			'events/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',

@@ -8,6 +8,7 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
+import { closeStudyDeps } from '#lib/server/study/deps.ts';
 import { followLanguage, withLanguage } from '#lib/server/language.ts';
 import { assertProductionOrigin } from '#lib/server/production-origin.ts';
 import { cacheControl, securityHeaders } from '#lib/server/response-headers.ts';
@@ -23,7 +24,7 @@ export const init: ServerInit = () => {
 	void inviteFirstAdmin();
 	if (dev) return;
 	// The adapter emits this after a stop signal, once pending requests are done.
-	process.once('sveltekit:shutdown', () => void closeConnections());
+	process.once('sveltekit:shutdown', () => void closeStudyDeps().then(closeConnections));
 };
 
 const authentication = createAuthentication(getAuthServices);
