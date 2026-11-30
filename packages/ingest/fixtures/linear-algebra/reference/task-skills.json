@@ -1,0 +1,5 @@
+{
+	"note": "Hand labels: the primary skill of each task, by document and label. The mock exam is labelled too, because its tasks are mapped like the others and counted in the exam weights.",
+	"sheet.md": { "1": "compute-eigenvalues", "2a": "charpoly", "2b": "eigenspace", "3": "diagonalisable", "4": "matrix-power" },
+	"exam-mock.md": { "1": "compute-eigenvalues", "2": "diagonalisable", "3": "matrix-power" }
+}

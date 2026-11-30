@@ -1,0 +1,21 @@
+{
+	"skills": [
+		{ "key": "eigen-concept", "name": "Eigenvalues and eigenvectors" },
+		{ "key": "charpoly", "name": "Characteristic polynomial" },
+		{
+			"key": "compute-eigenvalues",
+			"name": "Compute the eigenvalues of a 2x2 matrix",
+			"aliases": ["Eigenvalues of a 2x2 matrix"]
+		},
+		{ "key": "eigenspace", "name": "Determine an eigenspace" },
+		{ "key": "diagonalisable", "name": "Decide whether a matrix is diagonalisable" },
+		{ "key": "matrix-power", "name": "Powers of a diagonalisable matrix" }
+	],
+	"edges": [
+		{ "from": "eigen-concept", "to": "charpoly" },
+		{ "from": "charpoly", "to": "compute-eigenvalues" },
+		{ "from": "compute-eigenvalues", "to": "eigenspace" },
+		{ "from": "eigenspace", "to": "diagonalisable" },
+		{ "from": "diagonalisable", "to": "matrix-power" }
+	]
+}

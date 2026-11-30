@@ -24,3 +24,5 @@ export type {
 	GraphSkill,
 	SkillStatus
 } from './types';
+export { draftGraph, sections } from './draft';
+export type { DraftChunk, DraftMisconception, DraftOptions, DraftResult } from './draft';
