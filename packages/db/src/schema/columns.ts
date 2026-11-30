@@ -10,6 +10,23 @@ export const id = () =>
 export const createdAt = () =>
 	timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
+/** Set on insert and renewed by Drizzle on every update it issues. */
+export const updatedAt = () =>
+	timestamp('updated_at', { withTimezone: true })
+		.notNull()
+		.defaultNow()
+		.$onUpdate(() => new Date());
+
+/** A point in time in UTC, for columns other than the two above. */
+export const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+
+/**
+ * Check expression for an enumeration kept as text: the column holds one of
+ * the values. The values come from code, never from a request.
+ */
+export const isOneOf = (column: AnyPgColumn, values: readonly string[]): SQL =>
+	sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(', '))})`;
+
 /** Every JSON payload states the version of its own shape. */
 export interface Versioned {
 	schema_version: number;

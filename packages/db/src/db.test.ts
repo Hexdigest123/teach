@@ -1,6 +1,7 @@
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ping } from './client';
@@ -47,7 +48,16 @@ describe('migrations', () => {
 	it('run on an empty database', async () => {
 		expect(await publicTables()).toEqual([]);
 		await runMigrations(empty.db);
-		expect(await publicTables()).toEqual(['audit_log', 'policy']);
+		expect(await publicTables()).toEqual([
+			'account',
+			'audit_log',
+			'invitation',
+			'passkey',
+			'policy',
+			'session',
+			'user',
+			'verification'
+		]);
 	});
 
 	it('change nothing when applied a second time', async () => {
@@ -174,6 +184,246 @@ describe('tables', () => {
 				sql`insert into audit_log (action, detail) values ('test.raw', '{}')`
 			);
 			expect(await constraintViolatedBy(insert)).toBe('audit_log_detail_schema_version');
+		});
+	});
+});
+
+describe('identity tables', () => {
+	let database: TestDatabase;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+	});
+	afterAll(() => database.drop());
+
+	let counter = 0;
+	const uniqueEmail = () => `person${++counter}@example.org`;
+	const hash = () => randomBytes(32).toString('hex');
+
+	async function addUser(values: Partial<typeof schema.user.$inferInsert> = {}) {
+		const [row] = await database.db
+			.insert(schema.user)
+			.values({ name: '', email: uniqueEmail(), emailVerified: true, ...values })
+			.returning();
+		if (!row) throw new Error('the user was not inserted');
+		return row;
+	}
+
+	function newInvitation(
+		values: Partial<typeof schema.invitation.$inferInsert> = {}
+	): typeof schema.invitation.$inferInsert {
+		return {
+			email: uniqueEmail(),
+			role: 'member',
+			tokenHash: hash(),
+			expiresAt: new Date(Date.now() + 86_400_000),
+			...values
+		};
+	}
+
+	describe('user', () => {
+		it('starts as a member who reads German and lives in UTC, with a time-ordered id', async () => {
+			const row = await addUser({ name: 'Ada' });
+			expect(row).toMatchObject({ role: 'member', locale: 'de', timeZone: 'UTC' });
+			expect(row.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
+			expect(row.createdAt).toBeInstanceOf(Date);
+		});
+
+		it('renews updated_at when Drizzle updates the row', async () => {
+			const row = await addUser();
+			await new Promise((resolve) => setTimeout(resolve, 5));
+			await database.db
+				.update(schema.user)
+				.set({ name: 'Grace' })
+				.where(eq(schema.user.id, row.id));
+			const [after] = await database.db
+				.select()
+				.from(schema.user)
+				.where(eq(schema.user.id, row.id));
+			expect(after?.updatedAt.getTime()).toBeGreaterThan(row.updatedAt.getTime());
+		});
+
+		// Written as SQL: the column types of the schema would not let these values through.
+		it.each<[string, { email?: string; role?: string; locale?: string }, string]>([
+			['a role that does not exist', { role: 'owner' }, 'user_role'],
+			['a language that is not offered', { locale: 'fr' }, 'user_locale'],
+			['an address in mixed case', { email: 'Mixed@Example.org' }, 'user_email_lowercase']
+		])('refuses %s', async (_, values, constraint) => {
+			const insert = database.db.execute(
+				sql`insert into "user" (name, email, role, locale) values ('', ${values.email ?? uniqueEmail()}, ${values.role ?? 'member'}, ${values.locale ?? 'de'})`
+			);
+			expect(await constraintViolatedBy(insert)).toBe(constraint);
+		});
+
+		it('refuses a second account for an address', async () => {
+			const row = await addUser();
+			expect(await constraintViolatedBy(addUser({ email: row.email }))).toBe('user_email_unique');
+		});
+	});
+
+	describe('invitation', () => {
+		it('stores what the data model lists, with a time-ordered id', async () => {
+			const admin = await addUser({ role: 'admin' });
+			const values = newInvitation({ invitedBy: admin.id });
+			const [row] = await database.db.insert(schema.invitation).values(values).returning();
+			expect(row).toMatchObject({
+				email: values.email,
+				role: 'member',
+				tokenHash: values.tokenHash,
+				invitedBy: admin.id,
+				acceptedAt: null,
+				revokedAt: null,
+				courseId: null,
+				courseRole: null
+			});
+			expect(row?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/);
+		});
+
+		it.each([
+			[
+				'an address that is not normalised',
+				{ email: ' Ada@Example.org' },
+				'invitation_email_normalised'
+			],
+			['a role that does not exist', { role: 'owner' as never }, 'invitation_role'],
+			[
+				'a course role that does not exist',
+				{ courseId: randomUUID(), courseRole: 'owner' as never },
+				'invitation_course_role'
+			],
+			['a course without a course role', { courseId: randomUUID() }, 'invitation_course'],
+			['a course role without a course', { courseRole: 'learner' as const }, 'invitation_course'],
+			[
+				'an invitation that is accepted and revoked',
+				{ acceptedAt: new Date(), revokedAt: new Date() },
+				'invitation_closed_once'
+			]
+		])('refuses %s', async (_, values, constraint) => {
+			const insert = database.db.insert(schema.invitation).values(newInvitation(values));
+			expect(await constraintViolatedBy(insert)).toBe(constraint);
+		});
+
+		it('accepts a course together with a course role', async () => {
+			const insert = database.db
+				.insert(schema.invitation)
+				.values(newInvitation({ courseId: randomUUID(), courseRole: 'learner' }));
+			await expect(insert).resolves.toBeDefined();
+		});
+
+		it('refuses a token hash that is stored already', async () => {
+			const first = newInvitation();
+			await database.db.insert(schema.invitation).values(first);
+			const insert = database.db
+				.insert(schema.invitation)
+				.values(newInvitation({ tokenHash: first.tokenHash }));
+			expect(await constraintViolatedBy(insert)).toBe('invitation_token_hash_unique');
+		});
+
+		it('allows one pending invitation per address, and another once it is closed', async () => {
+			const email = uniqueEmail();
+			const [first] = await database.db
+				.insert(schema.invitation)
+				.values(newInvitation({ email }))
+				.returning();
+			const second = database.db.insert(schema.invitation).values(newInvitation({ email }));
+			expect(await constraintViolatedBy(second)).toBe('invitation_pending_email_idx');
+
+			await database.db
+				.update(schema.invitation)
+				.set({ revokedAt: new Date() })
+				.where(eq(schema.invitation.id, first?.id ?? ''));
+			await expect(
+				database.db.insert(schema.invitation).values(newInvitation({ email }))
+			).resolves.toBeDefined();
+		});
+
+		it('keeps the invitation when the inviting admin is deleted', async () => {
+			const admin = await addUser({ role: 'admin' });
+			const [row] = await database.db
+				.insert(schema.invitation)
+				.values(newInvitation({ invitedBy: admin.id }))
+				.returning();
+			await database.db.delete(schema.user).where(eq(schema.user.id, admin.id));
+			const [after] = await database.db
+				.select()
+				.from(schema.invitation)
+				.where(eq(schema.invitation.id, row?.id ?? ''));
+			expect(after?.invitedBy).toBeNull();
+		});
+	});
+
+	describe('audit_log', () => {
+		it('refers to an existing user as the actor', async () => {
+			const insert = database.db.insert(schema.auditLog).values({
+				actorId: randomUUID(),
+				action: 'test.unknown_actor',
+				detail: { schema_version: 1 }
+			});
+			expect(await constraintViolatedBy(insert)).toBe('audit_log_actor_id_user_id_fk');
+		});
+
+		it('keeps an entry, without its actor, when the user is deleted', async () => {
+			const person = await addUser();
+			await recordAudit(database.db, { actorId: person.id, action: 'test.actor_deleted' });
+			await database.db.delete(schema.user).where(eq(schema.user.id, person.id));
+			const rows = await database.db
+				.select()
+				.from(schema.auditLog)
+				.where(eq(schema.auditLog.action, 'test.actor_deleted'));
+			expect(rows).toHaveLength(1);
+			expect(rows[0]?.actorId).toBeNull();
+		});
+	});
+
+	describe('tables of Better Auth', () => {
+		it("delete a user's sessions, accounts and passkeys with the user", async () => {
+			const person = await addUser();
+			await database.db.insert(schema.session).values({
+				token: hash(),
+				userId: person.id,
+				expiresAt: new Date(Date.now() + 1_000)
+			});
+			await database.db
+				.insert(schema.account)
+				.values({ accountId: person.id, providerId: 'test', userId: person.id });
+			await database.db.insert(schema.passkey).values({
+				publicKey: 'key',
+				userId: person.id,
+				credentialID: hash(),
+				counter: 0,
+				deviceType: 'singleDevice',
+				backedUp: false
+			});
+
+			await database.db.delete(schema.user).where(eq(schema.user.id, person.id));
+			for (const table of [schema.session, schema.account, schema.passkey]) {
+				const rows = await database.db.select().from(table).where(eq(table.userId, person.id));
+				expect(rows).toEqual([]);
+			}
+		});
+
+		it('keep one row per verification identifier', async () => {
+			const identifier = `sign-in-otp-${uniqueEmail()}`;
+			const row = { identifier, value: 'x', expiresAt: new Date(Date.now() + 1_000) };
+			await database.db.insert(schema.verification).values(row);
+			const again = database.db.insert(schema.verification).values(row);
+			expect(await constraintViolatedBy(again)).toBe('verification_identifier_idx');
+		});
+
+		it('keep one passkey per credential id', async () => {
+			const person = await addUser();
+			const credentialID = hash();
+			const row = {
+				publicKey: 'key',
+				userId: person.id,
+				credentialID,
+				counter: 0,
+				deviceType: 'singleDevice',
+				backedUp: false
+			};
+			await database.db.insert(schema.passkey).values(row);
+			const again = database.db.insert(schema.passkey).values(row);
+			expect(await constraintViolatedBy(again)).toBe('passkey_credential_id_idx');
 		});
 	});
 });
