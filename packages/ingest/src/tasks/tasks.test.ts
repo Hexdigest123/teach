@@ -199,3 +199,86 @@ describe('exam weights', () => {
 		);
 	});
 });
+
+describe('pairCourse', () => {
+	const row = (
+		over: Partial<import('./extract').PairingInput>
+	): import('./extract').PairingInput => ({
+		id: 'x',
+		documentId: 'd',
+		documentKind: 'sheet',
+		role: 'task',
+		label: '1',
+		parentLabel: null,
+		text: 'text',
+		points: null,
+		pageFrom: 1,
+		pageTo: 1,
+		...over
+	});
+
+	it('gives the solutions of a document of their own to the worksheet, and never to the exam', async () => {
+		const { pairCourse } = await import('./extract');
+		const pairs = await pairCourse(
+			[
+				row({ id: 'sheet-1', documentId: 'sheet', text: 'Compute the eigenvalues of A.' }),
+				row({
+					id: 'exam-1',
+					documentId: 'exam',
+					documentKind: 'exam',
+					text: 'Compute all eigenvalues of M.'
+				}),
+				row({
+					id: 'sol-1',
+					documentId: 'solutions',
+					documentKind: 'solution',
+					role: 'solution',
+					text: 'The eigenvalues are 2 and 5.'
+				})
+			],
+			fakeEmbedder
+		);
+		expect(pairs).toEqual([
+			{ taskId: 'sheet-1', solutionMd: 'The eigenvalues are 2 and 5.', paired: 'label' },
+			{ taskId: 'exam-1', solutionMd: null, paired: null }
+		]);
+	});
+
+	it('pairs an exam with the solutions it carries itself, and picks by content among equal labels', async () => {
+		const { pairCourse } = await import('./extract');
+		const pairs = await pairCourse(
+			[
+				row({ id: 's1', documentId: 'a', text: 'Decide whether the matrix C is diagonalisable.' }),
+				row({ id: 's2', documentId: 'b', text: 'Express the fifth power of A with P and D.' }),
+				row({
+					id: 'sol-a',
+					documentId: 'sols',
+					documentKind: 'solution',
+					role: 'solution',
+					text: 'The fifth power of A is P D to the fifth P inverse.'
+				}),
+				row({
+					id: 'sol-b',
+					documentId: 'sols',
+					documentKind: 'solution',
+					role: 'solution',
+					label: '1',
+					text: 'C is not diagonalisable: one eigenvector only.'
+				}),
+				row({ id: 'e1', documentId: 'e', documentKind: 'exam', text: 'Compute eigenvalues.' }),
+				row({
+					id: 'e1-sol',
+					documentId: 'e',
+					documentKind: 'exam',
+					role: 'solution',
+					text: 'They are 1 and 2.'
+				})
+			],
+			fakeEmbedder
+		);
+		const byTask = Object.fromEntries(pairs.map((p) => [p.taskId, p.solutionMd]));
+		expect(byTask.e1).toBe('They are 1 and 2.');
+		expect(byTask.s1).toContain('not diagonalisable');
+		expect(byTask.s2).toContain('fifth power');
+	});
+});

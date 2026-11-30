@@ -51,21 +51,27 @@ function hash32(text: string): number {
 	return h >>> 0;
 }
 
+const stopwords = new Set(
+	'the is are of to and with in on a an be as at by for it its that this we or not if then der die das und ist sind von zu mit in ein eine'.split(
+		' '
+	)
+);
+
 /**
- * A local embedder for tests: words and letter triples hashed into the dimensions, so that
- * texts with shared words are close and texts without are not. Deterministic, no network.
+ * A local embedder for tests: words and letter triples hashed into the dimensions, stop words
+ * left out, so that texts that share their content words are close and texts that do not are
+ * not. Deterministic, no network.
  */
 export function fakeEmbedding(text: string): number[] {
 	const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
 	const lower = text.toLocaleLowerCase('de');
-	for (const word of lower.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1)) {
-		const h = hash32(word);
-		vector[h % EMBEDDING_DIMENSIONS]! += h & 0x10000 ? 1 : -1;
+	for (const word of lower
+		.split(/[^\p{L}\p{N}]+/u)
+		.filter((w) => w.length > 1 && !stopwords.has(w))) {
+		vector[hash32(word) % EMBEDDING_DIMENSIONS]! += 1;
 		const padded = `^${word}$`;
-		for (let i = 0; i + 3 <= padded.length; i += 1) {
-			const g = hash32(padded.slice(i, i + 3));
-			vector[g % EMBEDDING_DIMENSIONS]! += (g & 0x10000 ? 1 : -1) * 0.3;
-		}
+		for (let i = 0; i + 3 <= padded.length; i += 1)
+			vector[hash32(padded.slice(i, i + 3)) % EMBEDDING_DIMENSIONS]! += 0.3;
 	}
 	const norm = Math.sqrt(vector.reduce((sum, x) => sum + x * x, 0));
 	return norm === 0 ? vector : vector.map((x) => x / norm);

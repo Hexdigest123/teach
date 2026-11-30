@@ -173,6 +173,7 @@ describe('the tables of the ingestion pipeline', () => {
 			await saveTasks(db, document, [
 				{
 					ordinal: 1,
+					role: 'task' as const,
 					parentOrdinal: null,
 					label: '1',
 					promptMd: text,
@@ -222,6 +223,7 @@ describe('the tables of the ingestion pipeline', () => {
 		const document = await add('exam', 'practice');
 		const task = (ordinal: number, parentOrdinal: number | null, solution: string | null) => ({
 			ordinal,
+			role: 'task' as const,
 			parentOrdinal,
 			label: String(ordinal),
 			promptMd: 'p',
@@ -257,6 +259,7 @@ describe('the tables of the ingestion pipeline', () => {
 		await saveTasks(db, document, [
 			{
 				ordinal: 1,
+				role: 'task' as const,
 				parentOrdinal: null,
 				label: '1',
 				promptMd: 'p',

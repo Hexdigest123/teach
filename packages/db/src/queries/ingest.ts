@@ -1,5 +1,6 @@
 import { canReadSource, type CourseMemberRole } from '@teach/core';
 import { and, asc, cosineDistance, eq, gt, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../client';
 import {
 	skill,
@@ -350,6 +351,7 @@ export async function nearestChunks(
 
 export interface NewTask {
 	ordinal: number;
+	role: 'task' | 'solution';
 	/** The ordinal of the parent task in the same document, for a sub-task. */
 	parentOrdinal: number | null;
 	label: string;
@@ -408,7 +410,13 @@ export async function reviewTasks(
 	return db
 		.select()
 		.from(sourceTask)
-		.where(and(eq(sourceTask.courseId, courseId), inArray(sourceTask.documentId, readable)))
+		.where(
+			and(
+				eq(sourceTask.courseId, courseId),
+				eq(sourceTask.role, 'task'),
+				inArray(sourceTask.documentId, readable)
+			)
+		)
 		.orderBy(asc(sourceTask.documentId), asc(sourceTask.ordinal));
 }
 
@@ -440,7 +448,7 @@ export async function tasksForMapping(db: Executor, courseId: string): Promise<P
 		})
 		.from(sourceTask)
 		.innerJoin(sourceDocument, eq(sourceDocument.id, sourceTask.documentId))
-		.where(eq(sourceTask.courseId, courseId))
+		.where(and(eq(sourceTask.courseId, courseId), eq(sourceTask.role, 'task')))
 		.orderBy(asc(sourceDocument.createdAt), asc(sourceDocument.id), asc(sourceTask.ordinal));
 	return rows.map(({ kind, ...row }) => ({ ...row, exam: kind === 'exam' }));
 }
@@ -462,7 +470,7 @@ export async function saveMappingAndWeights(
 	const tasks = await db
 		.select({ id: sourceTask.id })
 		.from(sourceTask)
-		.where(eq(sourceTask.courseId, courseId));
+		.where(and(eq(sourceTask.courseId, courseId), eq(sourceTask.role, 'task')));
 	if (tasks.length > 0)
 		await db.delete(sourceTaskSkill).where(
 			inArray(
@@ -492,4 +500,57 @@ export async function primaryTaskCounts(
 		.groupBy(sourceTaskSkill.skillId);
 	const perSkill = new Map(rows.map((row) => [row.skillId, row.count]));
 	return { totalTasks: [...perSkill.values()].reduce((a, b) => a + b, 0), perSkill };
+}
+
+export interface PairingRow {
+	id: string;
+	documentId: string;
+	documentKind: string;
+	role: 'task' | 'solution';
+	label: string;
+	parentLabel: string | null;
+	text: string;
+	points: number | null;
+	pageFrom: number;
+	pageTo: number;
+}
+
+/** The tasks and the found solutions of a course, for pairing them. Internal to the pipeline. */
+export async function rowsForPairing(db: Executor, courseId: string): Promise<PairingRow[]> {
+	const parent = alias(sourceTask, 'parent_task');
+	const rows = await db
+		.select({
+			id: sourceTask.id,
+			documentId: sourceTask.documentId,
+			documentKind: sourceDocument.kind,
+			role: sourceTask.role,
+			label: sourceTask.label,
+			parentLabel: parent.label,
+			text: sourceTask.promptMd,
+			points: sourceTask.points,
+			pageFrom: sourceTask.pageFrom,
+			pageTo: sourceTask.pageTo
+		})
+		.from(sourceTask)
+		.innerJoin(sourceDocument, eq(sourceDocument.id, sourceTask.documentId))
+		.leftJoin(parent, eq(parent.id, sourceTask.parentId))
+		.where(eq(sourceTask.courseId, courseId))
+		.orderBy(asc(sourceDocument.createdAt), asc(sourceDocument.id), asc(sourceTask.ordinal));
+	return rows as PairingRow[];
+}
+
+/** Writes who has which solution: every task row of the course gets its solution or none. */
+export async function savePairing(
+	db: Executor,
+	pairs: readonly {
+		taskId: string;
+		solutionMd: string | null;
+		paired: 'label' | 'similarity' | null;
+	}[]
+): Promise<void> {
+	for (const pair of pairs)
+		await db
+			.update(sourceTask)
+			.set({ solutionMd: pair.solutionMd, paired: pair.paired })
+			.where(eq(sourceTask.id, pair.taskId));
 }

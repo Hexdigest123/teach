@@ -19,7 +19,8 @@ export {
 	sourceChunk,
 	sourcePage,
 	sourceTask,
-	sourceTaskSkill
+	sourceTaskSkill,
+	taskRoles
 } from './ingest';
 export { invitation } from './invitation';
 export { item, itemSkill, itemTemplate, templateSkill } from './item';

@@ -139,14 +139,28 @@ export async function pairTasks(
 	const prefers = (task: TaskItem, solution: TaskItem) =>
 		key(task) === key(solution) || plain(task) === plain(solution);
 
-	tasks.forEach((task, index) => {
-		const found = solutions.findIndex((solution, s) => !claimed.has(s) && prefers(task, solution));
-		if (found >= 0) {
-			claimed.add(found);
-			paired[index]!.solutionMd = solutions[found]!.textMd;
-			paired[index]!.paired = 'label';
+	for (const [index, task] of tasks.entries()) {
+		const candidates = solutions
+			.map((solution, s) => ({ solution, s }))
+			.filter(({ solution, s }) => !claimed.has(s) && prefers(task, solution));
+		if (candidates.length === 0) continue;
+		let chosen = candidates[0]!;
+		if (candidates.length > 1) {
+			// The same label in several documents: the solution that says most alike wins.
+			const vectors = await embed([task.textMd, ...candidates.map((c) => c.solution.textMd)]);
+			let best = -Infinity;
+			candidates.forEach((candidate, c) => {
+				const score = cosine(vectors[0]!, vectors[c + 1]!);
+				if (score > best) {
+					best = score;
+					chosen = candidate;
+				}
+			});
 		}
-	});
+		claimed.add(chosen.s);
+		paired[index]!.solutionMd = chosen.solution.textMd;
+		paired[index]!.paired = 'label';
+	}
 
 	const openTasks = tasks.map((_, i) => i).filter((i) => paired[i]!.solutionMd === null);
 	const openSolutions = solutions.map((_, i) => i).filter((i) => !claimed.has(i));
@@ -179,4 +193,76 @@ export async function pairTasks(
 		tasks: paired,
 		unpairedSolutions: solutions.filter((_, i) => !claimed.has(i))
 	};
+}
+
+export interface PairingInput {
+	id: string;
+	documentId: string;
+	documentKind: string;
+	role: 'task' | 'solution';
+	label: string;
+	parentLabel: string | null;
+	text: string;
+	points: number | null;
+	pageFrom: number;
+	pageTo: number;
+}
+
+/**
+ * Pairs a whole course. A solution is given to a task of the same document (an exam with its
+ * solutions in it), or, when it stands in a document of its own, to a task of a worksheet. An
+ * exam's tasks are never paired with the solutions of a worksheet: the label 1 means two
+ * things there. Returns, for every task row, its solution or none.
+ */
+export async function pairCourse(
+	rows: readonly PairingInput[],
+	embed: Embedder
+): Promise<{ taskId: string; solutionMd: string | null; paired: 'label' | 'similarity' | null }[]> {
+	const toItem = (row: PairingInput): TaskItem => ({
+		role: row.role,
+		label: row.label,
+		parentLabel: row.parentLabel,
+		textMd: row.text,
+		points: row.points,
+		pageFrom: row.pageFrom,
+		pageTo: row.pageTo
+	});
+	const result = new Map<
+		string,
+		{ solutionMd: string | null; paired: 'label' | 'similarity' | null }
+	>();
+	const tasks = rows.filter((row) => row.role === 'task');
+	for (const task of tasks) result.set(task.id, { solutionMd: null, paired: null });
+
+	const groups: { tasks: PairingInput[]; solutions: PairingInput[] }[] = [];
+	const documents = [...new Set(rows.map((row) => row.documentId))];
+	for (const documentId of documents) {
+		const inDocument = rows.filter((row) => row.documentId === documentId);
+		if (
+			inDocument.some((row) => row.role === 'solution') &&
+			inDocument.some((row) => row.role === 'task')
+		)
+			groups.push({
+				tasks: inDocument.filter((row) => row.role === 'task'),
+				solutions: inDocument.filter((row) => row.role === 'solution')
+			});
+	}
+	const inGroup = new Set(groups.flatMap((g) => [...g.tasks, ...g.solutions].map((row) => row.id)));
+	groups.push({
+		tasks: rows.filter(
+			(row) => row.role === 'task' && row.documentKind === 'sheet' && !inGroup.has(row.id)
+		),
+		solutions: rows.filter((row) => row.role === 'solution' && !inGroup.has(row.id))
+	});
+
+	for (const group of groups) {
+		if (group.tasks.length === 0 || group.solutions.length === 0) continue;
+		const pairing = await pairTasks([...group.tasks, ...group.solutions].map(toItem), embed);
+		// `pairTasks` returns the tasks in the order it was given them.
+		group.tasks.forEach((task, index) => {
+			const found = pairing.tasks[index]!;
+			result.set(task.id, { solutionMd: found.solutionMd, paired: found.paired });
+		});
+	}
+	return tasks.map((task) => ({ taskId: task.id, ...result.get(task.id)! }));
 }

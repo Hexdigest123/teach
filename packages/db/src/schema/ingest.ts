@@ -23,6 +23,7 @@ export const EMBEDDING_DIMENSIONS = 1024;
 
 export const pageMethods = ['direct', 'text-layer', 'vision'] as const;
 export const chunkKinds = ['text', 'definition', 'theorem', 'example', 'task', 'solution'] as const;
+export const taskRoles = ['task', 'solution'] as const;
 export const pairings = ['label', 'similarity'] as const;
 export const edgeTypes = ['requires', 'confusable'] as const;
 export const edgeStatuses = ['draft', 'approved'] as const;
@@ -117,6 +118,11 @@ export const sourceTask = pgTable(
 			onDelete: 'cascade'
 		}),
 		ordinal: integer('ordinal').notNull(),
+		/**
+		 * `task`, or `solution` for a model solution that was found in a document and has not (or
+		 * not yet) been given to a task: its text is in `prompt_md`.
+		 */
+		role: text('role').notNull().default('task'),
 		label: text('label').notNull(),
 		promptMd: text('prompt_md').notNull(),
 		solutionMd: text('solution_md'),
@@ -139,6 +145,8 @@ export const sourceTask = pgTable(
 			sql`(${table.paired} is null) = (${table.solutionMd} is null) and (${table.paired} is null or ${table.paired} in ('label', 'similarity'))`
 		),
 		check('source_task_label', sql`length(btrim(${table.label})) > 0`),
+		check('source_task_role', isOneOf(table.role, taskRoles)),
+		check('source_task_solution_rows', sql`${table.role} = 'task' or ${table.paired} is null`),
 		index('source_task_course_idx').on(table.courseId),
 		index('source_task_parent_idx').on(table.parentId)
 	]
