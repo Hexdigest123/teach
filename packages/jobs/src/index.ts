@@ -28,6 +28,7 @@ export {
 	ingestSegment,
 	mailCourseProcessed
 } from './ingest-definitions';
+export { flagsRecompute } from './flag-definitions';
 export type { JobKind } from './definitions';
 export { canonicalJson, inputHash } from './hash';
 export { queueNames } from './queues';

@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { defineJob, defineJobs } from './definition';
+import { flagsRecompute } from './flag-definitions';
 import {
 	factoryCourse,
 	factoryGenerateSkill,
 	factoryValidateTemplate,
-	factoryVariants
+	factoryVariants,
 } from './factory-definitions';
 import {
 	ingestDraftGraph,
@@ -12,7 +13,7 @@ import {
 	ingestMapTasks,
 	ingestParse,
 	ingestSegment,
-	mailCourseProcessed
+	mailCourseProcessed,
 } from './ingest-definitions';
 
 /**
@@ -195,6 +196,7 @@ export const jobDefinitions = defineJobs(
 	factoryGenerateSkill,
 	factoryValidateTemplate,
 	factoryVariants,
-	mailCourseProcessed
+	mailCourseProcessed,
+	flagsRecompute
 );
 export type JobKind = keyof typeof jobDefinitions;

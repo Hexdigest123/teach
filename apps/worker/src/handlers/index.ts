@@ -4,6 +4,7 @@ import type { JobHandlers } from '../handler';
 import { explainHandler } from './explain';
 import { createFactoryHandlers, defaultFactoryRuntime } from './factory';
 import { createCourseProcessedHandler } from './course-mail';
+import { flagsRecomputeHandler } from './flags-recompute';
 import { createIngestHandlers, defaultIngestRuntime } from './ingest';
 import { recomputeHandler } from './recompute';
 import { retentionHandler, transcribeHandler } from './handwriting';
@@ -25,6 +26,7 @@ export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'proof.assess': proofAssessHandler,
 	'lean.attempt.check': leanAttemptHandler,
 	'lean.statement.author': leanStatementHandler,
+	'flags.recompute': flagsRecomputeHandler,
 	'study.check': studyCheckHandler,
 	'course.recompute': recomputeHandler,
 	'system.selftest': selftestHandler,
