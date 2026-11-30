@@ -8,6 +8,7 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
+import { closeIngestQueue, startIngestQueue } from '#lib/server/courses/ingest-queue.ts';
 import { closeStudyDeps } from '#lib/server/study/deps.ts';
 import { followLanguage, withLanguage } from '#lib/server/language.ts';
 import { assertProductionOrigin } from '#lib/server/production-origin.ts';
@@ -22,9 +23,14 @@ export const init: ServerInit = () => {
 	assertProductionOrigin(ORIGIN);
 	// With ADMIN_EMAIL set and no admin yet, the first admin gets an invitation.
 	void inviteFirstAdmin();
+	// A stored upload is put in the queue of the worker to be parsed.
+	startIngestQueue();
 	if (dev) return;
 	// The adapter emits this after a stop signal, once pending requests are done.
-	process.once('sveltekit:shutdown', () => void closeStudyDeps().then(closeConnections));
+	process.once(
+		'sveltekit:shutdown',
+		() => void Promise.all([closeIngestQueue(), closeStudyDeps()]).then(closeConnections)
+	);
 };
 
 const authentication = createAuthentication(getAuthServices);
