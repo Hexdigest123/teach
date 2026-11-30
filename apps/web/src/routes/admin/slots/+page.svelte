@@ -41,9 +41,9 @@
 
 	const columns: TableColumn[] = $derived([
 		{ id: 'role', header: m.admin_slots_col_role(), rowHeader: true },
-		{ id: 'model', header: m.admin_slots_col_model(), minWidth: '12rem' },
+		{ id: 'model', header: m.admin_slots_col_model() },
 		{ id: 'price', header: m.admin_slots_col_price(), collapse: true },
-		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true }
+		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, collapse: true }
 	]);
 
 	const providerOptions = $derived(
@@ -168,7 +168,6 @@
 		rows={data.slots}
 		rowKey={(row: Slot) => row.role}
 		density="dense"
-		minWidth="34rem"
 	>
 		{#snippet cell(row: Slot, column: TableColumn)}
 			{#if column.id === 'role'}

@@ -72,8 +72,7 @@
 			id: 'kind',
 			header: m.admin_jobs_col_kind(),
 			rowHeader: true,
-			sortable: true,
-			minWidth: '12rem'
+			sortable: true
 		},
 		{ id: 'status', header: m.admin_jobs_col_status(), sortable: true },
 		{ id: 'entity', header: m.admin_jobs_col_entity(), collapse: true },
@@ -85,7 +84,7 @@
 			align: 'end',
 			collapse: true
 		},
-		{ id: 'error', header: m.admin_jobs_col_error(), collapse: true, minWidth: '14rem' },
+		{ id: 'error', header: m.admin_jobs_col_error(), collapse: true },
 		{
 			id: 'createdAt',
 			header: m.admin_jobs_col_created(),

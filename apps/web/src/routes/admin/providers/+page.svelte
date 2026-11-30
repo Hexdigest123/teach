@@ -42,9 +42,9 @@
 	);
 
 	const columns: TableColumn[] = $derived([
-		{ id: 'label', header: m.admin_providers_col_label(), rowHeader: true, minWidth: '12rem' },
+		{ id: 'label', header: m.admin_providers_col_label(), rowHeader: true },
 		{ id: 'kind', header: m.admin_providers_col_kind(), collapse: true },
-		{ id: 'key', header: m.admin_providers_col_key(), nowrap: true },
+		{ id: 'key', header: m.admin_providers_col_key(), collapse: true },
 		{ id: 'state', header: m.admin_providers_col_state() },
 		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, collapse: true }
 	]);
@@ -221,7 +221,6 @@
 		rows={data.providers}
 		rowKey={(row: Provider) => row.id}
 		density="dense"
-		minWidth="36rem"
 	>
 		{#snippet cell(row: Provider, column: TableColumn)}
 			{#if column.id === 'label'}

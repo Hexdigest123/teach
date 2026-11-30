@@ -54,14 +54,14 @@
 	};
 
 	const budgetColumns: TableColumn[] = $derived([
-		{ id: 'scope', header: m.admin_budgets_col_scope(), rowHeader: true, minWidth: '10rem' },
+		{ id: 'scope', header: m.admin_budgets_col_scope(), rowHeader: true },
 		{ id: 'limit', header: m.admin_budgets_col_limit(), nowrap: true },
-		{ id: 'spent', header: m.admin_budgets_col_spent(), nowrap: true },
+		{ id: 'spent', header: m.admin_budgets_col_spent(), collapse: true },
 		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, collapse: true }
 	]);
 	const refusalColumns: TableColumn[] = $derived([
 		{ id: 'time', header: m.admin_budgets_col_time(), nowrap: true, rowHeader: true },
-		{ id: 'why', header: m.admin_budgets_col_why(), minWidth: '14rem' },
+		{ id: 'why', header: m.admin_budgets_col_why() },
 		{ id: 'role', header: m.admin_budgets_col_role(), collapse: true }
 	]);
 
@@ -164,24 +164,27 @@
 	<Card>
 		<h2 id="set-budget-heading" class="text-heading">{m.admin_budgets_set_heading()}</h2>
 		<form method="POST" action="?/set" use:enhance={submit} class="mt-4 grid gap-4">
-			<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+			<div class="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
 				<Field label={m.admin_budgets_col_scope()}>
 					<Select name="scope" size="dense" options={scopeOptions} bind:value={scope} />
 				</Field>
-				<Field
-					label={scope === 'user' ? m.admin_budgets_target_user() : m.admin_budgets_target_course()}
-				>
-					<Input
-						name="target"
-						size="dense"
-						maxlength={254}
-						autocomplete="off"
-						spellcheck={false}
-						disabled={scope === 'instance'}
-						required={scope !== 'instance'}
-						value={values?.target ?? ''}
-					/>
-				</Field>
+				{#if scope !== 'instance'}
+					<Field
+						label={scope === 'user'
+							? m.admin_budgets_target_user()
+							: m.admin_budgets_target_course()}
+					>
+						<Input
+							name="target"
+							size="dense"
+							maxlength={254}
+							autocomplete="off"
+							spellcheck={false}
+							required
+							value={values?.target ?? ''}
+						/>
+					</Field>
+				{/if}
 				<Field label={m.admin_budgets_limit_usd()}>
 					<Input
 						name="limit"
@@ -212,7 +215,6 @@
 			rows={data.budgets}
 			rowKey={(row: Budget) => row.id}
 			density="dense"
-			minWidth="34rem"
 		>
 			{#snippet cell(row: Budget, column: TableColumn)}
 				{#if column.id === 'scope'}
@@ -264,7 +266,6 @@
 			rows={data.refusals}
 			rowKey={(row: Refusal) => row.id}
 			density="dense"
-			minWidth="34rem"
 		>
 			{#snippet cell(row: Refusal, column: TableColumn)}
 				{#if column.id === 'time'}

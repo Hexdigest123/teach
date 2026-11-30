@@ -107,7 +107,7 @@
 
 	const sumColumns = $derived<TableColumn[]>([
 		{ id: 'name', header: m.admin_usage_col_name(), rowHeader: true },
-		{ id: 'calls', header: m.admin_usage_col_calls(), align: 'end' },
+		{ id: 'calls', header: m.admin_usage_col_calls(), align: 'end', collapse: true },
 		{ id: 'input', header: m.admin_usage_col_input(), align: 'end', collapse: true },
 		{ id: 'output', header: m.admin_usage_col_output(), align: 'end', collapse: true },
 		{ id: 'cost', header: m.admin_usage_col_cost(), align: 'end', nowrap: true }
@@ -152,7 +152,6 @@
 				rows={data.roles}
 				rowKey={(row: RoleSum) => row.role}
 				density="dense"
-				minWidth="26rem"
 			>
 				{#snippet cell(row: RoleSum, column: TableColumn)}
 					{#if column.id === 'name'}
@@ -183,7 +182,6 @@
 				rows={data.providers}
 				rowKey={(row: ProviderSum) => row.id ?? 'none'}
 				density="dense"
-				minWidth="26rem"
 			>
 				{#snippet cell(row: ProviderSum, column: TableColumn)}
 					{#if column.id === 'name'}
