@@ -69,7 +69,7 @@ function rankDue(skill: ComposerSkill, now: number, params: ScheduleParams): Ran
 		skill.status === 'provisional' ? 'confirmation' : skill.fragileOwed > 0 ? 'fragile' : 'due';
 	let score: number;
 	if (params.examDate !== null) {
-		const recall = predictedRecall(skill.card, dayStart(params.examDate), params);
+		const recall = predictedRecall(skill.card, dayStart(params.examDate));
 		score = weight * (1 - recall);
 	} else {
 		const overdue =

@@ -1,15 +1,14 @@
-import { createEmptyCard, fsrs, generatorParameters, type Card, type FSRS, State } from 'ts-fsrs';
 import type { PolicyParams } from '../policy';
+import { nextMemory, retrievability, scheduleDays } from './fsrs';
 import { DAY_MS, dayStart } from './time';
 
-/** The ts-fsrs rating: 1 Again, 2 Hard, 3 Good, 4 Easy. */
+/** The FSRS rating: 1 Again, 2 Hard, 3 Good, 4 Easy. */
 export type FsrsGrade = 1 | 2 | 3 | 4;
 
 /**
  * A card of the scheduler as plain numbers, so that it can be stored in `skill_state.counters`.
- * Times are milliseconds since the epoch. Version 6.0.1 of `ts-fsrs` is pinned exactly: a new
- * version may change the numbers, and the stored cards and review log are only comparable under
- * the version that wrote them.
+ * Times are milliseconds since the epoch. The algorithm is FSRS-6 with the default weights,
+ * implemented in `fsrs.ts`; the stored cards and the review log are comparable under it.
  */
 export interface SerialCard {
 	due: number;
@@ -37,7 +36,7 @@ export interface ScheduleOverrides {
 	targetRetention?: number | null;
 }
 
-export const ALGORITHM = 'fsrs-6.0.1';
+export const ALGORITHM = 'fsrs-6';
 
 /** The parameters of the schedule under a policy and the settings of an enrolment. */
 export function scheduleParams(
@@ -56,51 +55,6 @@ export function scheduleParams(
 	};
 }
 
-const schedulers = new Map<string, FSRS>();
-
-/** Default FSRS parameters, no fuzz (the schedule must be replayable), whole-day intervals. */
-function scheduler(retention: number, maxIntervalDays: number): FSRS {
-	const key = `${retention}/${maxIntervalDays}`;
-	let found = schedulers.get(key);
-	if (!found) {
-		found = fsrs(
-			generatorParameters({
-				request_retention: retention,
-				maximum_interval: maxIntervalDays,
-				enable_fuzz: false,
-				// Checks happen in sessions, not minutes apart: no learning steps.
-				enable_short_term: false
-			})
-		);
-		schedulers.set(key, found);
-	}
-	return found;
-}
-
-const toCard = (card: SerialCard): Card => ({
-	due: new Date(card.due),
-	stability: card.stability,
-	difficulty: card.difficulty,
-	scheduled_days: card.scheduledDays,
-	learning_steps: card.learningSteps,
-	reps: card.reps,
-	lapses: card.lapses,
-	state: card.state as State,
-	...(card.lastReview === null ? {} : { last_review: new Date(card.lastReview) })
-});
-
-const fromCard = (card: Card): SerialCard => ({
-	due: card.due.getTime(),
-	stability: card.stability,
-	difficulty: card.difficulty,
-	scheduledDays: card.scheduled_days,
-	learningSteps: card.learning_steps,
-	reps: card.reps,
-	lapses: card.lapses,
-	state: card.state,
-	lastReview: card.last_review ? card.last_review.getTime() : null
-});
-
 /**
  * The longest interval in whole days that still ends before the exam starts, for a review at
  * `at`. Zero when the review is on the exam's eve or later. Infinite without an exam date.
@@ -113,14 +67,17 @@ export function examCapDays(examDate: string | null, at: number): number {
 export interface Reviewed {
 	card: SerialCard;
 	scheduledDays: number;
-	/** Whole days since the previous review; zero for the first. */
+	/** Whole calendar days (UTC) since the previous review; zero for the first. */
 	elapsedDays: number;
 }
 
+const utcDayNumber = (at: number): number => Math.floor(at / DAY_MS);
+
 /**
- * One review. The interval of the library is cut at the maximum interval of the policy and at the
- * day before the exam; the stability and difficulty stay as the library computed them, so the
- * cap shortens the wait without changing what the learner is assumed to know.
+ * One review. The interval of the schedule is cut at the maximum interval and at the day before
+ * the exam; the stability and difficulty stay as computed, so the cap shortens the wait without
+ * changing what the learner is assumed to know. A card is `state` 2 (review) from its first
+ * review on, since there are no learning steps.
  */
 export function reviewCard(
 	card: SerialCard | null,
@@ -128,29 +85,32 @@ export function reviewCard(
 	at: number,
 	params: ScheduleParams
 ): Reviewed {
-	const engine = scheduler(params.retention, params.maxIntervalDays);
-	const before = card ? toCard(card) : createEmptyCard(new Date(at));
-	const result = engine.next(before, new Date(at), grade);
-	const next = fromCard(result.card);
-	const scheduledDays = Math.min(next.scheduledDays, examCapDays(params.examDate, at));
+	const previous = card ? { stability: card.stability, difficulty: card.difficulty } : null;
+	// The gap in calendar days of UTC, as the library counted it.
 	const elapsedDays =
-		card?.lastReview == null ? 0 : Math.max(0, Math.floor((at - card.lastReview) / DAY_MS));
+		card?.lastReview == null ? 0 : Math.max(0, utcDayNumber(at) - utcDayNumber(card.lastReview));
+	const memory = nextMemory(previous, elapsedDays, grade);
+	const days = scheduleDays(previous, elapsedDays, grade, params.retention, params.maxIntervalDays);
+	const scheduledDays = Math.min(days, examCapDays(params.examDate, at));
 	return {
-		card: { ...next, scheduledDays, due: at + scheduledDays * DAY_MS },
+		card: {
+			due: at + scheduledDays * DAY_MS,
+			stability: memory.stability,
+			difficulty: memory.difficulty,
+			scheduledDays,
+			learningSteps: 0,
+			reps: (card?.reps ?? 0) + 1,
+			lapses: (card?.lapses ?? 0) + (card && grade === 1 ? 1 : 0),
+			state: 2,
+			lastReview: at
+		},
 		scheduledDays,
 		elapsedDays
 	};
 }
 
 /** The probability of recalling the card at `at`; 0 for a skill that was never reviewed. */
-export function predictedRecall(
-	card: SerialCard | null,
-	at: number,
-	params: Pick<ScheduleParams, 'retention' | 'maxIntervalDays'>
-): number {
+export function predictedRecall(card: SerialCard | null, at: number): number {
 	if (!card || card.lastReview === null) return 0;
-	return scheduler(params.retention, params.maxIntervalDays).retrievability(
-		toCard(card),
-		new Date(at)
-	);
+	return retrievability(Math.max(Math.floor((at - card.lastReview) / DAY_MS), 0), card.stability);
 }

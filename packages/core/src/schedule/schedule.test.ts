@@ -59,11 +59,11 @@ describe('ts-fsrs on this runtime', () => {
 
 	it('predicts recall that falls with time and is 0 for an unreviewed skill', () => {
 		const card = reviewCard(null, 3, at, open).card;
-		const soon = predictedRecall(card, at + DAY_MS, open);
-		const later = predictedRecall(card, at + 30 * DAY_MS, open);
+		const soon = predictedRecall(card, at + DAY_MS);
+		const later = predictedRecall(card, at + 30 * DAY_MS);
 		expect(soon).toBeGreaterThan(later);
 		expect(soon).toBeLessThanOrEqual(1);
-		expect(predictedRecall(null, at, open)).toBe(0);
+		expect(predictedRecall(null, at)).toBe(0);
 	});
 });
 
