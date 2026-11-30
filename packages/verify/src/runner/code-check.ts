@@ -53,11 +53,16 @@ export function plainToJson(value: Plain, depth = 0): JsonValue {
 	}
 	if (value instanceof Map) {
 		const result: Record<string, JsonValue> = {};
-		for (const [key, entry] of value)
-			result[String(plainToJson(key, depth + 1))] = plainToJson(entry, depth + 1);
+		for (const [key, entry] of value) {
+			const name = plainToJson(key, depth + 1);
+			result[typeof name === 'string' ? name : JSON.stringify(name)] = plainToJson(
+				entry,
+				depth + 1
+			);
+		}
 		return result;
 	}
-	return (value as readonly Plain[]).map((entry) => plainToJson(entry, depth + 1));
+	return value.map((entry) => plainToJson(entry, depth + 1));
 }
 
 export type CodeRun =

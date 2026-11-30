@@ -17,6 +17,13 @@ import { signInWithoutPage } from './support.ts';
 const root = path.resolve(import.meta.dirname, '../../..');
 const urls = e2eServiceUrls(Number(process.env.E2E_PORT ?? 4173));
 const started: ChildProcess[] = [];
+const verifierCommand = ['run', '--directory', 'services/verifier', 'python', '-m', 'verifier'];
+const verifierEnv = () => {
+	const { hostname, port } = new URL(urls.verifier);
+	return { VERIFIER_HOST: hostname, VERIFIER_PORT: port, VERIFIER_WORKERS: '2' };
+};
+/** The verifier of this run, when this file started it: the slow path stops it and starts it again. */
+let ownVerifier: ChildProcess | undefined;
 
 async function healthy(url: string): Promise<boolean> {
 	try {
@@ -31,8 +38,8 @@ async function start(
 	url: string,
 	command: string[],
 	env: Record<string, string>
-): Promise<void> {
-	if (await healthy(url)) return;
+): Promise<ChildProcess | undefined> {
+	if (await healthy(url)) return undefined;
 	const child = spawn('uv', command, {
 		cwd: root,
 		env: { ...process.env, ...env },
@@ -45,19 +52,14 @@ async function start(
 		if (Date.now() > deadline) throw new Error(`The ${name} did not start`);
 		await new Promise((resolve) => setTimeout(resolve, 250));
 	}
+	return child;
 }
 
 test.beforeAll(async () => {
 	test.setTimeout(240_000);
-	const verifier = new URL(urls.verifier);
 	const runner = new URL(urls.runner);
-	await Promise.all([
-		start(
-			'verifier',
-			urls.verifier,
-			['run', '--directory', 'services/verifier', 'python', '-m', 'verifier'],
-			{ VERIFIER_HOST: verifier.hostname, VERIFIER_PORT: verifier.port, VERIFIER_WORKERS: '2' }
-		),
+	const [verifier] = await Promise.all([
+		start('verifier', urls.verifier, verifierCommand, verifierEnv()),
 		start(
 			'runner',
 			urls.runner,
@@ -65,13 +67,24 @@ test.beforeAll(async () => {
 			{ REQUIRE_SANDBOX: 'false', RUNNER_HOST: runner.hostname, RUNNER_PORT: runner.port }
 		)
 	]);
+	ownVerifier = verifier;
+	// The worker of the queued checks and of the explanations, on the database and the Redis of this run.
+	const worker = spawn('bun', ['src/main.ts'], {
+		cwd: path.join(root, 'apps/worker'),
+		env: { ...process.env, VERIFIER_URL: urls.verifier, RUNNER_URL: urls.runner },
+		// Its log is of no use here: the explanations fail for want of a provider, as they should.
+		stdio: 'ignore'
+	});
+	started.push(worker);
 });
 
 test.afterAll(async () => {
 	for (const child of started) child.kill('SIGTERM');
 	await Promise.all(
 		started.map((child) =>
-			child.exitCode !== null ? undefined : new Promise((resolve) => child.once('exit', resolve))
+			child.exitCode !== null
+				? Promise.resolve()
+				: new Promise((resolve) => child.once('exit', resolve))
 		)
 	);
 });
@@ -88,7 +101,8 @@ const words = {
 	finished: /Sitzung beendet|Session finished/i,
 	answer: /Deine Antwort|Your answer/i,
 	addStep: /Schritt hinzufügen|Add step/i,
-	wrongLine: /Erste falsche Zeile|First wrong line/i
+	wrongLine: /Erste falsche Zeile|First wrong line/,
+	checking: /Prüfung|Vergleich|Dein Code|Checking|Comparing|Running/i
 };
 
 async function mathReady(page: Page): Promise<void> {
@@ -323,7 +337,27 @@ test('works through the course of twenty-one tasks in check mode, with the real 
 		// On a phone from the 19th task on: the verdict is a sheet, and Escape lowers it.
 		if (index === 18) await page.setViewportSize({ width: 360, height: 740 });
 
-		const entry = entries[item.key]!;
+		const entry = entries[item.key];
+		if (index === 1 && ownVerifier) {
+			// ---- The slow path: the verifier is down, so the answer is queued and the check is waited for ----
+			await entry.right(page);
+			await page.getByRole('radio', { name: /Ziemlich sicher|Fairly sure/ }).check({ force: true });
+			const down = ownVerifier;
+			down.kill('SIGTERM');
+			await new Promise((resolve) => down.once('exit', resolve));
+			await page.getByRole('button', { name: words.submit }).click();
+			// The answer stays on the screen, and the status says which check is running.
+			await expect(page.getByRole('status').filter({ hasText: words.checking })).toBeVisible();
+			await expect(page.locator('section[data-outcome]')).toHaveCount(0);
+			// The verifier comes back; the queued check runs and the result arrives on the page.
+			ownVerifier = await start('verifier', urls.verifier, verifierCommand, verifierEnv());
+			const verdict = page.locator('section[data-outcome]');
+			await expect(verdict).toBeVisible({ timeout: 40_000 });
+			await expect(verdict).toHaveAttribute('data-outcome', 'correct');
+			await expect(verdict).toHaveAttribute('data-source', 'cas');
+			await page.getByRole('button', { name: words.next }).click();
+			continue;
+		}
 		if (item.key === skipped) {
 			await page.getByRole('button', { name: words.skip }).click();
 		} else {
@@ -369,5 +403,5 @@ test('works through the course of twenty-one tasks in check mode, with the real 
 	// The same session opened again has nothing left to answer, and the task is not asked twice.
 	await page.reload();
 	await expect(page.getByRole('heading', { name: words.finished })).toBeVisible();
-	expect(Object.values(outcomes).filter((outcome) => outcome === 'correct')).toHaveLength(17);
+	expect(Object.values(outcomes).filter((outcome) => outcome === 'correct')).toHaveLength(16);
 });

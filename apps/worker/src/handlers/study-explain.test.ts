@@ -8,7 +8,7 @@ import type { CheckResult, VerifierClient } from '@teach/verify';
 import { checkAttempt } from '@teach/verify/attempt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { silentLogger } from '../log';
-import { createProcessor, type JobLike } from '../process';
+import { createProcessor } from '../process';
 import { insertRun } from '../testing/support';
 import { createExplainHandler } from './explain';
 
@@ -94,7 +94,7 @@ describe('the explanation after a checked answer', () => {
 			{ attemptId: attempt.id, locale: 'en' },
 			{ entityId: attempt.id, userId: learner!.id }
 		);
-		await run({ data: { jobRunId: row.id }, attemptsMade: 0, opts: { attempts: 3 } } as JobLike);
+		await run({ data: { jobRunId: row.id }, attemptsMade: 0, opts: { attempts: 3 } });
 
 		const [feedback] = await listFeedback(database.db, attempt.id);
 		expect(feedback?.bodyMd).toBe('Multiplication comes before subtraction.');

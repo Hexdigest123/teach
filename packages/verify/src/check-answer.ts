@@ -38,7 +38,8 @@ export class AnswerShapeError extends Error {
 /** A stored specification carries the version of its own format; the checker's schema does not know it. */
 function withoutVersion(spec: unknown): unknown {
 	if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) return spec;
-	const { schema_version: _version, ...rest } = spec as Record<string, unknown>;
+	const rest: Record<string, unknown> = { ...spec };
+	delete rest.schema_version;
 	return rest;
 }
 

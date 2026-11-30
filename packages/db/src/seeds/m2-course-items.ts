@@ -115,7 +115,7 @@ export const m2Items: SeedItem[] = [
 			expected: matrix([
 				[1, 3],
 				[2, 4]
-			]) as never
+			])
 		},
 		referenceSolutionMd:
 			'Rows become columns: $A^T = \\begin{pmatrix} 1 & 3 \\\\ 2 & 4 \\end{pmatrix}$.',
@@ -134,7 +134,7 @@ export const m2Items: SeedItem[] = [
 			expected: matrix([
 				[3, 1],
 				[6, 4]
-			]) as never
+			])
 		},
 		referenceSolutionMd: 'Row by column: $AB = \\begin{pmatrix} 3 & 1 \\\\ 6 & 4 \\end{pmatrix}$.',
 		expectedSeconds: 120,
