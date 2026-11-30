@@ -5,17 +5,14 @@ import { flyXpChip } from './xp-chip';
 describe('noopEffects', () => {
 	it('count up to the end value at once', async () => {
 		const seen: number[] = [];
-		const effect = noopEffects.countUp({ from: 0, to: 85, duration: 600, onUpdate: (v) => seen.push(v) });
+		const effect = noopEffects.countUp({
+			from: 0,
+			to: 85,
+			duration: 600,
+			onUpdate: (v) => seen.push(v)
+		});
 		await effect.finished;
 		expect(seen).toEqual([85]);
-	});
-
-	it('leave the ring at its end offset', async () => {
-		const attributes: Record<string, string> = {};
-		const circle = { setAttribute: (name: string, value: string) => (attributes[name] = value) };
-		await noopEffects.ring(circle as unknown as SVGElement, { duration: 400, from: 264, to: 0 })
-			.finished;
-		expect(attributes['stroke-dashoffset']).toBe('0');
 	});
 });
 

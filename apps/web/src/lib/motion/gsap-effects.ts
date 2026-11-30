@@ -6,8 +6,7 @@ import {
 	type CountUpOptions,
 	type Effect,
 	type Effects,
-	type FlameOptions,
-	type RingOptions
+	type FlameOptions
 } from './effects';
 
 /**
@@ -23,7 +22,7 @@ const centre = (rect: DOMRect) => ({
 	y: rect.top + rect.height / 2
 });
 
-/** The shortest rotation of a flicker, as a fraction of a turn, repeated and then at rest. */
+/** The flame flickers at most this often and then rests (09, "Motion"). */
 const MAX_FLICKERS = 3;
 
 function countUp({ from, to, duration, onUpdate }: CountUpOptions): Effect {
@@ -123,7 +122,7 @@ function burst(container: HTMLElement, options: BurstOptions): Effect {
 		});
 		particles.forEach((particle, i) => {
 			const angle = (i / Math.max(count, 1)) * Math.PI * 2;
-			const distance = reach * (0.55 + 0.45 * ((i * 7) % 5) / 4);
+			const distance = reach * (0.55 + (0.45 * ((i * 7) % 5)) / 4);
 			timeline.fromTo(
 				particle,
 				{ x: 0, y: 0, opacity: 1, scale: 1 },
@@ -141,25 +140,6 @@ function burst(container: HTMLElement, options: BurstOptions): Effect {
 		return () => {
 			timeline.kill();
 			remove();
-		};
-	});
-}
-
-function ring(circle: SVGElement, { duration, from, to }: RingOptions): Effect {
-	return effectOf((done) => {
-		const tween = gsap.fromTo(
-			circle,
-			{ attr: { 'stroke-dashoffset': from } },
-			{
-				attr: { 'stroke-dashoffset': to },
-				duration: seconds(duration),
-				ease: 'power2.out',
-				onComplete: done
-			}
-		);
-		return () => {
-			tween.kill();
-			circle.setAttribute('stroke-dashoffset', String(to));
 		};
 	});
 }
@@ -194,4 +174,4 @@ function flame(element: Element, { flickers }: FlameOptions): Effect {
 	});
 }
 
-export const gsapEffects: Effects = { countUp, flyChip, burst, ring, flame };
+export const gsapEffects: Effects = { countUp, flyChip, burst, flame };

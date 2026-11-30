@@ -112,6 +112,9 @@ const studyProof: Proof[] = [
 		test: 'refuses a session of another person, and a session of another course'
 	}
 ];
+const summaryProof: Proof[] = [
+	{ spec: '../summary/service.spec.ts', test: 'is only for the person whose session it is' }
+];
 
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
 const authorGuard: Proof[] = [
@@ -233,6 +236,9 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	},
 	'courses/[id]/study/attempt/[attemptId]/+server.ts': {
 		GET: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: studyProof }
+	},
+	'courses/[id]/study/summary/+page.server.ts': {
+		load: { access: 'own', identifier: 'the ids of a course and of a session', proof: summaryProof }
 	},
 	'events/+server.ts': {
 		GET: {
@@ -824,6 +830,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/study/+page.server.ts: load',
 			'courses/[id]/study/answer/+server.ts: POST',
 			'courses/[id]/study/attempt/[attemptId]/+server.ts: GET',
+			'courses/[id]/study/summary/+page.server.ts: load',
 			'events/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',

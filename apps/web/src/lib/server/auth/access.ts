@@ -34,6 +34,8 @@ export const routeAccess = {
 	'/courses/[id]/study': 'user',
 	'/courses/[id]/study/answer': 'user',
 	'/courses/[id]/study/attempt/[attemptId]': 'user',
+	// The summary of a finished session: the person whose session it is, and nobody else.
+	'/courses/[id]/study/summary': 'user',
 	// The settings of a signed-in person. Each load, action and endpoint under them asks for one as well.
 	'/settings': 'user',
 	'/settings/profile': 'user',

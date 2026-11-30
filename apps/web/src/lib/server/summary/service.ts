@@ -3,7 +3,6 @@ import {
 	daysBetween,
 	localDay,
 	recomputeCourse,
-	type BadgeKind,
 	type GameStatusChange,
 	type LearnerStatus,
 	type PolicyParams,
@@ -72,9 +71,7 @@ async function countSession(
 	for (const id of attemptIds) await applyAttemptXp(db, id);
 	const day = localDay(session.finishedAt, timeZone);
 	const goalDays = await listGoalDays(db, session.userId, timeZone, '2000-01-01');
-	const due = new Set(
-		await listDueDays(db, session.userId, timeZone, goalDays[0] ?? day, day)
-	);
+	const due = new Set(await listDueDays(db, session.userId, timeZone, goalDays[0] ?? day, day));
 	// The session is itself a day with something due, and a day on which a skill could start.
 	due.add(day);
 	const facts = { due, introducible: new Set([day]) };
@@ -122,9 +119,7 @@ async function movedSkills(
 			});
 		}
 	}
-	moved.sort(
-		(a, b) => statusOrder[a.to] - statusOrder[b.to] || a.name.localeCompare(b.name, 'en')
-	);
+	moved.sort((a, b) => statusOrder[a.to] - statusOrder[b.to] || a.name.localeCompare(b.name, 'en'));
 	return { moved, mastered };
 }
 
@@ -183,13 +178,18 @@ async function gameOf(
 	const parts = [...byKind.values()];
 	const quests: SummaryQuest[] = events
 		.filter((event) => event.kind === 'quest')
-		.map((event) => ({ id: questId(event.sourceKey), xp: event.xp }));
+		.map((event) => {
+			const id = questId(event.sourceKey);
+			return id === 'weekly'
+				? { id, xp: event.xp, target: rules.weekly_goal_days }
+				: { id, xp: event.xp };
+		});
 	const state = await getGameState(db, session.userId);
 	const first = await isFirstFinishedOfDay(db, session.id, timeZone);
 	const days = state?.streakDays ?? 0;
 	const badges: SummaryBadge[] = (await listBadges(db, session.userId))
 		.filter((row) => row.awardedAt.getTime() >= session.startedAt.getTime())
-		.map((row) => ({ kind: row.badge as BadgeKind, tier: row.tier }));
+		.map((row) => ({ kind: row.badge, tier: row.tier }));
 	return {
 		xp: {
 			earned: parts.reduce((sum, part) => sum + part.xp, 0),

@@ -49,7 +49,8 @@ export async function flyXpChip(options: XpChipOptions): Promise<XpChipResult> {
 	const reduced = options.reducedMotion ?? prefersReducedMotion();
 	const level = motionLevel(options.mode, reduced);
 	if (level !== 'full' || options.amount <= 0) return 'skipped';
-	const target = options.target === undefined ? document.querySelector('[data-xp-counter]') : options.target;
+	const target =
+		options.target === undefined ? document.querySelector('[data-xp-counter]') : options.target;
 	if (!target) return 'skipped';
 	const effects = options.effects ?? (await effectsFor(level));
 	if (effects === noopEffects) return 'skipped';
@@ -73,7 +74,10 @@ export async function flyXpChip(options: XpChipOptions): Promise<XpChipResult> {
 	const from = options.from;
 	const flight = effects.flyChip(chip, {
 		duration: options.duration ?? (motionDuration('count') || 600),
-		from: from && 'getBoundingClientRect' in from ? from.getBoundingClientRect() : (from ?? fallbackRect()),
+		from:
+			from && 'getBoundingClientRect' in from
+				? from.getBoundingClientRect()
+				: (from ?? fallbackRect()),
 		target,
 		small: options.small === true
 	});

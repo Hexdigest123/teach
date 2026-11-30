@@ -128,6 +128,15 @@ export class CelebrationQueue {
 		return item;
 	}
 
+	/** Starts over with the setting and the reduced-motion preference as the page found them. */
+	reset(options: { mode: GameMode; reducedMotion?: boolean }): void {
+		this.#level = motionLevel(options.mode, options.reducedMotion ?? false);
+		this.#items = [];
+		this.#seen.clear();
+		this.#held = true;
+		this.#changed();
+	}
+
 	/** Throws away what waits and forgets what was seen: for a navigation, so that nothing shows later on another page. */
 	clear(): void {
 		if (this.#items.length === 0 && this.#seen.size === 0) return;

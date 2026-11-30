@@ -28,6 +28,8 @@ export interface SummaryQuest {
 	/** A daily quest id, or `weekly`. */
 	id: string;
 	xp: number;
+	/** For the weekly quest: the goal days it asks for. */
+	target?: number;
 }
 
 export interface SummaryBadge {

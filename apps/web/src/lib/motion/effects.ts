@@ -40,14 +40,6 @@ export interface BurstOptions {
 	colours: readonly string[];
 }
 
-export interface RingOptions {
-	/** Milliseconds. */
-	duration: number;
-	/** The ring's stroke dash offset at the start and at the end. */
-	from: number;
-	to: number;
-}
-
 export interface FlameOptions {
 	/** The flame flickers at most this many times and then rests; never more than three. */
 	flickers: number;
@@ -59,8 +51,6 @@ export interface Effects {
 	flyChip(chip: HTMLElement, options: ChipFlightOptions): Effect;
 	/** Scatters particles from the centre of `container` and removes them. */
 	burst(container: HTMLElement, options: BurstOptions): Effect;
-	/** Draws the stroke of a ring circle from one dash offset to another. */
-	ring(circle: SVGElement, options: RingOptions): Effect;
 	/** The short flicker of the streak flame. */
 	flame(element: Element, options: FlameOptions): Effect;
 }
@@ -81,10 +71,6 @@ export const noopEffects: Effects = {
 		return ended;
 	},
 	burst() {
-		return ended;
-	},
-	ring(circle, { to }) {
-		circle.setAttribute('stroke-dashoffset', String(to));
 		return ended;
 	},
 	flame() {

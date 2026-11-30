@@ -113,6 +113,16 @@ describe('CelebrationQueue', () => {
 		});
 	});
 
+	it('starts over with the reduced-motion preference the page found', () => {
+		const queue = new CelebrationQueue({ mode: 'full' });
+		queue.push(event('badge', 'steady:1'));
+		queue.reset({ mode: 'full', reducedMotion: true });
+		expect(queue.size).toBe(0);
+		expect(queue.level).toBe('state');
+		queue.push(event('badge', 'steady:1'));
+		expect(queue.waiting.map((item) => item.animate)).toEqual([false]);
+	});
+
 	it('reports every change', () => {
 		const onchange = vi.fn();
 		const queue = new CelebrationQueue({ mode: 'full', onchange });

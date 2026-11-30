@@ -71,7 +71,7 @@ describe('the session summary', () => {
 			.insert(schema.user)
 			.values({ name, email: `${name.toLowerCase()}@example.org` })
 			.returning();
-		return row!;
+		return row;
 	};
 
 	beforeAll(async () => {
@@ -94,7 +94,7 @@ describe('the session summary', () => {
 			const position = m2Items.findIndex((item) => item.key === key);
 			const result = await submitAnswer(deps, owner, courseId, {
 				sessionId,
-				itemId: itemIds[position]!,
+				itemId: itemIds[position],
 				confidence: 3,
 				// Two wrong answers among the right ones.
 				answer: rawAnswer(key, index % 4 !== 3)
@@ -139,7 +139,9 @@ describe('the session summary', () => {
 		expect(summary.mode).toBe('full');
 
 		// What moved: the status after is the status the stored skill states say now.
-		const states = new Map((await listSkillStates(db, owner.id, courseId)).map((s) => [s.skillId, s]));
+		const states = new Map(
+			(await listSkillStates(db, owner.id, courseId)).map((s) => [s.skillId, s])
+		);
 		expect(summary.moved.length).toBeGreaterThan(0);
 		for (const moved of summary.moved) {
 			expect(moved.from).not.toBe(moved.to);
@@ -186,7 +188,7 @@ describe('the session summary', () => {
 		const [row] = await db.query.studySession.findMany({
 			where: (t, { eq }) => eq(t.id, sessionId)
 		});
-		const day = localDay(row!.finishedAt!, 'UTC');
+		const day = localDay(row.finishedAt!, 'UTC');
 		await rebuildGame(db, owner.id, {
 			facts: { due: new Set([day]), introducible: new Set([day]) },
 			statusChanges: summary.moved
@@ -195,7 +197,7 @@ describe('the session summary', () => {
 					courseId,
 					skillId: m.skillId,
 					status: 'mastered' as const,
-					at: row!.finishedAt!
+					at: row.finishedAt!
 				}))
 		});
 		const rebuilt = await snapshot();
@@ -230,9 +232,7 @@ describe('the session summary', () => {
 		expect(await status(loadSessionSummary(db, owner, courseId, null))).toBe(404);
 		expect(await status(loadSessionSummary(db, owner, courseId, 'not-a-session'))).toBe(404);
 		expect(
-			await status(
-				loadSessionSummary(db, owner, '00000000-0000-4000-8000-000000000000', sessionId)
-			)
+			await status(loadSessionSummary(db, owner, '00000000-0000-4000-8000-000000000000', sessionId))
 		).toBe(404);
 	});
 });
