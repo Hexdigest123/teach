@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { codeAttempts, refusalMinimumMs } from './rate-limit.ts';
+import { codeAttempts, codeRequestMinimumMs, refusalMinimumMs } from './rate-limit.ts';
 import {
 	call,
 	createPerson,
@@ -21,6 +21,7 @@ async function seen(response: Response) {
 
 // Written out and not read from the setting, so that lowering the setting fails here.
 const minimumMs = 100;
+const codeRequestMs = 150;
 
 describe('what the code sign-in tells about an address', () => {
 	let t: TestAuth;
@@ -151,6 +152,27 @@ describe('what the code sign-in tells about an address', () => {
 				)
 			);
 			expect(known, type).toEqual(unknown);
+		}
+	});
+
+	it('takes as long to answer a request for a code for an address with an account as for one without', async () => {
+		expect(codeRequestMinimumMs).toBeGreaterThanOrEqual(codeRequestMs);
+		const person = await createPerson(t);
+		const times = { known: [] as number[], unknown: [] as number[] };
+		for (let request = 0; request < 3; request++) {
+			for (const [kind, email] of [
+				['known', request === 0 ? person.email : (await createPerson(t)).email],
+				['unknown', uniqueEmail('stranger')]
+			] as const) {
+				const started = performance.now();
+				const response = await askForCode(email);
+				times[kind].push(performance.now() - started);
+				expect(response.status).toBe(200);
+				expect(await response.json()).toEqual({ success: true });
+			}
+		}
+		for (const time of [...times.known, ...times.unknown]) {
+			expect(time).toBeGreaterThanOrEqual(codeRequestMs - 5);
 		}
 	});
 

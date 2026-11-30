@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { codeAttempts, codeValidMinutes } from './rate-limit.ts';
 import {
 	call,
@@ -176,6 +176,42 @@ describe('signing in with a code from the mail', () => {
 		});
 		expect(response.status).toBe(200);
 		expect(await jsonOf(response)).toEqual({ success: true });
+	});
+
+	it('logs a code that could not be sent without the address or the code, and writes it down', async () => {
+		const person = await createPerson(t);
+		const logged: string[] = [];
+		const spy = vi.spyOn(console, 'error').mockImplementation((...lines: unknown[]) => {
+			logged.push(lines.map(String).join(' '));
+		});
+		try {
+			t.mailer.failNext(new Error(`The address ${person.email} was refused`));
+			const response = await call(t, '/email-otp/send-verification-otp', {
+				body: { email: person.email, type: 'sign-in' }
+			});
+			expect(response.status).toBe(200);
+
+			const entry = async () =>
+				(
+					await t.database.pool.query<{ detail: Record<string, unknown> }>(
+						"select detail from audit_log where action = 'auth.mail.failed' and actor_id = $1",
+						[person.id]
+					)
+				).rows;
+			await vi.waitFor(async () => expect(await entry()).toHaveLength(1));
+			expect((await entry())[0]?.detail).toMatchObject({ kind: 'sign-in-code', reason: 'Error' });
+			expect(JSON.stringify(await entry())).not.toContain(person.email);
+
+			const text = logged.join('\n');
+			expect(text).toContain('security_mail_failed');
+			expect(text).toContain('sign-in-code');
+			expect(text).not.toContain(person.email);
+			expect(text).not.toContain(person.email.split('@')[0] ?? '');
+			// The person asks again, and gets the mail.
+			expect((await requestCode(person.email)).length).toBe(6);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it('sends a code only for the sign-in type', async () => {

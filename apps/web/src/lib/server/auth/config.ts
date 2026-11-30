@@ -20,6 +20,7 @@ import { createInvitationAcceptor, createInvitationOpener } from './invitations.
 import { createKeyedHasher } from './keyed-hash.ts';
 import {
 	codeAttempts,
+	codeRequestMinimumMs,
 	refusalMinimumMs,
 	codeValidMinutes,
 	createLimiter,
@@ -39,7 +40,7 @@ const sessionEndingPaths: ReadonlySet<string> = new Set([
 ]);
 
 /** The messages that tell a person about a change to their account's security. */
-type SecurityMail = 'new-passkey' | 'code-sign-in';
+type SecurityMail = 'new-passkey' | 'code-sign-in' | 'sign-in-code';
 
 /**
  * What can be said about a failed send without saying who it was for. SMTP
@@ -88,6 +89,12 @@ function limitedBy(path: string): Limited {
 	if (path === '/passkey/verify-authentication') return 'passkey_sign_in_ip';
 	if (path === '/passkey/generate-authenticate-options') return 'passkey_options_ip';
 	return 'requests_ip';
+}
+
+/** Waits until a request that began at `started` has taken `minimumMs`. */
+async function takeAtLeast(started: number | undefined, minimumMs: number): Promise<void> {
+	const wait = minimumMs - (performance.now() - (started ?? 0));
+	if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
 }
 
 /** The answer to a passkey that cannot be added, because its credential id is held already. */
@@ -288,6 +295,7 @@ export function createAuthServices(deps: AuthDeps) {
 					return;
 				}
 				if (ctx.path === '/email-otp/send-verification-otp') {
+					attemptStarts.set(ctx.context, performance.now());
 					const body: unknown = ctx.body;
 					const email =
 						typeof body === 'object' &&
@@ -368,14 +376,17 @@ export function createAuthServices(deps: AuthDeps) {
 					if (ctx.path === '/passkey/verify-authentication') {
 						await events.signInFailed({ method: 'passkey', address });
 					}
-					const wait =
-						refusalMinimumMs - (performance.now() - (attemptStarts.get(ctx.context) ?? 0));
-					if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+					await takeAtLeast(attemptStarts.get(ctx.context), refusalMinimumMs);
 					const refusal = new APIError(uniform.status, uniform.answer);
 					// A request is answered with the status of the error that Better Auth threw first,
 					// whatever an after hook throws in its place, so it gets a response of its own.
 					if (ctx.request === undefined) throw refusal;
 					return Response.json(uniform.answer, { status: refusal.statusCode });
+				}
+				if (ctx.path === '/email-otp/send-verification-otp' && !isAPIError(returned)) {
+					// The answer is the same for an address with an account and one without, and so is its time.
+					await takeAtLeast(attemptStarts.get(ctx.context), codeRequestMinimumMs);
+					return;
 				}
 				if (returned === undefined || isAPIError(returned)) return;
 				const headers = ctx.request?.headers ?? ctx.headers;
@@ -484,16 +495,24 @@ export function createAuthServices(deps: AuthDeps) {
 				// An address without an account gets no account and no mail.
 				disableSignUp: true,
 				storeOTP: 'hashed',
-				async sendVerificationOTP({ email, otp, type }) {
+				// Sent after the answer is decided, and a failure is logged and written down without
+				// the address, and does not fail the request.
+				async sendVerificationOTP({ email, otp, type }, ctx) {
 					if (type !== 'sign-in') return;
 					const person = await findUserByEmail(db, normaliseEmail(email));
 					if (person === undefined) return;
-					await mailer.send({
-						to: person.email,
-						kind: 'sign-in-code',
-						locale: person.locale,
-						data: { code: otp, expiresInMinutes: codeValidMinutes }
-					});
+					const headers = ctx?.request?.headers ?? ctx?.headers;
+					await announce(
+						person.id,
+						'sign-in-code',
+						headers === undefined ? null : clientIp(headers),
+						(recipient) => ({
+							to: recipient.email,
+							kind: 'sign-in-code',
+							locale: recipient.locale,
+							data: { code: otp, expiresInMinutes: codeValidMinutes }
+						})
+					);
 				}
 			}),
 			invitationPlugin({ db, hashIp }),

@@ -54,6 +54,15 @@ export const codeValidMinutes = 10;
  */
 export const refusalMinimumMs = 100;
 
+/**
+ * An answer to a request for a code takes at least this long, in milliseconds, for every
+ * address. The plugin does a little more for an address that has no account, and deletes
+ * the code it made, and the answer should not tell. The mail is sent after the answer is
+ * decided and is not part of this time. The request takes a few milliseconds and, in the
+ * slowest of the two hundred that were measured, sixteen; this is far above that.
+ */
+export const codeRequestMinimumMs = 150;
+
 /** A counter that expires; `increment` creates it at 1 with the given lifetime and is atomic. */
 export interface Counter {
 	increment(key: string, ttlSeconds: number): Promise<number>;
