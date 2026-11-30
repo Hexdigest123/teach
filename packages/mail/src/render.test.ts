@@ -10,14 +10,20 @@ const samples = {
 	invitation: { inviterName: 'Anna Beispiel', link: inviteLink, expiresAt: at },
 	'sign-in-code': { code: '483920', expiresInMinutes: 10 },
 	'new-passkey': { deviceName: 'Annas Laptop', at, settingsLink },
-	'code-sign-in': { at, settingsLink }
+	'code-sign-in': { at, settingsLink },
+	'email-changed': {
+		oldAddress: 'anna.beispiel@alt.example.org',
+		newAddress: 'anna@neu.example.org',
+		at
+	}
 } satisfies MessageData;
 
 const links: Record<MessageKind, string[]> = {
 	invitation: [inviteLink],
 	'sign-in-code': [],
 	'new-passkey': [settingsLink],
-	'code-sign-in': [settingsLink]
+	'code-sign-in': [settingsLink],
+	'email-changed': []
 };
 
 const kinds = Object.keys(samples) as MessageKind[];
@@ -303,6 +309,105 @@ describe('new passkey', () => {
 		const message = render('new-passkey', locale, { ...samples['new-passkey'], deviceName: null });
 		expect(message.text).toContain(sentence);
 		expect(message.text).not.toMatch(/null|undefined|„|“/);
+	});
+});
+
+describe('email address changed', () => {
+	const sample = samples['email-changed'];
+
+	it.each([
+		[
+			'de',
+			'7. Dezember 2026 um 13:05 Uhr (UTC)',
+			'von anna.beispiel@alt.example.org auf anna@neu.example.org geändert',
+			'sofort an die Administration'
+		],
+		[
+			'en',
+			'December 7, 2026 at 1:05 PM (UTC)',
+			'from anna.beispiel@alt.example.org to anna@neu.example.org',
+			'contact the teach administrator at once'
+		]
+	] as const)(
+		'names both addresses and the time, and says who to ask if it was not expected, in %s',
+		(locale, when, change, ask) => {
+			const message = render('email-changed', locale);
+			for (const part of [message.text, message.html]) {
+				expect(part).toContain(when);
+				expect(part).toContain(change);
+				expect(part).toContain(ask);
+			}
+		}
+	);
+
+	it.each(locales)('says that it went to both addresses, in %s', (locale) => {
+		const { text } = render('email-changed', locale);
+		expect(text).toMatch(
+			locale === 'de' ? /alte und an die neue Adresse/ : /old and to the new address/
+		);
+	});
+
+	it('formats the time in the time zone of the person, and falls back to UTC for one that does not exist', () => {
+		expect(
+			render('email-changed', 'de', { ...sample, timeZone: 'America/New_York' }).text
+		).toContain('7. Dezember 2026 um 08:05 Uhr (America/New_York)');
+		expect(
+			render('email-changed', 'en', { ...sample, timeZone: 'Mars/Olympus_Mons' }).text
+		).toContain('December 7, 2026 at 1:05 PM (UTC)');
+	});
+
+	it('keeps both addresses out of the subject, so that they cannot reach a header', () => {
+		for (const locale of locales) {
+			const { subject } = render('email-changed', locale);
+			expect(subject).not.toContain('@');
+			expect(subject).toMatch(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+		}
+	});
+
+	it.each(locales)(
+		'escapes what is allowed in an address in the HTML part, and keeps it in the text part in %s',
+		(locale) => {
+			const message = render('email-changed', locale, {
+				...sample,
+				oldAddress: "o'brien&co@alt.example.org",
+				newAddress: 'a+b=c@neu.example.org'
+			});
+			expect(message.text).toContain("o'brien&co@alt.example.org");
+			expect(message.html).toContain('o&#39;brien&amp;co@alt.example.org');
+			expect(message.html).not.toContain("o'brien&co");
+		}
+	);
+
+	it.each([
+		['an empty address', ''],
+		['text that is no address', 'anna'],
+		['a space in the address', 'anna beispiel@example.org'],
+		['angle brackets', '<anna@example.org>'],
+		['a display name', 'Anna <anna@example.org>'],
+		['a quote', 'a"b@example.org'],
+		['a line break', 'anna@example.org\nBcc: eve@example.org'],
+		['a carriage return', 'anna@example.org\r'],
+		['a tab', 'anna@example.org\t'],
+		['a line separator', `anna${lineSeparator}@example.org`],
+		['a right-to-left override', `anna@${rightToLeftOverride}example.org`],
+		['two addresses', 'a@example.org@b@example.org'],
+		['an address that is too long', `${'a'.repeat(250)}@example.org`]
+	])('rejects %s, for the old and for the new address, without repeating it', (_name, address) => {
+		for (const field of ['oldAddress', 'newAddress'] as const) {
+			const error = catchMailError(() =>
+				render('email-changed', 'en', { ...sample, [field]: address })
+			);
+			expect(error.reason).toBe('invalid-data');
+			expect(error.message).toBe(`${field} is not a valid email address`);
+			expect(error.message).not.toContain('Bcc');
+		}
+	});
+
+	it('rejects a date that is not a date', () => {
+		expect(
+			catchMailError(() => render('email-changed', 'de', { ...sample, at: new Date('not a date') }))
+				.reason
+		).toBe('invalid-data');
 	});
 });
 

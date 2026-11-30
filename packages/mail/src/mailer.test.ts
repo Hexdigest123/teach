@@ -36,6 +36,12 @@ const samples = {
 		at,
 		timeZone: 'Europe/Berlin',
 		settingsLink: 'https://teach.example.org/settings'
+	},
+	'email-changed': {
+		oldAddress: 'anna.beispiel@alt.example.org',
+		newAddress: 'anna@neu.example.org',
+		at,
+		timeZone: 'Europe/Berlin'
 	}
 } satisfies MessageData;
 

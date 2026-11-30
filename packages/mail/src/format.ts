@@ -49,6 +49,24 @@ export function safeLink(name: string, value: string): string {
 	return url.href;
 }
 
+/**
+ * An email address that is written into a sentence, such as the old and the new address of an
+ * account. Anything that is not one plain address is refused rather than cleaned: no white space,
+ * angle brackets or quotes, no control characters and no characters that reorder text. Whatever
+ * the address holds is escaped for the HTML part like every other value.
+ */
+export function safeAddress(name: string, value: string): string {
+	if (
+		typeof value !== 'string' ||
+		value.length > 254 ||
+		!/^[^\s@<>"]+@[^\s@<>"]+$/.test(value) ||
+		/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(value)
+	) {
+		throw new MailError('invalid-data', `${name} is not a valid email address`);
+	}
+	return value;
+}
+
 export function safeCode(value: string): string {
 	if (typeof value !== 'string' || !/^[A-Za-z0-9]{4,12}$/.test(value)) {
 		throw new MailError('invalid-data', 'code is not a valid sign-in code');

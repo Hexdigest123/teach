@@ -1,6 +1,13 @@
 import { productName } from '../content';
 import type { Copy } from '../content';
-import { cleanName, formatInstant, positiveInteger, safeCode, safeLink } from '../format';
+import {
+	cleanName,
+	formatInstant,
+	positiveInteger,
+	safeAddress,
+	safeCode,
+	safeLink
+} from '../format';
 
 const footer = `Diese E-Mail wurde automatisch von ${productName} versendet.`;
 const linkFallback =
@@ -117,6 +124,31 @@ export const de: Copy = {
 				{
 					type: 'paragraph',
 					text: `Warst du das nicht? Beende fremde Sitzungen in den Einstellungen und wende dich an die Administration von ${productName}.`
+				}
+			],
+			footer
+		};
+	},
+
+	'email-changed'(data) {
+		const oldAddress = safeAddress('oldAddress', data.oldAddress);
+		const newAddress = safeAddress('newAddress', data.newAddress);
+		const when = formatInstant('at', data.at, 'de', data.timeZone);
+		return {
+			subject: `Die E-Mail-Adresse deines ${productName}-Kontos wurde geändert`,
+			heading: 'E-Mail-Adresse geändert',
+			blocks: [
+				{
+					type: 'paragraph',
+					text: `Am ${when} hat die Administration von ${productName} die E-Mail-Adresse deines Kontos von ${oldAddress} auf ${newAddress} geändert.`
+				},
+				{
+					type: 'paragraph',
+					text: `Ab jetzt meldest du dich mit der neuen Adresse an, und ${productName} schreibt an sie. Diese Nachricht ging an die alte und an die neue Adresse.`
+				},
+				{
+					type: 'paragraph',
+					text: `Hast du diese Änderung nicht erwartet? Dann wende dich sofort an die Administration von ${productName}.`
 				}
 			],
 			footer

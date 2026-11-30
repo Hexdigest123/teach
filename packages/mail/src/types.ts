@@ -1,6 +1,7 @@
 export type MailLocale = 'de' | 'en';
 
-export type MessageKind = 'invitation' | 'sign-in-code' | 'new-passkey' | 'code-sign-in';
+export type MessageKind =
+	'invitation' | 'sign-in-code' | 'new-passkey' | 'code-sign-in' | 'email-changed';
 
 /** What each message needs. `timeZone` is an IANA name and defaults to UTC. */
 export interface MessageData {
@@ -8,6 +9,8 @@ export interface MessageData {
 	'sign-in-code': { code: string; expiresInMinutes: number };
 	'new-passkey': { deviceName: string | null; at: Date; timeZone?: string; settingsLink: string };
 	'code-sign-in': { at: Date; timeZone?: string; settingsLink: string };
+	/** Goes to the old address and to the new one; `at` is the moment of the change. */
+	'email-changed': { oldAddress: string; newAddress: string; at: Date; timeZone?: string };
 }
 
 export interface RenderedMessage {

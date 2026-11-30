@@ -24,5 +24,11 @@ export const sampleData = {
 		at: new Date('2026-12-07T13:05:00Z'),
 		timeZone: 'Europe/Berlin',
 		settingsLink: 'https://teach.example.org/settings'
+	},
+	'email-changed': {
+		oldAddress: 'anna.beispiel@alt.example.org',
+		newAddress: 'anna@neu.example.org',
+		at: new Date('2026-12-07T13:05:00Z'),
+		timeZone: 'Europe/Berlin'
 	}
 } satisfies MessageData;
