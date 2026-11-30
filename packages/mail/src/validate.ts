@@ -1,8 +1,9 @@
 import { domainToASCII } from 'node:url';
 
-export type MailErrorReason = 'invalid-address' | 'invalid-header' | 'invalid-config';
+export type MailErrorReason =
+	'invalid-address' | 'invalid-header' | 'invalid-config' | 'invalid-data';
 
-/** A message was refused before any connection was made. Never contains the offending value. */
+/** A message or configuration was refused before any connection was made. Never contains the offending value. */
 export class MailError extends Error {
 	readonly reason: MailErrorReason;
 

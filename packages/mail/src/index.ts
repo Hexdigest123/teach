@@ -1,3 +1,5 @@
+export { createMailer } from './mailer';
+export { renderMessage } from './render';
 export { MailError } from './validate';
 export type { MailErrorReason } from './validate';
 export type {
