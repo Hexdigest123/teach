@@ -248,15 +248,12 @@ describe('resolveParts', () => {
 
 	it('sums the points of a mock exam, with the score share for partial parts', () => {
 		expect(
-			resolveParts(
-				[
-					part('correct', 4),
-					part('partial', 6, 0.5),
-					part('incorrect', 5),
-					part('inconclusive', 2)
-				],
-				'mock'
-			)
+			resolveParts([
+				part('correct', 4),
+				part('partial', 6, 0.5),
+				part('incorrect', 5),
+				part('inconclusive', 2)
+			])
 		).toMatchObject({ outcome: 'partial', points: 7, maxPoints: 17 });
 	});
 

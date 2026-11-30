@@ -133,7 +133,7 @@ describe('toClientItem', () => {
 		fc.assert(
 			fc.property(serverItem, (item) => {
 				const widened = { ...item, solverCode: `${SENTINEL}-solver`, anything: { deep: SENTINEL } };
-				const client = toClientItem(widened as ServerItem);
+				const client = toClientItem(widened);
 				expect(Object.keys(client).sort()).toEqual([...clientItemFields].sort());
 				expect(JSON.stringify(client)).not.toContain(SENTINEL);
 			})

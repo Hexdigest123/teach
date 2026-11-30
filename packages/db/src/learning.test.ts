@@ -785,8 +785,7 @@ describe('integration: from course to outcome', () => {
 
 		const stored = await findAttempt(db, attempt.id);
 		expect(stored?.outcome).toBe('incorrect');
-		expect(await endStudySession(db, session.id, { finished: true })).toMatchObject({
-			finishedAt: expect.any(Date)
-		});
+		const ended = await endStudySession(db, session.id, { finished: true });
+		expect(ended?.finishedAt).toBeInstanceOf(Date);
 	});
 });

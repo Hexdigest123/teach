@@ -68,7 +68,8 @@ export async function createItem(db: Executor, input: NewItem): Promise<ServerIt
 			skills.map((link) => link.skillId)
 		);
 
-		const { skills: _skills, ...columns } = input;
+		const columns = { ...input };
+		delete columns.skills;
 		const [row] = await tx
 			.insert(item)
 			.values({

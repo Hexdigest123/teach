@@ -1,6 +1,5 @@
 import {
 	AI_AND_SELF,
-	type AttemptMode,
 	type AttemptOutcome,
 	type OutcomeSource,
 	type VerdictOutcome,
@@ -96,7 +95,7 @@ export function resolveOutcome(
 			deciding.some((verdict) => verdict.source === source)
 		);
 		return {
-			outcome: deciding[0]!.outcome as Resolution['outcome'],
+			outcome: deciding[0]!.outcome,
 			source: sources[0]!,
 			sources,
 			score: smallestScore(deciding),
@@ -144,8 +143,7 @@ export interface PartsResolution {
 
 /**
  * Combines the separately resolved parts of one item. The item is correct only if every part
- * is, in every mode. Mock exams sum the points per part; `mode` is accepted so that a caller
- * states what it resolves, and the outcome does not depend on it.
+ * is, in every mode. Mock exams sum the points per part.
  *
  * - every part correct: `correct`
  * - no part earns credit and one is wrong: `incorrect`
@@ -153,7 +151,7 @@ export interface PartsResolution {
  * - some credit, and the only parts short of correct are inconclusive: `inconclusive`
  * - otherwise: `partial`
  */
-export function resolveParts(parts: readonly PartResult[], _mode?: AttemptMode): PartsResolution {
+export function resolveParts(parts: readonly PartResult[]): PartsResolution {
 	if (parts.length === 0) throw new RangeError('an item has at least one part');
 
 	let correct = 0;
