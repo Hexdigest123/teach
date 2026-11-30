@@ -43,6 +43,7 @@ x-app-environment: &app-environment
   ADMIN_EMAIL: ${ADMIN_EMAIL:-}
   RUNNER_URL: http://runner:8002
   VERIFIER_URL: http://verifier:8001
+  LEAN_URL: http://lean:8003
   STORAGE_DIR: /data/storage
 
 services:
@@ -200,6 +201,39 @@ services:
       timeout: 5s
       retries: 4
       start_period: 20s
+
+  # Lean compiles files and executes code at elaboration time: gVisor only, like the runner. The
+  # image is several GB, so it is built by `docker compose --profile lean build` and started with
+  # the `lean` profile (docs/13). Concurrency one: a process that imports Mathlib needs 5 to 6 GB.
+  lean:
+    profiles: ['lean']
+    build: ./services/lean
+    runtime: runsc
+    init: true
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 10g
+    cpus: 2
+    tmpfs:
+      - /tmp:size=128m,uid=10001,gid=10001,mode=0700
+    environment:
+      REQUIRE_SANDBOX: 'true'
+    networks: [sandbox]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
 
   postgres:
     image: pgvector/pgvector:0.8.7-pg18-trixie

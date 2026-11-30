@@ -79,6 +79,26 @@ services:
       REQUIRE_SANDBOX: ${REQUIRE_SANDBOX:-true}
     networks: [sandbox]
 
+  # Lean compiles files and so executes code at elaboration time: same isolation as the runner.
+  # Behind its own profile because the image is several GB (docs/13). Start it with:
+  # docker compose --profile lean up -d lean. Development without runsc: `bun run lean:dev`.
+  lean:
+    profiles: ['lean']
+    build: ./services/lean
+    runtime: runsc
+    read_only: true
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 8g
+    cpus: 2
+    tmpfs:
+      - /tmp:size=128m,uid=10001,gid=10001,mode=0700
+    environment:
+      REQUIRE_SANDBOX: ${REQUIRE_SANDBOX:-true}
+    networks: [sandbox]
+
 networks:
   # No route out: containers on it cannot reach the internet.
   sandbox:

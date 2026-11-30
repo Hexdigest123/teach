@@ -98,6 +98,8 @@ export const envSchema = {
 	// default to (http://127.0.0.1:8002 and http://localhost:8001).
 	RUNNER_URL: z.url({ protocol: /^https?$/ }).optional(),
 	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional(),
+	// The Lean service (services/lean); unset means http://127.0.0.1:8003.
+	LEAN_URL: z.url({ protocol: /^https?$/ }).optional(),
 	// Where uploaded files are kept: a directory outside the code and the web root. Without it
 	// the server uses data/storage under its working directory.
 	STORAGE_DIR: z.string().min(1).optional(),
