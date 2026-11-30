@@ -98,7 +98,7 @@ describe('the review of a course', () => {
 			.insert(schema.user)
 			.values({ name, email: `${name}${++counter}@example.org` })
 			.returning();
-		return sessionUser(row!.id, name);
+		return sessionUser(row.id, name);
 	};
 
 	const event = (
@@ -185,7 +185,7 @@ describe('the review of a course', () => {
 				policyVersion: 1
 			})
 			.returning();
-		attemptId = attempt!.id;
+		attemptId = attempt.id;
 		await db
 			.insert(schema.verdict)
 			.values({ attemptId, source: 'key', outcome: 'incorrect', engineVersion: 'key-1' });
@@ -197,7 +197,7 @@ describe('the review of a course', () => {
 		});
 		expect(created.created).toBe(true);
 		const [row] = await db.select().from(schema.itemFlag);
-		flagId = row!.id;
+		flagId = row.id;
 		batchId = '00000000-0000-4000-8000-000000000000';
 	});
 	afterAll(() => database.drop());
@@ -287,7 +287,7 @@ describe('the review of a course', () => {
 				(row) => row.kind === 'ambiguous' && row.userId === learner.id
 			);
 			expect(rows).toHaveLength(1);
-			expect(rows[0]!.attemptId).toBeNull();
+			expect(rows[0].attemptId).toBeNull();
 		});
 	});
 
@@ -348,7 +348,7 @@ describe('the review of a course', () => {
 		it('corrects the verdict and recomputes the learner, and the numbers of coverage match', async () => {
 			// The learner's state before: one failed check.
 			const [before] = await listSkillStates(db, learner.id, courseId);
-			expect(before!.counters).toBeDefined();
+			expect(before.counters).toBeDefined();
 
 			// A second learner makes the same flag: the item has now two learners behind flags.
 			const second = await person('second');
@@ -366,11 +366,11 @@ describe('the review of a course', () => {
 				})
 				.returning();
 			await submitFlag(db, jsonEvent(second), courseId, {
-				attemptId: attemptRow!.id,
+				attemptId: attemptRow.id,
 				kind: 'ambiguous'
 			});
 			const [suspended] = (await db.select().from(schema.item)).filter((i) => i.id === itemId);
-			expect(suspended!.status).toBe('suspended');
+			expect(suspended.status).toBe('suspended');
 
 			const done = await resolveFlagAction(
 				deps,
@@ -383,13 +383,13 @@ describe('the review of a course', () => {
 			expect(recomputes).toEqual([{ userId: learner.id, flagId }]);
 
 			const [after] = (await db.select().from(schema.attempt)).filter((a) => a.id === attemptId);
-			expect(after!.outcome).toBe('correct');
+			expect(after.outcome).toBe('correct');
 			expect((await listVerdicts(db, attemptId)).map((v) => [v.source, v.outcome])).toEqual([
 				['key', 'incorrect'],
 				['key', 'correct']
 			]);
 			const [now] = await listSkillStates(db, learner.id, courseId);
-			expect(JSON.stringify(now!.counters)).not.toBe(JSON.stringify(before!.counters));
+			expect(JSON.stringify(now.counters)).not.toBe(JSON.stringify(before.counters));
 
 			// A second decision on the same flag is refused.
 			expect(
