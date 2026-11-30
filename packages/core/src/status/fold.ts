@@ -5,7 +5,7 @@ import {
 	expectedSeconds,
 	reviewCard,
 	scheduleParams,
-	daysBetween,
+	dayDistance,
 	ALGORITHM,
 	type FsrsGrade,
 	type SerialCard
@@ -170,10 +170,10 @@ export function masteryPassed(
 	if (lastCorrectDay === null || prevCorrectDay === null) return false;
 	let required = rule.min_gap_days;
 	if (context.examDate !== null) {
-		const allowed = daysBetween(prevCorrectDay, context.examDate) - 1;
+		const allowed = dayDistance(prevCorrectDay, context.examDate) - 1;
 		required = Math.min(required, Math.max(1, allowed));
 	}
-	return daysBetween(prevCorrectDay, lastCorrectDay) >= required;
+	return dayDistance(prevCorrectDay, lastCorrectDay) >= required;
 }
 
 const insertSorted = (values: string[], value: string): string[] =>

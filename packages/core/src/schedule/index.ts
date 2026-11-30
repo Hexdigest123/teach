@@ -2,4 +2,4 @@ export { ALGORITHM, examCapDays, predictedRecall, reviewCard, scheduleParams } f
 export type { FsrsGrade, Reviewed, ScheduleOverrides, ScheduleParams, SerialCard } from './card';
 export { expectedSeconds, gradeCheck, median } from './grade';
 export type { GradeInput } from './grade';
-export { DAY_MS, dayInZone, dayStart, daysBetween, utcDay } from './time';
+export { DAY_MS, dayInZone, dayStart, dayDistance, utcDay } from './time';

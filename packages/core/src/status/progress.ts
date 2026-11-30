@@ -1,6 +1,6 @@
 import type { LogAttempt } from './types';
 import { compareAttempts } from './types';
-import { daysBetween } from '../schedule/time';
+import { dayDistance } from '../schedule/time';
 
 export interface Ratio {
 	/** Null when there is nothing to measure. */
@@ -26,7 +26,7 @@ export function delayedAccuracy(log: readonly LogAttempt[]): Ratio {
 	for (const a of [...log].sort(compareAttempts)) {
 		if (a.outcome === 'pending') continue;
 		const previous = lastDay.get(a.skillId);
-		if (isCheck(a) && previous !== undefined && daysBetween(previous, a.localDay) >= 1) {
+		if (isCheck(a) && previous !== undefined && dayDistance(previous, a.localDay) >= 1) {
 			n += 1;
 			if (a.outcome === 'correct') hits += 1;
 		}

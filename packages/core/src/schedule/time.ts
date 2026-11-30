@@ -16,7 +16,7 @@ export function dayStart(day: string): number {
 }
 
 /** Whole days from `from` to `to`; negative when `to` is earlier. */
-export const daysBetween = (from: string, to: string): number =>
+export const dayDistance = (from: string, to: string): number =>
 	Math.round((dayStart(to) - dayStart(from)) / DAY_MS);
 
 /** The `YYYY-MM-DD` day of an instant, in UTC. */

@@ -4,7 +4,7 @@ import {
 	DAY_MS,
 	dayInZone,
 	dayStart,
-	daysBetween,
+	dayDistance,
 	examCapDays,
 	expectedSeconds,
 	gradeCheck,
@@ -170,8 +170,8 @@ describe('grade mapping', () => {
 
 describe('days', () => {
 	it('counts calendar days and rejects non-days', () => {
-		expect(daysBetween('2026-02-27', '2026-03-02')).toBe(3);
-		expect(daysBetween('2026-03-02', '2026-02-27')).toBe(-3);
+		expect(dayDistance('2026-02-27', '2026-03-02')).toBe(3);
+		expect(dayDistance('2026-03-02', '2026-02-27')).toBe(-3);
 		expect(() => dayStart('2026-02-30')).toThrow(RangeError);
 		expect(() => dayStart('yesterday')).toThrow(RangeError);
 	});
