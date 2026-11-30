@@ -54,5 +54,9 @@ export const variables = defineEnvVars({
 	STORAGE_DIR: {
 		schema: shared('STORAGE_DIR'),
 		description: 'The directory where uploaded files are kept'
+	},
+	HEALTH_TOKEN: {
+		schema: shared('HEALTH_TOKEN'),
+		description: 'Bearer token for the detailed health report; the report is off without it'
 	}
 });

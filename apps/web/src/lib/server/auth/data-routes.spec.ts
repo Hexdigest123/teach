@@ -287,7 +287,12 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		GET: {
 			access: 'public',
 			proof: [
-				{ spec: '../health.spec.ts', test: 'reports a reason without the message of the error' }
+				{ spec: '../health.spec.ts', test: 'reports a reason without the message of the error' },
+				// `?detail` is the same handler: closed to anyone without the monitor's bearer token.
+				{
+					spec: '../../../routes/health/detail.spec.ts',
+					test: 'refuses a request without the token or with a wrong one, with 401 and nothing of the report'
+				}
 			]
 		}
 	},

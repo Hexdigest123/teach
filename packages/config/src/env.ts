@@ -92,7 +92,10 @@ export const envSchema = {
 	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional(),
 	// Where uploaded files are kept: a directory outside the code and the web root. Without it
 	// the server uses data/storage under its working directory.
-	STORAGE_DIR: z.string().min(1).optional()
+	STORAGE_DIR: z.string().min(1).optional(),
+	// Opens the detailed health report of the web app (`GET /health?detail`) to a monitor that sends it as a
+	// bearer token. Unset: the report is off and answers 404. Generate one with `openssl rand -base64 32`.
+	HEALTH_TOKEN: z.string().min(32).optional()
 } as const;
 
 export type EnvKey = keyof typeof envSchema;
