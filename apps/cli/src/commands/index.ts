@@ -1,5 +1,6 @@
 import type { Command } from '../command';
 import { adminDemote, adminInvite, adminPromote } from './admin';
+import { invitationsList, invitationsRevoke } from './invitations';
 import { status } from './status';
 import { userSignOut } from './user';
 import { usersList } from './users';
@@ -11,5 +12,7 @@ export const commands: readonly Command[] = [
 	adminInvite,
 	adminPromote,
 	adminDemote,
-	userSignOut
+	userSignOut,
+	invitationsList,
+	invitationsRevoke
 ];
