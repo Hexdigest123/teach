@@ -31,6 +31,10 @@ export default defineConfig({
 	],
 	test: {
 		expect: { requireAssertions: true },
+		// Most files make a database of their own before their first test, and a test that makes
+		// a second instance does it again; with all files starting at once that takes seconds.
+		testTimeout: 30_000,
+		hookTimeout: 30_000,
 		projects: [
 			{
 				extends: './vite.config.ts',
