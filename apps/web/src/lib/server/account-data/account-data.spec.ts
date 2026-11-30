@@ -48,7 +48,10 @@ describe('the account data of a person', () => {
 			stepUp: t.stepUp,
 			audit: (event, entry) => t.auditor.fromEvent(event, entry),
 			auditAnonymous: (_event, entry) => recordAudit(t.database.db, { actorId: null, ...entry }),
-			enqueueExport: async (input) => void enqueued.push(input),
+			enqueueExport: (input) => {
+				enqueued.push(input);
+				return Promise.resolve();
+			},
 			endSessions: async (_event, userId) => {
 				const { internalAdapter } = await t.auth.$context;
 				await internalAdapter.deleteUserSessions(userId);
@@ -293,9 +296,10 @@ describe('the account data of a person', () => {
 			const entry = await t.database.pool.query(
 				"select actor_id, entity_id from audit_log where action = 'account.delete'"
 			);
-			expect(entry.rows).toEqual([
-				{ actor_id: null, entity_id: expect.stringMatching(/^deleted:[0-9a-f]{16}$/) }
-			]);
+			expect(entry.rows).toHaveLength(1);
+			const row = entry.rows[0] as { actor_id: string | null; entity_id: string };
+			expect(row.actor_id).toBeNull();
+			expect(row.entity_id).toMatch(/^deleted:[0-9a-f]{16}$/);
 		});
 
 		it('removes the files of the courses the person owned alone', async () => {
