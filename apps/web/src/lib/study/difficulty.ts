@@ -26,7 +26,10 @@ export const isDifficultyChoice = (value: unknown): value is DifficultyChoice =>
  * Which way the next task moves. The learner's own choice wins; otherwise the success rate of the
  * last attempts is compared with the target range.
  */
-export function directionFor(recent: readonly boolean[], choice: DifficultyChoice = 'auto'): Direction {
+export function directionFor(
+	recent: readonly boolean[],
+	choice: DifficultyChoice = 'auto'
+): Direction {
 	if (choice === 'easier') return -1;
 	if (choice === 'harder') return 1;
 	const window = recent.slice(-RECENT_WINDOW);
@@ -74,7 +77,11 @@ export function pickPracticeItem(
 	ranked.forEach((candidate, rank) => {
 		let score = Math.abs(rank - wanted);
 		if (candidate.seen) score += ranked.length + 1;
-		if (kinds.size > 1 && options.lastKind && kindOfAnswer(candidate.answerType) === options.lastKind) {
+		if (
+			kinds.size > 1 &&
+			options.lastKind &&
+			kindOfAnswer(candidate.answerType) === options.lastKind
+		) {
 			score += 0.75;
 		}
 		if (best === null || score < best.score) best = { id: candidate.itemId, score };

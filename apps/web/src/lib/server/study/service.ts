@@ -2,24 +2,26 @@ import { error } from '@sveltejs/kit';
 import { toClientItem, type AnswerType, type Modality, type ServerItem } from '@teach/core';
 import {
 	createAttempt,
-	endStudySession,
 	findAttempt,
+	findOpenSession,
 	findServerItem,
 	findSessionItemAttempt,
-	findStudySession,
 	explanationJobState,
 	LearningError,
 	listFeedback,
 	listServerItems,
 	listSessionAttempts,
-	listStudySessions,
+	listSkills,
 	listVerdicts,
+	listActiveItemsWithSkill,
+	loadStudySettings,
 	startStudySession,
 	type Attempt,
 	type Course,
 	type Db,
 	type StudySession
 } from '@teach/db';
+import type { Gateway } from '@teach/llm';
 import { z } from 'zod';
 import type { CheckDeps } from '@teach/verify';
 import { checkAttempt, type StoredAnswer } from '@teach/verify/attempt';
@@ -27,17 +29,29 @@ import { AnswerShapeError, validateAnswer } from '@teach/verify';
 import type { SafeHtml } from '#lib/safe-html.ts';
 import type {
 	AnswerBody,
+	CitationView,
 	DisplayView,
 	AttemptState,
 	CurrentTask,
 	GapPart,
+	HintState,
+	StartSkill,
+	StudyMode,
 	StudyPage,
 	SubmitResult,
 	VerdictView
 } from '#lib/study/types.ts';
 import { renderMarkdown, type ContentLanguage } from '../markdown.ts';
-import { studiedCourse } from './access.ts';
+import { contentLanguage, ownedSession, studiedCourse } from './access.ts';
+export { contentLanguage, ownedSession };
+import { advanceFrom } from './advance.ts';
 import { displayOf, toCheckerAnswer, type DisplayLine } from './answer.ts';
+import { examIsNear } from './compose.ts';
+import { hintStateOf } from './hints.ts';
+import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
+import { hintRungIn, parsePlan } from './plan.ts';
+import { extendPracticePlan } from './practice.ts';
+import { revealsSolution } from '#lib/study/hints.ts';
 
 export interface StudyDeps {
 	db: Db;
@@ -51,12 +65,11 @@ export interface StudyDeps {
 		courseId: string;
 		locale: 'de' | 'en';
 	}): Promise<void>;
+	/** The model gateway, for the tutor of practice mode. A deployment without one has no tutor. */
+	gateway?: () => Gateway;
 }
 
 type User = { id: string; locale?: string } | null;
-
-export const contentLanguage = (course: Pick<Course, 'locale'>): ContentLanguage =>
-	course.locale === 'de' ? 'de' : 'en';
 
 export const modalityOf: Record<AnswerType, Modality> = {
 	math: 'math',
@@ -74,22 +87,6 @@ export const modalityOf: Record<AnswerType, Modality> = {
 export function planOf(session: Pick<StudySession, 'plan'>): string[] {
 	const ids = (session.plan as { itemIds?: unknown }).itemIds;
 	return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
-}
-
-/** The session of a person in a course, or a 404 that says the same for every other case. */
-async function ownedSession(
-	db: Db,
-	user: { id: string },
-	course: Course,
-	sessionId: string
-): Promise<StudySession> {
-	const session = /^[0-9a-f-]{36}$/i.test(sessionId)
-		? await findStudySession(db, sessionId)
-		: undefined;
-	if (!session || session.userId !== user.id || session.courseId !== course.id) {
-		error(404, 'Not found');
-	}
-	return session;
 }
 
 /** Starts a check session over the active items of the course, in the order they were written. */
@@ -110,16 +107,6 @@ export async function startCheckSession(
 		mode: 'check',
 		plan: { schema_version: 1, itemIds: items.map((item) => item.id) }
 	});
-}
-
-/** The newest session of the person in this course that has not ended, if there is one. */
-async function openCheckSession(
-	db: Db,
-	userId: string,
-	courseId: string
-): Promise<StudySession | undefined> {
-	const sessions = await listStudySessions(db, userId, courseId, 5);
-	return sessions.find((session) => session.mode === 'check' && session.endedAt === null);
 }
 
 /** `[[id]]` in the text of a gaps item marks a gap; the layout says whether it is chosen or typed. */
@@ -161,7 +148,8 @@ export function taskOf(
 	item: ServerItem,
 	position: number,
 	language: ContentLanguage,
-	attempt: AttemptState | null
+	attempt: AttemptState | null,
+	hints: HintState | null
 ): CurrentTask {
 	const client = toClientItem(item);
 	const layout = client.layout;
@@ -171,7 +159,8 @@ export function taskOf(
 		gapParts: layout.kind === 'gaps' ? gapPartsOf(client.promptMd, layout.gaps) : null,
 		richText: richTextOf(layout, language),
 		position,
-		attempt
+		attempt,
+		hints
 	};
 }
 
@@ -217,8 +206,13 @@ export async function verdictViewOf(
 	const cases = detail?.details?.cases;
 	const feedback = (await listFeedback(db, attempt.id))[0];
 	let explanation: VerdictView['explanation'] = null;
-	if (feedback) explanation = { state: 'ready', html: renderMarkdown(feedback.bodyMd, language) };
-	else if ((await explanationJobState(db, attempt.id)) === 'active')
+	if (feedback) {
+		explanation = {
+			state: 'ready',
+			html: renderMarkdown(feedback.bodyMd, language),
+			citations: citationsOf(feedback.citations)
+		};
+	} else if ((await explanationJobState(db, attempt.id)) === 'active')
 		explanation = { state: 'pending' };
 	const source = attempt.outcomeSource ?? deciding?.source ?? null;
 	return {
@@ -237,6 +231,21 @@ export async function verdictViewOf(
 			: null,
 		explanation
 	};
+}
+
+/** The citations of a stored explanation: passage ids and sentences, nothing else is trusted. */
+export function citationsOf(stored: unknown): CitationView[] {
+	const items = (stored as { items?: unknown } | null)?.items;
+	if (!Array.isArray(items)) return [];
+	return items.flatMap((entry) => {
+		const { passage_id: id, sentence } = (entry ?? {}) as {
+			passage_id?: unknown;
+			sentence?: unknown;
+		};
+		return typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)
+			? [{ passageId: id, sentence: typeof sentence === 'string' ? sentence : null }]
+			: [];
+	});
 }
 
 /** A verdict that says something about the answer can be explained; a skip and an undecided one cannot. */
@@ -276,7 +285,40 @@ async function stateOf(
 	return { status: 'resolved', verdict };
 }
 
-/** The page of the session player: the start screen, or the session with the task in front. */
+/** The start screen: what can be started, with the skills to practise. */
+async function loadStartPage(
+	deps: StudyDeps,
+	user: { id: string },
+	course: Course
+): Promise<StudyPage> {
+	const { db } = deps;
+	const [items, skills, settings] = await Promise.all([
+		listActiveItemsWithSkill(db, course.id),
+		listSkills(db, course.id),
+		loadStudySettings(db, user.id, course.id)
+	]);
+	const withTasks = new Set(items.map((entry) => entry.skillId));
+	const startSkills: StartSkill[] = skills
+		.filter((skill) => skill.status !== 'retired' && skill.status !== 'draft')
+		.map((skill) => ({
+			id: skill.id,
+			name: skill.name,
+			status: skill.status,
+			practicable: withTasks.has(skill.id)
+		}));
+	return {
+		state: 'start',
+		course: { id: course.id, title: course.title },
+		taskCount: items.length,
+		skills: startSkills,
+		exam: { available: items.length > 0, near: examIsNear(settings.examDate, Date.now()) }
+	};
+}
+
+/**
+ * The page of the study route: the start screen, or the open session in the screen of its mode.
+ * A session has one mode; the mode decides the loader (see `modes.ts`).
+ */
 export async function loadStudyPage(
 	deps: StudyDeps,
 	user: User,
@@ -288,25 +330,29 @@ export async function loadStudyPage(
 	const language = contentLanguage(course);
 	const session =
 		sessionId === null
-			? await openCheckSession(db, user!.id, course.id)
+			? await findOpenSession(db, user!.id, course.id)
 			: await ownedSession(db, user!, course, sessionId);
-	if (!session) {
-		const items = (await listServerItems(db, course.id, { status: 'active' })).filter(
-			(item) => item.answerType !== 'proof'
-		);
-		return {
-			state: 'start',
-			course: { id: course.id, title: course.title },
-			taskCount: items.length
-		};
-	}
+	if (!session) return loadStartPage(deps, user!, course);
+	const load = modeLoader(session.mode);
+	if (!load) error(404, 'Not found');
+	return load({ deps, user: user!, course, session, language });
+}
 
-	const plan = planOf(session);
+/** The task player: check and practice sessions. */
+async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
+	const { deps, user, course, language } = context;
+	const { db } = deps;
+	let session = context.session;
+	const mode = session.mode as StudyMode;
+	let plan = parsePlan(session.plan);
 	const attempts = await listSessionAttempts(db, session.id);
+	if (mode === 'practice') {
+		({ session, plan } = await extendPracticePlan(db, session, plan, attempts));
+	}
 	const byItem = new Map(attempts.map((attempt) => [attempt.itemId, attempt]));
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
-	const nextId = pending?.itemId ?? plan.find((id) => !byItem.has(id));
-	const progress = plan.flatMap((id) => {
+	const nextId = pending?.itemId ?? plan.itemIds.find((id) => !byItem.has(id));
+	const progress = plan.itemIds.flatMap((id) => {
 		const attempt = byItem.get(id);
 		return attempt ? [attempt.outcome] : [];
 	});
@@ -318,33 +364,84 @@ export async function loadStudyPage(
 			const attempt = byItem.get(nextId);
 			current = taskOf(
 				item,
-				plan.indexOf(nextId) + 1,
+				plan.itemIds.indexOf(nextId) + 1,
 				language,
-				attempt ? await stateOf(deps, user!, attempt, item, language) : null
+				attempt ? await stateOf(deps, user, attempt, item, language) : null,
+				mode === 'practice' ? hintStateOf(item, hintRungIn(plan, nextId), language) : null
 			);
 		}
 	}
 
 	const finished = current === null;
-	if (finished && session.endedAt === null)
-		await endStudySession(db, session.id, { finished: true });
+	let next: string | null = null;
+	if (finished) next = (await advanceFrom(db, course, session))?.id ?? null;
+	const skill =
+		plan.skillId === null
+			? null
+			: (await listSkills(db, course.id)).find((s) => s.id === plan.skillId);
 	return {
 		state: 'session',
+		mode,
 		course: { id: course.id, title: course.title, locale: course.locale },
 		sessionId: session.id,
-		total: plan.length,
-		answered: attempts.length,
+		total:
+			mode === 'practice' ? Math.max(plan.target ?? 0, plan.itemIds.length) : plan.itemIds.length,
+		answered: byItem.size,
 		progress,
 		current,
-		finished
+		finished,
+		next,
+		practice:
+			mode === 'practice' ? { skillName: skill?.name ?? null, difficulty: plan.difficulty } : null
 	};
+}
+
+/** A mode with a screen of its own: introduction, diagnosis, mock. The screen is plugged in on the client. */
+async function loadOtherMode(context: ModeContext): Promise<StudyPage> {
+	const { deps, course, session } = context;
+	const plan = parsePlan(session.plan);
+	const skill =
+		plan.skillId === null
+			? undefined
+			: (await listSkills(deps.db, course.id)).find((entry) => entry.id === plan.skillId);
+	return {
+		state: 'mode',
+		mode: session.mode as 'introduce' | 'diagnose' | 'mock',
+		course: { id: course.id, title: course.title, locale: course.locale },
+		sessionId: session.id,
+		skill: skill ? { id: skill.id, name: skill.name } : null,
+		expertise: plan.expertise
+	};
+}
+
+registerModeLoader('check', loadTaskSession);
+registerModeLoader('practice', loadTaskSession);
+registerModeLoader('introduce', loadOtherMode);
+registerModeLoader('diagnose', loadOtherMode);
+registerModeLoader('mock', loadOtherMode);
+
+/**
+ * The learner is done with a session that has no tasks of its own (an introduction): it ends
+ * and the day goes on with the next session, if there is one.
+ */
+export async function completeSession(
+	deps: StudyDeps,
+	user: User,
+	courseId: string,
+	sessionId: string
+): Promise<{ next: string | null; sessionId: string }> {
+	const course = await studiedCourse(deps.db, user, courseId);
+	const session = await ownedSession(deps.db, user!, course, sessionId);
+	if (session.mode === 'check' || session.mode === 'practice') error(409, 'The session has tasks');
+	const next = await advanceFrom(deps.db, course, session);
+	return { next: next?.id ?? null, sessionId: session.id };
 }
 
 const uuid = z.uuid();
 const bodySchema = z.strictObject({
 	sessionId: uuid,
 	itemId: uuid,
-	confidence: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+	confidence: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
 	skipped: z.boolean().optional(),
 	answer: z.unknown().optional(),
 	durationMs: z.number().int().min(0).max(86_400_000).optional()
@@ -373,8 +470,16 @@ export async function submitAnswer(
 	const course = await studiedCourse(db, user, courseId);
 	const body = parseAnswerBody(rawBody);
 	const session = await ownedSession(db, user!, course, body.sessionId);
-	if (session.mode !== 'check' || session.endedAt !== null) error(409, 'The session is over');
-	if (!planOf(session).includes(body.itemId)) error(404, 'Not found');
+	if (session.mode !== 'check' && session.mode !== 'practice')
+		error(409, 'The session has no tasks');
+	if (session.endedAt !== null) error(409, 'The session is over');
+	const plan = parsePlan(session.plan);
+	if (!plan.itemIds.includes(body.itemId)) error(404, 'Not found');
+	// Check mode asks for the confidence before the answer; practice does not.
+	if (session.mode === 'check' && body.confidence === undefined && body.skipped !== true) {
+		error(422, 'The confidence is missing');
+	}
+	const rung = session.mode === 'practice' ? hintRungIn(plan, body.itemId) : 0;
 	const item = await findServerItem(db, body.itemId);
 	if (!item || item.courseId !== course.id) error(404, 'Not found');
 	const language = contentLanguage(course);
@@ -406,11 +511,15 @@ export async function submitAnswer(
 			courseId: course.id,
 			itemId: item.id,
 			studySessionId: session.id,
-			mode: 'check',
+			mode: session.mode,
 			answer: stored as never,
 			modality: modalityOf[item.answerType],
-			// Skipping counts as incorrect with confidence "guessing".
-			confidence: skipped ? 1 : body.confidence,
+			// Skipping counts as incorrect with confidence "guessing". Practice states none.
+			confidence: session.mode === 'practice' ? undefined : skipped ? 1 : body.confidence,
+			// The rung is the one the server counted; a hint costs no colour of the verdict, it
+			// only decides whether the attempt counts toward the entry gate.
+			hintRung: rung,
+			revealed: revealsSolution(rung),
 			durationMs: body.durationMs
 		});
 	} catch (caught) {

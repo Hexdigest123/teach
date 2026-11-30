@@ -1,0 +1,172 @@
+import { error } from '@sveltejs/kit';
+import {
+	chooseVariant,
+	composeSession,
+	composerSkills,
+	makeGraph,
+	selectExamSet,
+	type ExamBlueprintTask,
+	type AnswerType
+} from '@teach/core';
+import {
+	lastAttemptTimes,
+	listActiveItemsWithSkill,
+	listSkills,
+	listStudyEdges,
+	loadComposerState,
+	loadStudySettings,
+	startStudySession,
+	type StudySession
+} from '@teach/db';
+import { studiedCourse } from './access.ts';
+import { planJson, planOfSegment, segmentsOf } from './plan.ts';
+import type { StudyDeps } from './service.ts';
+
+/** The exam is near when it is within this many days: exam mode is then offered first. */
+export const EXAM_NEAR_DAYS = 14;
+
+const DAY_MS = 86_400_000;
+
+/** Whole days from `now` to an exam date (`YYYY-MM-DD`, UTC); null without a date. */
+export function daysToExam(examDate: string | null, now: number): number | null {
+	if (examDate === null) return null;
+	const day = Date.parse(`${examDate}T00:00:00Z`);
+	return Number.isFinite(day) ? Math.ceil((day - now) / DAY_MS) : null;
+}
+
+export const examIsNear = (examDate: string | null, now: number): boolean => {
+	const days = daysToExam(examDate, now);
+	return days !== null && days >= 0 && days <= EXAM_NEAR_DAYS;
+};
+
+/**
+ * Today's session: what the composer plans for this learner now (due checks first, then the
+ * introductions that fit, each with its practice), cut into sessions of one mode each. The
+ * first is opened; the rest wait in its plan and start one after another.
+ */
+export async function startTodaySession(
+	deps: StudyDeps,
+	user: { id: string } | null,
+	courseId: string,
+	now = Date.now()
+): Promise<StudySession> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const [settings, edges, items] = await Promise.all([
+		loadStudySettings(db, user!.id, course.id),
+		listStudyEdges(db, course.id),
+		listActiveItemsWithSkill(db, course.id)
+	]);
+	const requires = edges.filter((edge) => edge.type === 'requires');
+	const state = await loadComposerState(db, user!.id, course.id, {
+		edges: requires,
+		examDate: settings.examDate,
+		targetRetention: settings.targetRetention
+	});
+	const ids = state.course.skills.map((skill) => skill.id);
+	const available = new Set(items.map((entry) => entry.skillId));
+	const skills = composerSkills({
+		course: state.course,
+		states: state.states,
+		available,
+		confusable: edges
+			.filter((edge) => edge.type === 'confusable')
+			.map((edge) => ({ a: edge.from, b: edge.to }))
+	});
+	const graph = makeGraph(ids, requires);
+	const plan = composeSession({
+		now,
+		policy: state.policy,
+		skills,
+		graph,
+		examDate: settings.examDate,
+		targetRetention: settings.targetRetention,
+		budgetMinutes: settings.dailyMinutes
+	});
+
+	const seen = await lastAttemptTimes(db, user!.id, course.id);
+	const seed = Math.floor(now / 1000);
+	const checkItemFor = (skillId: string): string | null =>
+		chooseVariant(
+			items
+				.filter((entry) => entry.skillId === skillId)
+				.map((entry) => ({ itemId: entry.itemId, lastSeenAt: seen.get(entry.itemId) ?? null })),
+			seed
+		);
+	const [first, ...rest] = segmentsOf(plan.tasks, checkItemFor);
+	if (!first) error(409, 'Nothing to study today');
+	return startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: first.mode,
+		plan: planJson(planOfSegment(first, rest, first.count))
+	});
+}
+
+/**
+ * The blueprint of the exam: where no old exams are processed yet, every active item stands for
+ * its skill and its answer type, weighted by the exam weight of the skill (equal weights when
+ * none is set). With old exams processed, their tasks replace this.
+ */
+export function blueprintOf(
+	items: readonly { skillId: string; answerType: string }[],
+	weights: ReadonlyMap<string, number>
+): ExamBlueprintTask[] {
+	const anyWeight = [...weights.values()].some((weight) => weight > 0);
+	const counts = new Map<string, { skillId: string; answerType: AnswerType; n: number }>();
+	for (const entry of items) {
+		const key = `${entry.skillId}:${entry.answerType}`;
+		const cell = counts.get(key) ?? {
+			skillId: entry.skillId,
+			answerType: entry.answerType as AnswerType,
+			n: 0
+		};
+		cell.n += 1;
+		counts.set(key, cell);
+	}
+	return [...counts.values()].map((cell) => ({
+		skillId: cell.skillId,
+		answerType: cell.answerType,
+		points: anyWeight ? (weights.get(cell.skillId) ?? 0) * cell.n : cell.n
+	}));
+}
+
+/**
+ * Exam mode: one session of checks drawn like the old exams, as many as the learner's daily
+ * time holds. It is a check session in every respect that matters: no tutor, no hints.
+ */
+export async function startExamSession(
+	deps: StudyDeps,
+	user: { id: string } | null,
+	courseId: string,
+	now = Date.now()
+): Promise<StudySession> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const [settings, items, skills, seen] = await Promise.all([
+		loadStudySettings(db, user!.id, course.id),
+		listActiveItemsWithSkill(db, course.id),
+		listSkills(db, course.id),
+		lastAttemptTimes(db, user!.id, course.id)
+	]);
+	if (items.length === 0) error(409, 'The course has no tasks yet');
+	const count = Math.min(items.length, Math.max(5, Math.floor(settings.dailyMinutes / 2)));
+	const selection = selectExamSet({
+		blueprint: blueprintOf(items, new Map(skills.map((skill) => [skill.id, skill.examWeight]))),
+		candidates: items.map((entry) => ({
+			itemId: entry.itemId,
+			skillId: entry.skillId,
+			answerType: entry.answerType as AnswerType,
+			lastSeenAt: seen.get(entry.itemId) ?? null
+		})),
+		count,
+		seed: Math.floor(now / 1000)
+	});
+	if (selection.itemIds.length === 0) error(409, 'The course has no tasks yet');
+	return startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'check',
+		plan: planJson({ itemIds: selection.itemIds, composed: false })
+	});
+}

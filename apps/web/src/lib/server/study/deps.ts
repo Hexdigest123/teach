@@ -3,6 +3,7 @@ import { jobDefinitions } from '@teach/jobs';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
 import { createVerifierClient } from '@teach/verify';
 import { RunnerClient } from '@teach/verify/runner';
+import { llmAdminDeps } from '../admin/llm-services.ts';
 import { getDb } from '../connections.ts';
 import type { StudyDeps } from './service.ts';
 
@@ -25,6 +26,7 @@ export function getStudyDeps(): StudyDeps {
 			verifier: createVerifierClient({ baseUrl: VERIFIER_URL }),
 			runner: new RunnerClient({ baseUrl: RUNNER_URL ?? defaultRunnerUrl })
 		},
+		gateway: () => llmAdminDeps().gateway(),
 		async enqueueCheck({ attemptId, userId, courseId }) {
 			await jobSystem().enqueue(
 				'study.check',

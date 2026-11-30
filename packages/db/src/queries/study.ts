@@ -1,7 +1,14 @@
-import { MAX_HINT_RUNG } from '@teach/core';
+import {
+	MAX_HINT_RUNG,
+	type CourseSnapshot,
+	type PolicyParams,
+	type SkillStateRecord
+} from '@teach/core';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { attempt, enrollment, item, itemSkill, skill, studySession } from '../schema';
+import { attempt, course, enrollment, item, itemSkill, skill, studySession } from '../schema';
+import { getPolicy } from './policy';
+import { listSkillStates, loadCourseSnapshot } from './skill-state';
 
 /**
  * Queries of the study routes: the hint rung of a session, practice history, what the composer
@@ -356,4 +363,59 @@ export async function findOpenSession(
 		.orderBy(desc(studySession.startedAt), desc(studySession.id))
 		.limit(1);
 	return row;
+}
+
+export interface ComposerState {
+	course: CourseSnapshot;
+	states: Map<string, SkillStateRecord>;
+	policy: PolicyParams;
+	policyVersion: number;
+}
+
+/**
+ * What `composeSession` reads of a learner's course: the skills with the graph, the stored state
+ * of each skill, and the policy the course is under. The graph comes from the caller.
+ */
+export async function loadComposerState(
+	db: Executor,
+	userId: string,
+	courseId: string,
+	settings: {
+		edges: readonly { from: string; to: string }[];
+		examDate: string | null;
+		targetRetention: number;
+	}
+): Promise<ComposerState> {
+	const [row] = await db
+		.select({ policyVersion: course.policyVersion })
+		.from(course)
+		.where(eq(course.id, courseId))
+		.limit(1);
+	const policy = row ? await getPolicy(db, row.policyVersion) : undefined;
+	if (!row || !policy) throw new Error('the policy of the course is missing');
+	const snapshot = await loadCourseSnapshot(db, courseId, settings);
+	const states = await listSkillStates(db, userId, courseId);
+	return {
+		course: snapshot,
+		policy: policy.params as PolicyParams,
+		policyVersion: row.policyVersion,
+		states: new Map(
+			states.map((state) => [
+				state.skillId,
+				{
+					skillId: state.skillId,
+					status: state.status,
+					fragile: state.fragile,
+					expertise: state.expertise,
+					stability: state.stability,
+					difficulty: state.difficulty,
+					dueAt: state.dueAt ? state.dueAt.getTime() : null,
+					lastReviewAt: state.lastReviewAt ? state.lastReviewAt.getTime() : null,
+					reps: state.reps,
+					lapses: state.lapses,
+					counters: state.counters
+				}
+			])
+		)
+	};
 }

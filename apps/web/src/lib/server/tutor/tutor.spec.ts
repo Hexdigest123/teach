@@ -1,0 +1,169 @@
+import type { ServerItem } from '@teach/core';
+import { describe, expect, it } from 'vitest';
+import { authoredHintsOf, firstStepOf, normalised, secretsOf, tutorContext } from './context.ts';
+import { guardStream, holdBackFor, leaks } from './guard.ts';
+
+const item = (
+	overrides: Partial<ServerItem['key']> = {},
+	promptMd = 'Compute $3 \\cdot 4 - 5$.'
+): ServerItem => ({
+	visibility: 'server',
+	id: 'item',
+	courseId: 'course',
+	templateId: 'template',
+	variantKey: 'v',
+	answerType: 'math',
+	promptMd,
+	choices: null,
+	tests: null,
+	key: {
+		expected: null,
+		checkerSpec: { schema_version: 1, primitive: 'number', expected: 7 },
+		hints: {
+			schema_version: 1,
+			rungs: [
+				{ rung: 1, text_md: 'What comes first in an expression?' },
+				{ rung: 2, text_md: 'Use the order of operations.' },
+				{ rung: 3, text_md: 'Work out the product first.' }
+			]
+		},
+		referenceSolutionMd: 'Multiplication comes first.\n\n$3 \\cdot 4 = 12$.\n\n$12 - 5 = 7$.',
+		params: { schema_version: 1 },
+		hiddenTests: [],
+		...overrides
+	},
+	source: 'manual',
+	sourceTaskId: null,
+	heldout: false,
+	status: 'active',
+	expectedSeconds: 30,
+	skillIds: []
+});
+
+async function* chunks(...parts: string[]) {
+	await Promise.resolve();
+	for (const part of parts) yield part;
+}
+
+async function collect(stream: AsyncGenerator<string>): Promise<string> {
+	let text = '';
+	for await (const part of stream) text += part;
+	return text;
+}
+
+describe('what the tutor may know at each rung', () => {
+	const key = {
+		solution: 'Multiplication comes first.\n\n$3 \\cdot 4 = 12$.\n\n$12 - 5 = 7$.',
+		first: 'Multiplication comes first.'
+	};
+
+	it('has the task and nothing of the key at rung 0', () => {
+		const context = tutorContext(item(), 0);
+		expect(context.authoredHints).toEqual([]);
+		expect(context.firstStepMd).toBeNull();
+		expect(context.solutionMd).toBeNull();
+		expect(JSON.stringify(context)).not.toContain('12 - 5');
+	});
+
+	it('adds the hints of the author one rung at a time', () => {
+		expect(tutorContext(item(), 1).authoredHints).toEqual(['What comes first in an expression?']);
+		expect(tutorContext(item(), 2).authoredHints).toHaveLength(2);
+		expect(tutorContext(item(), 2).firstStepMd).toBeNull();
+	});
+
+	it('gives the first step from rung 3 and the solution only at rung 4', () => {
+		const three = tutorContext(item(), 3);
+		expect(three.firstStepMd).toBe(key.first);
+		expect(three.solutionMd).toBeNull();
+		expect(JSON.stringify(three)).not.toContain('12 - 5');
+		const four = tutorContext(item(), 4);
+		expect(four.solutionMd).toBe(key.solution);
+		expect(four.secrets).toEqual([]);
+	});
+
+	it('gives no first step when the solution is one sentence, which would be its end', () => {
+		const single = item({ referenceSolutionMd: 'The result is $3 \\cdot 4 - 5 = 7$.' });
+		expect(tutorContext(single, 3).firstStepMd).toBeNull();
+		expect(firstStepOf('One step.')).toBeNull();
+		expect(firstStepOf(null)).toBeNull();
+	});
+
+	it('does not offer a first step that contains the final answer', () => {
+		const leaky = item({ referenceSolutionMd: 'The answer is $7$.\n\nBecause $12 - 5 = 7$.' });
+		expect(tutorContext(leaky, 3).firstStepMd).toBeNull();
+	});
+
+	it('reads only well-formed hints of the rungs 1 to 3', () => {
+		const odd = item({
+			hints: {
+				schema_version: 1,
+				rungs: [{ rung: 4, text_md: 'x' }, { rung: 1 }, 'no', { rung: 2, text_md: '  ok  ' }]
+			}
+		});
+		expect(authoredHintsOf(odd.key)).toEqual([{ rung: 2, textMd: 'ok' }]);
+		expect(authoredHintsOf({ ...odd.key, hints: null })).toEqual([]);
+	});
+});
+
+describe('the answer the tutor must not state', () => {
+	it('is the end of the reference solution and the expected value', () => {
+		expect(secretsOf(item())).toEqual(expect.arrayContaining(['7']));
+	});
+
+	it('is the correct option of a choice', () => {
+		const choice = {
+			...item({
+				checkerSpec: { schema_version: 1, primitive: 'choice', expected: ['b'] },
+				referenceSolutionMd: null
+			}),
+			choices: {
+				schema_version: 1,
+				options: [
+					{ id: 'a', text_md: 'It is linear' },
+					{ id: 'b', text_md: 'It is quadratic' }
+				]
+			}
+		} as ServerItem;
+		expect(secretsOf(choice)).toEqual(['It is quadratic']);
+	});
+
+	it('is compared in a form that ignores spacing and fractions written with TeX', () => {
+		expect(normalised('\\frac{11}{12}')).toBe(normalised('11 / 12'));
+		expect(leaks('So the result is $\\frac{11}{12}$.', ['11/12'], 'Add the fractions.')).toBe(true);
+		expect(leaks('Add the fractions step by step.', ['11/12'], 'Add the fractions.')).toBe(false);
+	});
+
+	it('does not take a digit of the task for a leak, but a digit alone for one', () => {
+		expect(leaks('Start with 3 times 4.', ['7'], 'Compute $3 \\cdot 4 - 5$.')).toBe(false);
+		expect(leaks('The result is 7.', ['7'], 'Compute $3 \\cdot 4 - 5$.')).toBe(true);
+		expect(leaks('The result is 17.', ['7'], 'Compute $3 \\cdot 4 - 5$.')).toBe(false);
+	});
+});
+
+describe('the guard on the tutor stream', () => {
+	const isLeak = (text: string) => leaks(text, ['quadratic'], 'Which kind of function is this?');
+
+	it('passes a text that does not state the answer, all of it', async () => {
+		const guarded = guardStream(chunks('Think about ', 'the degree ', 'of the term.'), isLeak, 8);
+		expect(await collect(guarded.text)).toBe('Think about the degree of the term.');
+		expect(guarded.state.stopped).toBe(false);
+	});
+
+	it('stops before the answer is sent, also when it arrives in pieces', async () => {
+		const guarded = guardStream(
+			chunks('It is a polynomial. It is quad', 'ratic, because of the square.'),
+			isLeak,
+			holdBackFor(['quadratic'])
+		);
+		const sent = await collect(guarded.text);
+		expect(guarded.state.stopped).toBe(true);
+		expect(sent).not.toContain('quad');
+		expect(sent.length).toBeLessThan('It is a polynomial. It is quad'.length);
+	});
+
+	it('catches an answer that sits in the last held back part', async () => {
+		const guarded = guardStream(chunks('The answer: quadratic'), isLeak, 100);
+		expect(await collect(guarded.text)).toBe('');
+		expect(guarded.state.stopped).toBe(true);
+	});
+});

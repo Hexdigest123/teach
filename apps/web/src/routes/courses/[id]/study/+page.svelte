@@ -8,7 +8,13 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(m.study_page_title({ course: data.course.title }))}</title>
+	<title>
+		{pageTitle(
+			data.state === 'session' && data.mode === 'practice'
+				? m.practice_page_title({ course: data.course.title })
+				: m.study_page_title({ course: data.course.title })
+		)}
+	</title>
 </svelte:head>
 
 <Player {data} />

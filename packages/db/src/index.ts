@@ -205,12 +205,14 @@ export {
 	listSkillPassages,
 	listSkillPracticeItems,
 	listStudyEdges,
+	loadComposerState,
 	loadPracticeHistory,
 	loadStudySettings,
 	replacePlan
 } from './queries/study';
 export type {
 	ActiveItemRow,
+	ComposerState,
 	PassageRow,
 	PracticeCandidateRow,
 	PracticeHistory,

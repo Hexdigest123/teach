@@ -1,5 +1,7 @@
 import type { ClientItem } from '@teach/core';
 import type { SafeHtml } from '#lib/safe-html.ts';
+import type { DifficultyChoice } from './difficulty.ts';
+import type { HintRung, RungKind } from './hints.ts';
 
 export type DisplayView =
 	| { kind: 'math'; html: SafeHtml; note?: string }
@@ -24,7 +26,24 @@ export interface VerdictView {
 	display: DisplayView[] | null;
 	referenceHtml: SafeHtml | null;
 	/** The explanation arrives from its own job: absent, expected, or here. */
-	explanation: { state: 'pending' } | { state: 'ready'; html: SafeHtml } | null;
+	explanation:
+		{ state: 'pending' } | { state: 'ready'; html: SafeHtml; citations: CitationView[] } | null;
+}
+
+/** A passage of the course material an explanation rests on, and the sentence that rests on it. */
+export interface CitationView {
+	passageId: string;
+	sentence: string | null;
+}
+
+/** What the passage viewer shows: the passage as text of the lecturer, and where it is from. */
+export interface PassageView {
+	id: string;
+	documentId: string;
+	filename: string;
+	pageFrom: number;
+	pageTo: number;
+	html: SafeHtml;
 }
 
 export type AttemptState =
@@ -32,6 +51,20 @@ export type AttemptState =
 
 export type GapPart =
 	{ kind: 'text'; text: string } | { kind: 'gap'; id: string; options?: string[] };
+
+/** What a hint gave: its text for an authored rung and for the solution, else the tutor writes it on request. */
+export interface GivenHint {
+	rung: HintRung;
+	kind: RungKind;
+	html: SafeHtml | null;
+}
+
+/** The hint ladder of one practice task: the rungs used so far and what the next one is. */
+export interface HintState {
+	used: number;
+	next: HintRung | null;
+	given: GivenHint[];
+}
 
 export interface CurrentTask {
 	item: ClientItem;
@@ -43,12 +76,41 @@ export interface CurrentTask {
 	/** Where the task is in the session, counted from 1. */
 	position: number;
 	attempt: AttemptState | null;
+	/** Practice only: the hint ladder. Absent in check mode, which has no help. */
+	hints: HintState | null;
 }
 
+export interface StartSkill {
+	id: string;
+	name: string;
+	status: string;
+	/** The skill has tasks to practise with. */
+	practicable: boolean;
+}
+
+export type StudyMode = 'check' | 'practice';
+
 export type StudyPage =
-	| { state: 'start'; course: { id: string; title: string }; taskCount: number }
+	| {
+			state: 'start';
+			course: { id: string; title: string };
+			taskCount: number;
+			skills: StartSkill[];
+			/** The exam date is near, or none is known: whether exam mode is offered, and why first. */
+			exam: { available: boolean; near: boolean };
+	  }
+	| {
+			state: 'mode';
+			/** A mode with a screen of its own (introduction, diagnosis, mock): the session is open, its screen is plugged in. */
+			mode: 'introduce' | 'diagnose' | 'mock';
+			course: { id: string; title: string; locale: string };
+			sessionId: string;
+			skill: { id: string; name: string } | null;
+			expertise: 'novice' | 'intermediate' | 'advanced' | null;
+	  }
 	| {
 			state: 'session';
+			mode: StudyMode;
 			course: { id: string; title: string; locale: string };
 			sessionId: string;
 			total: number;
@@ -58,6 +120,10 @@ export type StudyPage =
 			progress: ('correct' | 'incorrect' | 'partial' | 'inconclusive' | 'pending')[];
 			current: CurrentTask | null;
 			finished: boolean;
+			/** The session that follows in a composed day, when this one is done. */
+			next: string | null;
+			/** Practice: the skill and the difficulty chosen. */
+			practice: { skillName: string | null; difficulty: DifficultyChoice } | null;
 	  };
 
 /** What the answer route returns. */
@@ -67,7 +133,8 @@ export type SubmitResult = AttemptState;
 export interface AnswerBody {
 	sessionId: string;
 	itemId: string;
-	confidence: 1 | 2 | 3 | 4;
+	/** Required in check mode; practice does not ask for it. */
+	confidence?: 1 | 2 | 3 | 4;
 	skipped?: boolean;
 	/** The plain value of the answer input; the server decides what it means for the checker. */
 	answer?: unknown;

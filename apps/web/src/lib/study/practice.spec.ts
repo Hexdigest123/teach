@@ -74,7 +74,9 @@ describe('picking a practice task', () => {
 	});
 
 	it('prefers a variant the learner has not seen', () => {
-		const seen = pool.map((candidate) => (candidate.itemId === 'c' ? { ...candidate, seen: true } : candidate));
+		const seen = pool.map((candidate) =>
+			candidate.itemId === 'c' ? { ...candidate, seen: true } : candidate
+		);
 		expect(pickPracticeItem(seen, { direction: 0 })).not.toBe('c');
 	});
 
@@ -92,6 +94,8 @@ describe('picking a practice task', () => {
 
 	it('has nothing to give from an empty pool, and always the same answer for the same pool', () => {
 		expect(pickPracticeItem([], { direction: 0 })).toBeNull();
-		expect(pickPracticeItem(pool, { direction: 0 })).toBe(pickPracticeItem([...pool].reverse(), { direction: 0 }));
+		expect(pickPracticeItem(pool, { direction: 0 })).toBe(
+			pickPracticeItem([...pool].reverse(), { direction: 0 })
+		);
 	});
 });
