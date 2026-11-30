@@ -1,10 +1,11 @@
 import { isHttpError } from '@sveltejs/kit';
 import { listVerdicts, schema, type Db } from '@teach/db';
-import { m2Answers, m2Items, seedM2Course } from '@teach/db/seeds';
+import { m2Items, seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type CheckResult, type VerifierClient } from '@teach/verify';
 import { checkAttempt } from '@teach/verify/attempt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rawAnswer } from './raw-answers.ts';
 import {
 	loadAttemptState,
 	loadStudyPage,
@@ -72,8 +73,7 @@ describe('the session player service', () => {
 		sessionId,
 		itemId: idOf(key),
 		confidence: 3 as const,
-		answer: right ? m2Answers[key]!.right : m2Answers[key]!.wrong,
-		display: { latex: ['shown'] }
+		answer: rawAnswer(key, right)
 	});
 
 	beforeAll(async () => {
@@ -138,7 +138,7 @@ describe('the session player service', () => {
 			source: 'cas',
 			skipped: false,
 			confidence: 3,
-			display: { latex: ['shown'] }
+			display: [{ kind: 'math' }]
 		});
 		expect(result.verdict.referenceHtml).toContain('12');
 		expect(result.verdict.explanation).toBeNull();

@@ -1,6 +1,11 @@
 import type { ClientItem } from '@teach/core';
 import type { SafeHtml } from '#lib/safe-html.ts';
 
+export type DisplayView =
+	| { kind: 'math'; html: SafeHtml; note?: string }
+	| { kind: 'text'; text: string }
+	| { kind: 'code'; text: string };
+
 /** What the browser is told of a verdict, once one exists. The key of the item is not in it. */
 export interface VerdictView {
 	attemptId: string;
@@ -16,7 +21,7 @@ export interface VerdictView {
 	cases: boolean[] | null;
 	confidence: number | null;
 	/** What the person entered, to show it again beside the verdict. */
-	display: unknown;
+	display: DisplayView[] | null;
 	referenceHtml: SafeHtml | null;
 	/** The explanation arrives from its own job: absent, expected, or here. */
 	explanation: { state: 'pending' } | { state: 'ready'; html: SafeHtml } | null;
@@ -62,7 +67,7 @@ export interface AnswerBody {
 	itemId: string;
 	confidence: 1 | 2 | 3 | 4;
 	skipped?: boolean;
+	/** The plain value of the answer input; the server decides what it means for the checker. */
 	answer?: unknown;
-	display?: unknown;
 	durationMs?: number;
 }

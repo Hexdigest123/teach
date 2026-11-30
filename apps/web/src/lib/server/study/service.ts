@@ -23,9 +23,10 @@ import {
 import { z } from 'zod';
 import type { CheckDeps } from '@teach/verify';
 import { checkAttempt, type StoredAnswer } from '@teach/verify/attempt';
-import { validateAnswer } from '@teach/verify';
+import { AnswerShapeError, validateAnswer } from '@teach/verify';
 import type {
 	AnswerBody,
+	DisplayView,
 	AttemptState,
 	CurrentTask,
 	GapPart,
@@ -35,6 +36,7 @@ import type {
 } from '#lib/study/types.ts';
 import { renderMarkdown, type ContentLanguage } from '../markdown.ts';
 import { studiedCourse } from './access.ts';
+import { displayOf, toCheckerAnswer, type DisplayLine } from './answer.ts';
 
 export interface StudyDeps {
 	db: Db;
@@ -154,6 +156,20 @@ const reasonFrom = (detail: unknown): string | null => {
 	return typeof reason === 'string' ? reason : null;
 };
 
+/** The lines the person entered, with their formulas rendered; the formulas are the person's own text, set by KaTeX. */
+function displayViewOf(display: unknown): DisplayView[] | null {
+	if (!Array.isArray(display)) return null;
+	return (display as DisplayLine[]).map((line) =>
+		line.kind === 'math'
+			? {
+					kind: 'math' as const,
+					html: renderMarkdown(`$$${line.latex.replaceAll('$', '')}$$`, 'en'),
+					...(line.note ? { note: line.note } : {})
+				}
+			: line
+	);
+}
+
 /**
  * What a browser may know about the verdict of an attempt. Only for an attempt with an outcome:
  * the reference solution is key material until then.
@@ -190,7 +206,7 @@ export async function verdictViewOf(
 		cases:
 			Array.isArray(cases) && cases.every((value) => typeof value === 'boolean') ? cases : null,
 		confidence: attempt.confidence,
-		display: stored.display ?? null,
+		display: displayViewOf(stored.display),
 		referenceHtml: item.key.referenceSolutionMd
 			? renderMarkdown(item.key.referenceSolutionMd, language)
 			: null,
@@ -277,7 +293,6 @@ const bodySchema = z.strictObject({
 	confidence: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
 	skipped: z.boolean().optional(),
 	answer: z.unknown().optional(),
-	display: z.unknown().optional(),
 	durationMs: z.number().int().min(0).max(86_400_000).optional()
 });
 
@@ -286,16 +301,6 @@ export function parseAnswerBody(body: unknown): AnswerBody {
 	if (!parsed.success) error(400, 'The answer is not in the form the route reads');
 	return parsed.data as AnswerBody;
 }
-
-/** A display echo is kept only when it is small: it is shown again, not read by any checker. */
-const boundedDisplay = (display: unknown): unknown => {
-	if (display === undefined) return undefined;
-	try {
-		return JSON.stringify(display).length <= 20_000 ? display : undefined;
-	} catch {
-		return undefined;
-	}
-};
 
 /**
  * The answer route: stores the answer as a pending attempt and checks it. The check of the
@@ -324,16 +329,21 @@ export async function submitAnswer(
 	if (existing) return finish(deps, user!.id, course, item, existing, language);
 
 	const skipped = body.skipped === true;
+	let stored: StoredAnswer = { schema_version: 1, skipped: true };
 	if (!skipped) {
 		try {
-			validateAnswer(item, body.answer);
-		} catch {
-			error(422, 'The answer does not fit the task');
+			const value = toCheckerAnswer(item, body.answer);
+			validateAnswer(item, value);
+			stored = {
+				schema_version: 1,
+				value,
+				display: displayOf(toClientItem(item).layout, body.answer)
+			};
+		} catch (caught) {
+			if (caught instanceof AnswerShapeError) error(422, 'The answer does not fit the task');
+			throw caught;
 		}
 	}
-	const stored: StoredAnswer = skipped
-		? { schema_version: 1, skipped: true }
-		: { schema_version: 1, value: body.answer, display: boundedDisplay(body.display) };
 
 	let attempt: Attempt;
 	try {
