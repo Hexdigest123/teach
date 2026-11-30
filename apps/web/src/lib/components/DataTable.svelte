@@ -191,6 +191,9 @@
 					<Button type="submit" variant="secondary" {size} icon="search">
 						{m.ui_datatable_apply()}
 					</Button>
+					{#if actions}
+						<div class="actions">{@render actions()}</div>
+					{/if}
 				</div>
 				<details bind:this={more} class="more" open>
 					<summary class="more-summary">
@@ -254,9 +257,6 @@
 					</div>
 				</details>
 			</form>
-			{#if actions}
-				<div class="actions">{@render actions()}</div>
-			{/if}
 		</div>
 
 		<div class="body" aria-busy={loading}>
@@ -354,26 +354,18 @@
 	}
 
 	.toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: 0.75rem 1rem;
 		padding: 0.75rem 1rem;
 		border-block-end: 2px solid var(--line);
 	}
 
 	.search-form {
-		display: flex;
-		flex: 1 1 24rem;
-		flex-wrap: wrap;
-		align-items: flex-end;
+		display: grid;
 		gap: 0.75rem;
 		min-width: 0;
 	}
 
 	.primary {
 		display: flex;
-		flex: 1 1 16rem;
 		align-items: flex-end;
 		gap: 0.5rem;
 		min-width: 0;
@@ -384,17 +376,25 @@
 		min-width: 0;
 	}
 
-	.more,
-	.controls {
-		display: contents;
-	}
-
 	.more-summary {
 		display: none;
 	}
 
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.75rem;
+	}
+
 	.controls > :global(*) {
+		flex: 0 1 12rem;
 		min-width: 0;
+	}
+
+	/* A wide table always shows its filters, whatever the state of the disclosure was on a phone. */
+	.more::details-content {
+		content-visibility: visible;
 	}
 
 	.actions {
@@ -417,7 +417,6 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: 2.75rem;
-		align-self: flex-end;
 		padding: 0 0.25rem;
 	}
 
@@ -426,17 +425,8 @@
 			padding: 0.75rem;
 		}
 
-		.search-form {
-			flex-basis: 100%;
-		}
-
-		.primary {
-			flex-basis: 100%;
-		}
-
-		.more {
-			display: block;
-			flex-basis: 100%;
+		.more:not([open])::details-content {
+			content-visibility: hidden;
 		}
 
 		.more-summary {
@@ -470,7 +460,10 @@
 		.controls {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 0.75rem;
+		}
+
+		.primary {
+			flex-wrap: wrap;
 		}
 
 		.actions {

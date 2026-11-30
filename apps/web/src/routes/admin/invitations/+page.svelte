@@ -77,7 +77,7 @@
 			header: m.admin_col_address(),
 			rowHeader: true,
 			sortable: true,
-			minWidth: '12rem'
+			minWidth: '16rem'
 		},
 		{ id: 'role', header: m.admin_col_role(), sortable: true, collapse: true },
 		{ id: 'status', header: m.admin_col_state(), sortable: true },
@@ -87,7 +87,6 @@
 			header: m.admin_col_created(),
 			sortable: true,
 			firstDirection: 'desc',
-			nowrap: true,
 			collapse: true
 		},
 		{
@@ -95,10 +94,14 @@
 			header: m.admin_col_expires(),
 			sortable: true,
 			firstDirection: 'desc',
-			nowrap: true,
 			collapse: true
 		},
-		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, nowrap: true }
+		{
+			id: 'actions',
+			header: m.admin_col_actions(),
+			headerHidden: true,
+			collapse: true
+		}
 	]);
 
 	const problemText: Record<Problem, (email: string) => string> = {

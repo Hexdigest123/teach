@@ -132,8 +132,8 @@
 			{@const rows = describeDetail(entry.detail, words)}
 			<dl class="grid [grid-template-columns:max-content_minmax(0,1fr)] gap-x-6 gap-y-1">
 				{#if entry.actor?.name}
-					<dt class="text-ink-muted">{m.admin_audit_col_actor()}</dt>
-					<dd class="[overflow-wrap:anywhere]">{entry.actor.name}, {entry.actor.email}</dd>
+					<dt class="text-ink-muted">{m.admin_invite_email()}</dt>
+					<dd class="[overflow-wrap:anywhere]">{entry.actor.email}</dd>
 				{/if}
 				{#if entry.entityType !== null || entry.entityId !== null}
 					<dt class="text-ink-muted">{m.admin_audit_col_entity()}</dt>

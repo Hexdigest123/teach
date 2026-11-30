@@ -71,7 +71,13 @@
 			collapse: true
 		},
 		{ id: 'network', header: m.settings_sessions_col_network(), collapse: true },
-		{ id: 'actions', header: m.settings_sessions_col_actions(), headerHidden: true, nowrap: true }
+		{
+			id: 'actions',
+			header: m.settings_sessions_col_actions(),
+			headerHidden: true,
+			nowrap: true,
+			collapse: true
+		}
 	]);
 
 	const deviceOf = (session: Session) => session.device ?? m.settings_sessions_device_unknown();

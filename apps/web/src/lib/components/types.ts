@@ -19,8 +19,9 @@ export interface TableColumn {
 	headerHidden?: boolean;
 	/**
 	 * On a narrow table the column leaves the row and goes into the details of the
-	 * row, behind its disclosure button, with its header as the label. Not for a
-	 * column of actions: its content would be drawn twice.
+	 * row, behind its disclosure button, with its header as the label. It is moved,
+	 * not copied, so a column of actions may collapse too. The row that opens is
+	 * the way to it, so a column the person cannot do without is not collapsed.
 	 */
 	collapse?: boolean;
 }
