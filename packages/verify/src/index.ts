@@ -39,3 +39,13 @@ export {
 	defaultVerifierUrl
 } from './client';
 export type { CheckOptions, VerifierClient, VerifierClientOptions } from './client';
+export {
+	AnswerShapeError,
+	checkAnswer,
+	inlineBudget,
+	primitiveOf,
+	queuedBudget,
+	validateAnswer,
+	verdictFromCheck
+} from './check-answer';
+export type { CheckableItem, CheckBudget, CheckDeps, VerdictFields } from './check-answer';
