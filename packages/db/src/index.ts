@@ -1,5 +1,7 @@
 export { createDb, ping } from './client';
 export { countTables, databaseContents, serverMajorVersion } from './inspect';
+export { queueDepth } from './operations';
+export type { QueueDepth } from './operations';
 export type { Contents } from './inspect';
 export type { Db, DbHandle, Executor, Tx } from './client';
 export {

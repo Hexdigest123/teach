@@ -5,6 +5,7 @@ import { backupCreate, backupDrill, backupList, backupPrune, backupRestore } fro
 import { dbExport, dbMigrate, dbRestore } from './database';
 import { keysGenerate, keysRotate, keysStatus } from './keys';
 import { invitationsList, invitationsRevoke } from './invitations';
+import { monitor } from './monitor';
 import { status } from './status';
 import { userSetEmail, userSignOut } from './user';
 import { usersList } from './users';
@@ -31,5 +32,6 @@ export const commands: readonly Command[] = [
 	backupRestore,
 	keysStatus,
 	keysRotate,
-	keysGenerate
+	keysGenerate,
+	monitor
 ];
