@@ -36,6 +36,7 @@
 		"teach": "bun --env-file=.env apps/cli/src/main.ts",
 		"runner:dev": "REQUIRE_SANDBOX=false RUNNER_PORT=${RUNNER_PORT:-8002} uv run --project services/runner python -m runner",
 		"runner:test": "uv run --project services/runner pytest",
+		"worker": "bun --env-file=.env apps/worker/src/main.ts",
 		"db:generate": "bun run --filter @teach/db generate",
 		"db:migrate": "bun run --filter @teach/db migrate",
 		"infra:up": "docker compose up -d --wait",

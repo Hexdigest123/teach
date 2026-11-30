@@ -1,0 +1,28 @@
+{
+	"name": "@teach/jobs",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./connection": "./src/connection.ts",
+		"./events": "./src/events.ts",
+		"./queue": "./src/queue.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@teach/config": "workspace:*",
+		"@teach/db": "workspace:*",
+		"bullmq": "^6.7.10",
+		"ioredis": "^6.1.0",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

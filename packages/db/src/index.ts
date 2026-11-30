@@ -29,6 +29,18 @@ export type {
 	NewInvitation
 } from './queries/invitation';
 export {
+	countJobRunsByStatus,
+	getJobRun,
+	insertJobRun,
+	listUnfinishedJobRuns,
+	markJobRunFailed,
+	markJobRunRetrying,
+	markJobRunSucceeded,
+	requeueFailedJobRun,
+	startJobRun
+} from './queries/job-run';
+export type { JobRun, NewJobRun } from './queries/job-run';
+export {
 	findPasskeyCredential,
 	listPasskeyCredentials,
 	listPasskeys,
@@ -126,4 +138,4 @@ export type {
 	UserSummary
 } from './queries/user';
 export * as schema from './schema';
-export type { Versioned } from './schema';
+export type { JobStatus, Versioned } from './schema';

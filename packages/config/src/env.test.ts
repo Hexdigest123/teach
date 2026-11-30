@@ -24,7 +24,7 @@ const valid = {
 };
 
 /** The variables that may stay unset. */
-const optional = ['SMTP_USER', 'SMTP_PASS', 'ADMIN_EMAIL'];
+const optional = ['SMTP_USER', 'SMTP_PASS', 'ADMIN_EMAIL', 'WORKER_CONCURRENCY'];
 const required = Object.fromEntries(
 	Object.entries(valid).filter(([key]) => !optional.includes(key))
 );
@@ -76,7 +76,8 @@ describe('parseEnv', () => {
 			...parsed,
 			SMTP_USER: undefined,
 			SMTP_PASS: undefined,
-			ADMIN_EMAIL: undefined
+			ADMIN_EMAIL: undefined,
+			WORKER_CONCURRENCY: undefined
 		});
 		const empty = parseEnv({ ...required, SMTP_USER: '', SMTP_PASS: '', ADMIN_EMAIL: '' });
 		expect(empty.SMTP_USER).toBeUndefined();

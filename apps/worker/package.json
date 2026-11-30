@@ -1,0 +1,25 @@
+{
+	"name": "@teach/worker",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "bun --env-file=../../.env src/main.ts",
+		"check": "tsc",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@teach/config": "workspace:*",
+		"@teach/db": "workspace:*",
+		"@teach/jobs": "workspace:*",
+		"bullmq": "^6.7.10",
+		"ioredis": "^6.1.0",
+		"drizzle-orm": "^0.45.4",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

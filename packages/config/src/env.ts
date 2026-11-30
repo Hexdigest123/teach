@@ -43,6 +43,13 @@ export const envSchema = {
 	ADMIN_EMAIL: z
 		.email()
 		.transform((value) => value.toLowerCase())
+		.optional(),
+	// How many jobs one worker process runs at once. Unset means the worker's own default (4).
+	WORKER_CONCURRENCY: z
+		.string()
+		.regex(/^\d+$/, 'must be a number')
+		.transform(Number)
+		.pipe(z.number().int().min(1).max(64))
 		.optional()
 } as const;
 

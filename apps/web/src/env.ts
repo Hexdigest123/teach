@@ -35,5 +35,9 @@ export const variables = defineEnvVars({
 	ADMIN_EMAIL: {
 		schema: shared('ADMIN_EMAIL'),
 		description: 'Address invited as the first admin when no admin exists'
+	},
+	WORKER_CONCURRENCY: {
+		schema: shared('WORKER_CONCURRENCY'),
+		description: 'Jobs one worker process runs at once; read by the worker only'
 	}
 });

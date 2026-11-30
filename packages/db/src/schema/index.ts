@@ -6,5 +6,7 @@ export type { SkillOrigin } from './course';
 export { invitation } from './invitation';
 export { item, itemSkill, itemTemplate, templateSkill } from './item';
 export { attempt, feedback, studySession, verdict } from './learning';
+export { jobRun, jobStatuses } from './job-run';
+export type { JobStatus } from './job-run';
 export { policy } from './policy';
 export { user } from './user';
