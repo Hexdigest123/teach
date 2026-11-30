@@ -1,23 +1,33 @@
 import { getEnrollmentSettings } from '@teach/db';
 import { requireMember } from '#lib/server/courses/access.ts';
+import { daysUntil } from '#lib/server/courses/dates.ts';
 import { courseDeps } from '#lib/server/courses/services.ts';
 import { actionOfCourseRoute } from '#lib/server/courses/route-actions.ts';
 import { visibleCourseTabs } from '#lib/courses/tabs.ts';
 import type { LayoutServerLoad } from './$types';
 
-/** What every page of a course shows: the title, the status and the tabs the role may open. */
+/**
+ * What every page of a course shows: the title, the subject, the status, the exam and the days to
+ * it, and the tabs the role may open.
+ */
 export const load: LayoutServerLoad = async (event) => {
-	const { db } = courseDeps();
-	const { user, membership, role } = await requireMember(db, event, event.params.id);
-	const enrolment = await getEnrollmentSettings(db, user.id, membership.course.id);
+	const deps = courseDeps();
+	const { user, membership, role } = await requireMember(deps.db, event, event.params.id);
+	const enrolment = await getEnrollmentSettings(deps.db, user.id, membership.course.id);
+	const today = (deps.now ?? (() => new Date()))();
 	return {
 		course: {
 			id: membership.course.id,
 			title: membership.course.title,
+			subject: membership.course.subject,
 			status: membership.course.status
 		},
 		courseRole: role,
 		courseAccent: enrolment.accent,
+		courseExam: {
+			date: membership.examDate,
+			daysRemaining: daysUntil(membership.examDate, today, user.timeZone)
+		},
 		courseTabs: visibleCourseTabs(role, actionOfCourseRoute)
 	};
 };

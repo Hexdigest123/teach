@@ -8,6 +8,7 @@
 	import Notices from '#lib/components/Notices.svelte';
 	import ColourPicker from '#lib/components/progress/ColourPicker.svelte';
 	import type { Notice } from '#lib/components/types.ts';
+	import { previewAccent } from '#lib/courses/accent-preview.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SettingsProblem } from '#lib/server/progress/settings.ts';
 	import type { PageProps } from './$types';
@@ -28,8 +29,10 @@
 	const saved = $derived(form !== null && form !== undefined && 'saved' in form);
 	const shown = $derived(refused ?? data.values);
 
-	// The swatch shows the colour before it is saved: the colour is chosen by looking at it.
+	// The swatch shows the colour before it is saved: the colour is chosen by looking at it. The
+	// banner of the course takes it too, while this page is open.
 	let accent = $derived(shown.accent);
+	previewAccent(() => accent);
 
 	const notice = $derived<Notice | null>(
 		problem

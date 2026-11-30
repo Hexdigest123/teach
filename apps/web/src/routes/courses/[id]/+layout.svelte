@@ -1,17 +1,20 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
-	import Chip from '#lib/components/Chip.svelte';
+	import Button from '#lib/components/Button.svelte';
+	import CourseBanner from '#lib/components/CourseBanner.svelte';
 	import CourseTabs from '#lib/components/CourseTabs.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
+	import { provideAccentPreview } from '#lib/courses/accent-preview.svelte.ts';
 	import { isSessionScreen } from '#lib/courses/session-route.ts';
-	import { roleLabel, statusLabel } from '#lib/courses/labels.ts';
 	import { currentCourseTab } from '#lib/courses/tabs.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// The settings of the course show a colour that is chosen before it is saved.
+	const preview = provideAccentPreview();
 
 	// A session screen has its own header and no tab bar.
 	const session = $derived(isSessionScreen(page.route.id, page.data));
@@ -35,24 +38,26 @@
 {#if session}
 	{@render children()}
 {:else}
-	<div data-course={data.courseAccent}>
-		<header class="flex flex-wrap items-center gap-x-3 gap-y-2">
-			<h1 class="text-display [overflow-wrap:anywhere]">
-				{#if current === 'overview'}
-					{data.course.title}
-				{:else}
-					<Link href={home} variant="standalone" class="text-ink! no-underline! hover:underline!">
-						{data.course.title}
-					</Link>
+	<div data-course={preview.current ?? data.courseAccent}>
+		<CourseBanner
+			course={{
+				...data.course,
+				role: data.courseRole,
+				examDate: data.courseExam.date,
+				daysRemaining: data.courseExam.daysRemaining
+			}}
+			linked={current !== 'overview'}
+		>
+			{#snippet action()}
+				{#if data.course.status === 'active' && current !== 'study'}
+					<Button href={`${home}/study`} variant="secondary" icon="practice">
+						{m.game_card_start()}
+					</Button>
 				{/if}
-			</h1>
-			<Chip>{statusLabel[data.course.status]()}</Chip>
-			{#if data.courseRole !== 'owner'}
-				<Chip icon="user">{roleLabel[data.courseRole]()}</Chip>
-			{/if}
-		</header>
+			{/snippet}
+		</CourseBanner>
 		<CourseTabs courseId={data.course.id} tabs={data.courseTabs} {current} class="mt-4" />
-		<div class="mt-6" aria-busy={loading}>
+		<div class="mt-8" aria-busy={loading}>
 			{#if loading}
 				<PageSkeleton label={m.progress_loading()} />
 			{:else}

@@ -1,7 +1,7 @@
 import type { CourseMemberRole, CourseStatus, Locale } from '@teach/core';
 import { and, asc, count, desc, eq, isNull, sql, sum } from 'drizzle-orm';
 import type { Db, Executor } from '../client';
-import { course, courseMember, enrollment, sourceDocument } from '../schema';
+import { course, courseMember, enrollment, sourceDocument, type EnrollmentAccent } from '../schema';
 import type { Course } from './course';
 
 /** A person's place in a course: the course, their role and their own settings for it. */
@@ -9,6 +9,8 @@ export interface Membership {
 	course: Course;
 	role: CourseMemberRole;
 	examDate: string | null;
+	/** The colour the person gave the course: identity only. Blue until they choose one. */
+	accent: EnrollmentAccent;
 }
 
 export interface NewOwnedCourse {
@@ -52,7 +54,12 @@ export async function findMembership(
 	userId: string
 ): Promise<Membership | undefined> {
 	const [row] = await db
-		.select({ course, role: courseMember.role, examDate: enrollment.examDate })
+		.select({
+			course,
+			role: courseMember.role,
+			examDate: enrollment.examDate,
+			accent: enrollment.accent
+		})
 		.from(courseMember)
 		.innerJoin(course, eq(course.id, courseMember.courseId))
 		.leftJoin(
@@ -67,7 +74,9 @@ export async function findMembership(
 			)
 		)
 		.limit(1);
-	return row === undefined ? undefined : { ...row, examDate: row.examDate ?? null };
+	return row === undefined
+		? undefined
+		: { ...row, examDate: row.examDate ?? null, accent: row.accent ?? 'blue' };
 }
 
 export interface CourseListEntry extends Membership {
@@ -91,6 +100,7 @@ export async function listCoursesOf(
 			course,
 			role: courseMember.role,
 			examDate: enrollment.examDate,
+			accent: enrollment.accent,
 			sourceCount: sql<number>`coalesce(${sources.n}, 0)`.mapWith(Number)
 		})
 		.from(courseMember)
@@ -108,7 +118,11 @@ export async function listCoursesOf(
 			)
 		)
 		.orderBy(desc(course.createdAt), asc(course.id));
-	return rows.map((row) => ({ ...row, examDate: row.examDate ?? null }));
+	return rows.map((row) => ({
+		...row,
+		examDate: row.examDate ?? null,
+		accent: row.accent ?? 'blue'
+	}));
 }
 
 export interface CourseChanges {

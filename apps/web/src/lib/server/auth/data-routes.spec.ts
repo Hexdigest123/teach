@@ -664,6 +664,19 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		},
 		'actions.default': { access: 'own', identifier: null, proof: [courseGuard] }
 	},
+	// The frame of every page of a course: the band and the tabs, for any member; the page asks for its own role.
+	'courses/[id]/+layout.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'is the same 404 for a person who is not a member and for a course that does not exist'
+				}
+			]
+		}
+	},
 	'courses/[id]/+page.server.ts': {
 		load: {
 			access: 'own',
@@ -1457,6 +1470,7 @@ describe('the data routes of the app', () => {
 			)
 		);
 		expect(identifiers.sort()).toEqual([
+			'courses/[id]/+layout.server.ts: load',
 			'courses/[id]/+page.server.ts: actions.archive',
 			'courses/[id]/+page.server.ts: actions.update',
 			'courses/[id]/+page.server.ts: load',

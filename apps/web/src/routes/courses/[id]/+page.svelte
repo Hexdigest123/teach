@@ -4,25 +4,24 @@
 	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
-	import Chip from '#lib/components/Chip.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Field from '#lib/components/Field.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Input from '#lib/components/Input.svelte';
+	import Illustration from '#lib/components/mascot/Illustration.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import type { Notice } from '#lib/components/types.ts';
-	import { daysText, examDateText, kindLabel } from '#lib/courses/labels.ts';
+	import { kindLabel } from '#lib/courses/labels.ts';
 	import { SUBJECT_MAX_LENGTH, TITLE_MAX_LENGTH } from '#lib/courses/limits.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { CourseProblem } from '#lib/server/courses/courses.ts';
 	import { locales, sourceKinds } from '@teach/core';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const locale = getLocale();
 	const archived = $derived(data.course.status === 'archived');
 
 	// Each language is named in itself, as in the language switch.
@@ -74,11 +73,6 @@
 		};
 	};
 
-	const examLine = $derived(
-		data.examDate === null
-			? null
-			: `${examDateText(data.examDate, locale)}${data.daysRemaining === null ? '' : `, ${daysText(data.daysRemaining)}`}`
-	);
 	const shown = $derived({
 		title: updateProblem ? (form?.values?.title ?? '') : data.course.title,
 		subject: updateProblem ? (form?.values?.subject ?? '') : data.course.subject,
@@ -91,44 +85,44 @@
 	<title>{pageTitle(data.course.title)}</title>
 </svelte:head>
 
-{#if data.course.subject !== '' || examLine !== null}
-	<div class="flex flex-wrap items-center gap-2">
-		{#if data.course.subject !== ''}
-			<Chip>{data.course.subject}</Chip>
-		{/if}
-		{#if examLine !== null}
-			<Chip icon="calendar">{examLine}</Chip>
-		{/if}
-	</div>
-{/if}
+<Notices {notice} reveal class="mb-6" />
 
-<Notices {notice} reveal class="mt-4" />
-
-<div class="mt-4 grid gap-6">
+<div class="overview" data-owner={data.role === 'owner' || undefined}>
 	{#if data.sources !== null}
 		<section aria-labelledby="sources-heading">
-			<Card>
-				<h2 id="sources-heading" class="text-heading">{m.courses_overview_sources()}</h2>
+			<Card class="h-full">
+				<div class="card-head">
+					<span class="disc" aria-hidden="true"><Icon name="files" /></span>
+					<h2 id="sources-heading" class="text-heading">{m.courses_overview_sources()}</h2>
+				</div>
 				{#if data.sources.total === 0}
-					<p class="mt-3 text-ink-muted">{m.courses_overview_none()}</p>
+					<p class="mt-4 text-ink-muted">{m.courses_overview_none()}</p>
 				{:else}
-					<ul class="mt-3 flex flex-wrap gap-2">
-						<li>
-							<Chip icon="file">{m.courses_sources_count({ count: data.sources.total })}</Chip>
-						</li>
+					<p class="mt-4 text-counter tabular-nums">{data.sources.total}</p>
+					<ul class="kinds" aria-label={m.courses_sources_count({ count: data.sources.total })}>
 						{#each sourceKinds as kind (kind)}
 							{#if data.sources.byKind[kind] > 0}
-								<li><Chip>{kindLabel[kind]()}: {data.sources.byKind[kind]}</Chip></li>
+								<li class="kind">
+									<span>{kindLabel[kind]()}</span>
+									<span class="bar" aria-hidden="true">
+										<span
+											class="fill"
+											style:width={`${(data.sources.byKind[kind] / data.sources.total) * 100}%`}
+										></span>
+									</span>
+									<span class="tabular-nums">{data.sources.byKind[kind]}</span>
+								</li>
 							{/if}
 						{/each}
-						{#if data.sources.waiting > 0}
-							<li>
-								<Chip>{m.courses_overview_waiting({ count: data.sources.waiting })}</Chip>
-							</li>
-						{/if}
 					</ul>
+					{#if data.sources.waiting > 0}
+						<p class="mt-3 flex items-center gap-2 text-caption text-ink-muted">
+							<Icon name="clock" size="sm" />
+							{m.courses_overview_waiting({ count: data.sources.waiting })}
+						</p>
+					{/if}
 				{/if}
-				<div class="mt-4">
+				<div class="mt-6">
 					<Button href={resolve('/courses/[id]/sources', { id: data.course.id })} icon="upload">
 						{m.courses_overview_manage()}
 					</Button>
@@ -136,23 +130,19 @@
 			</Card>
 		</section>
 	{:else}
-		<EmptyState
-			title={m.courses_overview_learner_title()}
-			text={m.courses_overview_learner_text()}
-			icon="course"
-		/>
+		<EmptyState title={m.courses_overview_learner_title()} text={m.courses_overview_learner_text()}>
+			{#snippet illustration()}<Illustration kind="empty" />{/snippet}
+		</EmptyState>
 	{/if}
 
 	{#if data.role === 'owner'}
 		<section aria-labelledby="details-heading">
 			<Card>
-				<h2 id="details-heading" class="text-heading">{m.courses_edit_heading()}</h2>
-				<form
-					method="POST"
-					action="?/update"
-					use:enhance={submitUpdate}
-					class="mt-4 grid max-w-xl gap-4"
-				>
+				<div class="card-head">
+					<span class="disc" aria-hidden="true"><Icon name="edit" /></span>
+					<h2 id="details-heading" class="text-heading">{m.courses_edit_heading()}</h2>
+				</div>
+				<form method="POST" action="?/update" use:enhance={submitUpdate} class="mt-5 grid gap-4">
 					<Field
 						label={m.courses_field_title()}
 						error={updateProblem === 'invalid_title' ? problemText.invalid_title() : null}
@@ -185,20 +175,18 @@
 					>
 						<Input name="examDate" type="date" value={shown.examDate} />
 					</Field>
-					<div>
+					<div class="flex flex-wrap justify-between gap-3">
 						<Button type="submit" loading={saving}>
 							{saving ? m.courses_saving() : m.courses_save()}
+						</Button>
+						<Button variant="secondary" icon="archive" onclick={() => (dialogOpen = true)}>
+							{archived ? m.courses_restore() : m.courses_archive()}
 						</Button>
 					</div>
 				</form>
 			</Card>
 		</section>
 
-		<div>
-			<Button variant="secondary" icon="archive" onclick={() => (dialogOpen = true)}>
-				{archived ? m.courses_restore() : m.courses_archive()}
-			</Button>
-		</div>
 		<Dialog
 			bind:open={dialogOpen}
 			title={archived ? m.courses_restore_question() : m.courses_archive_question()}
@@ -214,3 +202,66 @@
 		</Dialog>
 	{/if}
 </div>
+
+<style>
+	.overview {
+		display: grid;
+		gap: 1.5rem;
+		align-items: start;
+	}
+
+	@media (min-width: 56rem) {
+		.overview[data-owner] {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+		}
+	}
+
+	.card-head {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	/* The picture of a card: its icon, white, in a disc of the deep shade of the course colour. */
+	.disc {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 2px solid color-mix(in oklab, var(--course-deep), black 30%);
+		border-block-end-width: 4px;
+		border-radius: 50%;
+		background-color: var(--course-deep);
+		color: var(--on-deep);
+	}
+
+	.kinds {
+		display: grid;
+		gap: 0.625rem;
+		margin-block-start: 1rem;
+	}
+
+	.kind {
+		display: grid;
+		grid-template-columns: minmax(6rem, auto) 1fr auto;
+		align-items: center;
+		gap: 0.75rem;
+		font-size: var(--text-caption);
+		font-weight: 700;
+	}
+
+	.bar {
+		height: 0.625rem;
+		overflow: hidden;
+		border-radius: 9999px;
+		background-color: var(--course-tint);
+	}
+
+	.fill {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background-color: var(--course-deep);
+	}
+</style>

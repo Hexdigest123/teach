@@ -15,7 +15,8 @@ import {
 	setCourseArchived,
 	setExamDate,
 	updateCourseDetails,
-	type Db
+	type Db,
+	type EnrollmentAccent
 } from '@teach/db';
 import { SUBJECT_MAX_LENGTH, TITLE_MAX_LENGTH } from '#lib/courses/limits.ts';
 import { requireUser } from '../auth/guard.ts';
@@ -40,6 +41,8 @@ export interface CourseSummary {
 	examDate: string | null;
 	daysRemaining: number | null;
 	sourceCount: number;
+	/** The colour the person gave the course: identity only. */
+	accent: EnrollmentAccent;
 }
 
 /** The courses of the signed-in person, and their archived ones. */
@@ -60,7 +63,8 @@ export async function loadCourseList(deps: CourseDeps, event: CourseEvent) {
 		examDate: entry.examDate,
 		daysRemaining: daysUntil(entry.examDate, today, user.timeZone),
 		// A learner sees what the course teaches, not what was uploaded to build it.
-		sourceCount: canDoInCourse(entry.role, 'manage_sources') ? entry.sourceCount : 0
+		sourceCount: canDoInCourse(entry.role, 'manage_sources') ? entry.sourceCount : 0,
+		accent: entry.accent
 	});
 	return { courses: active.map(summary), archived: archived.map(summary) };
 }
