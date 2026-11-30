@@ -6,6 +6,7 @@ export {
 	acceptInvitation,
 	createInvitation,
 	findInvitationByToken,
+	findPendingInvitation,
 	hashInvitationToken,
 	InvitationError,
 	listInvitations,

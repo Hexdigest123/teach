@@ -4,12 +4,15 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { createAuthentication } from '#lib/server/auth/authentication.ts';
-import { getAuthServices } from '#lib/server/auth/index.ts';
+import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
 export const init: ServerInit = () => {
-	if (dev || building) return;
+	if (building) return;
+	// With ADMIN_EMAIL set and no admin yet, the first admin gets an invitation.
+	void inviteFirstAdmin();
+	if (dev) return;
 	// The adapter emits this after a stop signal, once pending requests are done.
 	process.once('sveltekit:shutdown', () => void closeConnections());
 };

@@ -3,21 +3,36 @@ import { passkey } from '@better-auth/passkey';
 import { redisStorage } from '@better-auth/redis-storage';
 import type { RequestEvent } from '@sveltejs/kit';
 import { isTimeZone, locales, normaliseEmail } from '@teach/core';
-import { findUserByEmail, schema, type Db } from '@teach/db';
+import { findUserByEmail, findUserById, schema, type Db } from '@teach/db';
 import type { Mailer } from '@teach/mail';
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { ipAddressSettings } from './client-ip.ts';
+import { createAuditor } from './audit.ts';
+import { clientIp, ipAddressSettings } from './client-ip.ts';
 import { invitationPlugin } from './invitation-plugin.ts';
 import { createInvitationOpener } from './invitations.ts';
 import { createKeyedHasher } from './keyed-hash.ts';
 import { codeAttempts, codeValidMinutes, createLimiter, rateLimits } from './rate-limit.ts';
 
 const DAY = 24 * 60 * 60;
+
+/** The endpoints that end a session; the audit entry needs the person from before they ran. */
+const sessionEndingPaths: ReadonlySet<string> = new Set([
+	'/sign-out',
+	'/revoke-session',
+	'/revoke-sessions',
+	'/revoke-other-sessions'
+]);
+
+const sessionScopes: Record<string, 'one' | 'all' | 'others'> = {
+	'/revoke-session': 'one',
+	'/revoke-sessions': 'all',
+	'/revoke-other-sessions': 'others'
+};
 
 export interface AuthDeps {
 	db: Db;
@@ -52,6 +67,11 @@ export function createAuthServices(deps: AuthDeps) {
 	const limiter = createLimiter(storage);
 	const hashIp = createKeyedHasher(secret, 'audit-ip');
 	const hashKey = createKeyedHasher(secret, 'rate-limit');
+	const auditor = createAuditor({ db, hashIp });
+	const settingsLink = `${origin}/settings`;
+
+	// Who an ended session belonged to: the session is gone when the audit entry is written.
+	const sessionOwners = new WeakMap<object, string>();
 
 	const auth = betterAuth({
 		appName: 'teach',
@@ -129,27 +149,115 @@ export function createAuthServices(deps: AuthDeps) {
 
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
-				if (ctx.path !== '/email-otp/send-verification-otp') return;
-				const body: unknown = ctx.body;
-				const email =
-					typeof body === 'object' &&
-					body !== null &&
-					'email' in body &&
-					typeof body.email === 'string'
-						? normaliseEmail(body.email)
-						: undefined;
-				if (email === undefined) return;
-				// Counted for every address, so the answer does not tell which have accounts.
-				const allowed = await limiter.allow(
-					`code-address:${hashKey(email)}`,
-					rateLimits.codeRequestPerAddress
-				);
-				if (!allowed) {
-					throw new APIError(
-						'TOO_MANY_REQUESTS',
-						{ message: 'Too many requests. Please try again later.' },
-						{ 'X-Retry-After': String(rateLimits.codeRequestPerAddress.window) }
+				if (ctx.path === '/email-otp/send-verification-otp') {
+					const body: unknown = ctx.body;
+					const email =
+						typeof body === 'object' &&
+						body !== null &&
+						'email' in body &&
+						typeof body.email === 'string'
+							? normaliseEmail(body.email)
+							: undefined;
+					if (email === undefined) return;
+					// Counted for every address, so the answer does not tell which have accounts.
+					const allowed = await limiter.allow(
+						`code-address:${hashKey(email)}`,
+						rateLimits.codeRequestPerAddress
 					);
+					if (!allowed) {
+						throw new APIError(
+							'TOO_MANY_REQUESTS',
+							{ message: 'Too many requests. Please try again later.' },
+							{ 'X-Retry-After': String(rateLimits.codeRequestPerAddress.window) }
+						);
+					}
+					return;
+				}
+				if (sessionEndingPaths.has(ctx.path)) {
+					const found = await getSessionFromCtx(ctx);
+					if (found !== null) sessionOwners.set(ctx.context, found.user.id);
+				}
+			}),
+
+			// What happened is written down after it happened, and only if it worked.
+			after: createAuthMiddleware(async (ctx) => {
+				const returned: unknown = ctx.context.returned;
+				if (returned === undefined || isAPIError(returned)) return;
+				const headers = ctx.request?.headers ?? ctx.headers;
+				const address = headers === undefined ? null : clientIp(headers);
+				const signedIn = ctx.context.newSession?.user;
+
+				switch (ctx.path) {
+					case '/sign-in/email-otp':
+					case '/passkey/verify-authentication': {
+						if (signedIn === undefined) return;
+						const byCode = ctx.path === '/sign-in/email-otp';
+						await auditor.record({
+							actorId: signedIn.id,
+							action: byCode ? 'auth.sign_in.code' : 'auth.sign_in.passkey',
+							entityType: 'user',
+							entityId: signedIn.id,
+							address
+						});
+						// A sign-in with a code is announced, because a code can be read by someone else.
+						if (byCode) {
+							const person = await findUserById(db, signedIn.id);
+							if (person === undefined) return;
+							await ctx.context.runInBackgroundOrAwait(
+								mailer.send({
+									to: person.email,
+									kind: 'code-sign-in',
+									locale: person.locale,
+									data: { at: new Date(), timeZone: person.timeZone, settingsLink }
+								})
+							);
+						}
+						return;
+					}
+					case '/passkey/verify-registration': {
+						const owner = ctx.context.session?.user;
+						const added = returned as { id: string; name?: string | null; deviceType: string };
+						if (owner === undefined) return;
+						await auditor.record({
+							actorId: owner.id,
+							action: 'auth.passkey.add',
+							entityType: 'passkey',
+							entityId: added.id,
+							detail: { device_type: added.deviceType },
+							address
+						});
+						const person = await findUserById(db, owner.id);
+						if (person === undefined) return;
+						await ctx.context.runInBackgroundOrAwait(
+							mailer.send({
+								to: person.email,
+								kind: 'new-passkey',
+								locale: person.locale,
+								data: {
+									deviceName: added.name ? added.name : null,
+									at: new Date(),
+									timeZone: person.timeZone,
+									settingsLink
+								}
+							})
+						);
+						return;
+					}
+					case '/sign-out':
+					case '/revoke-session':
+					case '/revoke-sessions':
+					case '/revoke-other-sessions': {
+						const userId = sessionOwners.get(ctx.context);
+						if (userId === undefined) return;
+						await auditor.record({
+							actorId: userId,
+							action: ctx.path === '/sign-out' ? 'auth.sign_out' : 'auth.session.revoke',
+							entityType: 'user',
+							entityId: userId,
+							detail: ctx.path === '/sign-out' ? undefined : { scope: sessionScopes[ctx.path] },
+							address
+						});
+					}
 				}
 			})
 		},
@@ -190,7 +298,7 @@ export function createAuthServices(deps: AuthDeps) {
 
 	const openInvitation = createInvitationOpener({ db, limiter, hashKey });
 
-	return { auth, storage, limiter, hashIp, openInvitation };
+	return { auth, storage, limiter, hashIp, auditor, openInvitation };
 }
 
 export type AuthServices = ReturnType<typeof createAuthServices>;

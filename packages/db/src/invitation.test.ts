@@ -6,6 +6,7 @@ import {
 	acceptInvitation,
 	createInvitation,
 	findInvitationByToken,
+	findPendingInvitation,
 	hashInvitationToken,
 	InvitationError,
 	listInvitations,
@@ -241,6 +242,37 @@ describe('invitations', () => {
 			expect(await findInvitationByToken(database.db, '', now)).toBeUndefined();
 			expect(
 				await findInvitationByToken(database.db, hashInvitationToken(token), now)
+			).toBeUndefined();
+		});
+	});
+
+	describe('findPendingInvitation', () => {
+		it('finds the invitation that can still be accepted, whatever the case of the address', async () => {
+			const { invitation } = await invite();
+			const found = await findPendingInvitation(database.db, invitation.email.toUpperCase(), now);
+			expect(found).toEqual(invitation);
+		});
+
+		it('finds nothing for an address without an invitation, or once it expired, was revoked or accepted', async () => {
+			expect(
+				await findPendingInvitation(database.db, 'nobody.invited@example.org', now)
+			).toBeUndefined();
+
+			const expired = await invite();
+			expect(
+				await findPendingInvitation(database.db, expired.invitation.email, later(8))
+			).toBeUndefined();
+
+			const revoked = await invite();
+			await revokeInvitation(database.db, revoked.invitation.id, actor(), now);
+			expect(
+				await findPendingInvitation(database.db, revoked.invitation.email, now)
+			).toBeUndefined();
+
+			const accepted = await invite();
+			await acceptInvitation(database.db, accepted.token, now);
+			expect(
+				await findPendingInvitation(database.db, accepted.invitation.email, now)
 			).toBeUndefined();
 		});
 	});

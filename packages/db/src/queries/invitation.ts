@@ -179,6 +179,25 @@ export async function findInvitationByToken(
 	return row && withStatus(row, now);
 }
 
+/** The invitation of an address that can still be accepted at `now`, if there is one. */
+export async function findPendingInvitation(
+	db: Executor,
+	email: string,
+	now: Date
+): Promise<InvitationRecord | undefined> {
+	const rows = await db
+		.select(publicColumns)
+		.from(invitation)
+		.where(
+			and(
+				eq(invitation.email, normaliseEmail(email)),
+				isNull(invitation.acceptedAt),
+				isNull(invitation.revokedAt)
+			)
+		);
+	return rows.map((row) => withStatus(row, now)).find((row) => row.status === 'pending');
+}
+
 /** Newest first. */
 export async function listInvitations(
 	db: Executor,
