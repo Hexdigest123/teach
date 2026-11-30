@@ -310,6 +310,9 @@ const leanReviewGuard: Proof[] = [
 	{
 		spec: '../lean/review.spec.ts',
 		test: 'does not touch the statement of another course through this one'
+	}
+];
+
 const reviewGuard: Proof[] = [
 	{
 		spec: '../templates-review/review.spec.ts',
@@ -708,6 +711,8 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			access: 'own',
 			identifier: 'the id of a course in the address and the id of a statement in the form',
 			proof: leanReviewGuard
+		}
+	},
 	// The review of the item factory: only the owner and the editors of a course; a learner gets 403 and a
 	// stranger 404. A batch of a bulk approval is the person's own, and anybody else's is a 404.
 	'courses/[id]/review/templates/+page.server.ts': {
