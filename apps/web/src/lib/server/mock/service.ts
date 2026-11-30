@@ -2,7 +2,6 @@ import { error } from '@sveltejs/kit';
 import {
 	calibratedBand,
 	calibrationReport,
-	canManageSources,
 	compareBand,
 	deadlineOf,
 	gradeSitting,
@@ -19,7 +18,6 @@ import {
 	createMockExam,
 	createSitting,
 	finishSittingSession,
-	findMembership,
 	findMockExam,
 	findServerItem,
 	findSitting,
@@ -68,6 +66,7 @@ import type {
 import { renderMarkdown } from '../markdown.ts';
 import { toCheckerAnswer, displayOf } from '../study/answer.ts';
 import { contentLanguage, modalityOf, taskOf, type StudyDeps } from '../study/service.ts';
+import { mayDoInCourse } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 
 /** The study dependencies and the clock, which a test sets. */
@@ -91,8 +90,7 @@ interface Access {
 
 async function access(deps: MockDeps, user: User, courseId: string): Promise<Access> {
 	const course = await studiedCourse(deps.db, user, courseId);
-	const membership = await findMembership(deps.db, course.id, user!.id);
-	return { course, canManage: membership !== undefined && canManageSources(membership.role) };
+	return { course, canManage: await mayDoInCourse(deps.db, user!.id, course.id, 'manage_sources') };
 }
 
 function requireManager(access: Access): void {

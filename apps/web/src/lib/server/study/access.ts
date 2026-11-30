@@ -1,13 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { canDoInCourse } from '@teach/core';
 import {
-	findMembership,
 	findStudySession,
 	type Course,
 	type Db,
 	type StudySession
 } from '@teach/db';
-import { isId } from '../courses/access.ts';
+import { memberMayDo } from '../courses/access.ts';
 import type { ContentLanguage } from '../markdown.ts';
 
 /**
@@ -21,11 +19,7 @@ export async function studiedCourse(
 	courseId: string
 ): Promise<Course> {
 	if (user === null) error(401, 'Sign in to continue');
-	if (!isId(courseId)) error(404, 'Not found');
-	const membership = await findMembership(db, courseId, user.id);
-	if (membership === undefined) error(404, 'Not found');
-	if (!canDoInCourse(membership.role, 'study')) error(403, 'Your role may not do this');
-	return membership.course;
+	return (await memberMayDo(db, user, courseId, 'study')).membership.course;
 }
 
 /** The language of the content of a course, which the rendered task text follows. */

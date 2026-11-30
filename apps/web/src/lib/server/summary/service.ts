@@ -11,7 +11,6 @@ import {
 import {
 	applyAttemptXp,
 	applyFinishedSession,
-	findMembership,
 	findStudySession,
 	findUserById,
 	getGameSetting,
@@ -41,6 +40,7 @@ import type {
 	XpPart
 } from '#lib/summary/types.ts';
 import { currentRules } from '../game/view.ts';
+import { memberMayDo } from '../courses/access.ts';
 
 type User = { id: string } | null;
 
@@ -220,10 +220,8 @@ export async function loadSessionSummary(
 	now: Date = new Date()
 ): Promise<SessionSummary> {
 	if (user === null) error(401, 'Sign in to continue');
-	const membership = await findMembership(db, courseId, user.id);
-	if (membership === undefined || sessionId === null || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
-		error(404, 'Not found');
-	}
+	const { membership } = await memberMayDo(db, user, courseId, 'study');
+	if (sessionId === null || !/^[0-9a-f-]{36}$/i.test(sessionId)) error(404, 'Not found');
 	const session = await findStudySession(db, sessionId);
 	if (!session || session.userId !== user.id || session.courseId !== membership.course.id) {
 		error(404, 'Not found');

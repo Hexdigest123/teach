@@ -1,7 +1,8 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { canAuthor, type AuthoringRole, type GatePorts } from '@teach/core';
-import { findCourse, findMembership, type Actor, type Course, type Db } from '@teach/db';
+import { findMembership, type Actor, type Course, type Db } from '@teach/db';
 import { requireUser, type GuardEvent } from '../auth/guard.ts';
+import { memberMayDo } from '../courses/access.ts';
 import type { SessionUser } from '../auth/types.ts';
 
 /** What the authoring routes read of a request. */
@@ -59,13 +60,13 @@ export async function requireAuthor(
 	courseId: string | undefined
 ): Promise<AuthorAccess> {
 	const user = requireUser(event);
-	if (!isId(courseId)) error(404, 'Not found');
-	const [course, role] = await Promise.all([
-		findCourse(deps.db, courseId),
-		deps.roleOf(courseId, user.id)
-	]);
-	if (course === undefined || course.deletedAt !== null || role === undefined)
-		error(404, 'Not found');
+	const { membership, role } = await memberMayDo(
+		deps.db,
+		user,
+		courseId ?? '',
+		'edit_content'
+	);
 	if (!canAuthor(role)) error(403, 'Only the people who build the course may do this');
+	const course = membership.course;
 	return { user, role, course };
 }

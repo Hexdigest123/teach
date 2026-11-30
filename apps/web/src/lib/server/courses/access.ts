@@ -14,8 +14,8 @@ export function isId(value: string | undefined): value is string {
 	return value !== undefined && uuidPattern.test(value);
 }
 
-export interface CourseAccess {
-	user: SessionUser;
+export interface CourseAccess<U extends { id: string } = SessionUser> {
+	user: U;
 	membership: Membership;
 	role: CourseMemberRole;
 }
@@ -33,12 +33,38 @@ export async function requireCourseAction(
 	courseId: string,
 	action: CourseAction
 ): Promise<CourseAccess> {
-	const user = requireUser(event);
+	return memberMayDo(db, requireUser(event), courseId, action);
+}
+
+/**
+ * The same check for code that already has the person (the services behind the routes): not a
+ * member is a 404, a role that may not do `action` a 403. `requireCourseAction`, the study
+ * services, the authoring routes and the events stream all end here, so the table in `@teach/core`
+ * is the only place a role is compared with an action.
+ */
+export async function memberMayDo<U extends { id: string }>(
+	db: Db,
+	user: U,
+	courseId: string,
+	action: CourseAction
+): Promise<CourseAccess<U>> {
 	if (!isId(courseId)) error(404, 'Not found');
 	const membership = await findMembership(db, courseId, user.id);
 	if (membership === undefined) error(404, 'Not found');
 	if (!canDoInCourse(membership.role, action)) error(403, 'Your role may not do this');
 	return { user, membership, role: membership.role };
+}
+
+/** Whether the person is a member whose role may do `action`; never throws. */
+export async function mayDoInCourse(
+	db: Db,
+	userId: string,
+	courseId: string,
+	action: CourseAction
+): Promise<boolean> {
+	if (!isId(courseId)) return false;
+	const membership = await findMembership(db, courseId, userId);
+	return membership !== undefined && canDoInCourse(membership.role, action);
 }
 
 /** Any member of the course, whatever the role. */

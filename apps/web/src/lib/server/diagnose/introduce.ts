@@ -15,7 +15,6 @@ import {
 } from '@teach/core';
 import {
 	endStudySession,
-	findMembership,
 	findServerItem,
 	findSessionItemAttempt,
 	listApprovedRequires,
@@ -37,6 +36,7 @@ import type {
 	IntroStepView
 } from '#lib/diagnose/types.ts';
 import type { AttemptState } from '#lib/study/types.ts';
+import { memberMayDo } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 import { loadAttemptState, parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
 import { renderMarkdown, type ContentLanguage } from '../markdown.ts';
@@ -82,8 +82,7 @@ interface Context {
 
 async function loadContext(deps: IntroduceDeps, user: { id: string }, courseId: string) {
 	const { db } = deps;
-	const membership = await findMembership(db, courseId, user.id);
-	if (!membership) error(404, 'Not found');
+	const { membership } = await memberMayDo(db, user, courseId, 'study');
 	const course = membership.course;
 	const skills = await listSkills(db, course.id, { status: 'approved' });
 	const edges = await (deps.edges ?? ((id: string) => listApprovedRequires(db, id)))(course.id);

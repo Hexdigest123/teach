@@ -17,7 +17,6 @@ import {
 import {
 	endStudySession,
 	findLatestSessionOfMode,
-	findMembership,
 	findServerItem,
 	findSessionItemAttempt,
 	listApprovedRequires,
@@ -35,6 +34,7 @@ import {
 	type StudySession
 } from '@teach/db';
 import { loadPolicyParams } from './policy.ts';
+import { memberMayDo } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 import { parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
 import { ownedSession, storeAnswer } from './answer.ts';
@@ -78,8 +78,7 @@ interface Context {
 
 async function loadContext(deps: DiagnoseDeps, user: { id: string }, courseId: string) {
 	const { db } = deps;
-	const membership = await findMembership(db, courseId, user.id);
-	if (!membership) error(404, 'Not found');
+	const { membership } = await memberMayDo(db, user, courseId, 'study');
 	const course = membership.course;
 	const skills = (await listSkills(db, course.id, { status: 'approved' })).filter(
 		(skill) => skill.status === 'approved'
