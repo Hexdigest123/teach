@@ -1,5 +1,7 @@
+import { createInvitation } from '@teach/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rateLimits } from './rate-limit.ts';
+import { eventFor } from '../settings/testing.ts';
+import { codeAttempts, rateLimits } from './rate-limit.ts';
 import {
 	call,
 	createPerson,
@@ -158,6 +160,201 @@ describe('rate limits', () => {
 			const outcomes: string[] = [];
 			for (let i = 0; i < 11; i++) outcomes.push((await t.openInvitation('x', null, now)).outcome);
 			expect(outcomes[10]).toBe('rate-limited');
+		});
+	});
+
+	// What docs/08 says, in one place, with the number of attempts per code.
+	it('are the limits of the plan', () => {
+		expect(rateLimits.codeRequestPerAddress).toEqual({ window: 15 * 60, max: 3 });
+		expect(rateLimits.codeRequestPerIp).toEqual({ window: 60 * 60, max: 10 });
+		expect(rateLimits.invitationOpenPerIp).toEqual({ window: 60 * 60, max: 10 });
+		expect(codeAttempts).toBe(5);
+	});
+
+	/** The keys that this instance holds in Redis. */
+	const keysOf = async () => new Set(await t.redis.keys(`${t.keyPrefix}*`));
+	const nameOf = (key: string) => key.slice(t.keyPrefix.length);
+	/** The counters of limits among the keys that were not there before. */
+	const isCounter = (name: string) =>
+		name.includes('|/') || /^(code-address|invitation-open|step-up-tries):/.test(name);
+	const countersSince = async (before: Set<string>) =>
+		[...(await keysOf())].filter((key) => !before.has(key) && isCounter(nameOf(key)));
+
+	describe('the counters in Redis', () => {
+		it('each live as long as their window, and no longer', async () => {
+			const person = await createPerson(t);
+			const cases = [
+				{
+					what: 'a request for a code',
+					run: () => requestCode(uniqueEmail(), uniqueIp()),
+					expected: [
+						{ name: /^code-address:[0-9a-f]{64}$/, window: 900 },
+						{ name: /\|\/email-otp\/send-verification-otp$/, window: 3600 }
+					]
+				},
+				{
+					what: 'a try to sign in with a code',
+					run: () =>
+						call(t, '/sign-in/email-otp', {
+							body: { email: uniqueEmail(), otp: '000000' },
+							ip: uniqueIp()
+						}),
+					expected: [{ name: /\|\/sign-in\/email-otp$/, window: 900 }]
+				},
+				{
+					what: 'a visit to an invitation link',
+					run: () => t.openInvitation('x', uniqueIp(), new Date()),
+					expected: [{ name: /^invitation-open:[0-9a-f]{64}$/, window: 3600 }]
+				},
+				{
+					what: 'a try to confirm a sensitive action',
+					run: async () => t.stepUp.passkeyOptions(await eventFor(t, { person })),
+					expected: [{ name: /^step-up-tries:[0-9a-f]{64}$/, window: 900 }]
+				}
+			];
+			for (const { what, run, expected } of cases) {
+				const before = await keysOf();
+				await run();
+				const added = (await countersSince(before)).map(nameOf);
+				expect(added.length, what).toBe(expected.length);
+				for (const { name, window } of expected) {
+					const found = added.filter((candidate) => name.test(candidate));
+					expect(found, `${what}: ${name}`).toHaveLength(1);
+					const ttl = await t.redis.ttl(`${t.keyPrefix}${found[0]}`);
+					expect(ttl, what).toBeGreaterThan(0);
+					expect(ttl, what).toBeLessThanOrEqual(window);
+				}
+			}
+		});
+	});
+
+	describe('when a window has run out', () => {
+		/** Ends the windows of the counters that were made since `before`, as time passing does. */
+		async function runOut(before: Set<string>) {
+			for (const key of await countersSince(before)) await t.redis.pexpire(key, 1);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+
+		it('lets a fourth request for a code through, per address', async () => {
+			const email = uniqueEmail();
+			const before = await keysOf();
+			for (let request = 0; request < 3; request++)
+				expect((await requestCode(email)).status).toBe(200);
+			expect((await requestCode(email)).status).toBe(429);
+			await runOut(before);
+			expect((await requestCode(email)).status).toBe(200);
+		});
+
+		it('lets an eleventh request for a code through, per IP address', async () => {
+			const ip = uniqueIp();
+			const before = await keysOf();
+			for (let request = 0; request < 10; request++) {
+				expect((await requestCode(uniqueEmail(), ip)).status).toBe(200);
+			}
+			expect((await requestCode(uniqueEmail(), ip)).status).toBe(429);
+			await runOut(before);
+			expect((await requestCode(uniqueEmail(), ip)).status).toBe(200);
+		});
+
+		it('lets a try to sign in with a code through again, per IP address', async () => {
+			const ip = uniqueIp();
+			const before = await keysOf();
+			const attempt = async () =>
+				(await call(t, '/sign-in/email-otp', { body: { email: uniqueEmail(), otp: '000000' }, ip }))
+					.status;
+			for (let request = 0; request < rateLimits.codeVerificationPerIp.max; request++) {
+				expect(await attempt()).toBe(400);
+			}
+			expect(await attempt()).toBe(429);
+			await runOut(before);
+			expect(await attempt()).toBe(400);
+		});
+
+		it('lets an eleventh visit to an invitation link through', async () => {
+			const ip = uniqueIp();
+			const before = await keysOf();
+			for (let visit = 0; visit < 10; visit++) {
+				expect((await t.openInvitation('x', ip, new Date())).outcome).toBe('unknown');
+			}
+			expect((await t.openInvitation('x', ip, new Date())).outcome).toBe('rate-limited');
+			await runOut(before);
+			expect((await t.openInvitation('x', ip, new Date())).outcome).toBe('unknown');
+		});
+
+		it('lets a try to confirm a sensitive action through again, per person', async () => {
+			const person = await createPerson(t);
+			const before = await keysOf();
+			const reason = async () => {
+				const result = await t.stepUp.passkeyOptions(await eventFor(t, { person }));
+				return result.ok ? 'ok' : result.reason;
+			};
+			for (let request = 0; request < rateLimits.stepUpPerPerson.max; request++) {
+				expect(await reason()).toBe('no_passkey');
+			}
+			expect(await reason()).toBe('rate_limited');
+			await runOut(before);
+			expect(await reason()).toBe('no_passkey');
+		});
+	});
+
+	describe('for an IPv6 network', () => {
+		/** An address in a network of its own: every address of the /64 has the same first four groups. */
+		const network = () => {
+			const group = () => Math.floor(Math.random() * 0xffff).toString(16);
+			const [third, fourth] = [group(), group()];
+			return (host: number) => `2001:db8:${third}:${fourth}::${host.toString(16)}`;
+		};
+
+		it('counts the addresses of one /64 network as one client, for requests for a code', async () => {
+			const own = network();
+			const statuses: number[] = [];
+			let refused: Response | undefined;
+			for (let request = 1; request <= 11; request++) {
+				const response = await requestCode(uniqueEmail(), own(request));
+				statuses.push(response.status);
+				if (response.status === 429) refused = response;
+			}
+			expect(statuses.slice(0, 10)).toEqual(Array(10).fill(200));
+			expect(statuses[10]).toBe(429);
+			// It says how long to wait: at most the hour of the window.
+			const wait = Number(refused?.headers.get('x-retry-after'));
+			expect(wait).toBeGreaterThan(0);
+			expect(wait).toBeLessThanOrEqual(3600);
+			// Another network is not affected.
+			expect((await requestCode(uniqueEmail(), network()(1))).status).toBe(200);
+		});
+
+		it('counts them as one for tries to sign in with a code', async () => {
+			const own = network();
+			const statuses: number[] = [];
+			for (let request = 1; request <= rateLimits.codeVerificationPerIp.max + 1; request++) {
+				statuses.push(
+					(
+						await call(t, '/sign-in/email-otp', {
+							body: { email: uniqueEmail(), otp: '000000' },
+							ip: own(request)
+						})
+					).status
+				);
+			}
+			expect(statuses.at(-1)).toBe(429);
+		});
+
+		it('counts them as one for opening an invitation link, and keeps another network apart', async () => {
+			const own = network();
+			const { token } = await createInvitation(
+				t.database.db,
+				{ email: uniqueEmail(), role: 'member' },
+				{ id: null },
+				new Date()
+			);
+			const outcomes: string[] = [];
+			for (let visit = 1; visit <= 11; visit++) {
+				outcomes.push((await t.openInvitation(token, own(visit), new Date())).outcome);
+			}
+			expect(outcomes.slice(0, 10)).toEqual(Array(10).fill('found'));
+			expect(outcomes[10]).toBe('rate-limited');
+			expect((await t.openInvitation(token, network()(1), new Date())).outcome).toBe('found');
 		});
 	});
 

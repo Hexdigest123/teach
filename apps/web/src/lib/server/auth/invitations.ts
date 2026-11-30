@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Locale } from '@teach/core';
 import { findInvitationByToken, type Db, type InvitationRecord } from '@teach/db';
-import { addressOf, headersWithClientIp } from './client-ip.ts';
+import { addressOf, clientIp, headersWithClientIp } from './client-ip.ts';
 import type { Auth } from './config.ts';
 import { rateLimits, type Limiter } from './rate-limit.ts';
 
@@ -19,8 +19,8 @@ export interface InvitationOpenerDeps {
 
 /**
  * What the page of an invitation link calls first. Every visit counts against
- * the address of the client, ten an hour, whether or not the token is good, so
- * links cannot be tried at speed. The page shows `found` with its status
+ * the address of the client (its network, for IPv6), ten an hour, whether or not
+ * the token is good, so links cannot be tried at speed. The page shows `found` with its status
  * (pending, expired, revoked or accepted) and says nothing more for `unknown`.
  *
  * Accepting the invitation is `auth.api.acceptInvitation`, which is not limited
@@ -32,9 +32,13 @@ export function createInvitationOpener({ db, limiter, hashKey }: InvitationOpene
 		address: string | null,
 		now: Date
 	): Promise<InvitationLookup> {
-		// A client whose address is unknown shares one counter with the others.
+		// A client whose address is unknown shares one counter with the others. An IPv6 address
+		// counts as its /64 network, as it does in the limits of Better Auth, because one person
+		// holds a whole network and could otherwise use a new address for every visit.
+		const network =
+			address === null ? null : (clientIp(headersWithClientIp(new Headers(), address)) ?? address);
 		const allowed = await limiter.allow(
-			`invitation-open:${hashKey(address ?? 'unknown')}`,
+			`invitation-open:${hashKey(network ?? 'unknown')}`,
 			rateLimits.invitationOpenPerIp
 		);
 		if (!allowed) return { outcome: 'rate-limited' };
