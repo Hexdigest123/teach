@@ -42,7 +42,7 @@ x-app-environment: &app-environment
   MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env.production}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-}
   RUNNER_URL: http://runner:8002
-  VERIFIER_URL: http://verifier:8100
+  VERIFIER_URL: http://verifier:8001
   STORAGE_ROOT: /data/storage
 
 services:
@@ -162,7 +162,7 @@ services:
         - CMD
         - /app/.venv/bin/python
         - -c
-        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=2).status == 200 else 1)"
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2).status == 200 else 1)"
       interval: 15s
       timeout: 5s
       retries: 4
