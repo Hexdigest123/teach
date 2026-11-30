@@ -1,0 +1,638 @@
+import { readFileSync } from 'node:fs';
+import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { load as rootLayoutLoad } from '../../../routes/+layout.server.ts';
+import { load as signInLoad } from '../../../routes/sign-in/+page.server.ts';
+import { loadWelcome } from '../invite/welcome.ts';
+import { eventFor as settingsEvent, registerPasskeyFor } from '../settings/testing.ts';
+import { updateLanguage, type ProfileDeps } from '../settings/profile.ts';
+import { accessFor, routeAccess, type Access } from './access.ts';
+import { createAuthentication } from './authentication.ts';
+import {
+	createPerson,
+	createTestAuth,
+	uniqueIp,
+	type TestAuth,
+	type TestPerson
+} from './testing.ts';
+import type { SessionUser } from './types.ts';
+import { createVirtualAuthenticator } from './virtual-authenticator.ts';
+
+// M1: "Every existing data route refuses a second user in a test."
+//
+// This file is the one place that says, for every route file of the app that has a load,
+// an action or an endpoint, who may use each of them and what proves it. A new route file,
+// or a new action in an old one, has no line below and fails the first test, so whoever adds
+// it decides what it is, and names the test that shows that a second person gets nothing.
+
+/** A test that proves a line of the table: the spec file, relative to this one, and the title. */
+interface Proof {
+	spec: string;
+	test: string;
+}
+
+type Row =
+	/** Anyone may use it, and it shows nothing of any person but the one who asks. */
+	| { access: 'public'; proof: Proof[] }
+	/**
+	 * A signed-in person's own data. `identifier` is what the handler takes from the request to
+	 * name a thing of theirs (the id of a passkey, of a session), or null when it takes none.
+	 * With an identifier, a proof signs in as a second person, uses an identifier of the first and
+	 * one that nobody has, and shows the same refusal and nothing of the first changed.
+	 */
+	| { access: 'own'; identifier: string | null; proof: Proof[] }
+	/** Admins only. The proofs show a person who is not signed in, a member and an admin. */
+	| { access: 'admin'; proof: Proof[] };
+
+const shell = 'data-routes.spec.ts';
+const guard: Proof = {
+	spec: shell,
+	test: 'closes every route that is not public to a visitor, and every admin route to a member'
+};
+const adminShell: Proof[] = [
+	{
+		spec: '../admin/shell.spec.ts',
+		test: 'sends a person who is not signed in to the sign-in page'
+	},
+	{ spec: '../admin/shell.spec.ts', test: 'refuses a member with 403' },
+	{ spec: '../admin/shell.spec.ts', test: 'serves an admin the layout' }
+];
+const adminActions: Proof[] = [
+	{ spec: '../admin/invitations.spec.ts', test: 'sends nobody who is not signed in past the' },
+	{ spec: '../admin/invitations.spec.ts', test: 'action with 403 and changes nothing' },
+	{ spec: '../admin/invitations.spec.ts', test: 'lets an admin use all of them' }
+];
+
+/** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
+const dataRoutes: Record<string, Record<string, Row>> = {
+	'+layout.server.ts': {
+		load: {
+			access: 'public',
+			proof: [{ spec: shell, test: 'hands the page the person of the request and nobody else' }]
+		}
+	},
+	'admin/+layout.server.ts': { load: { access: 'admin', proof: adminShell } },
+	'admin/+page.server.ts': { load: { access: 'admin', proof: adminShell } },
+	'admin/audit/+page.server.ts': {
+		load: {
+			access: 'admin',
+			proof: [
+				{
+					spec: '../admin/audit.spec.ts',
+					test: 'sends a person who is not signed in to the sign-in page'
+				},
+				{ spec: '../admin/audit.spec.ts', test: 'refuses a member with 403' },
+				{ spec: '../admin/audit.spec.ts', test: 'lets an admin read it' }
+			]
+		}
+	},
+	'admin/invitations/+page.server.ts': {
+		load: {
+			access: 'admin',
+			proof: [
+				{
+					spec: '../admin/invitations.spec.ts',
+					test: 'refuses a member the table, and sends nobody who is not signed in away to sign in'
+				},
+				{ spec: '../admin/invitations.spec.ts', test: 'lets an admin use all of them' }
+			]
+		},
+		'actions.create': { access: 'admin', proof: adminActions },
+		'actions.resend': { access: 'admin', proof: adminActions },
+		'actions.revoke': { access: 'admin', proof: adminActions }
+	},
+	'health/+server.ts': {
+		GET: {
+			access: 'public',
+			proof: [
+				{ spec: '../health.spec.ts', test: 'reports a reason without the message of the error' }
+			]
+		}
+	},
+	// The token in the address is the capability itself and is looked up by its hash: a link that
+	// is unknown, used or withdrawn gets one answer.
+	'invite/[token]/+page.server.ts': {
+		load: {
+			access: 'public',
+			proof: [
+				{
+					spec: '../invite/page.spec.ts',
+					test: 'says the same for a link that is unknown, used or withdrawn'
+				}
+			]
+		},
+		'actions.default': {
+			access: 'public',
+			proof: [
+				{
+					spec: '../invite/page.spec.ts',
+					test: 'says the same for a link that is used, withdrawn, unknown or too long to be one'
+				}
+			]
+		}
+	},
+	'settings/+layout.server.ts': { load: { access: 'own', identifier: null, proof: [guard] } },
+	'settings/+page.server.ts': { load: { access: 'own', identifier: null, proof: [guard] } },
+	'settings/language/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{ spec: shell, test: 'changes the language of the person who asks and of nobody else' },
+				{ spec: '../settings/profile.spec.ts', test: 'is refused for someone who is not signed in' }
+			]
+		}
+	},
+	'settings/passkeys/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: '../settings/passkeys.spec.ts',
+					test: 'lists the passkeys of the signed-in person, and never those of another or key material'
+				}
+			]
+		},
+		'actions.rename': {
+			access: 'own',
+			identifier: 'the id of a passkey',
+			proof: [
+				{
+					spec: '../settings/passkeys.spec.ts',
+					test: 'refuses the passkey of another person as it refuses an id that nobody has'
+				}
+			]
+		},
+		'actions.remove': {
+			access: 'own',
+			identifier: 'the id of a passkey',
+			proof: [
+				{
+					spec: '../settings/passkeys.spec.ts',
+					test: 'refuses the passkey of another person, even with a confirmation, as it refuses an id nobody has'
+				},
+				{
+					spec: '../settings/passkeys.spec.ts',
+					test: 'does not count the passkeys of another person when it decides what the last one is'
+				}
+			]
+		}
+	},
+	'settings/profile/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: '../settings/profile.spec.ts',
+					test: 'gives the name, address, language and time zone of the signed-in person only'
+				}
+			]
+		},
+		'actions.default': {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: '../settings/profile.spec.ts',
+					test: 'changes only the account of the signed-in person'
+				}
+			]
+		}
+	},
+	'settings/sessions/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{ spec: '../settings/sessions.spec.ts', test: 'lists the sessions of no other person' }
+			]
+		},
+		'actions.end': {
+			access: 'own',
+			identifier: 'the id of a session, or its token',
+			proof: [
+				{
+					spec: '../settings/sessions.spec.ts',
+					test: 'refuses the sessions of another person, by id and by token, as it refuses an id that nobody has'
+				}
+			]
+		},
+		'actions.others': {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{ spec: '../settings/sessions.spec.ts', test: 'never ends the sessions of another person' }
+			]
+		}
+	},
+	'sign-in/+page.server.ts': {
+		load: {
+			access: 'public',
+			proof: [
+				{
+					spec: shell,
+					test: 'gives a visitor where to go after signing in and the limits, and nothing else'
+				}
+			]
+		}
+	},
+	'sign-out/+page.server.ts': {
+		load: { access: 'own', identifier: null, proof: [guard] },
+		'actions.default': {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: './sign-out.spec.ts',
+					test: 'ends the session and records who signed out, with the address the server saw'
+				}
+			]
+		}
+	},
+	'step-up/code/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: './step-up.spec.ts',
+					test: "takes the address from the session: the code of another person's address does not confirm"
+				}
+			]
+		}
+	},
+	'step-up/passkey/options/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: './step-up.spec.ts',
+					test: 'offers a challenge that only the passkeys of the person can answer'
+				}
+			]
+		}
+	},
+	'step-up/passkey/verify/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the credential id in the answer',
+			proof: [
+				{
+					spec: './step-up.spec.ts',
+					test: 'refuses the passkey of another person, and says what it says of one that nobody has'
+				},
+				{
+					spec: './step-up.spec.ts',
+					test: 'only for the person, not for another person with a session of their own'
+				}
+			]
+		}
+	},
+	'styleguide/+page.server.ts': {
+		load: {
+			access: 'public',
+			proof: [
+				{
+					spec: './routes.spec.ts',
+					test: 'are public only where the line says so, and these are all that are'
+				}
+			]
+		}
+	},
+	'welcome/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: shell,
+					test: 'shows the welcome page to a person who has no passkey while another person has one'
+				}
+			]
+		}
+	}
+};
+
+// ---- What exists ----
+
+type RouteModule = Record<string, unknown>;
+
+/** Every route module that answers requests, by its file relative to src/routes. */
+function routeModules(): Record<string, RouteModule> {
+	const found = {
+		...import.meta.glob('../../../routes/**/+{page,layout}{.server,}.{ts,js}', { eager: true }),
+		...import.meta.glob('../../../routes/**/+server.{ts,js}', { eager: true })
+	} as Record<string, RouteModule>;
+	return Object.fromEntries(
+		Object.entries(found).map(([file, module]) => [file.replace('../../../routes/', ''), module])
+	);
+}
+
+/** Exports that configure a page and answer nothing. */
+const pageOptions = new Set(['prerender', 'ssr', 'csr', 'trailingSlash', 'config', 'entries']);
+
+function handlersOf(module: RouteModule): string[] {
+	const handlers: string[] = [];
+	for (const [name, value] of Object.entries(module)) {
+		if (pageOptions.has(name)) continue;
+		if (name === 'actions') {
+			handlers.push(...Object.keys(value as object).map((action) => `actions.${action}`));
+		} else {
+			handlers.push(name);
+		}
+	}
+	return handlers.sort();
+}
+
+/** The route id SvelteKit gives the files of a folder: the folder, without (groups). */
+function routeIdOf(file: string): string {
+	const folder = file.split('/').slice(0, -1);
+	return `/${folder.filter((segment) => !/^\(.*\)$/.test(segment)).join('/')}`;
+}
+
+const accessOfRow: Record<Row['access'], Access> = {
+	public: 'public',
+	own: 'user',
+	admin: 'admin'
+};
+
+describe('the data routes of the app', () => {
+	const modules = routeModules();
+
+	it('are found: the inventory is not empty', () => {
+		expect(Object.keys(modules).length).toBeGreaterThan(15);
+		expect(Object.keys(modules)).toContain('settings/passkeys/+page.server.ts');
+	});
+
+	it('are each a decision: a route file or a handler without a line in the table fails here', () => {
+		const found = Object.fromEntries(
+			Object.entries(modules).map(([file, module]) => [file, handlersOf(module)])
+		);
+		const classified = Object.fromEntries(
+			Object.entries(dataRoutes).map(([file, rows]) => [file, Object.keys(rows).sort()])
+		);
+		// Add the file, or the action, to dataRoutes above: public, own or admin, with its proof.
+		const unclassified = Object.entries(found).flatMap(([file, handlers]) =>
+			handlers
+				.filter((handler) => !classified[file]?.includes(handler))
+				.map((handler) => `${file}: ${handler}`)
+		);
+		expect(unclassified).toEqual([]);
+		const stale = Object.entries(classified).flatMap(([file, handlers]) =>
+			handlers
+				.filter((handler) => !found[file]?.includes(handler))
+				.map((handler) => `${file}: ${handler}`)
+		);
+		expect(stale).toEqual([]);
+	});
+
+	it('agree with who may open the route in access.ts, which the hook enforces', () => {
+		const disagreeing: string[] = [];
+		for (const [file, rows] of Object.entries(dataRoutes)) {
+			// The layout of the root runs for every page, public ones too; no route id is its own.
+			const expectedOf = (row: Row): Access | undefined =>
+				file === '+layout.server.ts' ? undefined : accessOfRow[row.access];
+			for (const [handler, row] of Object.entries(rows)) {
+				const expected = expectedOf(row);
+				if (expected !== undefined && accessFor(routeIdOf(file)) !== expected) {
+					disagreeing.push(
+						`${file}: ${handler} is ${row.access}, the route is ${accessFor(routeIdOf(file))}`
+					);
+				}
+			}
+		}
+		expect(disagreeing).toEqual([]);
+	});
+
+	it('each name tests that exist, in spec files that exist', () => {
+		const missing: string[] = [];
+		for (const [file, rows] of Object.entries(dataRoutes)) {
+			for (const [handler, row] of Object.entries(rows)) {
+				expect(row.proof.length, `${file}: ${handler} has no proof`).toBeGreaterThan(0);
+				for (const { spec, test } of row.proof) {
+					let source: string;
+					try {
+						source = readFileSync(new URL(spec, import.meta.url), 'utf8');
+					} catch {
+						missing.push(`${file}: ${handler}: no file ${spec}`);
+						continue;
+					}
+					if (!source.includes(test))
+						missing.push(`${file}: ${handler}: ${spec} has no test "${test}"`);
+				}
+			}
+		}
+		expect(missing).toEqual([]);
+	});
+
+	it('name an identifier for every handler that takes one, and the table is the whole of them', () => {
+		const identifiers = Object.entries(dataRoutes).flatMap(([file, rows]) =>
+			Object.entries(rows).flatMap(([handler, row]) =>
+				row.access === 'own' && row.identifier !== null ? [`${file}: ${handler}`] : []
+			)
+		);
+		expect(identifiers.sort()).toEqual([
+			'settings/passkeys/+page.server.ts: actions.remove',
+			'settings/passkeys/+page.server.ts: actions.rename',
+			'settings/sessions/+page.server.ts: actions.end',
+			'step-up/passkey/verify/+server.ts: POST'
+		]);
+	});
+
+	it('are public only where the table says so, and there is no admin route without admin access', () => {
+		const open = Object.entries(dataRoutes).flatMap(([file, rows]) =>
+			Object.values(rows).some((row) => row.access === 'public') ? [file] : []
+		);
+		expect(open.sort()).toEqual([
+			'+layout.server.ts',
+			'health/+server.ts',
+			'invite/[token]/+page.server.ts',
+			'sign-in/+page.server.ts',
+			'styleguide/+page.server.ts'
+		]);
+		for (const [file, rows] of Object.entries(dataRoutes)) {
+			if (!file.startsWith('admin/')) continue;
+			for (const row of Object.values(rows)) expect(row.access, file).toBe('admin');
+		}
+	});
+});
+
+// ---- The real hook, for every route ----
+
+describe('the hook that guards the routes', () => {
+	let t: TestAuth;
+	let member: TestPerson;
+	let admin: TestPerson;
+	const resolved = new Response('page');
+	const resolve = vi.fn(() => Promise.resolve(resolved));
+
+	beforeAll(async () => {
+		t = await createTestAuth();
+		member = await createPerson(t);
+		admin = await createPerson(t, { role: 'admin' });
+	});
+	afterAll(() => t.cleanup());
+
+	function eventFor(
+		routeId: string,
+		options: { cookie?: string; method?: string; json?: boolean }
+	): RequestEvent {
+		const headers = new Headers({ origin: t.origin });
+		if (options.cookie !== undefined) headers.set('cookie', options.cookie);
+		if (options.json === true) headers.set('accept', 'application/json');
+		const url = new URL(t.origin + routeId.replace(/\[[^\]]+\]/g, 'x'));
+		return {
+			request: new Request(url, { method: options.method ?? 'GET', headers }),
+			url,
+			route: { id: routeId },
+			locals: { theme: 'system', user: null, session: null },
+			isDataRequest: false,
+			getClientAddress: () => uniqueIp()
+		} as unknown as RequestEvent;
+	}
+
+	async function run(event: RequestEvent): Promise<unknown> {
+		resolve.mockClear();
+		const handle = createAuthentication(() => t);
+		try {
+			return await handle({ event, resolve });
+		} catch (thrown) {
+			return thrown;
+		}
+	}
+
+	it('closes every route that is not public to a visitor, and every admin route to a member', async () => {
+		const routeIds = Object.keys(routeAccess);
+		expect(routeIds.length).toBeGreaterThan(15);
+		for (const routeId of routeIds) {
+			const access = accessFor(routeId);
+
+			const asVisitor = await run(eventFor(routeId, {}));
+			const asForm = await run(eventFor(routeId, { method: 'POST' }));
+			const asScript = await run(eventFor(routeId, { json: true }));
+			const asMember = await run(eventFor(routeId, { cookie: member.cookie }));
+			const asAdmin = await run(eventFor(routeId, { cookie: admin.cookie }));
+
+			expect(asAdmin, `${routeId}: an admin`).toBe(resolved);
+			if (access === 'public') {
+				for (const outcome of [asVisitor, asForm, asScript, asMember])
+					expect(outcome).toBe(resolved);
+				continue;
+			}
+			// A visitor is sent to sign in, or gets a 401 where a script asks for JSON.
+			expect(isRedirect(asVisitor) && asVisitor.location, `${routeId}: a visitor`).toMatch(
+				/^\/sign-in/
+			);
+			expect(isRedirect(asForm) && asForm.location, `${routeId}: a form`).toBe('/sign-in');
+			expect(isHttpError(asScript) && asScript.status, `${routeId}: a script`).toBe(401);
+			if (access === 'user') {
+				expect(asMember, `${routeId}: a member`).toBe(resolved);
+			} else {
+				expect(isHttpError(asMember) && asMember.status, `${routeId}: a member`).toBe(403);
+			}
+		}
+	});
+});
+
+// ---- What the table points at here ----
+
+describe('the routes that have no test of their own elsewhere', () => {
+	let t: TestAuth;
+
+	beforeAll(async () => {
+		t = await createTestAuth();
+	});
+	afterAll(() => t.cleanup());
+
+	const user = (person: TestPerson, name: string): SessionUser => ({
+		id: person.id,
+		email: person.email,
+		name,
+		role: 'member',
+		locale: 'de',
+		timeZone: 'UTC'
+	});
+
+	it('hands the page the person of the request and nobody else', async () => {
+		const first = await createPerson(t, { name: 'First' });
+		const second = await createPerson(t, { name: 'Second' });
+		const asSecond = await rootLayoutLoad({
+			locals: { theme: 'dark', user: user(second, 'Second'), session: null }
+		} as never);
+		expect(asSecond).toEqual({ theme: 'dark', user: user(second, 'Second') });
+		expect(JSON.stringify(asSecond)).not.toContain(first.id);
+		const asVisitor = await rootLayoutLoad({
+			locals: { theme: 'system', user: null, session: null }
+		} as never);
+		expect(asVisitor).toEqual({ theme: 'system', user: null });
+	});
+
+	it('gives a visitor where to go after signing in and the limits, and nothing else', async () => {
+		const visitor = await signInLoad({
+			locals: { theme: 'system', user: null, session: null },
+			url: new URL(`${t.origin}/sign-in?redirectTo=%2Fsettings`)
+		} as never);
+		expect(visitor).toEqual({ redirectTo: '/settings', codeAttempts: 5, codeValidMinutes: 10 });
+
+		// Someone who is signed in has nothing to do there, and is sent on.
+		let thrown: unknown;
+		try {
+			await signInLoad({
+				locals: { theme: 'system', user: user(await createPerson(t), 'Ada'), session: null },
+				url: new URL(`${t.origin}/sign-in`)
+			} as never);
+		} catch (error) {
+			thrown = error;
+		}
+		expect(isRedirect(thrown)).toBe(true);
+	});
+
+	it('changes the language of the person who asks and of nobody else', async () => {
+		const first = await createPerson(t);
+		const second = await createPerson(t);
+		const deps: ProfileDeps = {
+			auth: t.auth,
+			audit: (event, entry) => t.auditor.fromEvent(event, entry)
+		};
+		expect(await updateLanguage(deps, await settingsEvent(t, { person: second }), 'en')).toBe(true);
+
+		const locales = async (person: TestPerson) =>
+			(
+				await t.database.pool.query<{ locale: string }>('select locale from "user" where id = $1', [
+					person.id
+				])
+			).rows[0]?.locale;
+		expect(await locales(second)).toBe('en');
+		expect(await locales(first)).toBe('de');
+		const audit = await t.database.pool.query(
+			"select 1 from audit_log where action = 'profile.update' and actor_id = $1",
+			[first.id]
+		);
+		expect(audit.rowCount).toBe(0);
+	});
+
+	it('shows the welcome page to a person who has no passkey while another person has one', async () => {
+		const first = await createPerson(t);
+		const second = await createPerson(t);
+		await registerPasskeyFor(t, first, createVirtualAuthenticator(t.origin), 'First laptop');
+		const deps = {
+			listPasskeys: (headers: Headers) => t.auth.api.listPasskeys({ headers })
+		};
+
+		// The second person has none, whatever the first has: the page is for them.
+		expect(await loadWelcome(deps, await settingsEvent(t, { person: second }))).toMatchObject({
+			name: 'Test Person'
+		});
+		// The first person has one, and is led on.
+		let thrown: unknown;
+		try {
+			await loadWelcome(deps, await settingsEvent(t, { person: first }));
+		} catch (error) {
+			thrown = error;
+		}
+		expect(isRedirect(thrown) && thrown.location).toBe('/');
+	});
+});
