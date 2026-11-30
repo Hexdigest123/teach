@@ -69,6 +69,21 @@ const courseOwner: Proof = {
 	spec: '../courses/courses.spec.ts',
 	test: 'lets the owner change the course and nobody else'
 };
+const reviewGuard: Proof[] = [
+	{
+		spec: '../review/review.spec.ts',
+		test: 'opens for the owner and the editor, and for nobody else'
+	},
+	{
+		spec: '../review/review.spec.ts',
+		test: 'shows nothing of the held-out exam on any screen, for the owner or an editor'
+	}
+];
+const graphEdit = {
+	access: 'own',
+	identifier: 'the id of a course in the address and of a skill, a task or a link in the form',
+	proof: reviewGuard
+} satisfies Row;
 const gameOwn: Proof = {
 	spec: '../game/game.spec.ts',
 	test: 'shows a second person nothing of the first, and changes only their own setting'
@@ -673,6 +688,62 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: leanReviewGuard
 		}
 	},
+	// What was made of the files: the parse preview with its page images, the processing, the graph, the
+	// mapping of tasks and the exam weights. The owner and the editors; a learner gets 403 and a
+	// stranger 404, and nothing of the held-out exam is on any of them.
+	'courses/[id]/sources/[docId]/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course and of a file in the address',
+			proof: reviewGuard
+		},
+		'actions.correct': {
+			access: 'own',
+			identifier: 'the id of a course and of a file in the address',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/sources/[docId]/pages/[n]/image/+server.ts': {
+		GET: {
+			access: 'own',
+			identifier: 'the id of a course and of a file in the address',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/processing/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.retry': {
+			access: 'own',
+			identifier: 'the id of a course in the address and of a step in the form',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/review/+layout.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+	},
+	// Only a redirect to the graph, which asks for the role itself.
+	'courses/[id]/review/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+	},
+	'courses/[id]/review/graph/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.rename': graphEdit,
+		'actions.merge': graphEdit,
+		'actions.split': graphEdit,
+		'actions.addEdge': graphEdit,
+		'actions.removeEdge': graphEdit,
+		'actions.remove': graphEdit,
+		'actions.approve': graphEdit,
+		'actions.approveAll': graphEdit
+	},
+	'courses/[id]/review/mapping/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.primary': graphEdit,
+		'actions.remap': graphEdit
+	},
+	'courses/[id]/review/weights/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+	},
 	// The authoring screens: only the owner and the editors of a course; a learner gets 403 and a stranger 404.
 	'courses/[id]/author/+layout.server.ts': {
 		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard }
@@ -1272,10 +1343,27 @@ describe('the data routes of the app', () => {
 			'courses/[id]/mock/[examId]/+page.server.ts: load',
 			'courses/[id]/mock/[examId]/answer/+server.ts: PUT',
 			'courses/[id]/mock/calibration/+page.server.ts: load',
+			'courses/[id]/processing/+page.server.ts: actions.retry',
+			'courses/[id]/processing/+page.server.ts: load',
 			'courses/[id]/progress/+page.server.ts: load',
+			'courses/[id]/review/+layout.server.ts: load',
+			'courses/[id]/review/+page.server.ts: load',
+			'courses/[id]/review/graph/+page.server.ts: actions.addEdge',
+			'courses/[id]/review/graph/+page.server.ts: actions.approve',
+			'courses/[id]/review/graph/+page.server.ts: actions.approveAll',
+			'courses/[id]/review/graph/+page.server.ts: actions.merge',
+			'courses/[id]/review/graph/+page.server.ts: actions.remove',
+			'courses/[id]/review/graph/+page.server.ts: actions.removeEdge',
+			'courses/[id]/review/graph/+page.server.ts: actions.rename',
+			'courses/[id]/review/graph/+page.server.ts: actions.split',
+			'courses/[id]/review/graph/+page.server.ts: load',
+			'courses/[id]/review/mapping/+page.server.ts: actions.primary',
+			'courses/[id]/review/mapping/+page.server.ts: actions.remap',
+			'courses/[id]/review/mapping/+page.server.ts: load',
 			'courses/[id]/review/statements/+page.server.ts: actions.again',
 			'courses/[id]/review/statements/+page.server.ts: actions.decide',
 			'courses/[id]/review/statements/+page.server.ts: load',
+			'courses/[id]/review/weights/+page.server.ts: load',
 			'courses/[id]/settings/+page.server.ts: actions.save',
 			'courses/[id]/settings/+page.server.ts: load',
 			'courses/[id]/skills/+page.server.ts: load',
@@ -1286,6 +1374,9 @@ describe('the data routes of the app', () => {
 			'courses/[id]/sources/+page.server.ts: actions.remove',
 			'courses/[id]/sources/+page.server.ts: actions.upload',
 			'courses/[id]/sources/+page.server.ts: load',
+			'courses/[id]/sources/[docId]/+page.server.ts: actions.correct',
+			'courses/[id]/sources/[docId]/+page.server.ts: load',
+			'courses/[id]/sources/[docId]/pages/[n]/image/+server.ts: GET',
 			'courses/[id]/statistics/+page.server.ts: load',
 			'courses/[id]/study/+page.server.ts: actions.continue',
 			'courses/[id]/study/+page.server.ts: actions.start',

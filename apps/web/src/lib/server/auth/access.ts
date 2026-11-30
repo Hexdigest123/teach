@@ -83,6 +83,15 @@ export const routeAccess = {
 	'/courses/new': 'user',
 	'/courses/[id]': 'user',
 	'/courses/[id]/sources': 'user',
+	// The parse preview of a file, its page images, the processing and the reviews of what was made
+	// of the files: for those who build the course; every load, action and endpoint asks for it.
+	'/courses/[id]/sources/[docId]': 'user',
+	'/courses/[id]/sources/[docId]/pages/[n]/image': 'user',
+	'/courses/[id]/processing': 'user',
+	'/courses/[id]/review': 'user',
+	'/courses/[id]/review/graph': 'user',
+	'/courses/[id]/review/mapping': 'user',
+	'/courses/[id]/review/weights': 'user',
 	'/courses/[id]/files/[docId]': 'user',
 	// The progress, skills and settings of a course are the learner's own, and for every member.
 	'/courses/[id]/progress': 'user',
