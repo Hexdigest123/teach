@@ -1,11 +1,6 @@
 import type { HandwritingOutput, HandwritingPart } from '@teach/prompts';
 import { describe, expect, it } from 'vitest';
-import {
-	canonicalLatex,
-	draftOf,
-	normaliseTranscription,
-	transcriptionMd
-} from './structure';
+import { canonicalLatex, draftOf, normaliseTranscription, transcriptionMd } from './structure';
 import { handwritingKindOf } from './kind';
 import { outputFromDraft } from './stub';
 
