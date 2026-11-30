@@ -43,6 +43,12 @@ export const routeAccess = {
 	'/courses/[id]/study/photo/[captureId]/page/[page]': 'user',
 	'/courses/[id]/study/photo/[captureId]/retry': 'user',
 	'/courses/[id]/study/photo/[captureId]/confirm': 'user',
+	// The mock exams. Each load, action and endpoint under them asks for a signed-in person and for a
+	// course that is theirs; the tasks of an exam reach only the person whose sitting is open.
+	'/courses/[id]/mock': 'user',
+	'/courses/[id]/mock/calibration': 'user',
+	'/courses/[id]/mock/[examId]': 'user',
+	'/courses/[id]/mock/[examId]/answer': 'user',
 	// The settings of a signed-in person. Each load, action and endpoint under them asks for one as well.
 	'/settings': 'user',
 	'/settings/profile': 'user',

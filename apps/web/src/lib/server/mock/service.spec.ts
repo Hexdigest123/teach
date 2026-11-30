@@ -81,6 +81,7 @@ describe('the mock exam', () => {
 	let learner: { id: string };
 	let other: { id: string };
 	let outsider: { id: string };
+	let outsiderMember: { id: string };
 	let courseId: string;
 	let itemIds: string[];
 	let examId: string;
@@ -101,11 +102,13 @@ describe('the mock exam', () => {
 		learner = await newUser('Learner');
 		other = await newUser('Other');
 		outsider = await newUser('Outsider');
+		outsiderMember = await newUser('Sitter');
 		const seeded = await seedM2Course(db, owner.id);
 		courseId = seeded.course.id;
 		itemIds = seeded.itemIds;
 		await addCourseMember(db, courseId, learner.id, 'learner');
 		await addCourseMember(db, courseId, other.id, 'learner');
+		await addCourseMember(db, courseId, outsiderMember.id, 'learner');
 		deps = {
 			db,
 			check: { verifier: fakeVerifier(verifier) },
@@ -130,6 +133,21 @@ describe('the mock exam', () => {
 		const exam = await createExam(deps, owner, courseId, body);
 		examId = exam.id;
 		expect(exam).toMatchObject({ status: 'ready', totalPoints: 10, durationMinutes: 60 });
+	});
+
+	it('refuses a visitor who is not signed in, on every function', async () => {
+		const calls = [
+			loadMockList(deps, null, courseId),
+			loadMockExam(deps, null, courseId, examId),
+			startSitting(deps, null, courseId, examId),
+			saveAnswer(deps, null, courseId, examId, { partId: crypto.randomUUID(), answer: 1 }),
+			submitSitting(deps, null, courseId, examId),
+			selfAssess(deps, null, courseId, examId, { partId: crypto.randomUUID(), points: 1 }),
+			createExam(deps, null, courseId, {}),
+			startCalibrationExam(deps, null, courseId),
+			loadCalibration(deps, null, courseId)
+		];
+		for (const call of calls) expect(await status(call)).toBe(401);
 	});
 
 	it('keeps its tasks out of every list and every other role', async () => {
@@ -289,6 +307,72 @@ describe('the mock exam', () => {
 				selfAssess(deps, learner, courseId, examId, { partId: result.parts[0].id, points: 1 })
 			)
 		).toBe(409);
+	});
+
+	it('lets a person give their own points for a part with a rubric, and grades the sitting then', async () => {
+		const base = (await findServerItem(db, idOf('number-integer')))!;
+		const rubric = await createItem(db, {
+			templateId: base.templateId,
+			variantKey: 'rubric-1',
+			answerType: 'steps',
+			promptMd: 'Prove that the sum of two even numbers is even.',
+			checkerSpec: { schema_version: 1, primitive: 'rubric' },
+			referenceSolutionMd: 'Write both as 2a and 2b; the sum is 2(a + b).',
+			status: 'active'
+		});
+		const exam = await createExam(deps, owner, courseId, {
+			title: 'Proof exam',
+			durationMinutes: 30,
+			parts: [
+				{ itemId: idOf('choice-primes'), points: 4 },
+				{ itemId: rubric.id, points: 6 }
+			]
+		});
+		const overview = await loadMockExam(deps, owner, courseId, exam.id);
+		if (overview.state !== 'start') throw new Error('expected the start');
+		expect(overview.overview?.map((part) => part.grading)).toEqual(['checker', 'self']);
+
+		clock.at = T0 + 400 * MINUTE;
+		await startSitting(deps, outsiderMember, courseId, exam.id);
+		await submitSitting(deps, outsiderMember, courseId, exam.id);
+		const waiting = await loadMockExam(deps, outsiderMember, courseId, exam.id);
+		if (waiting.state !== 'result') throw new Error('expected a result');
+		// The rubric part waits for the person; the other one was left empty and counts as wrong.
+		expect(waiting).toMatchObject({ open: 1, final: false, awarded: 0, comparison: null });
+		expect(waiting.parts[1]).toMatchObject({ selfAssessable: true, awarded: null });
+		expect(waiting.parts[0].selfAssessable).toBe(false);
+		// Nobody else can give points for this sitting, and not more than the part is worth.
+		expect(
+			await status(
+				selfAssess(deps, learner, courseId, exam.id, { partId: waiting.parts[1].id, points: 3 })
+			)
+		).toBe(404);
+		expect(
+			await status(
+				selfAssess(deps, outsiderMember, courseId, exam.id, {
+					partId: waiting.parts[1].id,
+					points: 9
+				})
+			)
+		).toBe(409);
+		expect(
+			await status(
+				selfAssess(deps, outsiderMember, courseId, exam.id, {
+					partId: waiting.parts[0].id,
+					points: 1
+				})
+			)
+		).toBe(409);
+
+		await selfAssess(deps, outsiderMember, courseId, exam.id, {
+			partId: waiting.parts[1].id,
+			points: 4.5
+		});
+		const graded = await loadMockExam(deps, outsiderMember, courseId, exam.id);
+		if (graded.state !== 'result') throw new Error('expected a result');
+		expect(graded).toMatchObject({ awarded: 4.5, total: 10, percent: 45, open: 0, final: true });
+		expect(graded.parts[1]).toMatchObject({ outcome: 'partial', source: 'self', awarded: 4.5 });
+		expect(graded.comparison).not.toBeNull();
 	});
 
 	it('draws a calibration exam from the original exam tasks and reports deviating skills to the editors only', async () => {

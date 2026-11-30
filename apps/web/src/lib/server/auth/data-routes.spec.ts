@@ -186,6 +186,21 @@ const photoProof: Proof[] = [
 	}
 ];
 
+const mockProof: Proof[] = [
+	{
+		spec: '../mock/service.spec.ts',
+		test: 'refuses a visitor who is not signed in, on every function'
+	},
+	{
+		spec: '../mock/service.spec.ts',
+		test: 'is built by an owner or editor only, from tasks of the course'
+	},
+	{
+		spec: '../mock/service.spec.ts',
+		test: 'keeps its tasks out of every list and every other role'
+	}
+];
+
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
 const authorGuard: Proof[] = [
 	{
@@ -331,6 +346,42 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	},
 	'courses/[id]/study/photo/[captureId]/confirm/+server.ts': {
 		POST: { access: 'own', identifier: 'the ids of a course and of a capture', proof: photoProof }
+	},
+	// The mock exams: the course in the address and the exam in the address or the request are the
+	// identifiers. The tasks of an exam are served only to the person whose sitting is open, and
+	// owners and editors alone build exams and read the calibration report.
+	'courses/[id]/mock/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: mockProof },
+		'actions.create': { access: 'own', identifier: 'the id of a course', proof: mockProof },
+		'actions.calibrate': { access: 'own', identifier: 'the id of a course', proof: mockProof }
+	},
+	'courses/[id]/mock/calibration/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: mockProof }
+	},
+	'courses/[id]/mock/[examId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the ids of a course and of an exam', proof: mockProof },
+		'actions.start': {
+			access: 'own',
+			identifier: 'the ids of a course and of an exam',
+			proof: mockProof
+		},
+		'actions.submit': {
+			access: 'own',
+			identifier: 'the ids of a course and of an exam',
+			proof: mockProof
+		},
+		'actions.self': {
+			access: 'own',
+			identifier: 'the ids of a course, an exam and a part',
+			proof: mockProof
+		}
+	},
+	'courses/[id]/mock/[examId]/answer/+server.ts': {
+		PUT: {
+			access: 'own',
+			identifier: 'the ids of a course, an exam and a part',
+			proof: mockProof
+		}
 	},
 	'events/+server.ts': {
 		GET: {
@@ -1019,6 +1070,15 @@ describe('the data routes of the app', () => {
 			'courses/[id]/skills/[skillId]/+page.server.ts: load',
 			'courses/[id]/skills/list/+page.server.ts: load',
 			'courses/[id]/skills/map/+page.server.ts: load',
+			'courses/[id]/mock/+page.server.ts: actions.calibrate',
+			'courses/[id]/mock/+page.server.ts: actions.create',
+			'courses/[id]/mock/+page.server.ts: load',
+			'courses/[id]/mock/[examId]/+page.server.ts: actions.self',
+			'courses/[id]/mock/[examId]/+page.server.ts: actions.start',
+			'courses/[id]/mock/[examId]/+page.server.ts: actions.submit',
+			'courses/[id]/mock/[examId]/+page.server.ts: load',
+			'courses/[id]/mock/[examId]/answer/+server.ts: PUT',
+			'courses/[id]/mock/calibration/+page.server.ts: load',
 			'courses/[id]/sources/+page.server.ts: actions.classify',
 			'courses/[id]/sources/+page.server.ts: actions.remove',
 			'courses/[id]/sources/+page.server.ts: actions.upload',
