@@ -1,6 +1,7 @@
 import type { jobDefinitions } from '@teach/jobs';
 import type { JobHandlers } from '../handler';
 import { explainHandler } from './explain';
+import { createFactoryHandlers, defaultFactoryRuntime } from './factory';
 import { createIngestHandlers, defaultIngestRuntime } from './ingest';
 import { recomputeHandler } from './recompute';
 import { retentionHandler, transcribeHandler } from './handwriting';
@@ -11,6 +12,8 @@ import { selftestHandler } from './selftest';
 import { studyCheckHandler } from './study-check';
 
 /** The handler of every kind in `jobDefinitions`. A kind without one does not compile. */
+const ingestRuntime = defaultIngestRuntime();
+
 export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'explain.attempt': explainHandler,
 	'handwriting.retention': retentionHandler,
@@ -22,5 +25,6 @@ export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'study.check': studyCheckHandler,
 	'course.recompute': recomputeHandler,
 	'system.selftest': selftestHandler,
-	...createIngestHandlers(defaultIngestRuntime())
+	...createIngestHandlers(ingestRuntime),
+	...createFactoryHandlers(defaultFactoryRuntime(ingestRuntime))
 };
