@@ -35,6 +35,11 @@ export function startDailyJobs(options: {
 		} catch {
 			options.log.error('daily_jobs_failed', { kind: 'handwriting.retention' });
 		}
+		try {
+			await system.enqueue('account.export.sweep', { day }, { entityId: day });
+		} catch {
+			options.log.error('daily_jobs_failed', { kind: 'account.export.sweep' });
+		}
 	};
 	void ask();
 	const timer = setInterval(() => void ask(), options.everyMs ?? 60 * 60 * 1000);

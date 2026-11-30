@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { accountExportBuild, accountExportSweep } from './account-definitions';
 import { defineJob, defineJobs } from './definition';
 import { flagsRecompute } from './flag-definitions';
 import {
@@ -197,6 +198,8 @@ export const jobDefinitions = defineJobs(
 	factoryValidateTemplate,
 	factoryVariants,
 	mailCourseProcessed,
-	flagsRecompute
+	flagsRecompute,
+	accountExportBuild,
+	accountExportSweep
 );
 export type JobKind = keyof typeof jobDefinitions;

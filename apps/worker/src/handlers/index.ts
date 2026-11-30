@@ -1,6 +1,7 @@
 import { parseEnv } from '@teach/config';
 import type { jobDefinitions } from '@teach/jobs';
 import type { JobHandlers } from '../handler';
+import { exportHandler, exportSweepHandler } from './account-export';
 import { explainHandler } from './explain';
 import { createFactoryHandlers, defaultFactoryRuntime } from './factory';
 import { createCourseProcessedHandler } from './course-mail';
@@ -19,6 +20,8 @@ import { studyCheckHandler } from './study-check';
 const ingestRuntime = defaultIngestRuntime();
 
 export const handlers: JobHandlers<typeof jobDefinitions> = {
+	'account.export': exportHandler,
+	'account.export.sweep': exportSweepHandler,
 	'explain.attempt': explainHandler,
 	'handwriting.retention': retentionHandler,
 	'handwriting.transcribe': transcribeHandler,

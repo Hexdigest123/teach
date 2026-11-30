@@ -29,6 +29,7 @@ export {
 	mailCourseProcessed
 } from './ingest-definitions';
 export { flagsRecompute } from './flag-definitions';
+export { accountExportBuild, accountExportSweep } from './account-definitions';
 export type { JobKind } from './definitions';
 export { canonicalJson, inputHash } from './hash';
 export { queueNames } from './queues';
