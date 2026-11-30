@@ -71,6 +71,22 @@ const adminActions: Proof[] = [
 	{ spec: '../admin/invitations.spec.ts', test: 'lets an admin use all of them' }
 ];
 
+const llmAdminReads: Proof[] = [
+	{
+		spec: '../admin/llm-admin.spec.ts',
+		test: 'sends a person who is not signed in to the sign-in page'
+	},
+	{ spec: '../admin/llm-admin.spec.ts', test: 'refuses a member with 403 and changes nothing' },
+	{ spec: '../admin/llm-admin.spec.ts', test: 'lets an admin with a step-up use all of them' }
+];
+const llmAdminStepUp: Proof[] = [
+	...llmAdminReads,
+	{
+		spec: '../admin/llm-admin.spec.ts',
+		test: 'refuses an admin without a step-up the changes of keys and budgets, and changes nothing'
+	}
+];
+
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
 const dataRoutes: Record<string, Record<string, Row>> = {
 	'+layout.server.ts': {
@@ -121,6 +137,31 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		'actions.create': { access: 'admin', proof: adminActions },
 		'actions.resend': { access: 'admin', proof: adminActions },
 		'actions.revoke': { access: 'admin', proof: adminActions }
+	},
+	// The model and job screens. Their proofs are in one spec that calls every handler as a visitor,
+	// a member, an admin without a step-up and an admin with one.
+	'admin/providers/+page.server.ts': {
+		load: { access: 'admin', proof: llmAdminReads },
+		'actions.create': { access: 'admin', proof: llmAdminStepUp },
+		'actions.update': { access: 'admin', proof: llmAdminStepUp },
+		'actions.delete': { access: 'admin', proof: llmAdminStepUp },
+		'actions.rotate': { access: 'admin', proof: llmAdminStepUp }
+	},
+	'admin/slots/+page.server.ts': {
+		load: { access: 'admin', proof: llmAdminReads },
+		'actions.save': { access: 'admin', proof: llmAdminReads },
+		'actions.clear': { access: 'admin', proof: llmAdminReads },
+		'actions.test': { access: 'admin', proof: llmAdminReads }
+	},
+	'admin/budgets/+page.server.ts': {
+		load: { access: 'admin', proof: llmAdminReads },
+		'actions.set': { access: 'admin', proof: llmAdminStepUp },
+		'actions.remove': { access: 'admin', proof: llmAdminStepUp }
+	},
+	'admin/usage/+page.server.ts': { load: { access: 'admin', proof: llmAdminReads } },
+	'admin/jobs/+page.server.ts': {
+		load: { access: 'admin', proof: llmAdminReads },
+		'actions.retry': { access: 'admin', proof: llmAdminReads }
 	},
 	// The stream of events that the worker publishes. The channel names in the query are the
 	// identifiers: a person gets their own, and a course's when they belong to it.
