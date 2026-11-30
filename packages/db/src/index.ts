@@ -38,8 +38,75 @@ export {
 	setPasskeyCounter
 } from './queries/passkey';
 export type { PasskeyCredential, PasskeyErrorCode, PasskeySummary } from './queries/passkey';
-export { getLatestPolicy, insertPolicy } from './queries/policy';
+export {
+	addFeedback,
+	addVerdict,
+	createAttempt,
+	findAttempt,
+	isSingleAnswerMode,
+	listFeedback,
+	listItemAttempts,
+	listSessionAttempts,
+	listVerdicts,
+	resolveAttempt
+} from './queries/attempt';
+export type {
+	Attempt,
+	Feedback,
+	NewAttempt,
+	NewFeedback,
+	NewVerdict,
+	ResolveOptions,
+	ResolvedAttempt,
+	Verdict
+} from './queries/attempt';
+export {
+	createCourse,
+	findCourse,
+	listCoursesOwnedBy,
+	setCourseStatus,
+	softDeleteCourse
+} from './queries/course';
+export type { Course, NewCourse } from './queries/course';
+export {
+	createItem,
+	findClientItem,
+	findServerItem,
+	listServerItems,
+	setItemSkills,
+	setItemStatus,
+	toServerItem
+} from './queries/item';
+export type { ItemFilter, ItemRow, NewItem } from './queries/item';
+export {
+	createItemTemplate,
+	findItemTemplate,
+	listItemTemplates,
+	listTemplateSkills,
+	setItemTemplateStatus,
+	setTemplateSkills
+} from './queries/item-template';
+export type { ItemTemplate, NewItemTemplate, SkillLink } from './queries/item-template';
+export { LearningError } from './queries/learning-error';
+export type { LearningErrorCode } from './queries/learning-error';
+export { getLatestPolicy, getPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
+export {
+	assertSkillsInCourse,
+	createSkill,
+	findSkill,
+	findSkillBySlug,
+	listSkills,
+	setSkillStatus
+} from './queries/skill';
+export type { NewSkill, Skill } from './queries/skill';
+export {
+	endStudySession,
+	findStudySession,
+	listStudySessions,
+	startStudySession
+} from './queries/study-session';
+export type { NewStudySession, StudySession } from './queries/study-session';
 export {
 	changeUserEmail,
 	countUsers,
