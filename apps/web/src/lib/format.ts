@@ -25,3 +25,15 @@ export function formatMoment(
 		timeZone
 	}).format(date);
 }
+
+/**
+ * A day without the time, such as "30.11.2026" or "30 Nov 2026", in the time zone of
+ * the person who looks: for what is known to the day, such as the last activity of a session.
+ */
+export function formatDay(value: Date | string, locale: Locale, timeZone: string): string {
+	const date = typeof value === 'string' ? new Date(value) : value;
+	if (Number.isNaN(date.getTime())) return '';
+	return new Intl.DateTimeFormat(intlLocale[locale], { dateStyle: 'medium', timeZone }).format(
+		date
+	);
+}

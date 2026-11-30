@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
-import { ageSession, passkeyIdsOf } from './settings-support.ts';
+import { ageSession, insertPasskeys, passkeyIdsOf, smallTargets } from './settings-support.ts';
 import {
 	addAuthenticator,
 	countAudit,
@@ -682,6 +682,266 @@ test.describe('the passkeys', () => {
 	});
 });
 
+test.describe('the sessions', () => {
+	const endOther = { name: /^Sitzung beenden: / };
+	const others = { name: 'Alle anderen beenden' };
+
+	/** A browser of its own, as another device would be, with the person signed in. */
+	async function deviceOf(browser: Browser, baseURL: string | undefined, email: string) {
+		const context = await browser.newContext({ baseURL, locale: 'de-DE' });
+		const page = await context.newPage();
+		await isolate(page);
+		await signInWithoutPage(page, baseURL ?? '', email);
+		return { context, page };
+	}
+
+	const openSessions = async (page: Page) => {
+		await page.goto('/settings/sessions');
+		await expect(page.getByRole('list', { name: 'Deine Sitzungen' })).toBeVisible();
+	};
+
+	test('lists this session, in plain words, and says so when there is no other', async ({
+		page,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		await openSessions(page);
+
+		const items = page.getByRole('listitem');
+		await expect(items).toHaveCount(1);
+		await expect(items.first()).toContainText('Diese Sitzung');
+		// The browser and the system in words, and nothing of the user agent text itself.
+		await expect(items.first()).toContainText(/Chrome \((Linux|Windows|macOS)\)/);
+		await expect(items.first()).not.toContainText('Mozilla');
+		await expect(items.first()).toContainText('Angemeldet am');
+		await expect(items.first()).toContainText('Zuletzt aktiv am');
+		await expect(items.first()).toContainText('Lokales Netzwerk');
+		await expect(
+			items.first().getByRole('button', { name: 'Diese Sitzung abmelden' })
+		).toBeVisible();
+
+		// The empty state of the others: what is true and no button that would do nothing.
+		await expect(page.getByRole('heading', { name: 'Nur diese Sitzung' })).toBeVisible();
+		await expect(page.getByRole('button', others)).toHaveCount(0);
+	});
+
+	test('shows two sessions after a second sign-in, ends the other, and signs it out on its next request', async ({
+		page,
+		browser,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		const second = await deviceOf(browser, baseURL, person.email);
+		await expect(second.page.getByRole('navigation', { name: 'Konto' })).toHaveCount(0);
+		await second.page.goto('/');
+		await expect(second.page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
+
+		await openSessions(page);
+		await expect(page.getByRole('listitem')).toHaveCount(2);
+		await expect(page.getByRole('listitem').first()).toContainText('Diese Sitzung');
+		await expect(page.getByRole('listitem').nth(1)).not.toContainText('Diese Sitzung');
+		// The second device sees the same two, with the marks the other way round.
+		await openSessions(second.page);
+		await expect(second.page.getByRole('listitem')).toHaveCount(2);
+		await expect(second.page.getByRole('listitem').first()).toContainText('Diese Sitzung');
+
+		await page.getByRole('button', endOther).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Die Sitzung ist beendet' })
+		).toBeVisible();
+		await expect(page.getByRole('listitem')).toHaveCount(1);
+		expect(await countAudit('auth.session.revoke', person.id)).toBe(1);
+
+		// The second device is signed out on its next request, and sent to sign in.
+		await second.page.goto('/');
+		await expect(second.page).toHaveURL(/\/sign-in\?redirectTo=%2F$/);
+		await second.page.goto('/settings/sessions');
+		await expect(second.page).toHaveURL(/\/sign-in\?redirectTo=%2Fsettings%2Fsessions$/);
+		// This one is signed in still.
+		await page.reload();
+		await expect(page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
+		await second.context.close();
+	});
+
+	test('ends all the others after a confirmation, and keeps this one', async ({
+		page,
+		browser,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		const phone = await deviceOf(browser, baseURL, person.email);
+		const tablet = await deviceOf(browser, baseURL, person.email);
+		await openSessions(page);
+		await expect(page.getByRole('listitem')).toHaveCount(3);
+
+		await page.getByRole('button', others).click();
+		const dialog = page.getByRole('dialog', { name: 'Alle anderen Sitzungen beenden?' });
+		await expect(dialog).toContainText('Diese Sitzung bleibt bestehen');
+		// Giving up changes nothing.
+		await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+		await expect(page.getByRole('listitem')).toHaveCount(3);
+
+		await page.getByRole('button', others).click();
+		await dialog.getByRole('button', { name: 'Andere Sitzungen beenden' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Alle anderen Sitzungen sind beendet' })
+		).toBeVisible();
+		await expect(page.getByRole('listitem')).toHaveCount(1);
+		await expect(page.getByRole('heading', { name: 'Nur diese Sitzung' })).toBeVisible();
+		expect(await countAudit('auth.session.revoke', person.id)).toBe(1);
+
+		for (const device of [phone, tablet]) {
+			await device.page.goto('/');
+			await expect(device.page).toHaveURL(/\/sign-in/);
+			await device.context.close();
+		}
+		await page.reload();
+		await expect(page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
+	});
+
+	test('signs out of this session like the button in the header, and leaves the others', async ({
+		page,
+		browser,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		const other = await deviceOf(browser, baseURL, person.email);
+		await openSessions(page);
+		await page.getByRole('button', { name: 'Diese Sitzung abmelden' }).click();
+		await expect(page).toHaveURL('/sign-in');
+		await page.goto('/settings/sessions');
+		await expect(page).toHaveURL(/\/sign-in\?redirectTo=/);
+		expect(await countAudit('auth.sign_out', person.id)).toBe(1);
+
+		await openSessions(other.page);
+		await expect(other.page.getByRole('listitem')).toHaveCount(1);
+		await other.context.close();
+	});
+
+	test('works with the keyboard alone', async ({ page, browser, baseURL }) => {
+		const person = await createAcceptedPerson({ name: 'Mia Member' });
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		const other = await deviceOf(browser, baseURL, person.email);
+		await openSessions(page);
+		await expect(page.getByRole('button', others)).toBeEnabled();
+		await page.getByRole('button', endOther).focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('listitem')).toHaveCount(1);
+		// The message has the focus, because the row that was used is gone.
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Die Sitzung ist beendet' })
+		).toBeVisible();
+		await other.context.close();
+	});
+
+	test('does not let a second person see or end the sessions of the first, even with their ids and tokens', async ({
+		browser,
+		baseURL
+	}) => {
+		const owner = await createAcceptedPerson({ name: 'Owner' });
+		const stranger = await createAcceptedPerson({ name: 'Stranger' });
+		const ownerDevice = await deviceOf(browser, baseURL, owner.email);
+		const ownerSecond = await deviceOf(browser, baseURL, owner.email);
+		const strangerDevice = await deviceOf(browser, baseURL, stranger.email);
+
+		// What the first person's sessions are called inside: their ids and tokens.
+		const theirs = (await (
+			await ownerDevice.page.request.get('/api/auth/list-sessions')
+		).json()) as { id: string; token: string }[];
+		expect(theirs).toHaveLength(2);
+
+		// The second person sees one session, their own.
+		await openSessions(strangerDevice.page);
+		await expect(strangerDevice.page.getByRole('listitem')).toHaveCount(1);
+
+		const headers = {
+			origin: baseURL ?? '',
+			'x-sveltekit-action': 'true',
+			accept: 'application/json'
+		};
+		const attempts = [
+			...theirs.map((session) => session.id),
+			...theirs.map((session) => session.token),
+			'no-such-session'
+		];
+		const answers: string[] = [];
+		for (const id of attempts) {
+			const response = await strangerDevice.page.request.post('/settings/sessions?/end', {
+				headers,
+				form: { id }
+			});
+			const body = (await response.json()) as { type: string; status: number };
+			expect(body.type, id).toBe('failure');
+			expect(body.status, id).toBe(404);
+			answers.push(JSON.stringify(body));
+		}
+		// An id of another person gets the answer of an id that nobody has.
+		expect(new Set(answers).size).toBe(1);
+
+		// The paths of Better Auth do not end them either.
+		for (const token of theirs.map((session) => session.token)) {
+			await strangerDevice.page.request.post('/api/auth/revoke-session', {
+				headers: { origin: baseURL ?? '' },
+				data: { token }
+			});
+		}
+		// Ending all the others ends the others of the second person only.
+		const others = await strangerDevice.page.request.post('/settings/sessions?/others', {
+			headers,
+			form: {}
+		});
+		expect(((await others.json()) as { type: string }).type).toBe('success');
+
+		await ownerDevice.page.goto('/settings/sessions');
+		await expect(ownerDevice.page.getByRole('listitem')).toHaveCount(2);
+		await ownerSecond.page.goto('/');
+		await expect(ownerSecond.page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
+		expect(await countAudit('auth.session.revoke', owner.id)).toBe(0);
+		for (const device of [ownerDevice, ownerSecond, strangerDevice]) await device.context.close();
+	});
+
+	test('refuses the actions to someone who is not signed in', async ({ request, baseURL }) => {
+		for (const action of ['end', 'others']) {
+			const asJson = await request.post(`/settings/sessions?/${action}`, {
+				headers: { origin: baseURL ?? '', accept: 'application/json' },
+				form: { id: 'x' }
+			});
+			expect(asJson.status(), action).toBe(401);
+			const asForm = await request.post(`/settings/sessions?/${action}`, {
+				headers: { origin: baseURL ?? '', accept: 'text/html' },
+				form: { id: 'x' },
+				maxRedirects: 0
+			});
+			expect(asForm.status(), action).toBe(303);
+			expect(asForm.headers().location).toBe('/sign-in');
+		}
+	});
+
+	test('says the same in English', async ({ browser, baseURL }) => {
+		const context = await browser.newContext({ baseURL, locale: 'en-GB' });
+		const page = await context.newPage();
+		await isolate(page);
+		const person = await createAcceptedPerson({ locale: 'en', name: 'Mia Member' });
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		const other = await deviceOf(browser, baseURL, person.email);
+		await page.goto('/settings/sessions');
+		await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible();
+		await expect(page.getByRole('listitem').first()).toContainText('This session');
+		await expect(page.getByRole('listitem').first()).toContainText('Signed in on');
+		await page.getByRole('button', { name: /^End session: / }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'The session is ended' })
+		).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Only this session' })).toBeVisible();
+		await other.context.close();
+		await context.close();
+	});
+});
+
 test.describe('the step-up endpoints', () => {
 	const paths = ['/step-up/passkey/options', '/step-up/passkey/verify', '/step-up/code'];
 
@@ -788,6 +1048,53 @@ test.describe('on a phone', () => {
 				const box = await control.boundingBox();
 				expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 			}
+		});
+	}
+});
+
+test.describe('on a phone, the other sections', () => {
+	test.use({ viewport: { width: 360, height: 740 } });
+
+	for (const colorScheme of ['light', 'dark'] as const) {
+		test(`do not scroll sideways and have targets of 44 pixels, in the ${colorScheme} theme`, async ({
+			page,
+			browser,
+			baseURL
+		}) => {
+			await page.emulateMedia({ colorScheme });
+			const person = await createAcceptedPerson({ name: 'Alexandra Konstantinopoulou-Schmidt' });
+			await insertPasskeys(person.id, [
+				'Ein Passkey mit einem sehr langen Namen, der umbrochen werden muss',
+				null
+			]);
+			await signInWithoutPage(page, baseURL ?? '', person.email);
+			const other = await browser.newContext({ baseURL, locale: 'de-DE' });
+			const otherPage = await other.newPage();
+			await isolate(otherPage);
+			await signInWithoutPage(otherPage, baseURL ?? '', person.email);
+
+			for (const path of ['/settings/passkeys', '/settings/sessions']) {
+				await page.goto(path);
+				await expect(page.getByRole('list').first()).toBeVisible();
+				await expect(page.getByRole('button').first()).toBeEnabled();
+				const overflow = await page.evaluate(
+					() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+				);
+				expect(overflow, path).toBe(0);
+				expect(await smallTargets(page), path).toEqual([]);
+			}
+
+			// The dialogs fit as well.
+			await page.goto('/settings/passkeys');
+			await page
+				.getByRole('button', { name: /entfernen$/ })
+				.first()
+				.click();
+			const dialog = page.getByRole('dialog', { name: 'Passkey entfernen?' });
+			await expect(dialog).toBeVisible();
+			const box = await dialog.boundingBox();
+			expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 360).toBe(true);
+			await other.close();
 		});
 	}
 });

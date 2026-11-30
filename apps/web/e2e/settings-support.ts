@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { parseEnv } from '@teach/config';
 import { createDb } from '@teach/db';
@@ -51,4 +52,37 @@ export async function passkeyIdsOf(userId: string): Promise<string[]> {
 	} finally {
 		await handle.close();
 	}
+}
+
+/** Gives a person passkeys that nothing can sign in with, for tests of how the list looks. */
+export async function insertPasskeys(userId: string, names: (string | null)[]): Promise<void> {
+	const { DATABASE_URL } = parseEnv(process.env, ['DATABASE_URL']);
+	const handle = createDb(DATABASE_URL);
+	try {
+		for (const [index, name] of names.entries()) {
+			await handle.pool.query(
+				`insert into passkey (user_id, credential_id, public_key, counter, device_type, backed_up, name)
+				 values ($1, $2, 'AAAA', 0, $3, $4, $5)`,
+				[
+					userId,
+					`test-${randomUUID()}`,
+					index % 2 === 0 ? 'singleDevice' : 'multiDevice',
+					index % 2 === 1,
+					name
+				]
+			);
+		}
+	} finally {
+		await handle.close();
+	}
+}
+
+/** The interactive elements of the page that are less than 44 pixels high, by their text. */
+export async function smallTargets(page: Page): Promise<string[]> {
+	return page.locator('main').evaluate((main) =>
+		[...main.querySelectorAll<HTMLElement>('a, button, input:not([type=hidden]), select, summary')]
+			.filter((element) => element.getClientRects().length > 0)
+			.filter((element) => element.getBoundingClientRect().height < 44)
+			.map((element) => element.textContent?.trim() || element.id || element.tagName)
+	);
 }

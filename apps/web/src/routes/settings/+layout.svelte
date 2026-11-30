@@ -9,7 +9,8 @@
 
 	const sections = [
 		{ route: '/settings/profile', label: () => m.settings_nav_profile() },
-		{ route: '/settings/passkeys', label: () => m.settings_nav_passkeys() }
+		{ route: '/settings/passkeys', label: () => m.settings_nav_passkeys() },
+		{ route: '/settings/sessions', label: () => m.settings_nav_sessions() }
 	] as const;
 
 	// While another page of this area loads, its place shows the outline of a page.

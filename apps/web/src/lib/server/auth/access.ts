@@ -29,6 +29,7 @@ export const routeAccess = {
 	'/settings': 'user',
 	'/settings/profile': 'user',
 	'/settings/passkeys': 'user',
+	'/settings/sessions': 'user',
 	// The language switch of the header, for someone who is signed in.
 	'/settings/language': 'user',
 	// Confirming it is them, for a sensitive action: a passkey or a code from the last minutes.

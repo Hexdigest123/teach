@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoment } from './format.ts';
+import { formatDay, formatMoment } from './format.ts';
 
 describe('formatMoment', () => {
 	const moment = '2026-11-30T23:05:00Z';
@@ -31,5 +31,21 @@ describe('formatMoment', () => {
 
 	it('gives nothing for a value that is no date', () => {
 		expect(formatMoment('not a date', 'de', 'UTC')).toBe('');
+	});
+});
+
+describe('formatDay', () => {
+	const moment = '2026-11-30T23:05:00Z';
+
+	it('writes the day without the time, in the time zone and language of the reader', () => {
+		expect(formatDay(moment, 'de', 'UTC')).toBe('30.11.2026');
+		expect(formatDay(moment, 'en', 'UTC')).toBe('30 Nov 2026');
+		// Past midnight in Berlin it is already the next day.
+		expect(formatDay(moment, 'de', 'Europe/Berlin')).toBe('01.12.2026');
+		expect(formatDay(new Date(moment), 'en', 'America/New_York')).toBe('30 Nov 2026');
+	});
+
+	it('says nothing for a text that is not a date', () => {
+		expect(formatDay('yesterday', 'de', 'UTC')).toBe('');
 	});
 });
