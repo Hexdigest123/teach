@@ -92,7 +92,7 @@ async function loadContext(deps: IntroduceDeps, user: { id: string }, courseId: 
 		edges
 	);
 	const rows = await listSkillStates(db, user.id, course.id);
-	const folds = new Map(rows.map((row) => [row.skillId, row.counters as unknown as SkillFold]));
+	const folds = new Map(rows.map((row) => [row.skillId, row.counters]));
 	const context: Context = {
 		course: { id: course.id, title: course.title, locale: course.locale },
 		graph,
@@ -200,7 +200,7 @@ export async function loadIntroducePage(
 	if (session.endedAt !== null || plan.cursor >= plan.steps.length) {
 		return { state: 'done', course: context.course, skill: target, level: plan.level };
 	}
-	const step = plan.steps[plan.cursor]!;
+	const step = plan.steps[plan.cursor];
 	const item = await findServerItem(db, step.itemId);
 	if (!item || item.courseId !== course.id) error(404, 'Not found');
 	const existing = await findSessionItemAttempt(db, session.id, item.id);

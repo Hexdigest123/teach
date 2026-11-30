@@ -30,7 +30,6 @@ import {
 	setSessionPlan,
 	startStudySession,
 	type Attempt,
-	type Db,
 	type ItemUse,
 	type Skill,
 	type StudySession
@@ -170,7 +169,7 @@ async function finish(
 	const { db } = deps;
 	if (attempts.length === 0) {
 		// Nothing was answered: that is skipping, and it earns nothing.
-		await setSessionPlan(db, session.id, { schema_version: 1, skipped: true } as never);
+		await setSessionPlan(db, session.id, { schema_version: 1, skipped: true });
 		await endStudySession(db, session.id, { finished: false });
 		return;
 	}
@@ -178,7 +177,7 @@ async function finish(
 		schema_version: 1,
 		itemIds: attempts.map((attempt) => attempt.itemId),
 		stop
-	} as never);
+	});
 	await endStudySession(db, session.id, { finished: true });
 	await rebuildSkillStates(db, {
 		userId: user.id,
@@ -239,7 +238,7 @@ export async function loadDiagnosePage(
 		await finish(deps, user!, context, latest, attempts, stop ?? 'settled');
 		return resultPage(deps, user!, context, answers);
 	}
-	const itemId = context.probes.get(choice.skillId)![0]!;
+	const itemId = context.probes.get(choice.skillId)![0];
 	const item = await findServerItem(db, itemId);
 	if (!item) error(404, 'Not found');
 	return {
@@ -296,7 +295,7 @@ export async function startDiagnosis(
 		userId: user!.id,
 		courseId: course.id,
 		mode: 'diagnose',
-		plan: { schema_version: 1, itemIds: [] } as never
+		plan: { schema_version: 1, itemIds: [] }
 	});
 }
 
@@ -309,7 +308,7 @@ export async function skipDiagnosis(deps: DiagnoseDeps, user: User, courseId: st
 		if (latest.endedAt === null) {
 			const attempts = await listSessionAttempts(db, latest.id);
 			if (attempts.length > 0) error(409, 'The diagnosis has begun');
-			await setSessionPlan(db, latest.id, { schema_version: 1, skipped: true } as never);
+			await setSessionPlan(db, latest.id, { schema_version: 1, skipped: true });
 			await endStudySession(db, latest.id, { finished: false });
 			return;
 		}
@@ -320,7 +319,7 @@ export async function skipDiagnosis(deps: DiagnoseDeps, user: User, courseId: st
 		userId: user!.id,
 		courseId: course.id,
 		mode: 'diagnose',
-		plan: { schema_version: 1, skipped: true } as never
+		plan: { schema_version: 1, skipped: true }
 	});
 	await endStudySession(db, session.id, { finished: false });
 }

@@ -13,8 +13,11 @@
 	let { data, children }: LayoutProps = $props();
 
 	// During a check nothing but the task is on screen: the session player brings its own header and main.
+	// The placement and the introductions are session screens too.
 	const session = $derived(
 		page.route.id === '/courses/[id]/study' ||
+			page.route.id === '/courses/[id]/diagnose' ||
+			page.route.id === '/courses/[id]/introduce' ||
 			// The mock exam while it is sat; its start and its result have the header.
 			(page.route.id === '/courses/[id]/mock/[examId]' &&
 				(page.data as { state?: string }).state === 'sitting')

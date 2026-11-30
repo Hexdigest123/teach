@@ -1,5 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
-import { effectiveStatuses, makeGraph, type SkillFold } from '@teach/core';
+import { effectiveStatuses, makeGraph } from '@teach/core';
 import {
 	checkSkillStates,
 	listSessionAttempts,
@@ -74,7 +74,7 @@ describe('the diagnosis on the seeded course', () => {
 			.returning();
 		return row;
 	};
-	const keyOf = (itemId: string) => m2Items[itemIds.indexOf(itemId)]!;
+	const keyOf = (itemId: string) => m2Items[itemIds.indexOf(itemId)];
 
 	beforeAll(async () => {
 		database = await createTestDatabase();
@@ -94,8 +94,8 @@ describe('the diagnosis on the seeded course', () => {
 			// The course has no graph tables yet: the edges of a small chain are given here.
 			edges: () =>
 				Promise.resolve([
-					{ from: skillIds.arithmetic!, to: skillIds.algebra! },
-					{ from: skillIds.algebra!, to: skillIds.matrices! }
+					{ from: skillIds.arithmetic, to: skillIds.algebra },
+					{ from: skillIds.algebra, to: skillIds.matrices }
 				])
 		};
 	});
@@ -181,7 +181,7 @@ describe('the diagnosis on the seeded course', () => {
 					sessionId: session.id,
 					itemId: itemIds[0],
 					confidence: 3,
-					answer: rawAnswer(m2Items[0]!.key)
+					answer: rawAnswer(m2Items[0].key)
 				})
 			)
 		).toBe(409);
@@ -190,18 +190,18 @@ describe('the diagnosis on the seeded course', () => {
 		// The stored states are what the status derivation says, and the derivation accepts them:
 		// a recompute from the log finds no difference.
 		const rows = await listSkillStates(db, owner.id, courseId);
-		const folds = new Map(rows.map((row) => [row.skillId, row.counters as unknown as SkillFold]));
+		const folds = new Map(rows.map((row) => [row.skillId, row.counters]));
 		const chain = [
-			{ from: skillIds.arithmetic!, to: skillIds.algebra! },
-			{ from: skillIds.algebra!, to: skillIds.matrices! }
+			{ from: skillIds.arithmetic, to: skillIds.algebra },
+			{ from: skillIds.algebra, to: skillIds.matrices }
 		];
 		const graph = makeGraph(Object.values(skillIds), chain);
 		const effective = effectiveStatuses(folds, graph);
-		expect(effective.get(skillIds.arithmetic!)?.status).toBe('provisional');
-		expect(effective.get(skillIds.algebra!)?.status).toBe('provisional');
-		expect(effective.get(skillIds.sets!)?.status).toBe('unseen');
-		expect(effective.get(skillIds.matrices!)?.status).toBe('unseen');
-		expect(effective.get(skillIds.python!)?.status).toBe('unseen');
+		expect(effective.get(skillIds.arithmetic)?.status).toBe('provisional');
+		expect(effective.get(skillIds.algebra)?.status).toBe('provisional');
+		expect(effective.get(skillIds.sets)?.status).toBe('unseen');
+		expect(effective.get(skillIds.matrices)?.status).toBe('unseen');
+		expect(effective.get(skillIds.python)?.status).toBe('unseen');
 		// Nothing a diagnosis does reaches consolidating: only a check does.
 		for (const row of rows) expect(['unseen', 'provisional']).toContain(row.status);
 		const report = await checkSkillStates(db, {
@@ -237,8 +237,8 @@ describe('the diagnosis on the seeded course', () => {
 			courseId,
 			settings: {
 				edges: [
-					{ from: skillIds.arithmetic!, to: skillIds.algebra! },
-					{ from: skillIds.algebra!, to: skillIds.matrices! }
+					{ from: skillIds.arithmetic, to: skillIds.algebra },
+					{ from: skillIds.algebra, to: skillIds.matrices }
 				]
 			}
 		});
@@ -352,7 +352,7 @@ describe('skipping the diagnosis', () => {
 		});
 		const sessions = await db.select().from(schema.studySession);
 		expect(sessions).toHaveLength(1);
-		expect(sessions[0]!.finishedAt).toBeNull();
+		expect(sessions[0].finishedAt).toBeNull();
 		expect(await listSkillStates(db, owner.id, courseId)).toEqual([]);
 		await startDiagnosis(deps, owner, courseId);
 		expect((await loadDiagnosePage(deps, owner, courseId)).state).toBe('probe');
