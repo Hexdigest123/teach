@@ -184,9 +184,7 @@ describe('property: no sequence of edits creates a cycle', () => {
 	const ids = ['s1', 's2', 's3', 's4', 's5', 's6'];
 	const id = fc.constantFrom(...ids, 'unknown');
 	const fresh = fc.constantFrom('n1', 'n2', 'n3', 'n4', 'n5', 'n6', 's1');
-	const edgeType = fc.constantFrom('requires', 'confusable', 'requires') as fc.Arbitrary<
-		'requires' | 'confusable'
-	>;
+	const edgeType = fc.constantFrom<'requires' | 'confusable'>('requires', 'confusable', 'requires');
 	const operation = fc.oneof(
 		fc.record({ op: fc.constant('add' as const), from: id, to: id, type: edgeType }),
 		fc.record({ op: fc.constant('remove' as const), from: id, to: id, type: edgeType }),

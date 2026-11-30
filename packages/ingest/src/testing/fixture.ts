@@ -87,8 +87,7 @@ export function referenceGraph(): ReferenceGraphFile {
 
 /** Hand labels: the primary skill (a reference key) of each task, by file and label. */
 export function referenceTaskSkills(): Record<string, Record<string, string>> {
-	const { note: _note, ...labels } = JSON.parse(readText('reference/task-skills.json')) as {
-		note: string;
-	} & Record<string, Record<string, string>>;
-	return labels;
+	const labels = JSON.parse(readText('reference/task-skills.json')) as Record<string, unknown>;
+	delete labels.note;
+	return labels as Record<string, Record<string, string>>;
 }

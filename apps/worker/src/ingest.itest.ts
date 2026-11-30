@@ -456,7 +456,7 @@ describe('the whole pipeline on the fixture course', () => {
 		expect(skills.reduce((sum, s) => sum + s.examWeight, 0)).toBeCloseTo(1);
 	});
 
-	it('tells the person of the progress over the event channels, never with the input', async () => {
+	it('tells the person of the progress over the event channels, never with the input', () => {
 		const kinds = new Set(heard.map((e) => e.kind));
 		expect(kinds).toEqual(
 			new Set([

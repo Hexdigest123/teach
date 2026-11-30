@@ -19,7 +19,7 @@ export interface TextLayerAssessment {
 }
 
 // Greek, operators, arrows, relations, super- and subscripts, combining marks, private use.
-const mathCharacter = /[Ͱ-Ͽ←-⇿∀-⋿⁰-₟⟀-⟯⦀-⧿⨀-⫿̀-ͯ×±·−√∑∫∂∇]/gu;
+const mathCharacter = /[Ͱ-Ͽ←-⇿∀-⋿⁰-₟⟀-⟯⦀-⧿⨀-⫿×±·−√∑∫∂∇]|\p{M}/gu;
 const privateUse = /[-�]/gu;
 
 export function assessTextLayer(text: string): TextLayerAssessment {

@@ -17,7 +17,10 @@ function gatewayWith(
 	const gateway = createGateway({
 		store,
 		fetch: (url, init) => {
-			const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+			const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<
+				string,
+				unknown
+			>;
 			requests.push({ url, headers: init?.headers as Record<string, string>, body });
 			return Promise.resolve(reply(url, body));
 		}

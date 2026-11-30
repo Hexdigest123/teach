@@ -386,10 +386,7 @@ export class DraftBusy extends Error {
 	}
 }
 
-export async function runDraftGraph(
-	ctx: StageContext,
-	_input: { chunkSetHash: string }
-): Promise<DraftResult | undefined> {
+export async function runDraftGraph(ctx: StageContext): Promise<DraftResult | undefined> {
 	const { db, courseId } = ctx;
 	let result: DraftResult | undefined;
 	let busy = false;
@@ -484,10 +481,7 @@ export interface MapOutcome {
 	weights: Map<string, number>;
 }
 
-export async function runMapTasks(
-	ctx: StageContext,
-	_input: Omit<MappingInput, 'courseId'>
-): Promise<MapOutcome> {
+export async function runMapTasks(ctx: StageContext): Promise<MapOutcome> {
 	const { db, courseId } = ctx;
 	const skills = await listSkills(db, courseId, { status: 'approved' });
 	const all = await tasksForMapping(db, courseId);
