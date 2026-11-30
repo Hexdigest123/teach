@@ -23,7 +23,8 @@ export const routeAccess = {
 	'/invite/[token]': 'public',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
-	'/admin/invitations': 'admin'
+	'/admin/invitations': 'admin',
+	'/admin/audit': 'admin'
 } as const satisfies Record<string, Access>;
 
 /**

@@ -1,7 +1,7 @@
 export { createDb, ping } from './client';
 export type { Db, DbHandle, Executor, Tx } from './client';
-export { recordAudit } from './queries/audit';
-export type { AuditEntry } from './queries/audit';
+export { listAuditActions, listAuditEntries, recordAudit } from './queries/audit';
+export type { AuditEntry, AuditFilter, AuditListItem, AuditPage } from './queries/audit';
 export {
 	acceptInvitation,
 	createInvitation,

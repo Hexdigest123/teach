@@ -16,6 +16,15 @@ describe('formatMoment', () => {
 		expect(formatMoment(moment, 'en', 'UTC')).toBe('30 Nov 2026, 23:05');
 	});
 
+	it('can show the seconds', () => {
+		expect(formatMoment('2026-11-30T23:05:09Z', 'de', 'UTC', 'second')).toBe(
+			'30.11.2026, 23:05:09'
+		);
+		expect(formatMoment('2026-11-30T23:05:09Z', 'en', 'Europe/Berlin', 'second')).toBe(
+			'1 Dec 2026, 00:05:09'
+		);
+	});
+
 	it('takes a Date as well', () => {
 		expect(formatMoment(new Date(moment), 'en', 'UTC')).toBe('30 Nov 2026, 23:05');
 	});

@@ -8,7 +8,8 @@
 	let { children }: LayoutProps = $props();
 
 	const sections = [
-		{ route: '/admin/invitations', label: () => m.admin_nav_invitations() }
+		{ route: '/admin/invitations', label: () => m.admin_nav_invitations() },
+		{ route: '/admin/audit', label: () => m.admin_nav_audit() }
 	] as const;
 
 	// While another page of this area loads, its place shows the outline of a page.
