@@ -10,3 +10,14 @@ export { jobRun, jobStatuses } from './job-run';
 export type { JobStatus } from './job-run';
 export { policy } from './policy';
 export { user } from './user';
+export {
+	budget,
+	budgetScopes,
+	llmCall,
+	llmCallStatuses,
+	modelRoles,
+	modelSlot,
+	provider,
+	providerKinds
+} from './llm';
+export type { BudgetScope, LlmCallStatus, ModelRole, ProviderKind } from './llm';

@@ -43,6 +43,13 @@
       "when": 1796060620383,
       "tag": "0005_job_run",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796061117472,
+      "tag": "0006_model_gateway",
+      "breakpoints": true
     }
   ]
 }

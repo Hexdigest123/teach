@@ -139,3 +139,50 @@ export type {
 } from './queries/user';
 export * as schema from './schema';
 export type { JobStatus, Versioned } from './schema';
+export {
+	budgetStandings,
+	clearModelSlot,
+	createProvider,
+	deleteProvider,
+	findProvider,
+	getModelSlot,
+	insertLlmCall,
+	listBudgets,
+	listLlmCalls,
+	listModelSlots,
+	listProviders,
+	listProvidersWithKey,
+	LlmQueryError,
+	monthBounds,
+	removeBudget,
+	setBudget,
+	setModelSlot,
+	spentInMonth,
+	updateProvider,
+	usageInMonth
+} from './queries/llm';
+export type {
+	Budget,
+	BudgetStanding,
+	LlmCallRow,
+	LlmErrorCode,
+	ModelSlot,
+	ModelSlotWithProvider,
+	NewLlmCall,
+	NewProvider,
+	ProviderChanges,
+	ProviderSummary,
+	ProviderWithKey,
+	SpendScope,
+	UsageRow
+} from './queries/llm';
+export {
+	budgetScopes,
+	llmCallStatuses,
+	modelRoles,
+	providerKinds,
+	type BudgetScope,
+	type LlmCallStatus,
+	type ModelRole,
+	type ProviderKind
+} from './schema';
