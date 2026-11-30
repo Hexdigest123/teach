@@ -6,7 +6,8 @@
 	"scripts": {
 		"start": "bun --env-file=../../.env src/main.ts",
 		"check": "tsc",
-		"test": "vitest --run"
+		"test": "vitest --run",
+		"test:integration": "vitest --run --config vitest.integration.config.ts"
 	},
 	"dependencies": {
 		"@teach/config": "workspace:*",
@@ -20,6 +21,7 @@
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"typescript": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"@teach/mail": "workspace:*"
 	}
 }

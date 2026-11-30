@@ -1,5 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import type { ChildProcess } from 'node:child_process';
 import { getJobRun } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { readEventsAfter, userChannel, type StoredEvent } from '@teach/jobs/events';
@@ -12,6 +11,7 @@ import {
 	deleteKeys,
 	makeEffectTable,
 	randomUuid,
+	startTestWorker,
 	testPrefix,
 	testRedisUrl,
 	waitFor
@@ -22,7 +22,6 @@ import {
 // SIGKILL: nothing in the process gets a chance to clean up. Redis database 9, keys of the
 // test's own prefix and of its own channels only.
 
-const childFile = fileURLToPath(new URL('./testing/child.ts', import.meta.url));
 const redisUrl = testRedisUrl();
 
 let database: TestDatabase;
@@ -32,34 +31,7 @@ let prefix: string;
 let userId: string;
 const children: ChildProcess[] = [];
 
-function startChild(): {
-	process: ChildProcess;
-	ready: Promise<void>;
-	exit: Promise<number | null>;
-} {
-	const child = spawn('bun', [childFile], {
-		env: {
-			...process.env,
-			DATABASE_URL: database.url,
-			REDIS_URL: redisUrl,
-			TEST_QUEUE_PREFIX: prefix,
-			TEST_LOCK_MS: '1000',
-			TEST_STALLED_MS: '500'
-		},
-		stdio: ['ignore', 'pipe', 'pipe']
-	});
-	children.push(child);
-	let output = '';
-	child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
-	const ready = new Promise<void>((resolve, reject) => {
-		child.stdout.on('data', (chunk: Buffer) => {
-			if (chunk.toString().includes('ready')) resolve();
-		});
-		child.once('exit', () => reject(new Error(`the worker ended before it was ready: ${output}`)));
-	});
-	const exit = new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code)));
-	return { process: child, ready, exit };
-}
+const startChild = () => startTestWorker({ databaseUrl: database.url, redisUrl, prefix, children });
 
 async function events(): Promise<StoredEvent[]> {
 	return readEventsAfter(redis, userChannel(userId), '0-0');

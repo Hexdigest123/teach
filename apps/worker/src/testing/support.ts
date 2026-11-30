@@ -1,4 +1,6 @@
+import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { parseEnv } from '@teach/config';
 import { insertJobRun, type JobRun } from '@teach/db';
 import type { TestDatabase } from '@teach/db/testing';
@@ -80,4 +82,48 @@ export async function waitFor<T>(
 		if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
+}
+
+const childFile = fileURLToPath(new URL('./child.ts', import.meta.url));
+
+export interface TestWorker {
+	process: ChildProcess;
+	/** Resolves when the worker listens; rejects when it ends first. */
+	ready: Promise<void>;
+	exit: Promise<number | null>;
+}
+
+/**
+ * A worker as a real process (bun child.ts) with the jobs of ./definitions. The locks are short,
+ * so that the job of a killed worker is taken over within a second or two.
+ */
+export function startTestWorker(options: {
+	databaseUrl: string;
+	redisUrl: string;
+	prefix: string;
+	/** Collects the process so that the test can kill what is left. */
+	children?: ChildProcess[];
+}): TestWorker {
+	const child = spawn('bun', [childFile], {
+		env: {
+			...process.env,
+			DATABASE_URL: options.databaseUrl,
+			REDIS_URL: options.redisUrl,
+			TEST_QUEUE_PREFIX: options.prefix,
+			TEST_LOCK_MS: '1000',
+			TEST_STALLED_MS: '500'
+		},
+		stdio: ['ignore', 'pipe', 'pipe']
+	});
+	options.children?.push(child);
+	let output = '';
+	child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+	const ready = new Promise<void>((resolve, reject) => {
+		child.stdout.on('data', (chunk: Buffer) => {
+			if (chunk.toString().includes('ready')) resolve();
+		});
+		child.once('exit', () => reject(new Error(`the worker ended before it was ready: ${output}`)));
+	});
+	const exit = new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code)));
+	return { process: child, ready, exit };
 }

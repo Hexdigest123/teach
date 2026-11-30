@@ -108,6 +108,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@teach/mail": "workspace:*",
         "@types/node": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:",
