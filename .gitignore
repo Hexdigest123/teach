@@ -36,3 +36,6 @@ __pycache__/
 # production host files
 /secrets/
 /backups/
+
+# Playwright MCP session logs
+.playwright-mcp/
