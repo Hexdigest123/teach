@@ -16,7 +16,13 @@ import { clientIp, ipAddressSettings } from './client-ip.ts';
 import { invitationPlugin } from './invitation-plugin.ts';
 import { createInvitationAcceptor, createInvitationOpener } from './invitations.ts';
 import { createKeyedHasher } from './keyed-hash.ts';
-import { codeAttempts, codeValidMinutes, createLimiter, rateLimits } from './rate-limit.ts';
+import {
+	codeAttempts,
+	codeFailureMinimumMs,
+	codeValidMinutes,
+	createLimiter,
+	rateLimits
+} from './rate-limit.ts';
 import { createStepUp } from './step-up.ts';
 
 const DAY = 24 * 60 * 60;
@@ -43,6 +49,20 @@ function failureReason(cause: unknown): string {
 	const code = (cause as { code?: unknown }).code;
 	return typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : cause.name;
 }
+
+/**
+ * The reasons for which Better Auth refuses a code. They are the same answer
+ * from outside: that a code is used up or has run out says that the address has
+ * a code, and so an account.
+ */
+const codeFailures: ReadonlySet<unknown> = new Set([
+	'INVALID_OTP',
+	'OTP_EXPIRED',
+	'TOO_MANY_ATTEMPTS'
+]);
+
+/** The one answer to a refused code, whatever the reason. */
+const codeRefused = { message: 'Invalid OTP', code: 'INVALID_OTP' } as const;
 
 const sessionScopes: Record<string, 'one' | 'all' | 'others'> = {
 	'/revoke-session': 'one',
@@ -90,6 +110,8 @@ export function createAuthServices(deps: AuthDeps) {
 
 	// Who an ended session belonged to: the session is gone when the audit entry is written.
 	const sessionOwners = new WeakMap<object, string>();
+	// When an attempt to sign in with a code began, so that a refusal can take a minimum time.
+	const attemptStarts = new WeakMap<object, number>();
 
 	/**
 	 * Mails the person about a change to their account's security, in their
@@ -205,6 +227,10 @@ export function createAuthServices(deps: AuthDeps) {
 
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
+				if (ctx.path === '/sign-in/email-otp') {
+					attemptStarts.set(ctx.context, performance.now());
+					return;
+				}
 				if (ctx.path === '/email-otp/send-verification-otp') {
 					const body: unknown = ctx.body;
 					const email =
@@ -258,6 +284,21 @@ export function createAuthServices(deps: AuthDeps) {
 			// What happened is written down after it happened, and only if it worked.
 			after: createAuthMiddleware(async (ctx) => {
 				const returned: unknown = ctx.context.returned;
+				if (ctx.path === '/sign-in/email-otp' && isAPIError(returned)) {
+					const body: unknown = returned.body;
+					const reason =
+						typeof body === 'object' && body !== null && 'code' in body ? body.code : null;
+					if (!codeFailures.has(reason)) return;
+					// A wrong code, one that ran out, one that is used up, and an address that has no
+					// code are one answer, which takes as long for each of them.
+					const wait =
+						codeFailureMinimumMs - (performance.now() - (attemptStarts.get(ctx.context) ?? 0));
+					if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+					// A request is answered with the status of the error that Better Auth threw first,
+					// whatever an after hook throws in its place, so it gets a response of its own.
+					if (ctx.request === undefined) throw new APIError('BAD_REQUEST', codeRefused);
+					return Response.json(codeRefused, { status: 400 });
+				}
 				if (returned === undefined || isAPIError(returned)) return;
 				const headers = ctx.request?.headers ?? ctx.headers;
 				const address = headers === undefined ? null : clientIp(headers);

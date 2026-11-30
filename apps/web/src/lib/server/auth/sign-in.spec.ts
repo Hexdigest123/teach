@@ -108,10 +108,15 @@ describe('signing in with a code from the mail', () => {
 		for (let attempt = 1; attempt <= codeAttempts; attempt++) {
 			expect((await signIn(person.email, wrong)).status, `attempt ${attempt}`).toBe(400);
 		}
+		// Refused as any wrong code is: that the code is used up is not told to the client.
 		const sixth = await signIn(person.email, code);
-		expect(sixth.status).toBe(403);
-		expect(await jsonOf(sixth)).toMatchObject({ code: 'TOO_MANY_ATTEMPTS' });
+		expect(sixth.status).toBe(400);
+		expect(await jsonOf(sixth)).toMatchObject({ code: 'INVALID_OTP' });
 		expect(sixth.headers.getSetCookie()).toEqual([]);
+		// The code is gone, so it does not sign in later either.
+		const seventh = await signIn(person.email, code);
+		expect(seventh.status).toBe(400);
+		expect(seventh.headers.getSetCookie()).toEqual([]);
 	});
 
 	it('counts attempts per code: a new code starts again', async () => {
@@ -119,7 +124,7 @@ describe('signing in with a code from the mail', () => {
 		const first = await requestCode(person.email);
 		const wrong = first === '000000' ? '000001' : '000000';
 		for (let attempt = 0; attempt < codeAttempts; attempt++) await signIn(person.email, wrong);
-		expect((await signIn(person.email, first)).status).toBe(403);
+		expect((await signIn(person.email, first)).status).toBe(400);
 
 		const second = await requestCode(person.email);
 		expect((await signIn(person.email, second)).status).toBe(200);

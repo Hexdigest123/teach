@@ -35,6 +35,13 @@ export const rateLimits = {
 export const codeAttempts = 5;
 export const codeValidMinutes = 10;
 
+/**
+ * A refused sign-in with a code takes at least this long, in milliseconds. Checking
+ * a code that exists takes a few database round trips more than finding that there is
+ * none, and the difference would tell an address with an account from one without.
+ */
+export const codeFailureMinimumMs = 100;
+
 /** A counter that expires; `increment` creates it at 1 with the given lifetime and is atomic. */
 export interface Counter {
 	increment(key: string, ttlSeconds: number): Promise<number>;
