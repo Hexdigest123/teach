@@ -32,7 +32,21 @@ export default defineConfig({
 	// and when a later file brings one it has not seen it reloads the page, which drops the runner
 	// of the tests under way. These are the ones the components bring, listed so that a cold cache
 	// bundles them all at once; a new icon is covered by the pattern.
-	optimizeDeps: { include: ['@lucide/svelte/icons/*', '@simplewebauthn/browser'] },
+	optimizeDeps: {
+		include: [
+			'@lucide/svelte/icons/*',
+			'@simplewebauthn/browser',
+			// The answer inputs: the math editor and its parser, and the code editor.
+			'mathlive',
+			'@cortex-js/compute-engine',
+			'@codemirror/view',
+			'@codemirror/state',
+			'@codemirror/commands',
+			'@codemirror/language',
+			'@codemirror/lang-python',
+			'@lezer/highlight'
+		]
+	},
 	build: {
 		// A font is a file of its own, so that `font-src` does not have to allow `data:`.
 		assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined)
