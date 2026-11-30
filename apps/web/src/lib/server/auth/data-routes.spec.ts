@@ -261,8 +261,7 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	},
 	'courses/[id]/study/summary/+page.server.ts': {
 		load: { access: 'own', identifier: 'the ids of a course and of a session', proof: summaryProof }
-];
-
+	},
 	'courses/[id]/study/photo/+page.server.ts': {
 		load: { access: 'own', identifier: 'the ids of a course and of a session', proof: photoProof }
 	},
@@ -930,8 +929,6 @@ describe('the data routes of the app', () => {
 			'courses/[id]/study/answer/+server.ts: POST',
 			'courses/[id]/study/attempt/[attemptId]/+server.ts: GET',
 			'courses/[id]/study/summary/+page.server.ts: load',
-];
-
 			'courses/[id]/study/photo/+page.server.ts: load',
 			'courses/[id]/study/photo/[captureId]/+server.ts: GET',
 			'courses/[id]/study/photo/[captureId]/confirm/+server.ts: POST',
