@@ -5,6 +5,7 @@
 	import Button from '../Button.svelte';
 	import Icon from '../Icon.svelte';
 	import RenderedContent from '../RenderedContent.svelte';
+	import FlagControl from '../flag/FlagControl.svelte';
 	import Citations from './Citations.svelte';
 	import OutcomeStrip from './OutcomeStrip.svelte';
 	import ReferenceSolution from './ReferenceSolution.svelte';
@@ -17,7 +18,7 @@
 		/** The last task: the action finishes the session. */
 		last?: boolean;
 		busy?: boolean;
-		/** The course, to open the passages an explanation cites. Without it the citations are not shown. */
+		/** The course, to open the passages an explanation cites and to report a problem with the task or the verdict. Without it neither is offered. */
 		courseId?: string;
 		/** Practice: the verdict says what practice does with the task, not what a check does. */
 		practice?: boolean;
@@ -240,6 +241,8 @@
 				<h3 class="label">{m.study_next_heading()}</h3>
 				<p>{nextText}</p>
 			</section>
+
+			{#if courseId}<FlagControl {courseId} attemptId={verdict.attemptId} />{/if}
 
 			<div class="actions">
 				<Button onclick={onnext} loading={busy} fullWidth>

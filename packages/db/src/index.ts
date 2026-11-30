@@ -621,7 +621,6 @@ export {
 	queryReviewTemplates,
 	rejectSampled,
 	reviewSorts,
-	reviewStatuses,
 	startBulkReview
 } from './queries/template-review';
 export type {

@@ -49,3 +49,6 @@ export function bulkProblem(state: BulkState): BulkProblem | null {
 	const reviewed = new Set(state.reviewed);
 	return state.sample.every((id) => reviewed.has(id)) ? null : 'sample_open';
 }
+
+/** The statuses of templates that the review queue works on: everything not approved or retired. */
+export const reviewStatuses = ['draft', 'validated', 'rejected', 'suspended'] as const;

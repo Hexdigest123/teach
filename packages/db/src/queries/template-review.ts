@@ -2,6 +2,7 @@ import {
 	bulkProblem,
 	BULK_MAX,
 	drawSample,
+	reviewStatuses,
 	type BulkProblem,
 	type Random,
 	type TemplateStatus
@@ -44,9 +45,6 @@ export interface ReviewRow {
 	impact: number;
 	updatedAt: Date;
 }
-
-/** The statuses the review works on: everything that is not approved or retired already, and suspended. */
-export const reviewStatuses = ['draft', 'validated', 'rejected', 'suspended'] as const;
 
 const primarySkill = sql`(select ts.skill_id from template_skill ts where ts.template_id = item_template.id and ts.role = 'primary' limit 1)`;
 const impactSql = sql<number>`coalesce((select s.exam_weight * (1 + (select count(*) from skill_edge e where e.from_skill_id = s.id and e.type = 'requires' and e.status = 'approved')) from skill s where s.id = ${primarySkill}), 0)`;

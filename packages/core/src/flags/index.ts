@@ -33,5 +33,5 @@ export type {
 	CoverageTemplate,
 	SkillCoverage
 } from './coverage';
-export { BULK_MAX, bulkProblem, drawSample, sampleSize } from './bulk';
+export { BULK_MAX, bulkProblem, drawSample, reviewStatuses, sampleSize } from './bulk';
 export type { BulkProblem, BulkState } from './bulk';

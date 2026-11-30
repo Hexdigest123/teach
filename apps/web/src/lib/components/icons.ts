@@ -11,6 +11,7 @@ import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
 import Check from '@lucide/svelte/icons/check';
 import Clock from '@lucide/svelte/icons/clock';
+import Flag from '@lucide/svelte/icons/flag';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -133,6 +134,7 @@ export const icons = {
 	upload: Upload,
 	camera: Camera,
 	download: Download,
+	flag: Flag,
 
 	// Parts of controls
 	check: Check,
