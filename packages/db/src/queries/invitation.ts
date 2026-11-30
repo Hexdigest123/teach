@@ -10,7 +10,20 @@ import {
 	type Locale,
 	type UserRole
 } from '@teach/core';
-import { and, desc, eq, gt, isNotNull, isNull, like, lt, lte, sql, type SQL } from 'drizzle-orm';
+import {
+	and,
+	count,
+	desc,
+	eq,
+	gt,
+	isNotNull,
+	isNull,
+	like,
+	lt,
+	lte,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import type { Executor } from '../client';
 import { invitation, user } from '../schema';
 import { recordAudit } from './audit';
@@ -295,6 +308,15 @@ export async function listInvitationPage(
 		items: page.map((row) => ({ ...withStatus(row, now), inviter: row.inviter })),
 		nextCursor: rows.length > limit && last !== undefined ? last.id : null
 	};
+}
+
+/** How many invitations can still be accepted at `now`. */
+export async function countPendingInvitations(db: Executor, now: Date): Promise<number> {
+	const [row] = await db
+		.select({ total: count() })
+		.from(invitation)
+		.where(statusCondition('pending', now));
+	return row?.total ?? 0;
 }
 
 /** Locks the row for the rest of the transaction. */

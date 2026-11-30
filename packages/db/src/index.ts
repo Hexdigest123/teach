@@ -4,6 +4,7 @@ export { listAuditActions, listAuditEntries, recordAudit } from './queries/audit
 export type { AuditEntry, AuditFilter, AuditListItem, AuditPage } from './queries/audit';
 export {
 	acceptInvitation,
+	countPendingInvitations,
 	createInvitation,
 	findInvitationByToken,
 	findPendingInvitation,
@@ -37,7 +38,7 @@ export {
 export type { PasskeyCredential, PasskeyErrorCode, PasskeySummary } from './queries/passkey';
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
-export { findUserByEmail, findUserById, hasAdmin } from './queries/user';
-export type { UserSummary } from './queries/user';
+export { countUsers, findUserByEmail, findUserById, hasAdmin, listUsers } from './queries/user';
+export type { UserCounts, UserListFilter, UserListItem, UserSummary } from './queries/user';
 export * as schema from './schema';
 export type { Versioned } from './schema';

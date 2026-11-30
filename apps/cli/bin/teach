@@ -1,0 +1,7 @@
+#!/bin/sh
+# The operator command line. It runs the TypeScript sources with Bun and needs no build.
+# The sources are found from where this file really is, so it works when it is linked to
+# from /usr/local/bin, and from where the repository is checked out. The environment comes
+# from the process; nothing here reads a .env file (`bun run teach` does that in development).
+here=$(dirname "$(readlink -f "$0")")
+exec bun "$here/../src/main.ts" "$@"

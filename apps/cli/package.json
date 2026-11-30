@@ -1,0 +1,26 @@
+{
+	"name": "@teach/cli",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"bin": {
+		"teach": "./bin/teach"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@teach/auth": "workspace:*",
+		"@teach/config": "workspace:*",
+		"@teach/core": "workspace:*",
+		"@teach/db": "workspace:*",
+		"@teach/mail": "workspace:*",
+		"ioredis": "^6.1.0"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

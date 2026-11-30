@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	acceptInvitation,
+	countPendingInvitations,
 	createInvitation,
 	listInvitationPage,
 	revokeInvitation,
@@ -249,5 +250,35 @@ describe('the invitation table of the admin', () => {
 		expect(text.toLowerCase()).not.toContain('tokenhash');
 		expect(text).not.toContain('token_hash');
 		expect(items[0] && Object.keys(items[0])).not.toContain('tokenHash');
+	});
+});
+
+describe('counting the invitations that can still be accepted', () => {
+	let database: TestDatabase;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+	});
+	afterAll(() => database.drop());
+
+	const invite = (email: string, at = now) =>
+		createInvitation(database.db, { email, role: 'member' }, { id: null }, at);
+
+	it('counts none in an empty database', async () => {
+		expect(await countPendingInvitations(database.db, now)).toBe(0);
+	});
+
+	it('counts the pending ones, and not the accepted, revoked or expired', async () => {
+		await invite('pending@example.org');
+		await invite('another@example.org');
+		const accepted = await invite('accepted@example.org');
+		await acceptInvitation(database.db, accepted.token, now, person);
+		const revoked = await invite('revoked@example.org');
+		await revokeInvitation(database.db, revoked.invitation.id, { id: null }, now);
+		await invite('expired@example.org', daysAgo(8));
+
+		expect(await countPendingInvitations(database.db, now)).toBe(2);
+		// A week and a day later, the two that were pending have run out as well.
+		expect(await countPendingInvitations(database.db, new Date(now.getTime() + 8 * DAY))).toBe(0);
 	});
 });

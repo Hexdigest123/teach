@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, ping } from './client';
-import { migrationsFolder, runMigrations } from './migrate';
+import { migrationStatus, migrationsFolder, runMigrations } from './migrate';
 import { recordAudit } from './queries/audit';
 import { getLatestPolicy, insertPolicy } from './queries/policy';
 import * as schema from './schema';
@@ -732,5 +732,50 @@ describe('audit_log is append-only', () => {
 				.where(eq(schema.user.id, person.id));
 			expect(kept).toBeDefined();
 		});
+	});
+});
+
+describe('the status of the migrations', () => {
+	// Each test has a database of its own, because two of them change the record.
+	let database: TestDatabase;
+
+	beforeEach(async () => {
+		database = await createTestDatabase({ migrate: false });
+	});
+	afterEach(() => database.drop());
+
+	it('has all of them to come in a database that was never migrated', async () => {
+		const status = await migrationStatus(database.db);
+		expect(status.onDisk.length).toBeGreaterThan(0);
+		expect(status.applied).toBe(0);
+		expect(status.pending).toEqual(status.onDisk);
+	});
+
+	it('has none to come once they are applied', async () => {
+		await runMigrations(database.db);
+		const status = await migrationStatus(database.db);
+		expect(status.applied).toBe(status.onDisk.length);
+		expect(status.pending).toEqual([]);
+	});
+
+	it('names the migrations that the database has not recorded', async () => {
+		await runMigrations(database.db);
+		const before = await migrationStatus(database.db);
+		await database.db.execute(
+			sql`delete from drizzle.__drizzle_migrations where created_at = (select max(created_at) from drizzle.__drizzle_migrations)`
+		);
+		const status = await migrationStatus(database.db);
+		expect(status.applied).toBe(before.onDisk.length - 1);
+		expect(status.pending).toEqual(before.onDisk.slice(-1));
+	});
+
+	it('knows a database that holds more than the folder does', async () => {
+		await runMigrations(database.db);
+		await database.db.execute(
+			sql`insert into drizzle.__drizzle_migrations (hash, created_at) values ('from-a-newer-release', 9999999999999)`
+		);
+		const status = await migrationStatus(database.db);
+		expect(status.applied).toBe(status.onDisk.length + 1);
+		expect(status.pending).toEqual([]);
 	});
 });

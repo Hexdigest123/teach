@@ -33,6 +33,7 @@
 		"test:e2e": "bun run --filter @teach/web test:e2e",
 		"test:e2e:isolation": "bun run --filter @teach/web test:e2e:isolation",
 		"ci": "bun run lint && bun run check && bun run test && bun run build",
+		"teach": "bun --env-file=.env apps/cli/src/main.ts",
 		"db:generate": "bun run --filter @teach/db generate",
 		"db:migrate": "bun run --filter @teach/db migrate",
 		"infra:up": "docker compose up -d --wait",
