@@ -28,7 +28,7 @@ test.describe('the Back button', () => {
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		const accountNav = page.getByRole('navigation', { name: 'Konto' });
 		await page.goto('/settings/sessions');
-		await expect(page.getByRole('list', { name: 'Deine Sitzungen' })).toBeVisible();
+		await expect(page.getByRole('table', { name: 'Deine Sitzungen' })).toBeVisible();
 		const reasons = await watchBackForwardCache(page);
 		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
@@ -37,7 +37,7 @@ test.describe('the Back button', () => {
 		// The page is asked for again, and the answer is to sign in.
 		await expect(page).toHaveURL(/\/sign-in/);
 		await expect.poll(() => reasons).toContain('MainResourceHasCacheControlNoStore');
-		await expect(page.getByRole('list', { name: 'Deine Sitzungen' })).toHaveCount(0);
+		await expect(page.getByRole('table', { name: 'Deine Sitzungen' })).toHaveCount(0);
 		await expect(accountNav).toHaveCount(0);
 	});
 

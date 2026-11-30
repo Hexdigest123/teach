@@ -52,6 +52,13 @@
 		gap: 0.25rem 1rem;
 	}
 
+	/* A link of the pages is a target a thumb can find. */
+	.pagination :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+	}
+
 	.summary {
 		margin-inline-end: auto;
 		color: var(--ink-muted);

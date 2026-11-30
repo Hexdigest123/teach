@@ -77,7 +77,7 @@ function positiveInteger(text: string | null): number | undefined {
 
 /** Reads the state of a table from the address. Whatever is not understood falls back to the default. */
 export function readTableState<Sort extends string, Filter extends string>(
-	params: URLSearchParams,
+	params: { get(name: string): string | null },
 	spec: TableSpec<Sort, Filter>
 ): TableState<Sort, Filter> {
 	const pageSizes = [...(spec.pageSizes ?? defaultPageSizes)];

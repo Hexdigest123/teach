@@ -141,6 +141,7 @@
 			searchLabel={m.settings_sessions_search()}
 			{filters}
 			{loading}
+			size="regular"
 			verticalAlign="middle"
 			expandLabel={(session: Session) =>
 				m.settings_sessions_details_for({ device: deviceOf(session) })}
@@ -166,7 +167,7 @@
 				{:else if session.current}
 					<!-- Ending the session of this browser is signing out. -->
 					<form method="POST" action={resolve('/sign-out')}>
-						<Button type="submit" variant="secondary" size="dense">
+						<Button type="submit" variant="secondary">
 							{m.settings_sessions_sign_out()}
 						</Button>
 					</form>
@@ -176,7 +177,6 @@
 						<Button
 							type="submit"
 							variant="secondary"
-							size="dense"
 							disabled={ending === session.id}
 							aria-label={m.settings_sessions_end_for({ device: deviceOf(session) })}
 						>
@@ -189,7 +189,6 @@
 				{#if data.otherCount > 0}
 					<Button
 						variant="secondary"
-						size="dense"
 						disabled={!hydrated.current}
 						onclick={() => (othersOpen = true)}
 					>

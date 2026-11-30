@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { pageTitle } from '#lib/brand.ts';
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -7,6 +8,7 @@
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
 	import Disclosure from '#lib/components/Disclosure.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
@@ -33,9 +35,17 @@
 	import Switch from '#lib/components/Switch.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Textarea from '#lib/components/Textarea.svelte';
-	import type { Notice, TableColumn, TableSort } from '#lib/components/types.ts';
+	import type {
+		DataColumn,
+		DataFilter,
+		Notice,
+		TableColumn,
+		TableSort
+	} from '#lib/components/types.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageInMemory } from '#lib/table-memory.ts';
+	import { finishView, readTableState } from '#lib/table-query.ts';
 	import { timeZoneNames } from '#lib/time-zones.ts';
 	import { courseColours, roleColours, type RoleColour } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
@@ -76,6 +86,67 @@
 	let listChoice = $state('de');
 	let sound = $state(true);
 	let reminders = $state(true);
+	// One list for DataTable: its state is in the address, as it is on every screen that uses it.
+	type Course = { id: string; title: string; level: string; sources: number };
+	const courses: Course[] = [
+		{ id: 'c1', title: 'Analysis I', level: 'basic', sources: 12 },
+		{ id: 'c2', title: 'Linear algebra', level: 'basic', sources: 9 },
+		{ id: 'c3', title: 'Numerical methods', level: 'advanced', sources: 7 },
+		{ id: 'c4', title: 'Probability', level: 'basic', sources: 14 },
+		{ id: 'c5', title: 'Topology', level: 'advanced', sources: 5 },
+		{ id: 'c6', title: 'Algorithms', level: 'advanced', sources: 11 },
+		{ id: 'c7', title: 'Statistics', level: 'basic', sources: 8 }
+	];
+	const courseTable = readTableState(page.url.searchParams, {
+		sorts: ['title', 'sources'],
+		defaultSort: { column: 'title', direction: 'asc' },
+		pageSizes: [5, 10],
+		defaultPageSize: 5,
+		filters: {
+			level: (value: string) => (['basic', 'advanced'].includes(value) ? value : undefined)
+		}
+	} as const);
+	const courseLevel = courseTable.filters.level;
+	const courseColumns: DataColumn<Course>[] = [
+		{ id: 'title', header: m.ui_sg_dt_col_title(), rowHeader: true, sortable: true },
+		{ id: 'level', header: m.ui_sg_dt_col_level(), collapse: true, value: (row) => row.level },
+		{
+			id: 'sources',
+			header: m.ui_sg_dt_col_sources(),
+			sortable: true,
+			align: 'end',
+			collapse: true
+		}
+	];
+	const courseFilters: DataFilter[] = [
+		{
+			id: 'level',
+			label: m.ui_sg_dt_col_level(),
+			options: [
+				{ value: '', label: m.ui_sg_dt_all() },
+				{ value: 'basic', label: 'basic' },
+				{ value: 'advanced', label: 'advanced' }
+			]
+		}
+	];
+	const coursePage = $derived(
+		pageInMemory(
+			courses,
+			{
+				title: { searchText: (row) => row.title, sortValue: (row) => row.title },
+				sources: { sortValue: (row) => row.sources }
+			},
+			{
+				q: courseTable.q,
+				sort: courseTable.view.sort,
+				page: courseTable.page,
+				pageSize: courseTable.pageSize,
+				filters: courseLevel === '' ? [] : [(row) => row.level === courseLevel]
+			}
+		)
+	);
+	const courseView = $derived(finishView(courseTable, coursePage.total, coursePage.page));
+
 	let tableSort = $state<TableSort>({ column: 'email', direction: 'ascending' });
 	let dialogOpen = $state(false);
 	let destructiveOpen = $state(false);
@@ -754,6 +825,37 @@
 			previous={resolve('/admin/audit')}
 			next={resolve('/admin/audit')}
 		/>
+	</div>
+</section>
+
+<section aria-labelledby="datatable-heading" class="mt-12">
+	<h2 id="datatable-heading" class="text-heading">{m.ui_sg_dt_heading()}</h2>
+	<div class="mt-4">
+		<DataTable
+			caption={m.ui_sg_dt_caption()}
+			path={resolve('/styleguide')}
+			table={courseView}
+			columns={courseColumns}
+			rows={coursePage.items}
+			rowKey={(row: Course) => row.id}
+			searchLabel={m.ui_sg_dt_search()}
+			filters={courseFilters}
+			expandLabel={(row: Course) => m.ui_sg_dt_details_for({ title: row.title })}
+		>
+			{#snippet cell(row: Course, column: DataColumn<Course>)}
+				{#if column.id === 'title'}
+					{row.title}
+				{:else}
+					{row.sources}
+				{/if}
+			{/snippet}
+			{#snippet expanded(row: Course)}
+				<p>{m.ui_sg_dt_expanded({ sources: row.sources, level: row.level })}</p>
+			{/snippet}
+			{#snippet empty()}
+				<EmptyState compact headingLevel={3} title={m.ui_sg_empty_title()} />
+			{/snippet}
+		</DataTable>
 	</div>
 </section>
 

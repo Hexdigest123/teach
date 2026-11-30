@@ -704,9 +704,13 @@ test.describe('the sessions', () => {
 		return { context, page };
 	}
 
+	/** The rows of the sessions, without the header row. */
+	const sessionRows = (page: Page) =>
+		page.getByRole('table', { name: 'Deine Sitzungen' }).locator('tbody').getByRole('row');
+
 	const openSessions = async (page: Page) => {
 		await page.goto('/settings/sessions');
-		await expect(page.getByRole('list', { name: 'Deine Sitzungen' })).toBeVisible();
+		await expect(page.getByRole('table', { name: 'Deine Sitzungen' })).toBeVisible();
 	};
 
 	test('lists this session, in plain words, and says so when there is no other', async ({
@@ -717,14 +721,14 @@ test.describe('the sessions', () => {
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		await openSessions(page);
 
-		const items = page.getByRole('listitem');
+		const items = sessionRows(page);
 		await expect(items).toHaveCount(1);
 		await expect(items.first()).toContainText('Diese Sitzung');
 		// The browser and the system in words, and nothing of the user agent text itself.
 		await expect(items.first()).toContainText(/Chrome \((Linux|Windows|macOS)\)/);
 		await expect(items.first()).not.toContainText('Mozilla');
-		await expect(items.first()).toContainText('Angemeldet am');
-		await expect(items.first()).toContainText('Zuletzt aktiv am');
+		await expect(page.getByRole('columnheader', { name: 'Angemeldet' })).toBeVisible();
+		await expect(page.getByRole('columnheader', { name: 'Zuletzt aktiv' })).toBeVisible();
 		await expect(items.first()).toContainText('Lokales Netzwerk');
 		await expect(
 			items.first().getByRole('button', { name: 'Diese Sitzung abmelden' })
@@ -748,19 +752,19 @@ test.describe('the sessions', () => {
 		await expect(second.page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
 
 		await openSessions(page);
-		await expect(page.getByRole('listitem')).toHaveCount(2);
-		await expect(page.getByRole('listitem').first()).toContainText('Diese Sitzung');
-		await expect(page.getByRole('listitem').nth(1)).not.toContainText('Diese Sitzung');
+		await expect(sessionRows(page)).toHaveCount(2);
+		await expect(sessionRows(page).first()).toContainText('Diese Sitzung');
+		await expect(sessionRows(page).nth(1)).not.toContainText('Diese Sitzung');
 		// The second device sees the same two, with the marks the other way round.
 		await openSessions(second.page);
-		await expect(second.page.getByRole('listitem')).toHaveCount(2);
-		await expect(second.page.getByRole('listitem').first()).toContainText('Diese Sitzung');
+		await expect(sessionRows(second.page)).toHaveCount(2);
+		await expect(sessionRows(second.page).first()).toContainText('Diese Sitzung');
 
 		await page.getByRole('button', endOther).click();
 		await expect(
 			page.getByRole('status').filter({ hasText: 'Die Sitzung ist beendet' })
 		).toBeVisible();
-		await expect(page.getByRole('listitem')).toHaveCount(1);
+		await expect(sessionRows(page)).toHaveCount(1);
 		expect(await countAudit('auth.session.revoke', person.id)).toBe(1);
 
 		// The second device is signed out on its next request, and sent to sign in.
@@ -784,21 +788,21 @@ test.describe('the sessions', () => {
 		const phone = await deviceOf(browser, baseURL, person.email);
 		const tablet = await deviceOf(browser, baseURL, person.email);
 		await openSessions(page);
-		await expect(page.getByRole('listitem')).toHaveCount(3);
+		await expect(sessionRows(page)).toHaveCount(3);
 
 		await page.getByRole('button', others).click();
 		const dialog = page.getByRole('dialog', { name: 'Alle anderen Sitzungen beenden?' });
 		await expect(dialog).toContainText('Diese Sitzung bleibt bestehen');
 		// Giving up changes nothing.
 		await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-		await expect(page.getByRole('listitem')).toHaveCount(3);
+		await expect(sessionRows(page)).toHaveCount(3);
 
 		await page.getByRole('button', others).click();
 		await dialog.getByRole('button', { name: 'Andere Sitzungen beenden' }).click();
 		await expect(
 			page.getByRole('status').filter({ hasText: 'Alle anderen Sitzungen sind beendet' })
 		).toBeVisible();
-		await expect(page.getByRole('listitem')).toHaveCount(1);
+		await expect(sessionRows(page)).toHaveCount(1);
 		await expect(page.getByRole('heading', { name: 'Nur diese Sitzung' })).toBeVisible();
 		expect(await countAudit('auth.session.revoke', person.id)).toBe(1);
 
@@ -827,7 +831,7 @@ test.describe('the sessions', () => {
 		expect(await countAudit('auth.sign_out', person.id)).toBe(1);
 
 		await openSessions(other.page);
-		await expect(other.page.getByRole('listitem')).toHaveCount(1);
+		await expect(sessionRows(other.page)).toHaveCount(1);
 		await other.context.close();
 	});
 
@@ -839,7 +843,7 @@ test.describe('the sessions', () => {
 		await expect(page.getByRole('button', others)).toBeEnabled();
 		await page.getByRole('button', endOther).focus();
 		await page.keyboard.press('Enter');
-		await expect(page.getByRole('listitem')).toHaveCount(1);
+		await expect(sessionRows(page)).toHaveCount(1);
 		// The message has the focus, because the row that was used is gone.
 		await expect(
 			page.getByRole('status').filter({ hasText: 'Die Sitzung ist beendet' })
@@ -879,7 +883,7 @@ test.describe('the sessions', () => {
 
 		// The second person sees one session, their own.
 		await openSessions(strangerDevice.page);
-		await expect(strangerDevice.page.getByRole('listitem')).toHaveCount(1);
+		await expect(sessionRows(strangerDevice.page)).toHaveCount(1);
 
 		const headers = {
 			origin: baseURL ?? '',
@@ -921,7 +925,7 @@ test.describe('the sessions', () => {
 		expect(((await others.json()) as { type: string }).type).toBe('success');
 
 		await ownerDevice.page.goto('/settings/sessions');
-		await expect(ownerDevice.page.getByRole('listitem')).toHaveCount(2);
+		await expect(sessionRows(ownerDevice.page)).toHaveCount(2);
 		await ownerSecond.page.goto('/');
 		await expect(ownerSecond.page.getByRole('navigation', { name: 'Konto' })).toBeVisible();
 		expect(await countAudit('auth.session.revoke', owner.id)).toBe(0);
@@ -954,8 +958,10 @@ test.describe('the sessions', () => {
 		const other = await deviceOf(browser, baseURL, person.email);
 		await page.goto('/settings/sessions');
 		await expect(page.getByRole('heading', { name: 'Sessions' })).toBeVisible();
-		await expect(page.getByRole('listitem').first()).toContainText('This session');
-		await expect(page.getByRole('listitem').first()).toContainText('Signed in on');
+		await expect(
+			page.getByRole('table', { name: 'Your sessions' }).locator('tbody').getByRole('row').first()
+		).toContainText('This session');
+		await expect(page.getByRole('columnheader', { name: 'Signed in' })).toBeVisible();
 		await page.getByRole('button', { name: /^End session: / }).click();
 		await expect(
 			page.getByRole('status').filter({ hasText: 'The session is ended' })
@@ -1100,7 +1106,9 @@ test.describe('on a phone, the other sections', () => {
 
 			for (const path of ['/settings/passkeys', '/settings/sessions']) {
 				await page.goto(path);
-				await expect(page.getByRole('list').first()).toBeVisible();
+				await expect(
+					page.getByRole(path.endsWith('/sessions') ? 'table' : 'list').first()
+				).toBeVisible();
 				await expect(page.getByRole('button').first()).toBeEnabled();
 				const overflow = await page.evaluate(
 					() => document.documentElement.scrollWidth - document.documentElement.clientWidth

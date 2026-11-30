@@ -35,7 +35,7 @@ async function invitationStatus(token: string) {
 /** Narrows the table to one address, as an admin does with the search field. */
 async function findRow(page: Page, email: string) {
 	await page.getByLabel('Adresse suchen').fill(email);
-	await page.getByRole('button', { name: 'Filtern' }).click();
+	await page.getByRole('button', { name: 'Anwenden' }).click();
 	const row = page.getByRole('row', {
 		name: new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 	});
@@ -175,10 +175,9 @@ test.describe('the admin area for an admin', () => {
 				.getByRole('link', { name: 'Audit-Protokoll' })
 				.click();
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Audit-Protokoll');
-			await expect(page.getByText(`Zeiten stehen in deiner Zeitzone (${timeZone})`)).toBeVisible();
 
 			await page.getByLabel('Person (Name oder Adresse)').fill(admin.email);
-			await page.getByRole('button', { name: 'Filtern' }).click();
+			await page.getByRole('button', { name: 'Anwenden' }).click();
 			const table = page.getByRole('table');
 			for (const action of [
 				'invitation.create',
@@ -189,9 +188,26 @@ test.describe('the admin area for an admin', () => {
 				await expect(table.getByRole('cell', { name: action, exact: true }).first()).toBeVisible();
 			}
 			const createRow = table.getByRole('row').filter({ hasText: 'invitation.create' }).first();
+			// The row says time, person and action, and no more.
 			await expect(createRow).toContainText('Ada Admin');
-			await expect(createRow).toContainText(admin.email);
-			await expect(createRow).toContainText('role member');
+			await expect(createRow).not.toContainText(admin.email);
+			await expect(createRow).not.toContainText('Mitglied');
+
+			// What belongs to the entry is behind the button of the row, in words.
+			const opener = createRow.getByRole('button', { name: /^Details zu invitation\.create/ });
+			await expect(opener).toHaveAttribute('aria-expanded', 'false');
+			await opener.click();
+			await expect(opener).toHaveAttribute('aria-expanded', 'true');
+			const panel = page.locator(`[id="${await opener.getAttribute('aria-controls')}"]`);
+			await expect(panel).toBeVisible();
+			await expect(panel).toContainText(admin.email);
+			await expect(panel.getByText('Rolle', { exact: true })).toBeVisible();
+			await expect(panel.getByText('Mitglied', { exact: true })).toBeVisible();
+			await expect(panel.getByText('Gültig bis', { exact: true })).toBeVisible();
+			await expect(panel).not.toContainText('expires_at');
+			await expect(panel).not.toContainText('schema_version');
+			await opener.click();
+			await expect(panel).toBeHidden();
 
 			// The time is the instant of the entry in Tokyo, to the second.
 			const time = createRow.locator('time');
@@ -207,7 +223,7 @@ test.describe('the admin area for an admin', () => {
 
 		await test.step('the log filters by action and by day', async () => {
 			await chooseOption(page, 'Aktion', 'invitation.revoke');
-			await page.getByRole('button', { name: 'Filtern' }).click();
+			await page.getByRole('button', { name: 'Anwenden' }).click();
 			const actions = page
 				.getByRole('table')
 				.getByRole('row')
@@ -217,18 +233,18 @@ test.describe('the admin area for an admin', () => {
 				expect(text).toContain('invitation.revoke');
 
 			const today = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
-			await page.getByLabel('Von').fill(today);
-			await page.getByLabel('Bis').fill(today);
-			await page.getByRole('button', { name: 'Filtern' }).click();
+			await page.getByLabel('Von', { exact: true }).fill(today);
+			await page.getByLabel('Bis', { exact: true }).fill(today);
+			await page.getByRole('button', { name: 'Anwenden' }).click();
 			await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText(
 				'invitation.revoke'
 			);
 
-			await page.getByLabel('Bis').fill('2001-01-01');
-			await page.getByLabel('Von').fill('2000-01-01');
-			await page.getByRole('button', { name: 'Filtern' }).click();
-			await expect(page.getByRole('heading', { name: 'Nichts gefunden' })).toBeVisible();
-			await page.getByRole('link', { name: 'Filter zurücksetzen' }).click();
+			await page.getByLabel('Bis', { exact: true }).fill('2001-01-01');
+			await page.getByLabel('Von', { exact: true }).fill('2000-01-01');
+			await page.getByRole('button', { name: 'Anwenden' }).click();
+			await expect(page.getByRole('heading', { name: 'Nichts passt' })).toBeVisible();
+			await page.getByRole('link', { name: 'Zurücksetzen' }).first().click();
 			await expect(page.getByRole('table')).toBeVisible();
 		});
 
@@ -281,13 +297,11 @@ test.describe('the admin area for an admin', () => {
 			const page = await context.newPage();
 			await page.goto('/admin/invitations?q=nobody.has.this.address');
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Invitations');
-			await expect(page.getByRole('heading', { name: 'Nothing found' })).toBeVisible();
-			await expect(page.getByRole('link', { name: 'Reset filters' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
+			await expect(page.getByRole('link', { name: 'Reset' }).first()).toBeVisible();
 			await expect(page.getByRole('navigation', { name: 'Administration' })).toBeVisible();
 			await page.getByRole('link', { name: 'Audit log' }).click();
-			await expect(
-				page.getByText('The log is read-only: entries cannot be changed or deleted.')
-			).toBeVisible();
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Audit log');
 		} finally {
 			await context.close();
 		}

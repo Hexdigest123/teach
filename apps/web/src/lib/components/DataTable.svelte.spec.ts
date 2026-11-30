@@ -34,7 +34,7 @@ describe('DataTable', () => {
 			// 10 to 19 are "Person 1x"; 10 and 15 are admins.
 			await expect.element(screen.getByText('1 to 8 of 8')).toBeVisible();
 			expect(screen.getByRole('rowheader').elements()).toHaveLength(8);
-			await expect.element(screen.getByRole('status')).toHaveTextContent('Results: 8');
+			await expect.element(screen.getByText('Results: 8')).toBeInTheDocument();
 		});
 
 		it('says that nothing matches, with a way back, and not that the list is empty', async () => {

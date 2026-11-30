@@ -53,7 +53,8 @@
 		loading?: boolean;
 		/** The list could not be read. */
 		error?: boolean;
-		density?: 'comfortable' | 'dense';
+		/** Dense is for review and admin screens; settings and study screens use regular. */
+		size?: 'regular' | 'dense';
 		verticalAlign?: 'middle' | 'top';
 		class?: string;
 	}
@@ -75,7 +76,7 @@
 		noMatch,
 		loading = false,
 		error = false,
-		density = 'dense',
+		size = 'dense',
 		verticalAlign = 'middle',
 		class: className
 	}: Props = $props();
@@ -181,13 +182,13 @@
 						<Input
 							name="q"
 							type="search"
-							size="dense"
+							{size}
 							value={table.q}
 							maxlength={200}
 							autocomplete="off"
 						/>
 					</Field>
-					<Button type="submit" variant="secondary" size="dense" icon="search">
+					<Button type="submit" variant="secondary" {size} icon="search">
 						{m.ui_datatable_apply()}
 					</Button>
 				</div>
@@ -204,14 +205,14 @@
 									<Input
 										name={filter.id}
 										type="date"
-										size="dense"
+										{size}
 										value={table.filters[filter.id] ?? ''}
 									/>
 								{:else if filter.kind === 'text'}
 									<Input
 										name={filter.id}
 										type="search"
-										size="dense"
+										{size}
 										value={table.filters[filter.id] ?? ''}
 										maxlength={filter.maxlength ?? 254}
 										autocomplete="off"
@@ -219,7 +220,7 @@
 								{:else}
 									<Select
 										name={filter.id}
-										size="dense"
+										{size}
 										options={filter.options}
 										value={table.filters[filter.id] ?? ''}
 										onchange={applyOnChange}
@@ -231,7 +232,7 @@
 							<Field label={m.ui_datatable_sort()}>
 								<Select
 									name="sort"
-									size="dense"
+									{size}
 									options={sortOptions}
 									value={table.sort}
 									onchange={applyOnChange}
@@ -241,7 +242,7 @@
 						<Field label={m.ui_datatable_size()}>
 							<Select
 								name="size"
-								size="dense"
+								{size}
 								options={sizeOptions}
 								value={String(table.pageSize)}
 								onchange={applyOnChange}
@@ -262,7 +263,7 @@
 			{#if error}
 				<ErrorState
 					level={2}
-					size="dense"
+					{size}
 					title={m.ui_datatable_error_title()}
 					text={m.ui_datatable_error_text()}
 					retryLabel={m.ui_datatable_retry()}
@@ -274,7 +275,7 @@
 					{columns}
 					{rows}
 					{rowKey}
-					{density}
+					density={size === 'dense' ? 'dense' : 'comfortable'}
 					{verticalAlign}
 					{loading}
 					loadingLabel={m.ui_loading()}
@@ -337,7 +338,7 @@
 				/>
 			</div>
 		{/if}
-		<p role="status" class="sr-only">
+		<p aria-live="polite" class="sr-only">
 			{#if !loading && !error}{m.ui_datatable_results({ total: table.total })}{/if}
 		</p>
 	</Card>
@@ -413,7 +414,10 @@
 	}
 
 	:global(.reset) {
-		align-self: center;
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		align-self: flex-end;
 		padding: 0 0.25rem;
 	}
 

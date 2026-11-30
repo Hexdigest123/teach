@@ -188,7 +188,7 @@ test.describe('the invitation from the admin to a signed-in person', () => {
 		await test.step('the admin sees the invitation as accepted', async () => {
 			await page.goto('/admin/invitations');
 			await page.getByLabel('Adresse suchen').fill(invitee);
-			await page.getByRole('button', { name: 'Filtern' }).click();
+			await page.getByRole('button', { name: 'Anwenden' }).click();
 			await expect(page.getByRole('row', { name: new RegExp(invitee, 'i') })).toContainText(
 				'Angenommen'
 			);

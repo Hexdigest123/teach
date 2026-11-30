@@ -218,7 +218,7 @@
 									<td class="expander" data-narrow-only={expanded === undefined || undefined}>
 										<Button
 											variant="quiet"
-											size="dense"
+											size={density === 'dense' ? 'dense' : 'regular'}
 											icon={open.has(key) ? 'chevron-down' : 'chevron-right'}
 											aria-label={expandLabel?.(row) ?? expandHeader ?? ''}
 											aria-expanded={open.has(key)}
@@ -375,6 +375,11 @@
 
 	tbody tr {
 		border-block-start: 2px solid var(--line);
+	}
+
+	.frame[data-density='comfortable'] :global(.sort) {
+		min-height: 2.75rem;
+		margin-block: -0.5rem;
 	}
 
 	.frame :global(.sort) {
