@@ -28,7 +28,7 @@ export type RunOutcome =
 	| { kind: 'not_found' };
 
 /**
- * Runs G1, G2, G4 and G5 on a template of the course and stores the report. The status becomes
+ * Runs the gates on a template (G6 and G7 need the validator model, which the request does not have: they are skipped) of the course and stores the report. The status becomes
  * `validated` when every gate passed and `rejected` when one failed; a service that did not
  * answer leaves the status as it is. A template that was edited while the gates ran keeps its
  * new text and gets no report.
@@ -43,9 +43,21 @@ export async function runTemplateGates(
 		return { kind: 'not_found' };
 	const template = toGateTemplate(row);
 	const ports = await deps.gatePorts();
+	// What the lecturer's solution says, where the factory read it: G3 compares the solver with it.
+	const extract = row.originExtract as { code?: unknown; solution_text?: unknown } | null;
+	const origin =
+		typeof extract?.code === 'string' && extract.code.trim() !== ''
+			? {
+					code: extract.code,
+					...(typeof extract.solution_text === 'string' && extract.solution_text !== ''
+						? { solutionText: extract.solution_text }
+						: {})
+				}
+			: null;
 	const report = await runGates(template, ports, {
 		fingerprint: fingerprint(template),
-		clock: deps.clock ?? (() => Date.now())
+		clock: deps.clock ?? (() => Date.now()),
+		origin
 	});
 	const status = statusAfterRun(report);
 	const stored = await saveValidationReport(deps.db, row.id, report, status, row.updatedAt);
