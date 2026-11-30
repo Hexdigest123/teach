@@ -13,9 +13,13 @@
 		 * itself, such as the header band of a check: the track and the outline follow the band.
 		 */
 		tone?: 'accent' | 'practice' | 'check' | 'course' | 'check-ink';
+		/** A CSS colour for the inside of an unfilled segment, when the bar sits on a colour of its own. */
+		track?: string;
+		/** A CSS colour for the outline of the segments, for the same case. */
+		edge?: string;
 	}
 
-	let { total, done, label, tone = 'accent' }: Props = $props();
+	let { total, done, label, tone = 'accent', track, edge }: Props = $props();
 
 	const filled = $derived(Math.min(Math.max(done, 0), total));
 	const segments = $derived(Array.from({ length: total }, (_, index) => index));
@@ -34,6 +38,8 @@
 	aria-valuenow={filled}
 	aria-valuetext={m.progress_of({ done: filled, total })}
 	style:--fill="var(--{tone})"
+	style:--track={track}
+	style:--edge={edge}
 >
 	{#each segments as index (index)}
 		<span class="segment" class:filled={index < filled}></span>

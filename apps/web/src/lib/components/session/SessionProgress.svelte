@@ -28,7 +28,14 @@
 			<span class="note">{m.study_mode_note()}</span>
 		</p>
 		<div class="bar">
-			<ProgressBar {total} {done} label={m.study_progress_label()} tone="check-ink" />
+			<ProgressBar
+				{total}
+				{done}
+				label={m.study_progress_label()}
+				tone="check-ink"
+				track="var(--check)"
+				edge="var(--check-ink)"
+			/>
 		</div>
 		<p class="count">{m.progress_of({ done, total })}</p>
 	</div>
@@ -71,9 +78,6 @@
 
 	.bar {
 		grid-area: bar;
-		/* The track and its outline on the band: light inside, dark ink around, and the fill is the ink. */
-		--track: var(--check-tint);
-		--edge: var(--check-ink);
 	}
 
 	.mode {

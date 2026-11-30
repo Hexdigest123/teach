@@ -213,7 +213,29 @@ describe('theme tokens', () => {
 		['error state text', 'ink', 'surface-raised', 4.5],
 		['error state details', 'ink-muted', 'surface-raised', 4.5],
 		// Dialog: the description under the title
-		['dialog description', 'ink-muted', 'surface-raised', 4.5]
+		['dialog description', 'ink-muted', 'surface-raised', 4.5],
+		// The session player in check mode: the header band is the mode colour, the screen its tint
+		['check header text and way out', 'check-ink', 'check', 4.5],
+		['check header bar track edge', 'check-ink', 'check', 3],
+		['check header bar fill on the band', 'check-ink', 'check', 3],
+		['check header band edge', 'check-deep', 'check-tint', 3],
+		['check screen text', 'ink', 'check-tint', 4.5],
+		['check screen caption', 'ink-muted', 'check-tint', 4.5],
+		['check screen field error', 'danger-text', 'check-tint', 4.5],
+		['confidence pill chosen', 'check-ink', 'check', 4.5],
+		['confidence pill chosen edge', 'check-deep', 'check-tint', 3],
+		['confidence pill edge', 'line-strong', 'check-tint', 3],
+		// The verdict panel: the strip takes the colour of the outcome, the body is a raised surface
+		['verdict strip, correct', 'correct-ink', 'correct', 4.5],
+		['verdict strip, incorrect', 'incorrect-ink', 'incorrect', 4.5],
+		['verdict strip, not decided', 'inconclusive-ink', 'inconclusive', 4.5],
+		['verdict panel text', 'ink', 'surface-raised', 4.5],
+		['verdict panel caption', 'ink-muted', 'surface-raised', 4.5],
+		['verdict panel edge', 'line-strong', 'check-tint', 3],
+		['wrong line text', 'incorrect-text', 'incorrect-tint', 4.5],
+		['wrong line ink', 'ink', 'incorrect-tint', 4.5],
+		['wrong line edge', 'incorrect-deep', 'surface-raised', 3],
+		['explanation by AI, frame', 'line-strong', 'surface-raised', 3]
 	];
 
 	describe.each(schemes)('%s theme: the pairs that the components draw', (scheme) => {
