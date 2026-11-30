@@ -94,3 +94,49 @@ describe('the icon package', () => {
 		]);
 	});
 });
+
+describe('elements that a component owns', () => {
+	const markup: Record<string, string> = {
+		button: '<button type="button">x</button>',
+		input: '<input name="x" />',
+		textarea: '<textarea></textarea>',
+		select: '<select><option>x</option></select>',
+		label: '<label>x</label>',
+		dialog: '<dialog></dialog>',
+		details: '<details><summary>x</summary></details>',
+		table:
+			'<table><caption>x</caption><thead><tr><th>x</th></tr></thead><tbody><tr><td>x</td></tr></tbody></table>',
+		svg: '<svg viewBox="0 0 1 1"><path d="M0 0" /></svg>'
+	};
+
+	it.each(Object.keys(markup))('is an error to draw <%s> in a screen', async (element) => {
+		const rules = await flagged(markup[element], screen);
+		expect(rules.length).toBeGreaterThan(0);
+		expect(new Set(rules)).toEqual(new Set(['svelte/no-restricted-html-elements']));
+	});
+
+	it('flags every part of a select and of a table, not only the outer element', async () => {
+		const select = await flagged(markup.select, screen);
+		expect(select).toHaveLength(2); // select, option
+		const table = await flagged(markup.table, screen);
+		expect(table).toHaveLength(8); // table, caption, thead, tr, th, tbody, tr, td
+	});
+
+	it.each(Object.keys(markup))('is allowed to draw <%s> inside a component', async (element) => {
+		expect(await flagged(markup[element], component)).toEqual([]);
+		expect(await flagged(markup[element], 'src/lib/components/testing/Host.svelte')).toEqual([]);
+	});
+
+	it('is an error in a layout and in a module of lib outside the components, too', async () => {
+		expect(await flagged(markup.button, 'src/routes/+layout.svelte')).not.toEqual([]);
+		expect(await flagged(markup.button, 'src/lib/motion/Burst.svelte')).not.toEqual([]);
+	});
+
+	it('leaves links, forms and the components themselves alone', async () => {
+		expect(await flagged('<a href="/x">x</a>', screen)).toEqual([]);
+		expect(await flagged('<form method="POST"><p>x</p></form>', screen)).toEqual([]);
+		expect(
+			await flagged('<Button>x</Button><Input name="x" /><Table caption="x" />', screen)
+		).toEqual([]);
+	});
+});
