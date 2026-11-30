@@ -8,8 +8,11 @@
 		done: number;
 		/** What the bar measures, for assistive technology. */
 		label: string;
-		/** The colour of the filled segments. */
-		tone?: 'accent' | 'practice' | 'check' | 'course';
+		/**
+		 * The colour of the filled segments. `check-ink` is for a bar that sits on the check colour
+		 * itself, such as the header band of a check: the track and the outline follow the band.
+		 */
+		tone?: 'accent' | 'practice' | 'check' | 'course' | 'check-ink';
 	}
 
 	let { total, done, label, tone = 'accent' }: Props = $props();
@@ -49,9 +52,9 @@
 		flex: 1 1 0;
 		overflow: hidden;
 		border-radius: 9999px;
-		background-color: var(--surface-sunken);
+		background-color: var(--track, var(--surface-sunken));
 		/* The outline of a segment carries the bar; the fill only adds to it. */
-		box-shadow: inset 0 0 0 2px var(--line-strong);
+		box-shadow: inset 0 0 0 2px var(--edge, var(--line-strong));
 	}
 
 	.segment::after {
