@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import Button from './Button.svelte';
 	import Card from './Card.svelte';
@@ -25,6 +26,8 @@
 		detailsLabel?: string;
 		/** Dense is for review and admin screens. */
 		size?: 'regular' | 'dense';
+		/** The illustration slot: the mascot, glad or thinking, and never alarmed. Decoration; hidden from assistive technology. */
+		illustration?: Snippet;
 	}
 
 	let {
@@ -37,7 +40,8 @@
 		icon = 'refresh',
 		details,
 		detailsLabel,
-		size = 'regular'
+		size = 'regular',
+		illustration
 	}: Props = $props();
 
 	const hydrated = useHydrated();
@@ -51,6 +55,9 @@
 	to be interactive, so it waits until then; a link does not.
 -->
 <Card role="alert">
+	{#if illustration}
+		<div class="mb-3" aria-hidden="true">{@render illustration()}</div>
+	{/if}
 	<svelte:element this={`h${level}`} class="text-heading">{title}</svelte:element>
 	<p class="mt-2 max-w-prose">{text}</p>
 	<div class="mt-4">

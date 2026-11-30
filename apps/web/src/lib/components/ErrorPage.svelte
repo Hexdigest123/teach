@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
 	import { errorAction, errorKind, type ErrorKind } from '#lib/error-page.ts';
@@ -15,9 +16,11 @@
 		returnTo?: string;
 		/** Dense is for review and admin screens. */
 		size?: 'regular' | 'dense';
+		/** The illustration slot, passed on to the error state. */
+		illustration?: Snippet;
 	}
 
-	let { status, message = '', returnTo = '', size = 'regular' }: Props = $props();
+	let { status, message = '', returnTo = '', size = 'regular', illustration }: Props = $props();
 
 	const copy: Record<ErrorKind, { title: () => string; text: () => string; action: () => string }> =
 		{
@@ -81,6 +84,7 @@
 
 <ErrorState
 	{size}
+	{illustration}
 	title={copy[kind].title()}
 	text={copy[kind].text()}
 	retryLabel={copy[kind].action()}
