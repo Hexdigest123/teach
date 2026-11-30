@@ -19,8 +19,24 @@ export const selftest = defineJob({
 });
 
 /**
+ * The explanation that follows a verdict (CHK-6): the explainer slot writes it to `feedback`.
+ * The same attempt and language is one row, so a second enqueue changes nothing. Enqueue it with
+ * the learner as `userId`, so that their channel hears `job.succeeded` and fetches the text.
+ */
+export const explainAttempt = defineJob({
+	kind: 'explain.attempt',
+	queue: 'verdict',
+	entityType: 'attempt',
+	input: z.object({
+		attemptId: z.uuid(),
+		locale: z.enum(['de', 'en']).default('de')
+	}),
+	retry: { attempts: 3, delayMs: 2_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
-export const jobDefinitions = defineJobs(selftest);
+export const jobDefinitions = defineJobs(selftest, explainAttempt);
 export type JobKind = keyof typeof jobDefinitions;

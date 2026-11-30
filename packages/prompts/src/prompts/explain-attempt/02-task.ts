@@ -1,0 +1,3 @@
+export default `Write "explanationMd": a short explanation in Markdown for the learner, in the language that the user message names. Say what went wrong or why the answer is right, name the first wrong step when one is given, and end with what to do next. Use at most 120 words. Do not change or doubt the decision of the platform. Do not greet and do not praise.
+
+Set "misconceptionId" to the id of the one candidate that best explains a wrong answer, copied exactly from the candidates list. Set it to null when the answer is right, when no candidate fits clearly, or when the list is empty. Never invent an id.`;

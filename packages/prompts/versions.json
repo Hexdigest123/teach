@@ -2,5 +2,9 @@
 	"admin.slot-test": {
 		"version": 1,
 		"hash": "53b520aa62d549ec"
+	},
+	"explain.attempt": {
+		"version": 1,
+		"hash": "8b57cd8371f518c9"
 	}
 }
