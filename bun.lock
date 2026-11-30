@@ -186,6 +186,22 @@
         "vitest": "catalog:",
       },
     },
+    "packages/llm": {
+      "name": "@teach/llm",
+      "version": "0.0.0",
+      "dependencies": {
+        "@teach/config": "workspace:*",
+        "@teach/db": "workspace:*",
+        "@teach/prompts": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "ioredis": "^6.1.0",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/mail": {
       "name": "@teach/mail",
       "version": "0.0.0",
@@ -600,6 +616,8 @@
     "@teach/db": ["@teach/db@workspace:packages/db"],
 
     "@teach/jobs": ["@teach/jobs@workspace:packages/jobs"],
+
+    "@teach/llm": ["@teach/llm@workspace:packages/llm"],
 
     "@teach/mail": ["@teach/mail@workspace:packages/mail"],
 

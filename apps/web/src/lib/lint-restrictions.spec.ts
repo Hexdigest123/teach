@@ -43,7 +43,10 @@ describe('provider SDKs', () => {
 				'no-restricted-imports'
 			]);
 			expect(
-				await flagged(`<script lang="ts">import x from '${from}';</script>`, 'src/routes/+page.svelte')
+				await flagged(
+					`<script lang="ts">import x from '${from}';</script>`,
+					'src/routes/+page.svelte'
+				)
 			).toEqual(['no-restricted-imports']);
 			expect(await flagged(`import x from '${from}';`, 'src/lib/motion/burst.ts')).toEqual([
 				'no-restricted-imports'
