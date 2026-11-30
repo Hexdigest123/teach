@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { goldenCases } from './fsrs.golden';
 import { POLICY_V1 } from '../policy';
 import {
 	DAY_MS,
@@ -19,7 +20,7 @@ import {
 const at = Date.UTC(2026, 2, 1, 9, 0, 0);
 const open = scheduleParams(POLICY_V1);
 
-describe('ts-fsrs on this runtime', () => {
+describe('FSRS-6', () => {
 	it('schedules a new card in whole days and grows the interval', () => {
 		let card: SerialCard | null = null;
 		let now = at;
@@ -182,4 +183,29 @@ describe('days', () => {
 		expect(dayInZone(instant, 'America/Los_Angeles')).toBe('2026-01-05');
 		expect(dayInZone(instant, 'Not/AZone')).toBe('2026-01-05');
 	});
+});
+
+describe('golden fixtures from ts-fsrs 6.0.1', () => {
+	it.each(goldenCases.map((c, index) => [index, c] as const))(
+		'case %i reproduces the library cards, due dates and recall',
+		(_index, golden) => {
+			const params = {
+				retention: golden.retention,
+				maxIntervalDays: golden.maxIntervalDays,
+				examDate: null
+			};
+			let card: SerialCard | null = null;
+			for (const step of golden.steps) {
+				const reviewed = reviewCard(card, step.grade, step.at, params);
+				card = reviewed.card;
+				expect(card.stability).toBe(step.stability);
+				expect(card.difficulty).toBe(step.difficulty);
+				expect(card.scheduledDays).toBe(step.scheduledDays);
+				expect(card.due).toBe(step.due);
+				expect(card.reps).toBe(step.reps);
+				expect(card.lapses).toBe(step.lapses);
+				expect(predictedRecall(card, step.at + 3 * DAY_MS + 5000)).toBe(step.recallThreeDaysLater);
+			}
+		}
+	);
 });

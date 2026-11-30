@@ -1,6 +1,6 @@
 /**
  * FSRS-6 in plain TypeScript: the memory model of the Free Spaced Repetition Scheduler with its
- * default weights, as `ts-fsrs` 6.0.1 computes it for the settings this project uses (no fuzz,
+ * default weights, equal to what `ts-fsrs` 6.0.1 computed for the settings this project uses (no fuzz,
  * no learning steps, whole-day intervals). Every number was checked against that library over
  * random review sequences before the library was removed; `fsrs.golden.ts` keeps its output as
  * fixtures. The formulas are those of

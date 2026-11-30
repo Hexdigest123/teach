@@ -45,7 +45,7 @@ export default defineConfig(
 				{
 					patterns: [
 						{
-							regex: '^(?!\\.{1,2}/|ts-fsrs$)',
+							regex: '^(?!\\.{1,2}/)',
 							message: 'core imports only its own modules. Pure libraries are allowed here by name.'
 						}
 					]
