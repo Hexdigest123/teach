@@ -55,7 +55,7 @@ describe('VerdictPanel', () => {
 	it('shows the explanation slot only when an explanation is expected or there', async () => {
 		const none = await render(VerdictPanel, { verdict: verdict(), onnext: vi.fn() });
 		expect(none.getByText(/Erklärung|Explanation/).elements()).toHaveLength(0);
-		none.unmount();
+		await none.unmount();
 		const pending = await render(VerdictPanel, {
 			verdict: verdict({ explanation: { state: 'pending' } }),
 			onnext: vi.fn()
@@ -65,7 +65,7 @@ describe('VerdictPanel', () => {
 			.toBeVisible();
 		// AI text is labelled as such, in words.
 		await expect.element(pending.getByText(/Von KI geschrieben|Written by AI/)).toBeVisible();
-		pending.unmount();
+		await pending.unmount();
 		const ready = await render(VerdictPanel, {
 			verdict: verdict({ explanation: { state: 'ready', html: html('why it is wrong') } }),
 			onnext: vi.fn()

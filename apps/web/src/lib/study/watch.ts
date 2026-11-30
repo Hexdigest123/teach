@@ -52,7 +52,7 @@ export function watchAttempt(options: WatchOptions): () => void {
 	}
 
 	const open: (url: string) => EventSourceLike =
-		options.eventSource ?? ((url: string) => new EventSource(url) as unknown as EventSourceLike);
+		options.eventSource ?? ((url: string) => new EventSource(url));
 	let source: ReturnType<typeof open> | undefined;
 	try {
 		source = open('/events');

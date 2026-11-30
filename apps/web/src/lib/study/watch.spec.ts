@@ -17,7 +17,7 @@ function fakes(answers: AttemptState[]) {
 	};
 	const fetched: string[] = [];
 	const send = vi.fn((url: string | URL | Request) => {
-		fetched.push(String(url));
+		fetched.push(typeof url === 'string' ? url : url instanceof URL ? url.href : url.url);
 		const state = answers.shift() ?? answers[0] ?? { status: 'pending', attemptId: 'a1' };
 		return Promise.resolve(new Response(JSON.stringify(state)));
 	}) as unknown as typeof fetch;
