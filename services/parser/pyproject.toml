@@ -5,7 +5,6 @@ description = "PDF page rasteriser and text-layer reader for the ingestion pipel
 requires-python = ">=3.12"
 dependencies = [
   "pypdfium2==5.7.1",
-  "pillow>=12,<13",
 ]
 
 [dependency-groups]

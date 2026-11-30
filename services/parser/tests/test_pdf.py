@@ -52,3 +52,24 @@ def test_refuses_a_document_with_too_many_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "MAX_PAGES", 2)
     with pytest.raises(ValueError):
         read_pdf(FIXTURE, tmp_path)
+
+
+def test_the_png_is_a_valid_image_made_without_an_imaging_package(tmp_path):
+    import struct
+    import zlib
+
+    result = read_pdf(FIXTURE, tmp_path)
+    data = (tmp_path / result["pages"][0]["image"]).read_bytes()
+    width, height, depth, colour = struct.unpack(">IIBB", data[16:26])
+    assert (width, height, depth, colour) == (result["pages"][0]["width"], result["pages"][0]["height"], 8, 2)
+    # Walk the chunks: each CRC must match, and the pixels must inflate to the right size.
+    position, idat = 8, b""
+    while position < len(data):
+        length = struct.unpack(">I", data[position : position + 4])[0]
+        kind = data[position + 4 : position + 8]
+        body = data[position + 4 : position + 8 + length]
+        assert struct.unpack(">I", data[position + 8 + length : position + 12 + length])[0] == zlib.crc32(body)
+        if kind == b"IDAT":
+            idat += data[position + 8 : position + 8 + length]
+        position += 12 + length
+    assert len(zlib.decompress(idat)) == height * (1 + width * 3)
