@@ -17,6 +17,7 @@
 		"@teach/ingest": "workspace:*",
 		"@teach/jobs": "workspace:*",
 		"@teach/mail": "workspace:*",
+		"@teach/lean": "workspace:*",
 		"@teach/llm": "workspace:*",
 		"@teach/prompts": "workspace:*",
 		"@teach/proofs": "workspace:*",

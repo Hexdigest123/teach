@@ -42,5 +42,45 @@
 	"handwriting.transcribe": {
 		"version": 1,
 		"hash": "17dfa17e910dad37"
+	},
+	"lean.split-proof": {
+		"version": 1,
+		"hash": "da4df1af3c738aa7"
+	},
+	"lean.translate-steps": {
+		"version": 1,
+		"hash": "c8e9a8026aa701d7"
+	},
+	"lean.repair-claim": {
+		"version": 1,
+		"hash": "31517b949edcd9e0"
+	},
+	"lean.back-translate-claims": {
+		"version": 1,
+		"hash": "81c6dbad16f438cb"
+	},
+	"lean.compare-steps": {
+		"version": 1,
+		"hash": "35a1c1662b3faf10"
+	},
+	"lean.prove-step": {
+		"version": 1,
+		"hash": "bc8a96fdd8dea8a3"
+	},
+	"lean.formalise-statement": {
+		"version": 1,
+		"hash": "71d6af637edafc53"
+	},
+	"lean.prove-statement": {
+		"version": 1,
+		"hash": "767e7769478c3bc5"
+	},
+	"lean.back-translate-statement": {
+		"version": 1,
+		"hash": "6fb962ae3ea78364"
+	},
+	"lean.list-differences": {
+		"version": 1,
+		"hash": "05f80d88b01263ca"
 	}
 }

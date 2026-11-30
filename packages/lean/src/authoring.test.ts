@@ -92,7 +92,7 @@ describe('authorStatement (A1 to A5)', () => {
 
 	it('is unavailable, not an error, when a model fails to answer in shape', async () => {
 		const models = scriptedAuthoring({
-			backTranslate: async () => {
+			backTranslateStatement: async () => {
 				throw new ModelFailure('invalid_output');
 			}
 		});

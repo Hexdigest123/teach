@@ -27,5 +27,18 @@ export type {
 	HandwritingOutput,
 	HandwritingPart
 } from './prompts/handwriting-transcribe';
+export {
+	leanBackTranslateClaims,
+	leanBackTranslateStatement,
+	leanCompareSteps,
+	leanFormaliseStatement,
+	leanListDifferences,
+	leanMessages,
+	leanProveStatement,
+	leanProveStep,
+	leanRepairClaim,
+	leanSplitProof,
+	leanTranslateSteps
+} from './prompts/lean';
 export { prompts } from './registry';
 export type { PromptId } from './registry';

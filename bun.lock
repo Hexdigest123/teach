@@ -122,6 +122,7 @@
         "@teach/handwriting": "workspace:*",
         "@teach/ingest": "workspace:*",
         "@teach/jobs": "workspace:*",
+        "@teach/lean": "workspace:*",
         "@teach/llm": "workspace:*",
         "@teach/mail": "workspace:*",
         "@teach/prompts": "workspace:*",
@@ -289,6 +290,7 @@
       "name": "@teach/prompts",
       "version": "0.0.0",
       "dependencies": {
+        "@teach/lean": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {

@@ -165,7 +165,7 @@ export async function authorStatement(
 	// A5
 	let backTranslationMd: string;
 	try {
-		backTranslationMd = await models.backTranslate({ statement, locale });
+		backTranslationMd = await models.backTranslateStatement({ statement, locale });
 		checks.differences = await models.listDifferences({
 			statementMd: input.statementMd,
 			backTranslationMd,

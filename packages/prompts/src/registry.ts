@@ -10,6 +10,18 @@ import { adminSlotTest } from './prompts/admin-slot-test';
 import { assessProof } from './prompts/assess-proof';
 import { explainAttempt } from './prompts/explain-attempt';
 import { handwritingTranscribe } from './prompts/handwriting-transcribe';
+import {
+	leanBackTranslateClaims,
+	leanBackTranslateStatement,
+	leanCompareSteps,
+	leanFormaliseStatement,
+	leanListDifferences,
+	leanProveStatement,
+	leanProveStep,
+	leanRepairClaim,
+	leanSplitProof,
+	leanTranslateSteps
+} from './prompts/lean';
 
 /** Every prompt, by id. A prompt that is not listed here has no version lock and is not shipped. */
 export const prompts = {
@@ -23,7 +35,17 @@ export const prompts = {
 	[ingestSkillEdges.id]: ingestSkillEdges,
 	[ingestSkillMisconceptions.id]: ingestSkillMisconceptions,
 	[ingestMapTasks.id]: ingestMapTasks,
-	[handwritingTranscribe.id]: handwritingTranscribe
+	[handwritingTranscribe.id]: handwritingTranscribe,
+	[leanSplitProof.id]: leanSplitProof,
+	[leanTranslateSteps.id]: leanTranslateSteps,
+	[leanRepairClaim.id]: leanRepairClaim,
+	[leanBackTranslateClaims.id]: leanBackTranslateClaims,
+	[leanCompareSteps.id]: leanCompareSteps,
+	[leanProveStep.id]: leanProveStep,
+	[leanFormaliseStatement.id]: leanFormaliseStatement,
+	[leanProveStatement.id]: leanProveStatement,
+	[leanBackTranslateStatement.id]: leanBackTranslateStatement,
+	[leanListDifferences.id]: leanListDifferences
 } as const satisfies Record<string, Prompt>;
 
 export type PromptId = keyof typeof prompts;

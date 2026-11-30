@@ -157,7 +157,7 @@ export function scriptedAuthoring(overrides: Partial<AuthoringModels> = {}): Aut
 		async proveStatement() {
 			return 'omega';
 		},
-		async backTranslate() {
+		async backTranslateStatement() {
 			return 'Wenn 2x+1=7, dann x=3.';
 		},
 		async listDifferences() {

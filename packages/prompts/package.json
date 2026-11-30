@@ -12,6 +12,7 @@
 		"lock": "bun src/lock-cli.ts"
 	},
 	"dependencies": {
+		"@teach/lean": "workspace:*",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

@@ -6,6 +6,7 @@ import { recomputeHandler } from './recompute';
 import { retentionHandler, transcribeHandler } from './handwriting';
 import { reminderSweepHandler } from './reminder';
 import { proofAssessHandler } from './proof-assess';
+import { leanAttemptHandler, leanStatementHandler } from './lean';
 import { selftestHandler } from './selftest';
 import { studyCheckHandler } from './study-check';
 
@@ -16,6 +17,8 @@ export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'handwriting.transcribe': transcribeHandler,
 	'reminder.sweep': reminderSweepHandler,
 	'proof.assess': proofAssessHandler,
+	'lean.attempt.check': leanAttemptHandler,
+	'lean.statement.author': leanStatementHandler,
 	'study.check': studyCheckHandler,
 	'course.recompute': recomputeHandler,
 	'system.selftest': selftestHandler,

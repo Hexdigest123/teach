@@ -493,6 +493,8 @@ export {
 	approveFormalStatement,
 	findFormalStatement,
 	findFormalStatementById,
+	findLeanCheckInput,
+	findTemplateForStatement,
 	formalStatementCourse,
 	latestGoldenRun,
 	leanCoverage,
@@ -504,6 +506,7 @@ export type {
 	AuthoredStatement,
 	FormalStatement,
 	FormalStatementListRow,
+	LeanCheckInput,
 	LeanCoverage,
 	LeanGoldenRun,
 	NewGoldenRun

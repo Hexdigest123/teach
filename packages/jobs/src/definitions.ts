@@ -131,6 +131,40 @@ export const assessProof = defineJob({
 });
 
 /**
+ * Authoring steps A1 to A5 for the Lean statement of one proof template (docs/07). The result
+ * is a `formal_statement` row in `verified` or `unavailable`; a person approves it (A6) on
+ * the review screen. Running it again replaces everything but an approved statement.
+ */
+export const leanStatementAuthor = defineJob({
+	kind: 'lean.statement.author',
+	queue: 'generate',
+	entityType: 'template',
+	input: z.object({
+		templateId: z.uuid(),
+		locale: z.enum(['de', 'en']).default('de'),
+		meantTrivial: z.boolean().default(false)
+	}),
+	retry: { attempts: 3, delayMs: 10_000 }
+});
+
+/**
+ * Attempt steps T1 to T7 for a free-text proof against the approved statement of its template.
+ * Writes a `lean` verdict and leaves resolving the attempt to the caller, who waits for the
+ * verdicts of its other sources first (see `resolveAttempt`). A service that cannot be reached
+ * makes the job try again; Lean's own failures are an `inconclusive` verdict, never a pass.
+ */
+export const leanAttemptCheck = defineJob({
+	kind: 'lean.attempt.check',
+	queue: 'verdict',
+	entityType: 'attempt',
+	input: z.object({
+		attemptId: z.uuid(),
+		locale: z.enum(['de', 'en']).default('de')
+	}),
+	retry: { attempts: 3, delayMs: 15_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
@@ -147,6 +181,8 @@ export const jobDefinitions = defineJobs(
 	handwritingTranscribe,
 	handwritingRetention,
 	reminderSweep,
-	assessProof
+	assessProof,
+	leanStatementAuthor,
+	leanAttemptCheck
 );
 export type JobKind = keyof typeof jobDefinitions;

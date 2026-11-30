@@ -229,3 +229,46 @@ export async function latestGoldenRun(
 		.limit(1);
 	return row;
 }
+
+export interface LeanCheckInput {
+	attempt: typeof attempt.$inferSelect;
+	templateId: string;
+	/** The approved statement of the item's template, if there is one. Nothing else is ever checked against. */
+	statement: FormalStatement | undefined;
+}
+
+/** What the check of one attempt needs. The statement is returned only when a person approved it. */
+export async function findLeanCheckInput(
+	db: Executor,
+	attemptId: string
+): Promise<LeanCheckInput | undefined> {
+	const [row] = await db
+		.select({ attempt, templateId: item.templateId })
+		.from(attempt)
+		.innerJoin(item, eq(item.id, attempt.itemId))
+		.where(eq(attempt.id, attemptId));
+	if (!row) return undefined;
+	const [statement] = await db
+		.select()
+		.from(formalStatement)
+		.where(
+			and(eq(formalStatement.templateId, row.templateId), eq(formalStatement.status, 'approved'))
+		);
+	return { attempt: row.attempt, templateId: row.templateId, statement };
+}
+
+/** The template and its original text, for authoring its statement. */
+export async function findTemplateForStatement(
+	db: Executor,
+	templateId: string
+): Promise<{ courseId: string; promptTemplateMd: string; rubric: unknown } | undefined> {
+	const [row] = await db
+		.select({
+			courseId: itemTemplate.courseId,
+			promptTemplateMd: itemTemplate.promptTemplateMd,
+			rubric: itemTemplate.rubric
+		})
+		.from(itemTemplate)
+		.where(eq(itemTemplate.id, templateId));
+	return row;
+}

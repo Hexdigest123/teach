@@ -15,6 +15,8 @@ export {
 	handwritingTranscribe,
 	jobDefinitions,
 	reminderSweep,
+	leanAttemptCheck,
+	leanStatementAuthor,
 	selftest,
 	studyCheck
 } from './definitions';

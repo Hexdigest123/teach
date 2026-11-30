@@ -84,7 +84,7 @@ export interface AuthoringModels {
 		errors?: string[];
 	}): Promise<string>;
 	/** A5: sees the Lean statement only, never the original. */
-	backTranslate(input: { statement: LeanStatement; locale: Locale }): Promise<string>;
+	backTranslateStatement(input: { statement: LeanStatement; locale: Locale }): Promise<string>;
 	/** A5: the differences between the original and the back-translation, one sentence each. */
 	listDifferences(input: {
 		statementMd: string;
