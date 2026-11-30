@@ -66,7 +66,6 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 	let owner: SessionUser;
 	let courseId: string;
 	let skillId: string;
-	let counter = 0;
 
 	beforeAll(async () => {
 		const [verifierPort, runnerPort] = [await freePort(), await freePort()];
@@ -107,7 +106,7 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 			.values({ name: 'Author', email: 'author@example.org' })
 			.returning();
 		owner = {
-			id: row!.id,
+			id: row.id,
 			email: 'author@example.org',
 			name: 'Author',
 			role: 'member',
@@ -209,9 +208,7 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 		expect(t.gate('G5').stats['answers_tried']).toBeGreaterThanOrEqual(30);
 		expect(t.report.engine).toMatch(/teach-verifier/);
 		expect(t.page.variants).toHaveLength(3);
-		expect(t.page.variants[0]!.prompt).toMatch(
-			/^Bestimmen Sie alle Eigenwerte der Matrix A = \[\[/
-		);
+		expect(t.page.variants[0].prompt).toMatch(/^Bestimmen Sie alle Eigenwerte der Matrix A = \[\[/);
 
 		expect((await t.row())!.status).toBe('validated');
 		expect(await reviewTemplateAction(deps, event({}), courseId, t.id, 'approve')).toMatchObject({
@@ -277,7 +274,7 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 		it('is caught by G2 when its code is not Python', async () => {
 			const t = await author({ solverCode: 'def solve(p:\n    return 1\n' });
 			expect(t.gate('G2').status).toBe('failed');
-			expect(JSON.stringify(t.gate('G2').failures[0]!.evidence)).toMatch(/SyntaxError/);
+			expect(JSON.stringify(t.gate('G2').failures[0].evidence)).toMatch(/SyntaxError/);
 		});
 
 		it('is caught by G4 when the checker tests the property and the answer does not have it', async () => {
@@ -309,7 +306,7 @@ describe.skipIf(!available)('authoring against the real verifier and runner', ()
 			});
 			expect(wrong.gate('G2').status).toBe('passed');
 			expect(wrong.gate('G4').status).toBe('failed');
-			const rejected = wrong.gate('G4').failures[0]!;
+			const rejected = wrong.gate('G4').failures[0];
 			expect(rejected.code).toBe('solver_answer_rejected');
 			expect(rejected.counterexample).toMatchObject({ label: 'as_computed', verdict: 'incorrect' });
 			expect((await wrong.row())!.status).toBe('rejected');
