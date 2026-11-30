@@ -52,9 +52,11 @@ describe('migrations', () => {
 			'account',
 			'attempt',
 			'audit_log',
+			'badge_award',
 			'budget',
 			'course',
 			'feedback',
+			'game_state',
 			'invitation',
 			'item',
 			'item_skill',
@@ -71,7 +73,8 @@ describe('migrations', () => {
 			'template_skill',
 			'user',
 			'verdict',
-			'verification'
+			'verification',
+			'xp_event'
 		]);
 	});
 
