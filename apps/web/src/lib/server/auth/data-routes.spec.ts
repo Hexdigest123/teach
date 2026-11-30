@@ -77,6 +77,13 @@ const gameGuard: Proof = {
 	spec: '../game/game.spec.ts',
 	test: 'sends a person who is not signed in to sign in, everywhere'
 };
+const progressGuard: Proof[] = [
+	{
+		spec: '../progress/progress.spec.ts',
+		test: 'signed-out people are sent to sign in, outsiders get a 404'
+	},
+	{ spec: '../progress/progress.spec.ts', test: 'a learner, an editor and the owner may open it' }
+];
 const adminActions: Proof[] = [
 	{ spec: '../admin/invitations.spec.ts', test: 'sends nobody who is not signed in past the' },
 	{ spec: '../admin/invitations.spec.ts', test: 'action with 403 and changes nothing' },
@@ -455,6 +462,53 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			]
 		}
 	},
+	'courses/[id]/progress/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: progressGuard
+		}
+	},
+	'courses/[id]/skills/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: progressGuard
+		}
+	},
+	'courses/[id]/skills/list/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: progressGuard
+		}
+	},
+	'courses/[id]/skills/map/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: progressGuard
+		}
+	},
+	'courses/[id]/skills/[skillId]/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course and of a skill in the address',
+			proof: progressGuard
+		}
+	},
+	'courses/[id]/settings/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: progressGuard
+		},
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: progressGuard
+		}
+	},
 	'health/+server.ts': {
 		GET: {
 			access: 'public',
@@ -822,6 +876,13 @@ describe('the data routes of the app', () => {
 			'courses/[id]/author/templates/new/+page.server.ts: actions.save',
 			'courses/[id]/author/templates/new/+page.server.ts: load',
 			'courses/[id]/files/[docId]/+server.ts: GET',
+			'courses/[id]/progress/+page.server.ts: load',
+			'courses/[id]/settings/+page.server.ts: actions.save',
+			'courses/[id]/settings/+page.server.ts: load',
+			'courses/[id]/skills/+page.server.ts: load',
+			'courses/[id]/skills/[skillId]/+page.server.ts: load',
+			'courses/[id]/skills/list/+page.server.ts: load',
+			'courses/[id]/skills/map/+page.server.ts: load',
 			'courses/[id]/sources/+page.server.ts: actions.classify',
 			'courses/[id]/sources/+page.server.ts: actions.remove',
 			'courses/[id]/sources/+page.server.ts: actions.upload',
