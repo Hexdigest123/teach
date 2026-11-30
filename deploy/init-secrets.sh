@@ -8,8 +8,8 @@
 # inside a directory of mode 0700: the container user reads them through the mount, and on the host
 # only the owner gets as far as the directory.
 #
-# smtp_user and smtp_pass are left empty for the credentials of the mail provider (docs/13,
-# "Lettermint"). Nothing here is printed except the names of the files.
+# smtp_user is the login of the mail provider (`lettermint`); smtp_pass is left empty for the project
+# API token (docs/13, "Lettermint"). Nothing here is printed except the names of the files.
 set -eu
 
 dir=${1:-secrets}
@@ -38,6 +38,7 @@ make() {
 }
 
 empty() { :; }
+smtp_user() { printf 'lettermint'; }
 database_url() { printf 'postgres://teach:%s@postgres:5432/teach' "$(cat "$dir/postgres_password")"; }
 master_key() { printf '1:%s' "$(random_base64 32)"; }
 
@@ -48,7 +49,7 @@ make master_key master_key
 make master_key_retired empty
 make backup_passphrase random_base64 32
 make health_token random_base64 32
-make smtp_user empty
+make smtp_user smtp_user
 make smtp_pass empty
 
 case "$made" in

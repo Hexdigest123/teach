@@ -102,7 +102,8 @@ describe('deploy/init-secrets.sh', () => {
 		expect(read('better_auth_secret').length).toBeGreaterThanOrEqual(32);
 		expect(read('health_token').length).toBeGreaterThanOrEqual(32);
 		expect(read('backup_passphrase').length).toBeGreaterThanOrEqual(32);
-		expect(read('smtp_user')).toBe('');
+		expect(read('smtp_user')).toBe('lettermint');
+		expect(read('smtp_pass')).toBe('');
 		expect(() => Keyring.fromEnv({ MASTER_KEY: read('master_key') })).not.toThrow();
 		expect(Keyring.fromEnv({ MASTER_KEY: read('master_key') }).currentVersion).toBe(1);
 		// No two secrets are alike, and none is the published placeholder.
