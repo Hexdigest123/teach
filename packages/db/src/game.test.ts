@@ -89,7 +89,6 @@ describe('game tables', () => {
 		};
 		const due = new Set<string>();
 		const introducible = new Set<string>();
-		let minuteOfDay = 0;
 		const write = async (
 			mode: 'check' | 'practice' | 'diagnose' | 'introduce' | 'mock',
 			itemIds: string[],
@@ -150,7 +149,7 @@ describe('game tables', () => {
 			const label = addDays(START, day);
 			if (random.next() < 0.6) due.add(label);
 			if (day % 5 === 1) introducible.add(label);
-			minuteOfDay = 8 * 60;
+			const minuteOfDay = 8 * 60;
 			// A break of nine days, so that a skill is left alone for longer than the gap bonus needs.
 			if (day >= 9 && day <= 17) continue;
 			if (day === 0) await session('diagnose', 3, day, minuteOfDay, true);

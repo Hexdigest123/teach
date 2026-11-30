@@ -4,7 +4,6 @@ import {
 	attemptEvents,
 	completedQuests,
 	deriveGame,
-	EMPTY_STREAK,
 	emptyGameState,
 	gameRules,
 	localDay,
@@ -152,7 +151,7 @@ export async function loadGameLog(
 		.orderBy(asc(attempt.submittedAt), asc(attempt.id));
 	const sessions = await finishedSessions(db, userId);
 	return {
-		attempts: rows as GameAttempt[],
+		attempts: rows,
 		sessions: sessions.map((s) => ({
 			id: s.id,
 			courseId: s.courseId,
@@ -380,7 +379,7 @@ async function loadAttempt(db: Executor, attemptId: string): Promise<GameAttempt
 		.leftJoin(itemSkill, primarySkill)
 		.where(eq(attempt.id, attemptId))
 		.limit(1);
-	return row as GameAttempt | undefined;
+	return row;
 }
 
 /**
