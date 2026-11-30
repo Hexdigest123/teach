@@ -22,6 +22,12 @@ import * as schema from './schema';
 import { createTestDatabase, type TestDatabase } from './testing';
 
 const DAY = 86_400_000;
+
+const without = <T extends object, K extends keyof T>(row: T, ...keys: K[]): Omit<T, K> => {
+	const copy = { ...row };
+	for (const key of keys) delete copy[key];
+	return copy;
+};
 const START = Date.UTC(2026, 2, 2, 8, 0, 0);
 
 interface Step {
@@ -141,15 +147,14 @@ describe('skill state against the real database', () => {
 
 	/** Rows without the columns that differ between a write and a rewrite. */
 	const plain = async (w: World) =>
-		(await listSkillStates(db, w.learner.id, w.course.id)).map(
-			({ createdAt: _created, updatedAt: _updated, ...row }) => row
+		(await listSkillStates(db, w.learner.id, w.course.id)).map((row) =>
+			without(row, 'createdAt', 'updatedAt')
 		);
 	const reviews = async (w: World) => {
 		const out = [];
 		for (const skill of w.skills) {
 			for (const row of await listReviewLog(db, w.learner.id, skill.id)) {
-				const { id: _id, createdAt: _created, ...rest } = row;
-				out.push(rest);
+				out.push(without(row, 'id', 'createdAt'));
 			}
 		}
 		return out.sort((a, b) => a.attemptId.localeCompare(b.attemptId));

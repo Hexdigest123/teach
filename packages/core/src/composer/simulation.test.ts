@@ -9,7 +9,6 @@ import {
 	prerequisitesMet,
 	type LogAttempt,
 	type SkillFold,
-	type SkillGraph,
 	type EffectiveSkill
 } from '../status';
 import { backlogOf, composeSession, composerSkills } from './index';
@@ -175,7 +174,7 @@ function simulate(options: {
 				const before = statuses.get(skillId)?.status ?? 'unseen';
 				if (before === 'unseen') {
 					introductions += 1;
-					if (!prerequisitesMet(graph as SkillGraph, statuses, skillId)) violations += 1;
+					if (!prerequisitesMet(graph, statuses, skillId)) violations += 1;
 				}
 				stability.set(skillId, 3);
 				lastReview.set(skillId, clock);

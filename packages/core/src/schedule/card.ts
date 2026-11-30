@@ -1,12 +1,4 @@
-import {
-	createEmptyCard,
-	fsrs,
-	generatorParameters,
-	type Card,
-	type FSRS,
-	type Grade,
-	State
-} from 'ts-fsrs';
+import { createEmptyCard, fsrs, generatorParameters, type Card, type FSRS, State } from 'ts-fsrs';
 import type { PolicyParams } from '../policy';
 import { DAY_MS, dayStart } from './time';
 
@@ -138,7 +130,7 @@ export function reviewCard(
 ): Reviewed {
 	const engine = scheduler(params.retention, params.maxIntervalDays);
 	const before = card ? toCard(card) : createEmptyCard(new Date(at));
-	const result = engine.next(before, new Date(at), grade as Grade);
+	const result = engine.next(before, new Date(at), grade);
 	const next = fromCard(result.card);
 	const scheduledDays = Math.min(next.scheduledDays, examCapDays(params.examDate, at));
 	const elapsedDays =

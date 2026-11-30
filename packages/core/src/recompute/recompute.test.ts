@@ -12,7 +12,8 @@ import {
 	foldsOf,
 	recomputeCourse,
 	type CourseSnapshot,
-	type SkillReview
+	type SkillReview,
+	type SkillStateRecord
 } from './index';
 
 const course = (extra: Partial<CourseSnapshot> = {}): CourseSnapshot => ({
@@ -390,7 +391,7 @@ describe('incremental update equals full recompute', () => {
 					JSON.stringify([
 						...recomputeCourse(sorted.slice(0, point), snapshot, POLICY_V1).states.values()
 					])
-				);
+				) as SkillStateRecord[];
 				let folds = foldsOf(stored);
 				let states = recomputeCourse(sorted.slice(0, point), snapshot, POLICY_V1).states;
 				const seen = sorted.slice(0, point);

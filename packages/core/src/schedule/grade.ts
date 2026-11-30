@@ -1,11 +1,10 @@
-import type { Confidence } from '../learning';
 import type { PolicyParams } from '../policy';
 import type { FsrsGrade } from './card';
 
 export interface GradeInput {
 	outcome: 'correct' | 'incorrect' | 'partial' | 'inconclusive' | 'pending';
 	/** 1 to 4; null when the learner did not state any. */
-	confidence: Confidence | number | null;
+	confidence: number | null;
 	durationMs: number | null;
 	/** What the template estimates, until the learner's own median replaces it. */
 	expectedSeconds: number | null;
