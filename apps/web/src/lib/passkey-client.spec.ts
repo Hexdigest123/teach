@@ -12,13 +12,8 @@ import {
 	passkeysSupported,
 	registerPasskey
 } from './passkey-client.ts';
-import {
-	call,
-	createPerson,
-	createTestAuth,
-	jsonOf,
-	type TestAuth
-} from './server/auth/testing.ts';
+import { createBrowserFetch } from './server/auth/browser-fetch.ts';
+import { createPerson, createTestAuth, jsonOf, type TestAuth } from './server/auth/testing.ts';
 import { createVirtualAuthenticator } from './server/auth/virtual-authenticator.ts';
 
 // The browser's part is replaced: the ceremonies are made by a virtual
@@ -318,36 +313,18 @@ describe('adding a passkey', () => {
 // for the server to take them; the browser test of the sign-in page covers the rest.
 describe('against the server', () => {
 	let t: TestAuth;
-	let cookies: Map<string, string>;
+	let browser: ReturnType<typeof createBrowserFetch>;
 
 	beforeEach(async () => {
 		t = await createTestAuth();
-		cookies = new Map();
-		vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-			const response = await call(t, url.slice('/api/auth'.length), {
-				method: init.method === 'POST' ? 'POST' : 'GET',
-				body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
-				cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
-			});
-			for (const line of response.headers.getSetCookie()) {
-				const [pair = '', ...attributes] = line.split(';').map((part) => part.trim());
-				const at = pair.indexOf('=');
-				const name = pair.slice(0, at);
-				const value = pair.slice(at + 1);
-				if (value === '' || attributes.includes('Max-Age=0')) cookies.delete(name);
-				else cookies.set(name, value);
-			}
-			return response;
-		});
+		browser = createBrowserFetch(t);
+		vi.stubGlobal('fetch', browser.fetch);
 	});
 	afterEach(() => t.cleanup());
 
 	it('adds a passkey for the signed-in person and signs in with it', async () => {
 		const person = await createPerson(t);
-		for (const pair of person.cookie.split('; ')) {
-			const at = pair.indexOf('=');
-			cookies.set(pair.slice(0, at), pair.slice(at + 1));
-		}
+		browser.useCookieHeader(person.cookie);
 		const authenticator = createVirtualAuthenticator(t.origin);
 		register.mockImplementation(({ optionsJSON }) =>
 			Promise.resolve(authenticator.register(optionsJSON as never) as never)
@@ -364,7 +341,7 @@ describe('against the server', () => {
 		expect(rows).toEqual([{ name: 'Work laptop' }]);
 
 		// A new browser: no cookies of the old session.
-		cookies.clear();
+		browser.cookies.clear();
 		expect(await authenticateWithPasskey()).toEqual({ ok: true });
 		const session = await jsonOf(await fetch('/api/auth/get-session'));
 		expect(session).toMatchObject({ user: { id: person.id, email: person.email } });

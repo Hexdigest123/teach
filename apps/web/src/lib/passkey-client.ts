@@ -8,6 +8,7 @@ import {
 	type PublicKeyCredentialCreationOptionsJSON,
 	type PublicKeyCredentialRequestOptionsJSON
 } from '@simplewebauthn/browser';
+import { ask, codeOf, postJson, type Answer } from './auth-api.ts';
 
 // Passkeys in the browser. Browser-only code: it talks to the paths of Better
 // Auth that the app exposes (see exposedPaths in server/auth/handler.ts) and to
@@ -19,8 +20,6 @@ import {
 //   else showMessageFor(result.reason);
 //
 // Neither function throws. The person is told what happened through `reason`.
-
-const basePath = '/api/auth';
 
 /** Why a sign-in with a passkey did not happen. */
 export type AuthenticateFailure =
@@ -59,51 +58,6 @@ export async function conditionalMediationSupported(): Promise<boolean> {
 	} catch {
 		return false;
 	}
-}
-
-interface Answer {
-	ok: boolean;
-	status: number;
-	body: unknown;
-	retryAfterSeconds?: number;
-}
-
-/** The seconds in a Retry-After style header, when it holds a positive whole number. */
-function secondsIn(value: string | null): number | undefined {
-	if (value === null || !/^\d+$/.test(value.trim())) return undefined;
-	const seconds = Number(value);
-	return seconds > 0 ? seconds : undefined;
-}
-
-/** What the server answered, or undefined when there was no answer: the network, or an aborted request. */
-async function ask(
-	path: string,
-	init: RequestInit,
-	signal: AbortSignal | undefined
-): Promise<Answer | undefined> {
-	try {
-		const response = await fetch(`${basePath}${path}`, { ...init, signal });
-		const body: unknown = await response.json().catch(() => null);
-		return {
-			ok: response.ok,
-			status: response.status,
-			body,
-			retryAfterSeconds:
-				secondsIn(response.headers.get('x-retry-after')) ??
-				secondsIn(response.headers.get('retry-after'))
-		};
-	} catch {
-		return undefined;
-	}
-}
-
-function codeOf(body: unknown): string | undefined {
-	return typeof body === 'object' &&
-		body !== null &&
-		'code' in body &&
-		typeof body.code === 'string'
-		? body.code
-		: undefined;
 }
 
 /** A refused request as a failure. */
@@ -187,13 +141,9 @@ export async function authenticateWithPasskey(
 	}
 	if (signal?.aborted) return { ok: false, reason: 'cancelled' };
 
-	const verified = await ask(
+	const verified = await postJson(
 		'/passkey/verify-authentication',
-		{
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ response: assertion })
-		},
+		{ response: assertion },
 		signal
 	);
 	if (verified === undefined || !verified.ok) return refusal(verified, signal);
@@ -243,15 +193,11 @@ export async function registerPasskey(
 	}
 	if (signal?.aborted) return { ok: false, reason: 'cancelled' };
 
-	const verified = await ask(
+	// The name goes with the answer and not into the options: there it would become
+	// the label the browser shows for the account when someone signs in.
+	const verified = await postJson(
 		'/passkey/verify-registration',
-		{
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			// The name goes here and not into the options: there it would become the
-			// label the browser shows for the account when someone signs in.
-			body: JSON.stringify({ response: attestation, name: name?.trim() || undefined })
-		},
+		{ response: attestation, name: name?.trim() || undefined },
 		signal
 	);
 	if (verified === undefined || !verified.ok) return registrationRefusal(verified, signal);
