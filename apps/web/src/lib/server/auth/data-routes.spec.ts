@@ -101,6 +101,24 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		'actions.resend': { access: 'admin', proof: adminActions },
 		'actions.revoke': { access: 'admin', proof: adminActions }
 	},
+	// The stream of events that the worker publishes. The channel names in the query are the
+	// identifiers: a person gets their own, and a course's when they belong to it.
+	'events/+server.ts': {
+		GET: {
+			access: 'own',
+			identifier: 'the channel names in the query',
+			proof: [
+				{
+					spec: '../events/events.spec.ts',
+					test: 'refuses the channel of another person with 403 and opens no connection'
+				},
+				{
+					spec: '../events/events.spec.ts',
+					test: 'refuses a course channel to someone who is not a member, with 403'
+				}
+			]
+		}
+	},
 	'health/+server.ts': {
 		GET: {
 			access: 'public',

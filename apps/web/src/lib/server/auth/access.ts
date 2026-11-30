@@ -15,6 +15,8 @@ export type Access = 'public' | 'user' | 'admin';
 export const routeAccess = {
 	// The start page of a signed-in person. A placeholder until the Today screen replaces it.
 	'/': 'user',
+	// The event stream of a signed-in person: their own channels, and those of their courses.
+	'/events': 'user',
 	'/health': 'public',
 	'/styleguide': 'public',
 	// Where a person signs in, and where an invitation link leads. Everyone must
