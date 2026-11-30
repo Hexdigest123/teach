@@ -1,6 +1,10 @@
 export { auditLog } from './audit-log';
 export { account, passkey, session, verification } from './auth';
 export type { Versioned } from './columns';
+export { course, skill } from './course';
+export type { SkillOrigin } from './course';
 export { invitation } from './invitation';
+export { item, itemSkill, itemTemplate, templateSkill } from './item';
+export { attempt, feedback, studySession, verdict } from './learning';
 export { policy } from './policy';
 export { user } from './user';

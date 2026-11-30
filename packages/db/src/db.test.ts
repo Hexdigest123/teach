@@ -50,12 +50,22 @@ describe('migrations', () => {
 		await runMigrations(empty.db);
 		expect(await publicTables()).toEqual([
 			'account',
+			'attempt',
 			'audit_log',
+			'course',
+			'feedback',
 			'invitation',
+			'item',
+			'item_skill',
+			'item_template',
 			'passkey',
 			'policy',
 			'session',
+			'skill',
+			'study_session',
+			'template_skill',
 			'user',
+			'verdict',
 			'verification'
 		]);
 	});
@@ -102,17 +112,18 @@ describe('tables', () => {
 
 	describe('policy', () => {
 		it('returns the highest version as the latest', async () => {
-			expect(await getLatestPolicy(database.db)).toBeUndefined();
-			await insertPolicy(database.db, { version: 1, params: { schema_version: 1 } });
+			// Version 1 is seeded by a migration.
+			expect((await getLatestPolicy(database.db))?.version).toBe(1);
+			await insertPolicy(database.db, { version: 2, params: { schema_version: 1 } });
 			await insertPolicy(database.db, {
-				version: 2,
+				version: 3,
 				params: { schema_version: 1, mastery_checks: 3 },
 				note: 'second'
 			});
 
 			const latest = await getLatestPolicy(database.db);
 			expect(latest).toMatchObject({
-				version: 2,
+				version: 3,
 				params: { schema_version: 1, mastery_checks: 3 },
 				note: 'second'
 			});
@@ -135,7 +146,7 @@ describe('tables', () => {
 			['a payload that is not an object', '[]']
 		])('refuses params with %s', async (_, params) => {
 			const insert = database.db.execute(
-				sql`insert into policy (version, params) values (3, ${params}::jsonb)`
+				sql`insert into policy (version, params) values (4, ${params}::jsonb)`
 			);
 			expect(await constraintViolatedBy(insert)).toBe('policy_params_schema_version');
 		});

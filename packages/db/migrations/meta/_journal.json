@@ -22,6 +22,20 @@
       "when": 1796051785132,
       "tag": "0002_audit_log_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796059835942,
+      "tag": "0003_learning_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796059847255,
+      "tag": "0004_attempt_guard_and_policy_1",
+      "breakpoints": true
     }
   ]
 }

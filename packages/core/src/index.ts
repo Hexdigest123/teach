@@ -18,5 +18,76 @@ export {
 	normaliseEmail
 } from './invitation';
 export type { InvitationDates, InvitationStatus } from './invitation';
+export { clientItemFields, toClientItem } from './item';
+export type {
+	CheckerSpec,
+	ClientGap,
+	ClientItem,
+	ClientLayout,
+	ClientOption,
+	ClientVisibleTest,
+	ItemChoices,
+	ItemKey,
+	ItemTests,
+	Json,
+	ServerItem,
+	StoredGap,
+	StoredOption,
+	StoredVisibleTest,
+	VersionedJson
+} from './item';
+export {
+	AI_AND_SELF,
+	answerTypes,
+	attemptModes,
+	attemptOutcomes,
+	confidenceLevels,
+	courseStatuses,
+	itemSources,
+	itemStatuses,
+	MAX_HINT_RUNG,
+	modalities,
+	outcomeSources,
+	singleAnswerModes,
+	skillKinds,
+	skillRoles,
+	skillStatuses,
+	targetLevels,
+	templateCreators,
+	templatePurposes,
+	templateStatuses,
+	verdictOutcomes,
+	verdictSources
+} from './learning';
+export type {
+	AnswerType,
+	AttemptMode,
+	AttemptOutcome,
+	Confidence,
+	CourseStatus,
+	ItemSource,
+	ItemStatus,
+	Modality,
+	OutcomeSource,
+	SkillKind,
+	SkillRole,
+	SkillStatus,
+	TargetLevel,
+	TemplateCreator,
+	TemplatePurpose,
+	TemplateStatus,
+	VerdictOutcome,
+	VerdictSource
+} from './learning';
+export { deterministicSources, POLICY_V1, POLICY_V1_VERSION } from './policy';
+export type { PolicyParams } from './policy';
+export { isPass, resolveOutcome, resolveParts } from './verdict';
+export type {
+	PartResult,
+	PartsResolution,
+	Resolution,
+	ResolutionRules,
+	VerdictInput
+} from './verdict';
 export { randomInt, seededRandom, shuffled } from './random';
 export type { Random } from './random';

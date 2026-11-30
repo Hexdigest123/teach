@@ -39,3 +39,7 @@ export interface Versioned {
  */
 export const hasSchemaVersion = (column: AnyPgColumn): SQL =>
 	sql`coalesce(jsonb_typeof(${column} -> 'schema_version') = 'number', false)`;
+
+/** Like `hasSchemaVersion`, for a column that may be null. */
+export const hasSchemaVersionOrNull = (column: AnyPgColumn): SQL =>
+	sql`${column} is null or ${hasSchemaVersion(column)}`;
