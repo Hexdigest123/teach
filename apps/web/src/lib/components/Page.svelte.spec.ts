@@ -96,6 +96,14 @@ describe('ErrorState', () => {
 		expect(onretry).toHaveBeenCalledOnce();
 	});
 
+	it('leads to an address when it has one, without waiting for the page to be interactive', async () => {
+		const screen = await render(ErrorState, { ...props, href: '/', icon: 'home' });
+		const link = screen.getByRole('link', { name: 'Try again' });
+		await expect.element(link).toBeVisible();
+		expect(link.element().getAttribute('href')).toBe('/');
+		expect(screen.getByRole('button').elements()).toHaveLength(0);
+	});
+
 	it('keeps the technical details behind a disclosure', async () => {
 		const screen = await render(ErrorState, { ...props, onretry: () => {} });
 		await expect.element(screen.getByText('Status 500: Internal Error')).not.toBeVisible();

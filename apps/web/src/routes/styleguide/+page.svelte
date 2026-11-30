@@ -612,15 +612,25 @@
 	</div>
 
 	<h3 class="mt-8 font-bold">{m.ui_sg_error_state()}</h3>
-	<div class="mt-3 max-w-2xl" data-states="error-state">
+	<div class="mt-3 grid max-w-2xl gap-4" data-states="error-state">
 		<ErrorState
 			level={3}
-			title={m.admin_error_title()}
-			text={m.admin_error_text()}
-			retryLabel={m.admin_error_retry()}
+			title={m.ui_error_failed_title()}
+			text={m.ui_error_failed_text()}
+			retryLabel={m.ui_error_failed_action()}
 			onretry={() => (notice = null)}
-			detailsLabel={m.admin_error_details()}
-			details={m.admin_error_status({ status: 500, message: 'Internal Error' })}
+			detailsLabel={m.ui_error_details()}
+			details={m.ui_error_status_message({ status: 500, message: 'Internal Error' })}
+		/>
+		<ErrorState
+			level={3}
+			title={m.ui_error_not_found_title()}
+			text={m.ui_error_not_found_text()}
+			retryLabel={m.ui_error_not_found_action()}
+			href={resolve('/')}
+			icon="home"
+			detailsLabel={m.ui_error_details()}
+			details={m.ui_error_status({ status: 404 })}
 		/>
 	</div>
 </section>

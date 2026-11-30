@@ -1,0 +1,186 @@
+<!doctype html>
+<!--
+	The page for an answer that the app cannot render itself: a refusal from the
+	sign-in check, a failure of the root layout, an error inside the error page.
+	It has no message catalogue and no way to ask for the language of the
+	visitor, so it says each sentence in German and in English. The status
+	chooses the sentence through the style sheet below; the words the server
+	gave to the error are not part of this page. The colours are the tokens of
+	styles/tokens.css under the same names, and a test keeps them equal.
+-->
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<title>%sveltekit.status% · teach</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--surface: light-dark(#f9f6f2, #16152c);
+				--surface-raised: light-dark(#ffffff, #22203c);
+				--ink: light-dark(#2c2520, #e7e7f0);
+				--ink-muted: light-dark(#6f6761, #a8a8c1);
+				--line: light-dark(#dedad3, #373656);
+				--accent: light-dark(#65afff, #86bfff);
+				--accent-deep: light-dark(#0d6abb, #2c78c5);
+				--accent-ink: light-dark(#06203b, #08223d);
+				--accent-text: light-dark(#0d6abb, #a4cfff);
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				display: grid;
+				min-height: 100vh;
+				margin: 0;
+				padding: 1.5rem 1rem;
+				place-items: center;
+				background: var(--surface);
+				color: var(--ink);
+				font-family: system-ui, sans-serif;
+				line-height: 1.5;
+			}
+			main {
+				width: 100%;
+				max-width: 36rem;
+				padding: 1.5rem;
+				border: 2px solid var(--line);
+				border-radius: 1rem;
+				background: var(--surface-raised);
+			}
+			.brand {
+				margin: 0 0 1rem;
+				color: var(--accent-text);
+				font-size: 1.25rem;
+				font-weight: 700;
+			}
+			section + section {
+				margin-top: 1.5rem;
+				padding-top: 1.5rem;
+				border-top: 2px solid var(--line);
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.5rem;
+				line-height: 1.25;
+			}
+			p {
+				margin: 0.5rem 0 0;
+			}
+			.status {
+				margin-top: 1rem;
+				color: var(--ink-muted);
+				font-size: 0.875rem;
+			}
+			a {
+				display: inline-flex;
+				align-items: center;
+				min-height: 3rem;
+				margin: 1rem 0 4px;
+				padding: 0 1.25rem;
+				border: 2px solid var(--accent-deep);
+				border-radius: 1rem;
+				background: var(--accent);
+				box-shadow: 0 4px 0 var(--accent-deep);
+				color: var(--accent-ink);
+				font-weight: 700;
+				text-decoration: none;
+			}
+			a:focus-visible {
+				outline: 3px solid var(--accent-text);
+				outline-offset: 3px;
+			}
+			/* Each language shows the sentence of the status, or the general one for any other status. */
+			.v {
+				display: none;
+			}
+			body[data-status='401'] .v[data-for='401'],
+			body[data-status='403'] .v[data-for='403'],
+			body[data-status='404'] .v[data-for='404'],
+			body[data-status='429'] .v[data-for='429'],
+			body[data-status='503'] .v[data-for='503'],
+			body:not([data-status='401']):not([data-status='403']):not([data-status='404']):not(
+					[data-status='429']
+				):not([data-status='503'])
+				.v[data-for='other'] {
+				display: block;
+			}
+		</style>
+	</head>
+	<body data-status="%sveltekit.status%">
+		<main>
+			<p class="brand">teach</p>
+			<section lang="de">
+				<div class="v" data-for="401">
+					<h1>Bitte melde dich an</h1>
+					<p>Für diese Seite musst du angemeldet sein.</p>
+					<a href="/sign-in">Anmelden</a>
+				</div>
+				<div class="v" data-for="403">
+					<h1>Kein Zugriff</h1>
+					<p>Dein Konto darf diese Seite nicht öffnen.</p>
+					<a href="/">Zur Startseite</a>
+				</div>
+				<div class="v" data-for="404">
+					<h1>Seite nicht gefunden</h1>
+					<p>Diese Adresse gibt es nicht, oder die Seite ist umgezogen.</p>
+					<a href="/">Zur Startseite</a>
+				</div>
+				<div class="v" data-for="429">
+					<h1>Zu viele Anfragen</h1>
+					<p>Warte einen Moment und versuche es dann noch einmal.</p>
+					<a href="">Neu laden</a>
+				</div>
+				<div class="v" data-for="503">
+					<h1>Gerade nicht erreichbar</h1>
+					<p>Der Dienst ist im Moment nicht erreichbar. Versuche es gleich noch einmal.</p>
+					<a href="">Neu laden</a>
+				</div>
+				<div class="v" data-for="other">
+					<h1>Das hat nicht geklappt</h1>
+					<p>
+						Bei uns ist etwas schiefgegangen. Lade die Seite neu. Falls es weiter fehlschlägt, melde
+						dich bei einem Admin.
+					</p>
+					<a href="">Neu laden</a>
+				</div>
+			</section>
+			<section lang="en">
+				<div class="v" data-for="401">
+					<h1>Sign in to continue</h1>
+					<p>You need to be signed in to open this page.</p>
+					<a href="/sign-in">Sign in</a>
+				</div>
+				<div class="v" data-for="403">
+					<h1>No access</h1>
+					<p>Your account is not allowed to open this page.</p>
+					<a href="/">Go to the start page</a>
+				</div>
+				<div class="v" data-for="404">
+					<h1>Page not found</h1>
+					<p>This address does not exist, or the page has moved.</p>
+					<a href="/">Go to the start page</a>
+				</div>
+				<div class="v" data-for="429">
+					<h1>Too many requests</h1>
+					<p>Wait a moment, then try again.</p>
+					<a href="">Reload</a>
+				</div>
+				<div class="v" data-for="503">
+					<h1>Not available right now</h1>
+					<p>The service cannot be reached at the moment. Try again in a moment.</p>
+					<a href="">Reload</a>
+				</div>
+				<div class="v" data-for="other">
+					<h1>That did not work</h1>
+					<p>
+						Something went wrong on our side. Reload the page. If it keeps failing, tell an admin.
+					</p>
+					<a href="">Reload</a>
+				</div>
+			</section>
+			<p class="status">Status %sveltekit.status%</p>
+		</main>
+	</body>
+</html>

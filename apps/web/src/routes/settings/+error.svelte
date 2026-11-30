@@ -1,19 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { pageTitle } from '#lib/brand.ts';
-	import ErrorState from '#lib/components/ErrorState.svelte';
-	import { m } from '#lib/paraglide/messages.js';
+	import ErrorPage from '#lib/components/ErrorPage.svelte';
+	import { technicalMessage } from '#lib/error-page.ts';
 </script>
 
-<svelte:head>
-	<title>{pageTitle(m.settings_error_title())}</title>
-</svelte:head>
-
-<ErrorState
-	title={m.settings_error_title()}
-	text={m.settings_error_text()}
-	retryLabel={m.settings_error_retry()}
-	onretry={() => location.reload()}
-	detailsLabel={m.settings_error_details()}
-	details={m.settings_error_status({ status: page.status, message: page.error?.message ?? '' })}
+<ErrorPage
+	status={page.status}
+	message={technicalMessage(page.error?.message)}
+	returnTo={page.url.pathname + page.url.search}
 />

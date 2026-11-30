@@ -12,6 +12,7 @@ import CircleCheck from '@lucide/svelte/icons/circle-check';
 import Copy from '@lucide/svelte/icons/copy';
 import ExternalLink from '@lucide/svelte/icons/external-link';
 import FingerprintPattern from '@lucide/svelte/icons/fingerprint-pattern';
+import House from '@lucide/svelte/icons/house';
 import Inbox from '@lucide/svelte/icons/inbox';
 import Info from '@lucide/svelte/icons/info';
 import KeyRound from '@lucide/svelte/icons/key-round';
@@ -59,6 +60,7 @@ export const icons = {
 	invitation: Send,
 	audit: ScrollText,
 	settings: Settings,
+	home: House,
 	shield: ShieldCheck,
 	language: Languages,
 	theme: SunMoon,
