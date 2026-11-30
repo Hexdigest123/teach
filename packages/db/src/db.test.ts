@@ -51,6 +51,7 @@ describe('migrations', () => {
 		expect(await publicTables()).toEqual([
 			'account',
 			'attempt',
+			'attempt_asset',
 			'audit_log',
 			'badge_award',
 			'budget',
