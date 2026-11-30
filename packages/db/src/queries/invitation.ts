@@ -1,0 +1,351 @@
+import { createHash, randomBytes } from 'node:crypto';
+import {
+	invitationExpiresAt,
+	invitationStatus,
+	isEmailAddress,
+	normaliseEmail,
+	type InvitationCourseRole,
+	type InvitationStatus,
+	type Locale,
+	type UserRole
+} from '@teach/core';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import type { Executor } from '../client';
+import { invitation, user } from '../schema';
+import { recordAudit } from './audit';
+import { violatedConstraint } from './errors';
+
+/** Why an operation on an invitation was refused. Routes map the code to a response. */
+export type InvitationErrorCode =
+	| 'invalid_email'
+	/** The address has an account already. */
+	| 'account_exists'
+	| 'not_found'
+	| 'accepted'
+	| 'revoked'
+	| 'expired';
+
+export class InvitationError extends Error {
+	readonly code: InvitationErrorCode;
+
+	constructor(code: InvitationErrorCode) {
+		super(`Invitation refused: ${code}`);
+		this.name = 'InvitationError';
+		this.code = code;
+	}
+}
+
+/** Who did something, for the audit log. The actor is null for the system itself. */
+export interface Actor {
+	id: string | null;
+	ipHash?: string;
+}
+
+// Every column but the hash of the token. A new column is not exposed until it is listed here.
+const publicColumns = {
+	id: invitation.id,
+	email: invitation.email,
+	role: invitation.role,
+	invitedBy: invitation.invitedBy,
+	expiresAt: invitation.expiresAt,
+	acceptedAt: invitation.acceptedAt,
+	revokedAt: invitation.revokedAt,
+	courseId: invitation.courseId,
+	courseRole: invitation.courseRole,
+	createdAt: invitation.createdAt,
+	updatedAt: invitation.updatedAt
+};
+
+type InvitationRow = Omit<typeof invitation.$inferSelect, 'tokenHash'>;
+
+/** An invitation as the rest of the app sees it: never with the hash of its token. */
+export type InvitationRecord = InvitationRow & { status: InvitationStatus };
+
+function withStatus(row: InvitationRow, now: Date): InvitationRecord {
+	return { ...row, status: invitationStatus(row, now) };
+}
+
+const TOKEN_BYTES = 32;
+
+/** The form in which a token is stored: SHA-256 as lower-case hex. */
+export function hashInvitationToken(token: string): string {
+	return createHash('sha256').update(token).digest('hex');
+}
+
+function newToken(): { token: string; tokenHash: string } {
+	// 256 bits, URL-safe. The token is shown once; only its hash is kept.
+	const token = randomBytes(TOKEN_BYTES).toString('base64url');
+	return { token, tokenHash: hashInvitationToken(token) };
+}
+
+export interface NewInvitation {
+	email: string;
+	role: UserRole;
+	/** Both or neither. Nothing joins the course yet, because `course` does not exist. */
+	courseId?: string;
+	courseRole?: InvitationCourseRole;
+}
+
+/**
+ * Invites an address. Returns the invitation and its token, which is not kept
+ * anywhere else and cannot be read again; the caller puts it into the link.
+ *
+ * An address that has an account is refused (`account_exists`). An address
+ * with a pending invitation, even an expired one, gets the new invitation
+ * instead: the earlier one is revoked in the same transaction, so exactly one
+ * link works at any time and the earlier link stops working at once. Creating
+ * invitations for one address is serialised, so two admins cannot end up with
+ * two valid links.
+ */
+export async function createInvitation(
+	db: Executor,
+	input: NewInvitation,
+	actor: Actor,
+	now: Date
+): Promise<{ invitation: InvitationRecord; token: string }> {
+	const email = normaliseEmail(input.email);
+	if (!isEmailAddress(email)) throw new InvitationError('invalid_email');
+
+	return db.transaction(async (tx) => {
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`invitation:${email}`}))`);
+
+		const [existing] = await tx
+			.select({ id: user.id })
+			.from(user)
+			.where(eq(user.email, email))
+			.limit(1);
+		if (existing) throw new InvitationError('account_exists');
+
+		const superseded = await tx
+			.update(invitation)
+			.set({ revokedAt: now })
+			.where(
+				and(
+					eq(invitation.email, email),
+					isNull(invitation.acceptedAt),
+					isNull(invitation.revokedAt)
+				)
+			)
+			.returning({ id: invitation.id });
+		for (const { id } of superseded) {
+			await recordAudit(tx, {
+				actorId: actor.id,
+				action: 'invitation.revoke',
+				entityType: 'invitation',
+				entityId: id,
+				detail: { reason: 'superseded' },
+				ipHash: actor.ipHash
+			});
+		}
+
+		const { token, tokenHash } = newToken();
+		const [created] = await tx
+			.insert(invitation)
+			.values({
+				email,
+				role: input.role,
+				tokenHash,
+				invitedBy: actor.id,
+				expiresAt: invitationExpiresAt(now),
+				courseId: input.courseId,
+				courseRole: input.courseRole
+			})
+			.returning(publicColumns);
+		if (!created) throw new Error('The invitation was not stored');
+
+		await recordAudit(tx, {
+			actorId: actor.id,
+			action: 'invitation.create',
+			entityType: 'invitation',
+			entityId: created.id,
+			detail: { role: created.role, expires_at: created.expiresAt.toISOString() },
+			ipHash: actor.ipHash
+		});
+		return { invitation: withStatus(created, now), token };
+	});
+}
+
+/** The invitation a link belongs to, with its status at `now`. */
+export async function findInvitationByToken(
+	db: Executor,
+	token: string,
+	now: Date
+): Promise<InvitationRecord | undefined> {
+	const [row] = await db
+		.select(publicColumns)
+		.from(invitation)
+		.where(eq(invitation.tokenHash, hashInvitationToken(token)))
+		.limit(1);
+	return row && withStatus(row, now);
+}
+
+/** Newest first. */
+export async function listInvitations(
+	db: Executor,
+	now: Date,
+	limit = 200
+): Promise<InvitationRecord[]> {
+	const rows = await db
+		.select(publicColumns)
+		.from(invitation)
+		.orderBy(desc(invitation.id))
+		.limit(limit);
+	return rows.map((row) => withStatus(row, now));
+}
+
+/** Locks the row for the rest of the transaction. */
+async function lockInvitation(db: Executor, id: string) {
+	const [row] = await db.select().from(invitation).where(eq(invitation.id, id)).for('update');
+	if (!row) throw new InvitationError('not_found');
+	return row;
+}
+
+/**
+ * Ends an invitation that was not accepted. Revoking one that is revoked
+ * already changes nothing and writes nothing. An accepted one cannot be
+ * revoked (`accepted`).
+ */
+export async function revokeInvitation(
+	db: Executor,
+	id: string,
+	actor: Actor,
+	now: Date
+): Promise<InvitationRecord> {
+	return db.transaction(async (tx) => {
+		const row = await lockInvitation(tx, id);
+		if (row.acceptedAt !== null) throw new InvitationError('accepted');
+		if (row.revokedAt !== null) return withStatus(row, now);
+
+		const [revoked] = await tx
+			.update(invitation)
+			.set({ revokedAt: now })
+			.where(eq(invitation.id, id))
+			.returning(publicColumns);
+		if (!revoked) throw new Error('The invitation was not revoked');
+		await recordAudit(tx, {
+			actorId: actor.id,
+			action: 'invitation.revoke',
+			entityType: 'invitation',
+			entityId: id,
+			detail: { reason: 'revoked' },
+			ipHash: actor.ipHash
+		});
+		return withStatus(revoked, now);
+	});
+}
+
+/**
+ * Sends an invitation again: a new token and a new seven days, and the old
+ * token stops working. This also revives an expired invitation. A revoked or
+ * accepted one cannot be sent again; a new invitation takes its place.
+ */
+export async function resendInvitation(
+	db: Executor,
+	id: string,
+	actor: Actor,
+	now: Date
+): Promise<{ invitation: InvitationRecord; token: string }> {
+	return db.transaction(async (tx) => {
+		const row = await lockInvitation(tx, id);
+		if (row.acceptedAt !== null) throw new InvitationError('accepted');
+		if (row.revokedAt !== null) throw new InvitationError('revoked');
+
+		const { token, tokenHash } = newToken();
+		const [renewed] = await tx
+			.update(invitation)
+			.set({ tokenHash, expiresAt: invitationExpiresAt(now) })
+			.where(eq(invitation.id, id))
+			.returning(publicColumns);
+		if (!renewed) throw new Error('The invitation was not renewed');
+		await recordAudit(tx, {
+			actorId: actor.id,
+			action: 'invitation.resend',
+			entityType: 'invitation',
+			entityId: id,
+			detail: { expires_at: renewed.expiresAt.toISOString() },
+			ipHash: actor.ipHash
+		});
+		return { invitation: withStatus(renewed, now), token };
+	});
+}
+
+export interface AcceptOptions {
+	/** The language the person uses on the site. Defaults to the database default, German. */
+	locale?: Locale;
+	timeZone?: string;
+	ipHash?: string;
+}
+
+export interface AcceptedInvitation {
+	user: typeof user.$inferSelect;
+	invitation: InvitationRecord;
+}
+
+/**
+ * Turns an invitation into an account, in one transaction: locks the row,
+ * checks that it is pending, creates the user with a verified address and the
+ * invited role, marks the invitation accepted and writes the audit entry. Of
+ * any number of concurrent calls with one token exactly one succeeds; the
+ * others fail with `accepted`.
+ *
+ * The refusals are `not_found`, `accepted`, `revoked`, `expired`, and
+ * `account_exists` for an address that got an account some other way after the
+ * invitation was written. Nothing is changed in any of those cases.
+ *
+ * This does not start a session. The account has no name yet, which the person
+ * sets in their settings.
+ */
+export async function acceptInvitation(
+	db: Executor,
+	token: string,
+	now: Date,
+	options: AcceptOptions = {}
+): Promise<AcceptedInvitation> {
+	return db.transaction(async (tx) => {
+		const [row] = await tx
+			.select()
+			.from(invitation)
+			.where(eq(invitation.tokenHash, hashInvitationToken(token)))
+			.for('update');
+		if (!row) throw new InvitationError('not_found');
+		const status = invitationStatus(row, now);
+		if (status !== 'pending') throw new InvitationError(status);
+
+		let created: typeof user.$inferSelect | undefined;
+		try {
+			[created] = await tx
+				.insert(user)
+				.values({
+					name: '',
+					email: row.email,
+					emailVerified: true,
+					role: row.role,
+					locale: options.locale,
+					timeZone: options.timeZone
+				})
+				.returning();
+		} catch (error) {
+			if (violatedConstraint(error) === 'user_email_unique') {
+				throw new InvitationError('account_exists');
+			}
+			throw error;
+		}
+		if (!created) throw new Error('The user was not stored');
+
+		const [accepted] = await tx
+			.update(invitation)
+			.set({ acceptedAt: now })
+			.where(eq(invitation.id, row.id))
+			.returning(publicColumns);
+		if (!accepted) throw new Error('The invitation was not marked as accepted');
+		await recordAudit(tx, {
+			actorId: created.id,
+			action: 'invitation.accept',
+			entityType: 'invitation',
+			entityId: row.id,
+			detail: { role: row.role, user_id: created.id },
+			ipHash: options.ipHash
+		});
+		return { user: created, invitation: withStatus(accepted, now) };
+	});
+}

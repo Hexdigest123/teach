@@ -2,6 +2,24 @@ export { createDb, ping } from './client';
 export type { Db, DbHandle, Executor, Tx } from './client';
 export { recordAudit } from './queries/audit';
 export type { AuditEntry } from './queries/audit';
+export {
+	acceptInvitation,
+	createInvitation,
+	findInvitationByToken,
+	hashInvitationToken,
+	InvitationError,
+	listInvitations,
+	resendInvitation,
+	revokeInvitation
+} from './queries/invitation';
+export type {
+	AcceptedInvitation,
+	AcceptOptions,
+	Actor,
+	InvitationErrorCode,
+	InvitationRecord,
+	NewInvitation
+} from './queries/invitation';
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
 export * as schema from './schema';
