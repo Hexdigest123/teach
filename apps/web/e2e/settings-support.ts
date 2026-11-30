@@ -7,11 +7,11 @@ import { Redis } from 'ioredis';
 import './support.ts';
 
 // Helpers of the settings tests that look behind the page: at the sessions in
-// Redis and at the passkeys in the database. The tests run against the shared
-// development database, and nothing here changes anything but what a test asks for.
+// Redis and at the passkeys in the database. The tests run against the database and
+// the Redis database of the run, and nothing here changes anything but what a test asks for.
 
 /** The token of the session that the page holds, from its cookie. */
-async function sessionToken(page: Page): Promise<string> {
+export async function sessionToken(page: Page): Promise<string> {
 	const cookies = await page.context().cookies();
 	const cookie = cookies.find((entry) => entry.name.endsWith('better-auth.session_token'));
 	if (cookie === undefined) throw new Error('The page holds no session');

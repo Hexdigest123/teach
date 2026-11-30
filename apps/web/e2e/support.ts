@@ -7,8 +7,8 @@ import { acceptInvitation, createDb, createInvitation } from '@teach/db';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
 
 // Helpers for the browser tests that need people, passkeys and mail. The tests run
-// against the production build and the shared development database: every
-// person, address and client address below is new, and nothing is deleted.
+// against the production build and the database and Redis database of the run (see
+// playwright.config.ts): every person, address and client address below is new.
 
 const rootEnv = path.resolve(import.meta.dirname, '../../../.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);

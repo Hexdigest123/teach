@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./e2e": "./src/e2e-database.ts",
 		"./migrate": "./src/migrate.ts",
 		"./testing": "./src/testing.ts"
 	},

@@ -19,8 +19,9 @@ function validEnv(port: number) {
 	return {
 		PORT: String(port),
 		ORIGIN: `http://localhost:${port}`,
-		DATABASE_URL: 'postgres://teach:teach@localhost:5432/teach',
-		REDIS_URL: 'redis://localhost:6379',
+		// The database and the Redis database of the run, which the configuration put into the environment.
+		DATABASE_URL: process.env.DATABASE_URL ?? '',
+		REDIS_URL: process.env.REDIS_URL ?? '',
 		BETTER_AUTH_SECRET: 'fake-secret-for-e2e-only-0123456789abcdef0123',
 		SMTP_HOST: 'localhost',
 		SMTP_PORT: '1025',

@@ -9,6 +9,8 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 export default defineConfig({
 	test: {
-		expect: { requireAssertions: true }
+		expect: { requireAssertions: true },
+		// Files make databases of their own, which takes longer when the workspaces test at once.
+		hookTimeout: 30_000
 	}
 });
