@@ -1,7 +1,8 @@
-import { and, desc, eq, gte, ilike, like, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, like, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { auditLog, user, type Versioned } from '../schema';
 import { containsPattern, isoDate, isUuid, prefixPattern } from './search';
+import { placePage, type TablePage, type TableRequest } from './table';
 
 export interface AuditEntry {
 	/** The acting user, or null for an action of the system itself. */
@@ -137,4 +138,111 @@ export async function listAuditActions(db: Executor): Promise<string[]> {
 		.from(auditLog)
 		.orderBy(auditLog.action);
 	return rows.map((row) => row.action);
+}
+
+/** The columns of the audit table that it can be ordered by. */
+export const auditSorts = ['time', 'actor', 'action', 'entity'] as const;
+export type AuditSort = (typeof auditSorts)[number];
+
+export interface AuditTableFilter extends TableRequest<AuditSort> {
+	/** Only entries of exactly this action. */
+	action?: string;
+	/** Only entries whose actor has this text in their address or name, in any case. */
+	actor?: string;
+	/** The first and the last day, as `YYYY-MM-DD` in `timeZone`. */
+	from?: string;
+	to?: string;
+	timeZone?: string;
+}
+
+/**
+ * A page of the audit log for the admin's table, ordered, searched, filtered
+ * and cut in the database. The search looks in the action, the entity and the
+ * actor's name and address, and not in the detail. Read-only. Newest first
+ * unless it is told otherwise; the identifier, which is ordered by time, breaks
+ * every tie so that a page is the same each time it is read.
+ */
+export async function queryAuditTable(
+	db: Executor,
+	filter: AuditTableFilter = {}
+): Promise<TablePage<AuditListItem>> {
+	const timeZone = filter.timeZone ?? 'UTC';
+	const from = isoDate(filter.from);
+	const to = isoDate(filter.to);
+	const actor = filter.actor?.trim() ?? '';
+	const search = filter.search?.trim() ?? '';
+
+	const where = and(
+		filter.action === undefined || filter.action === ''
+			? undefined
+			: eq(auditLog.action, filter.action),
+		actor === ''
+			? undefined
+			: or(ilike(user.email, containsPattern(actor)), ilike(user.name, containsPattern(actor))),
+		search === ''
+			? undefined
+			: or(
+					ilike(auditLog.action, containsPattern(search)),
+					ilike(auditLog.entityType, containsPattern(search)),
+					ilike(auditLog.entityId, containsPattern(search)),
+					ilike(user.email, containsPattern(search)),
+					ilike(user.name, containsPattern(search))
+				),
+		from === undefined
+			? undefined
+			: sql`${auditLog.createdAt} >= (${from}::date)::timestamp at time zone ${timeZone}`,
+		to === undefined
+			? undefined
+			: sql`${auditLog.createdAt} < ((${to}::date + 1))::timestamp at time zone ${timeZone}`
+	);
+
+	const [counted] = await db
+		.select({ total: count() })
+		.from(auditLog)
+		.leftJoin(user, eq(user.id, auditLog.actorId))
+		.where(where);
+	const total = counted?.total ?? 0;
+	const { page, pageSize, offset } = placePage(filter, total);
+
+	const direction =
+		filter.direction ?? (filter.sort === undefined || filter.sort === 'time' ? 'desc' : 'asc');
+	const order = direction === 'asc' ? asc : desc;
+	const person = sql`lower(coalesce(nullif(${user.name}, ''), ${user.email}, ''))`;
+	const orderBy: SQL[] = (() => {
+		switch (filter.sort) {
+			case 'actor':
+				return [order(person)];
+			case 'action':
+				return [order(auditLog.action)];
+			case 'entity':
+				return [
+					order(sql`coalesce(${auditLog.entityType}, '')`),
+					order(sql`coalesce(${auditLog.entityId}, '')`)
+				];
+			default:
+				return [];
+		}
+	})();
+
+	const rows = await db
+		.select({
+			id: auditLog.id,
+			createdAt: auditLog.createdAt,
+			action: auditLog.action,
+			entityType: auditLog.entityType,
+			entityId: auditLog.entityId,
+			detail: auditLog.detail,
+			actor: { id: user.id, name: user.name, email: user.email }
+		})
+		.from(auditLog)
+		.leftJoin(user, eq(user.id, auditLog.actorId))
+		.where(where)
+		.orderBy(
+			...orderBy,
+			filter.sort === undefined || filter.sort === 'time' ? order(auditLog.id) : desc(auditLog.id)
+		)
+		.limit(pageSize)
+		.offset(offset);
+
+	return { items: rows, total, page, pageSize };
 }

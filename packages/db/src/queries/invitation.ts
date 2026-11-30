@@ -12,15 +12,18 @@ import {
 } from '@teach/core';
 import {
 	and,
+	asc,
 	count,
 	desc,
 	eq,
 	gt,
+	ilike,
 	isNotNull,
 	isNull,
 	like,
 	lt,
 	lte,
+	or,
 	sql,
 	type SQL
 } from 'drizzle-orm';
@@ -29,6 +32,7 @@ import { invitation, user } from '../schema';
 import { recordAudit } from './audit';
 import { violatedConstraint } from './errors';
 import { containsPattern, isUuid } from './search';
+import { placePage, type TablePage, type TableRequest } from './table';
 
 /** Why an operation on an invitation was refused. Routes map the code to a response. */
 export type InvitationErrorCode =
@@ -307,6 +311,108 @@ export async function listInvitationPage(
 	return {
 		items: page.map((row) => ({ ...withStatus(row, now), inviter: row.inviter })),
 		nextCursor: rows.length > limit && last !== undefined ? last.id : null
+	};
+}
+
+/** The columns of the invitation table that it can be ordered by. */
+export const invitationSorts = [
+	'email',
+	'role',
+	'status',
+	'invitedBy',
+	'createdAt',
+	'expiresAt'
+] as const;
+export type InvitationSort = (typeof invitationSorts)[number];
+
+export interface InvitationTableFilter extends TableRequest<InvitationSort> {
+	/** Only invitations in this state. */
+	status?: InvitationStatus;
+	/** Only invitations for this role. */
+	role?: UserRole;
+}
+
+/**
+ * A page of invitations for the admin's table, ordered, searched, filtered and
+ * cut in the database. The search looks in the address and in the name and the
+ * address of whoever sent the invitation. Newest first unless it is told
+ * otherwise; the identifier breaks every tie.
+ */
+export async function queryInvitationTable(
+	db: Executor,
+	filter: InvitationTableFilter,
+	now: Date
+): Promise<TablePage<InvitationListItem>> {
+	const search = filter.search === undefined ? '' : filter.search.trim();
+	const where = and(
+		filter.status === undefined ? undefined : statusCondition(filter.status, now),
+		filter.role === undefined ? undefined : eq(invitation.role, filter.role),
+		search === ''
+			? undefined
+			: or(
+					// Addresses are stored in lower case, so a plain LIKE finds any case.
+					like(invitation.email, containsPattern(normaliseEmail(search))),
+					ilike(user.email, containsPattern(search)),
+					ilike(user.name, containsPattern(search))
+				)
+	);
+
+	const [counted] = await db
+		.select({ total: count() })
+		.from(invitation)
+		.leftJoin(user, eq(user.id, invitation.invitedBy))
+		.where(where);
+	const total = counted?.total ?? 0;
+	const { page, pageSize, offset } = placePage(filter, total);
+
+	const direction =
+		filter.direction ??
+		(filter.sort === undefined || filter.sort === 'createdAt' || filter.sort === 'expiresAt'
+			? 'desc'
+			: 'asc');
+	const order = direction === 'asc' ? asc : desc;
+	// The state as a number, in the order of the life of an invitation.
+	const state = sql`case
+		when ${invitation.acceptedAt} is not null then 2
+		when ${invitation.revokedAt} is not null then 3
+		when ${invitation.expiresAt} <= ${now} then 1
+		else 0 end`;
+	const orderBy: SQL[] = (() => {
+		switch (filter.sort) {
+			case 'email':
+				return [order(invitation.email)];
+			case 'role':
+				return [order(invitation.role)];
+			case 'status':
+				return [order(state)];
+			case 'invitedBy':
+				return [order(sql`lower(coalesce(nullif(${user.name}, ''), ${user.email}, ''))`)];
+			case 'expiresAt':
+				return [order(invitation.expiresAt)];
+			default:
+				return [];
+		}
+	})();
+
+	const rows = await db
+		.select({ ...publicColumns, inviter: { id: user.id, name: user.name, email: user.email } })
+		.from(invitation)
+		.leftJoin(user, eq(user.id, invitation.invitedBy))
+		.where(where)
+		.orderBy(
+			...orderBy,
+			filter.sort === undefined || filter.sort === 'createdAt'
+				? order(invitation.id)
+				: desc(invitation.id)
+		)
+		.limit(pageSize)
+		.offset(offset);
+
+	return {
+		items: rows.map((row) => ({ ...withStatus(row, now), inviter: row.inviter })),
+		total,
+		page,
+		pageSize
 	};
 }
 

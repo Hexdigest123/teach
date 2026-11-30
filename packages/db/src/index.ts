@@ -2,8 +2,23 @@ export { createDb, ping } from './client';
 export { countTables, databaseContents, serverMajorVersion } from './inspect';
 export type { Contents } from './inspect';
 export type { Db, DbHandle, Executor, Tx } from './client';
-export { listAuditActions, listAuditEntries, recordAudit } from './queries/audit';
-export type { AuditEntry, AuditFilter, AuditListItem, AuditPage } from './queries/audit';
+export {
+	auditSorts,
+	listAuditActions,
+	listAuditEntries,
+	queryAuditTable,
+	recordAudit
+} from './queries/audit';
+export type {
+	AuditEntry,
+	AuditFilter,
+	AuditListItem,
+	AuditPage,
+	AuditSort,
+	AuditTableFilter
+} from './queries/audit';
+export { DEFAULT_TABLE_PAGE_SIZE, MAX_TABLE_PAGE_SIZE, placePage } from './queries/table';
+export type { TablePage, TableRequest } from './queries/table';
 export {
 	acceptInvitation,
 	countPendingInvitations,
@@ -12,8 +27,10 @@ export {
 	findPendingInvitation,
 	hashInvitationToken,
 	InvitationError,
+	invitationSorts,
 	listInvitationPage,
 	listInvitations,
+	queryInvitationTable,
 	resendInvitation,
 	revokeInvitation
 } from './queries/invitation';
@@ -26,6 +43,8 @@ export type {
 	InvitationListItem,
 	InvitationPage,
 	InvitationRecord,
+	InvitationSort,
+	InvitationTableFilter,
 	NewInvitation
 } from './queries/invitation';
 export {
