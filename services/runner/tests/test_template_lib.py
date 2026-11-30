@@ -55,3 +55,10 @@ def test_poly_and_matrix_text():
     assert lib.matrix_text(sympy.Matrix([[1, 2], [3, 4]])) == (
         "\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}"
     )
+
+
+@pytest.mark.parametrize("seed", range(25))
+def test_matrix_with_eigenvalues_is_dense_by_default(seed):
+    m = lib.matrix_with_eigenvalues(random.Random(seed), [2, 5])
+    assert m[0, 1] != 0 and m[1, 0] != 0
+    assert lib.matrix_with_eigenvalues(random.Random(seed), [2, 5]) == m

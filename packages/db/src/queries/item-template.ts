@@ -34,6 +34,9 @@ export interface NewItemTemplate {
 	distractors?: VersionedJson;
 	rubric?: VersionedJson;
 	hints?: VersionedJson;
+	solutionTemplateMd?: string;
+	originSourceTaskId?: string;
+	originExtract?: VersionedJson;
 	expectedSeconds?: number;
 	status?: TemplateStatus;
 	createdBy?: TemplateCreator;

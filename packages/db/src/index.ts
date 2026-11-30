@@ -122,6 +122,27 @@ export {
 	setTemplateSkills
 } from './queries/item-template';
 export type { ItemTemplate, NewItemTemplate, SkillLink } from './queries/item-template';
+export {
+	activateCourse,
+	coverageInputs,
+	existingVariants,
+	factoryChunks,
+	factoryMisconceptions,
+	factorySkills,
+	factoryTasks,
+	insertVariants,
+	skillTemplates,
+	variantCounts
+} from './queries/factory';
+export type {
+	FactoryChunk,
+	FactoryMisconception,
+	FactorySkill,
+	FactoryTask,
+	NewVariant,
+	SkillTemplate,
+	VariantCount
+} from './queries/factory';
 export { LearningError } from './queries/learning-error';
 export type { LearningErrorCode } from './queries/learning-error';
 export { getLatestPolicy, getPolicy, insertPolicy } from './queries/policy';

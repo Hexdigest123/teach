@@ -68,8 +68,16 @@ export const itemTemplate = pgTable(
 		distractors: jsonb('distractors').$type<VersionedJson>(),
 		rubric: jsonb('rubric').$type<VersionedJson>(),
 		hints: jsonb('hints').$type<VersionedJson>(),
+		/** The worked solution with placeholders; `{{answer}}` stands for the solver's answer. */
+		solutionTemplateMd: text('solution_template_md'),
 		expectedSeconds: integer('expected_seconds').notNull().default(120),
 		originSourceTaskId: uuid('origin_source_task_id'),
+		/**
+		 * What the lecturer's own solution says, read by a model: `{ schema_version, code,
+		 * solution_text }`. `code` defines `origin()`, which returns the parameters of the source
+		 * task and the lecturer's answer; gate G3 compares the solver with it.
+		 */
+		originExtract: jsonb('origin_extract').$type<VersionedJson>(),
 		status: text('status').$type<TemplateStatus>().notNull().default('draft'),
 		validationReport: jsonb('validation_report').$type<VersionedJson>(),
 		createdBy: text('created_by').$type<TemplateCreator>().notNull().default('user'),
@@ -92,6 +100,7 @@ export const itemTemplate = pgTable(
 		check('item_template_distractors', hasSchemaVersionOrNull(table.distractors)),
 		check('item_template_rubric', hasSchemaVersionOrNull(table.rubric)),
 		check('item_template_hints', hasSchemaVersionOrNull(table.hints)),
+		check('item_template_origin_extract', hasSchemaVersionOrNull(table.originExtract)),
 		check('item_template_validation_report', hasSchemaVersionOrNull(table.validationReport)),
 		index('item_template_course_status_idx').on(table.courseId, table.status)
 	]
