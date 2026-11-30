@@ -5,7 +5,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Field from '#lib/components/Field.svelte';
-	import Input from '#lib/components/Input.svelte';
+	import FileInput from '#lib/components/FileInput.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Table from '#lib/components/Table.svelte';
@@ -256,10 +256,9 @@
 				count: limits.maxFiles
 			})}
 		>
-			<Input
+			<FileInput
 				bind:ref={picker}
 				name={entries.length === 0 ? 'file' : undefined}
-				type="file"
 				multiple
 				accept={accept.join(',')}
 				onchange={pick}
