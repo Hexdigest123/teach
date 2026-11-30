@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import Logo from '#lib/components/Logo.svelte';
 	import { formatWait } from '#lib/format-wait.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -243,7 +245,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.auth_sign_in_title()} · teach</title>
+	<title>{pageTitle(m.auth_sign_in_title())}</title>
 </svelte:head>
 
 <!--
@@ -272,6 +274,9 @@
 
 <div class="mx-auto max-w-md">
 	{#if step === 'email'}
+		<div class="mb-6">
+			<Logo size="lg" />
+		</div>
 		<h1 class="text-display">{m.auth_sign_in_title()}</h1>
 		<p class="mt-3 text-ink-muted">{m.auth_sign_in_intro()}</p>
 		<div class="mt-6">

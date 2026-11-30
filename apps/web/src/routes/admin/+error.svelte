@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
@@ -9,7 +10,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.admin_error_title()} · teach</title>
+	<title>{pageTitle(m.admin_error_title())}</title>
 </svelte:head>
 
 <Card role="alert">

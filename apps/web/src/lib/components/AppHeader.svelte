@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import LanguageSwitch from '#lib/components/LanguageSwitch.svelte';
+	import Logo from '#lib/components/Logo.svelte';
 	import ThemeSwitch from '#lib/components/ThemeSwitch.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SessionUser } from '#lib/server/auth/types.ts';
@@ -22,7 +23,7 @@
 
 <!--
 	@component
-	The top of every page: the name of the app, the switches and, for someone who
+	The top of every page: the logo, the switches and, for someone who
 	is signed in, who they are, the links to their settings and, for admins, to
 	the admin area, and the way out. This is a stopgap that stands until the
 	navigation of the app (bottom bar and left rail) replaces it, so it is kept
@@ -30,15 +31,15 @@
 -->
 <header class="border-b-2 border-line bg-surface-raised">
 	<div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-		<a href={resolve('/')} class="mr-auto text-2xl font-black tracking-tight text-accent-text">
-			teach
+		<a href={resolve('/')} class="mr-auto rounded-control">
+			<Logo size="sm" />
 		</a>
 		<div class="flex items-center gap-2 sm:order-last">
 			<LanguageSwitch signedIn={user !== null} />
 			<ThemeSwitch {theme} />
 		</div>
 		{#if user !== null}
-			<!-- On a phone the account has a row of its own below the name of the app. -->
+			<!-- On a phone the account has a row of its own below the logo. -->
 			<nav
 				aria-label={m.shell_account()}
 				class="order-last -mx-3 flex w-full flex-wrap items-center gap-x-1 sm:order-none sm:mx-0 sm:w-auto"

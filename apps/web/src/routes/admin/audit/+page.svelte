@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -41,7 +42,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.admin_audit_title()} · teach</title>
+	<title>{pageTitle(m.admin_audit_title())}</title>
 </svelte:head>
 
 <h1 class="text-heading">{m.admin_audit_title()}</h1>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
@@ -107,7 +108,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.admin_invitations_title()} · teach</title>
+	<title>{pageTitle(m.admin_invitations_title())}</title>
 </svelte:head>
 
 <h1 class="text-heading">{m.admin_invitations_title()}</h1>

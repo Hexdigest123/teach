@@ -154,7 +154,7 @@
 	/* The logo: the height of the mark. The wordmark follows it. */
 	--logo-size-sm: 1.5rem;
 	--logo-size-md: 2rem;
-	--logo-size-lg: 3.5rem;
+	--logo-size-lg: 3rem;
 
 	/*
 	 * Motion: how long, how, and how far. Durations are the table in 09, so a

@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
 
 <svelte:head>
-	<title>{m.today_title()} · teach</title>
+	<title>{pageTitle(m.today_title())}</title>
 </svelte:head>
 
 <h1 class="text-display">{m.today_title()}</h1>
