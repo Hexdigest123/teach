@@ -246,6 +246,11 @@ test.describe('how the style guide looks', () => {
 
 				test('matches its screenshot', async ({ page }) => {
 					await open(page, theme);
+					// The math fields and the code editors replace a plain input once their code is loaded,
+					// and the page is taller or shorter by what they differ; the picture is of the loaded ones.
+					await expect(
+						page.locator('.host:not([data-ready]), .code .frame:not([data-ready])')
+					).toHaveCount(0);
 					await expect(page).toHaveScreenshot(`styleguide-${theme}-${language}.png`, {
 						fullPage: true,
 						animations: 'disabled',
