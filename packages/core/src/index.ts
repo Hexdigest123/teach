@@ -110,3 +110,6 @@ export {
 	UPLOAD_LIMITS
 } from './source';
 export type { CourseMemberRole, ExamRole, ParseStatus, SourceAccess, SourceKind } from './source';
+export { authoringRoles, canAuthor } from './authoring';
+export type { AuthoringRole } from './authoring';
+export * from './gates';
