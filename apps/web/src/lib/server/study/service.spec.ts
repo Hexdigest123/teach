@@ -66,9 +66,9 @@ describe('the session player service', () => {
 			.insert(schema.user)
 			.values({ name, email: `${name.toLowerCase()}@example.org` })
 			.returning();
-		return row!;
+		return row;
 	};
-	const idOf = (key: string) => itemIds[m2Items.findIndex((item) => item.key === key)]!;
+	const idOf = (key: string) => itemIds[m2Items.findIndex((item) => item.key === key)];
 	const answerBody = (sessionId: string, key: string, right = true) => ({
 		sessionId,
 		itemId: idOf(key),
@@ -292,7 +292,7 @@ describe('the session player service', () => {
 			const otherSeed = await seedM2Course(db, other.id);
 			const stray = {
 				sessionId: session,
-				itemId: otherSeed.itemIds[0]!,
+				itemId: otherSeed.itemIds[0],
 				confidence: 2 as const,
 				answer: 7
 			};

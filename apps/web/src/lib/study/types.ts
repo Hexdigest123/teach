@@ -38,6 +38,8 @@ export interface CurrentTask {
 	/** The task text, rendered on the server. Absent for gaps, whose text is in `gapParts`. */
 	promptHtml: SafeHtml | null;
 	gapParts: GapPart[] | null;
+	/** The options of a choice and the pieces of an ordering with their formulas rendered, by id. */
+	richText: Record<string, SafeHtml>;
 	/** Where the task is in the session, counted from 1. */
 	position: number;
 	attempt: AttemptState | null;

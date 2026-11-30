@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '../Icon.svelte';
+	import RenderedContent from '../RenderedContent.svelte';
 	import AnswerGroup from './AnswerGroup.svelte';
 	import type { ChoiceOption, ChoiceValue } from './types.ts';
 
@@ -82,7 +83,9 @@
 					{#if chosen}<Icon name="check" size="sm" />{/if}
 				</span>
 				<span class="text">
-					<span>{option.label}</span>
+					<span>
+						{#if option.html}<RenderedContent html={option.html} />{:else}{option.label}{/if}
+					</span>
 					{#if option.hint}<span class="note">{option.hint}</span>{/if}
 				</span>
 			</label>

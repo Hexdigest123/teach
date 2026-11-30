@@ -8,7 +8,7 @@ import { m2Answers, m2Items } from '@teach/db/seeds';
 export function rawAnswer(key: string, right = true): unknown {
 	const item = m2Items.find((entry) => entry.key === key);
 	if (!item) throw new Error(`no task ${key}`);
-	const pair = m2Answers[key]!;
+	const pair = m2Answers[key];
 	const value = right ? pair.right : pair.wrong;
 	const math = (json: unknown) => ({ latex: 'x', json });
 	switch (item.answerType) {
@@ -56,5 +56,5 @@ function intervalTree(value: Interval[]): unknown {
 					entry.lo_closed ? entry.lo : ['Open', entry.lo],
 					entry.hi_closed ? entry.hi : ['Open', entry.hi]
 				];
-	return value.length === 1 ? one(value[0]!) : ['Union', ...value.map(one)];
+	return value.length === 1 ? one(value[0]) : ['Union', ...value.map(one)];
 }

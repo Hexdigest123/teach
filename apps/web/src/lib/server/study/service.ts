@@ -24,6 +24,7 @@ import { z } from 'zod';
 import type { CheckDeps } from '@teach/verify';
 import { checkAttempt, type StoredAnswer } from '@teach/verify/attempt';
 import { AnswerShapeError, validateAnswer } from '@teach/verify';
+import type { SafeHtml } from '#lib/safe-html.ts';
 import type {
 	AnswerBody,
 	DisplayView,
@@ -120,7 +121,7 @@ export function gapPartsOf(
 	const marker = /\[\[([A-Za-z0-9_-]{1,40})\]\]/g;
 	let last = 0;
 	for (const match of promptMd.matchAll(marker)) {
-		const gap = byId.get(match[1]!);
+		const gap = byId.get(match[1]);
 		if (!gap) continue;
 		if (match.index > last) parts.push({ kind: 'text', text: promptMd.slice(last, match.index) });
 		parts.push({
@@ -132,6 +133,17 @@ export function gapPartsOf(
 	}
 	if (last < promptMd.length) parts.push({ kind: 'text', text: promptMd.slice(last) });
 	return parts;
+}
+
+function richTextOf(
+	layout: ReturnType<typeof toClientItem>['layout'],
+	language: ContentLanguage
+): Record<string, SafeHtml> {
+	const entries =
+		layout.kind === 'choice' ? layout.options : layout.kind === 'ordering' ? layout.pieces : [];
+	return Object.fromEntries(
+		entries.map((entry) => [entry.id, renderMarkdown(entry.textMd, language)])
+	);
 }
 
 function taskOf(
@@ -146,6 +158,7 @@ function taskOf(
 		item: client,
 		promptHtml: layout.kind === 'gaps' ? null : renderMarkdown(client.promptMd, language),
 		gapParts: layout.kind === 'gaps' ? gapPartsOf(client.promptMd, layout.gaps) : null,
+		richText: richTextOf(layout, language),
 		position,
 		attempt
 	};
@@ -299,7 +312,7 @@ const bodySchema = z.strictObject({
 export function parseAnswerBody(body: unknown): AnswerBody {
 	const parsed = bodySchema.safeParse(body);
 	if (!parsed.success) error(400, 'The answer is not in the form the route reads');
-	return parsed.data as AnswerBody;
+	return parsed.data;
 }
 
 /**

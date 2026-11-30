@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Button from '../Button.svelte';
+	import RenderedContent from '../RenderedContent.svelte';
 	import AnswerGroup from './AnswerGroup.svelte';
 	import type { OrderingItem, OrderingValue } from './types.ts';
 
@@ -125,7 +126,9 @@
 				onkeydown={(event) => key(event, id)}
 			>
 				<span class="position" aria-hidden="true">{index + 1}</span>
-				<span class="label">{item.label}</span>
+				<span class="label">
+					{#if item.html}<RenderedContent html={item.html} />{:else}{item.label}{/if}
+				</span>
 				<span class="controls">
 					<Button
 						variant="quiet"

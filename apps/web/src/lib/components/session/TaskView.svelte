@@ -1,0 +1,228 @@
+<script lang="ts">
+	import { onDestroy, tick } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { watchAttempt } from '#lib/study/watch.ts';
+	import type { AttemptState, CurrentTask } from '#lib/study/types.ts';
+	import Alert from '../Alert.svelte';
+	import Button from '../Button.svelte';
+	import Icon from '../Icon.svelte';
+	import RenderedContent from '../RenderedContent.svelte';
+	import AnswerArea from './AnswerArea.svelte';
+	import ConfidenceInput from './ConfidenceInput.svelte';
+	import VerdictPanel from './VerdictPanel.svelte';
+
+	interface Props {
+		task: CurrentTask;
+		courseId: string;
+		sessionId: string;
+		/** The language of the course, for the rendered task text. */
+		lang?: string;
+		last?: boolean;
+		/** Moves on to the next task; the page loads it. */
+		onnext: () => void | Promise<void>;
+		/** The answer was stored: the progress counts it before the page data does. */
+		onanswered?: () => void;
+	}
+
+	let { task, courseId, sessionId, lang, last = false, onnext, onanswered }: Props = $props();
+
+	const uid = $props.id();
+	const startedAt = Date.now();
+
+	// The task is keyed by its item: a new task is a new component, so the first value is the one.
+	// svelte-ignore state_referenced_locally
+	let attempt = $state<AttemptState | null>(task.attempt);
+	let answer = $state<unknown>(null);
+	let confidence = $state<1 | 2 | 3 | 4 | null>(null);
+	let sending = $state(false);
+	let advancing = $state(false);
+	let problem = $state<'failed' | 'offline' | null>(null);
+	let answerError = $state<string | null>(null);
+	let confidenceError = $state<string | null>(null);
+	let stopWatching: (() => void) | undefined;
+	let confidenceInput: { focus(): void } | undefined = $state();
+
+	const locked = $derived(attempt !== null);
+	const layoutKind = $derived(task.item.layout.kind);
+	const checkingText = $derived(
+		layoutKind === 'code'
+			? m.study_checking_tests()
+			: layoutKind === 'choice' || layoutKind === 'ordering' || layoutKind === 'gaps'
+				? m.study_checking_key()
+				: m.study_checking_cas()
+	);
+
+	function watch(next: AttemptState) {
+		stopWatching?.();
+		if (next.status !== 'pending') return;
+		stopWatching = watchAttempt({
+			courseId,
+			attemptId: next.attemptId,
+			onstate: (state) => (attempt = state)
+		});
+	}
+
+	// A task that was left while its check was queued is waited for again.
+	$effect(() => {
+		if (task.attempt?.status === 'pending') watch(task.attempt);
+	});
+	onDestroy(() => stopWatching?.());
+
+	async function send(skipped: boolean) {
+		answerError = confidenceError = null;
+		if (!skipped && answer === null) {
+			answerError = m.study_answer_unreadable();
+			return;
+		}
+		if (!skipped && confidence === null) {
+			confidenceError = m.study_confidence_error();
+			confidenceInput?.focus();
+			return;
+		}
+		sending = true;
+		problem = null;
+		try {
+			const response = await fetch(`/courses/${courseId}/study/answer`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				body: JSON.stringify({
+					sessionId,
+					itemId: task.item.id,
+					confidence: confidence ?? 1,
+					skipped,
+					answer: skipped ? undefined : answer,
+					durationMs: Date.now() - startedAt
+				})
+			});
+			if (response.status === 422) {
+				answerError = m.study_answer_unreadable();
+			} else if (!response.ok) {
+				problem = 'failed';
+			} else {
+				attempt = (await response.json()) as AttemptState;
+				onanswered?.();
+				watch(attempt);
+			}
+		} catch {
+			// The answer stays in the input. It is sent again when the connection returns.
+			problem = 'offline';
+			window.addEventListener('online', () => void send(skipped), { once: true });
+		} finally {
+			sending = false;
+		}
+	}
+
+	/** Enter sends, except where it belongs to the input: a code editor or a text area uses Ctrl+Enter. */
+	function keydown(event: KeyboardEvent) {
+		if (event.key !== 'Enter' || event.isComposing || locked || sending) return;
+		const target = event.target as HTMLElement;
+		const multiline = target.closest('.cm-editor, textarea') !== null;
+		const button = target.closest('button, a, summary') !== null;
+		if (button) return;
+		if (multiline && !(event.ctrlKey || event.metaKey)) return;
+		if (event.shiftKey) return;
+		event.preventDefault();
+		void send(false);
+	}
+
+	async function next() {
+		advancing = true;
+		await onnext();
+		advancing = false;
+		await tick();
+	}
+</script>
+
+<!--
+	@component
+	One task of a check: the task text, the answer input, the confidence, and then, in the place
+	of the answer, the verdict. The topic is not shown: a check names no skill.
+-->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="task" onkeydown={keydown}>
+	<h1 class="heading">{m.study_task_heading({ position: task.position })}</h1>
+	{#if task.promptHtml}
+		<RenderedContent html={task.promptHtml} {lang} />
+	{/if}
+
+	<AnswerArea
+		{task}
+		disabled={locked}
+		error={answerError}
+		onchange={(value) => {
+			answer = value;
+		}}
+	/>
+
+	{#if !locked}
+		<ConfidenceInput
+			bind:this={confidenceInput}
+			bind:value={confidence}
+			error={confidenceError}
+			disabled={sending}
+		/>
+
+		{#if problem === 'failed'}
+			<Alert tone="error">{m.study_submit_failed()}</Alert>
+		{:else if problem === 'offline'}
+			<Alert tone="warning">{m.study_offline()}</Alert>
+		{/if}
+
+		<div class="actions">
+			<Button variant="secondary" onclick={() => send(true)} disabled={sending}>
+				{m.study_skip()}
+			</Button>
+			<Button onclick={() => send(false)} loading={sending} icon="check">{m.study_submit()}</Button>
+		</div>
+	{:else if attempt?.status === 'pending'}
+		<div class="status" role="status" aria-live="polite" id="{uid}-status">
+			<Icon name="loading" />
+			<div>
+				<p class="checking">{checkingText}</p>
+				<p class="slow">{m.study_checking_slow()}</p>
+			</div>
+		</div>
+	{:else if attempt?.status === 'resolved'}
+		<VerdictPanel verdict={attempt.verdict} {lang} {last} busy={advancing} onnext={next} />
+	{/if}
+</div>
+
+<style>
+	.task {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+
+	.heading {
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--ink-muted);
+	}
+
+	.actions {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.status {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 1rem 1.25rem;
+		border: 2px solid var(--check-deep);
+		border-radius: var(--radius-card);
+		background-color: var(--surface-raised);
+		color: var(--ink);
+	}
+
+	.checking {
+		font-weight: 700;
+	}
+
+	.slow {
+		color: var(--ink-muted);
+		font-size: 0.875rem;
+	}
+</style>

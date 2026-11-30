@@ -17,9 +17,9 @@ describe('from the answer inputs to the checker answers', () => {
 			.insert(schema.user)
 			.values({ name: 'Owner', email: 'owner@example.org' })
 			.returning();
-		const { itemIds } = await seedM2Course(database.db, owner!.id);
+		const { itemIds } = await seedM2Course(database.db, owner.id);
 		for (const [index, id] of itemIds.entries()) {
-			items.set(m2Items[index]!.key, (await findServerItem(database.db, id))!);
+			items.set(m2Items[index].key, (await findServerItem(database.db, id))!);
 		}
 	});
 	afterAll(async () => {
@@ -31,7 +31,7 @@ describe('from the answer inputs to the checker answers', () => {
 			const item = items.get(entry.key)!;
 			for (const right of [true, false]) {
 				const converted = toCheckerAnswer(item, rawAnswer(entry.key, right));
-				const pair = m2Answers[entry.key]!;
+				const pair = m2Answers[entry.key];
 				const want = right ? pair.right : pair.wrong;
 				// A set is a list of elements, so the order is the one of the pair's list.
 				expect(converted, entry.key).toEqual(want);

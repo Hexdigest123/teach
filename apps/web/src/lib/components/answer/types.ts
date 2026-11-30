@@ -1,3 +1,5 @@
+import type { SafeHtml } from '#lib/safe-html.ts';
+
 /**
  * The value that each answer input holds and reports. They are what the
  * session player sends as the answer of an attempt, and what the verifier
@@ -60,7 +62,10 @@ export type CodeValue = string;
 
 export interface ChoiceOption {
 	id: string;
+	/** Plain text: the name of the option for assistive technology and where no markup is drawn. */
 	label: string;
+	/** The label with its formulas, rendered on the server. Drawn instead of `label` when present. */
+	html?: SafeHtml;
 	/** A second line under the label. */
 	hint?: string;
 	disabled?: boolean;
@@ -69,6 +74,8 @@ export interface ChoiceOption {
 export interface OrderingItem {
 	id: string;
 	label: string;
+	/** As on a choice: the rendered label, drawn instead of `label`. */
+	html?: SafeHtml;
 }
 
 /** A cloze text is a list of these: running text and the gaps between. */
