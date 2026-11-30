@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const port = 4173;
+// Another checkout that runs these tests at the same time sets its own port.
+const port = Number(process.env.E2E_PORT ?? 4173);
 const origin = `http://localhost:${port}`;
 
 export default defineConfig({
