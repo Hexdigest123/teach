@@ -50,11 +50,20 @@ def random_unimodular(rng, n, steps=4, size=2):
     return m
 
 
-def matrix_with_eigenvalues(rng, values, steps=4):
-    """An integer matrix P*D*P^-1 whose eigenvalues are \`values\` (a list of integers)."""
+def matrix_with_eigenvalues(rng, values, steps=4, dense=True):
+    """An integer matrix P*D*P^-1 whose eigenvalues are \`values\` (a list of integers). With
+    \`dense\` (the default) every entry off the diagonal is not zero, so that the matrix is not
+    triangular and its diagonal is not the list of its eigenvalues; if no such matrix turns up in
+    40 draws, the last one is returned."""
     n = len(values)
-    p = random_unimodular(rng, n, steps)
-    return p * _sp.diag(*values) * p.inv()
+    d = _sp.diag(*values)
+    a = d
+    for _ in range(40):
+        p = random_unimodular(rng, n, steps)
+        a = p * d * p.inv()
+        if not dense or all(a[i, j] != 0 for i in range(n) for j in range(n) if i != j):
+            return a
+    return a
 
 
 def random_fraction(rng, low=-9, high=9, denominators=(2, 3, 4, 5, 6)):

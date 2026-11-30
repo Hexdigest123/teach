@@ -161,6 +161,8 @@ export interface GateModels {
 		promptMd: string;
 		answerType: AnswerType;
 		primitive: string;
+		/** The options, pieces or gaps of a choice, ordering or gap item, which the task text does not hold. */
+		options?: { id: string; text: string }[];
 	}): Promise<{ answer: Json | null }>;
 	/** Reads a rendered task for the faults G7 looks for. */
 	reviewText(task: {

@@ -1,0 +1,231 @@
+import {
+	CASE_ENTRY,
+	buildProgram,
+	formatMath,
+	readDistractors,
+	renderPrompt,
+	resolveChecker,
+	stableJson,
+	type CaseOutput,
+	type CheckerSpec,
+	type GatePorts,
+	type ItemChoices,
+	type Json
+} from '@teach/core';
+import {
+	existingVariants,
+	findItemTemplate,
+	insertVariants,
+	type ItemTemplate,
+	type NewVariant
+} from '@teach/db';
+import type { FactoryContext } from './context';
+
+/** A skill is supplied with this many approved check variants per template (docs/06). */
+export const DEFAULT_VARIANTS = 8;
+/** Seeds that the first variants of a template draw from. They differ from the gates' seeds. */
+const FIRST_SEED = 1000;
+const LIMITS = { wallSeconds: 60, callSeconds: 10 };
+const ROUNDS = 4;
+const CONCURRENCY = 4;
+
+const keyOf = (seed: number) => `s${seed}`;
+const seedOf = (key: string): number | undefined => {
+	const match = /^s(\d+)$/.exec(key);
+	return match ? Number(match[1]) : undefined;
+};
+
+/** `options`, `pieces` or `gaps` of the parameters are the public layout of a choice, ordering or gap item. */
+export function choicesFromParams(answerType: string, params: Json): ItemChoices | null {
+	if (typeof params !== 'object' || params === null || Array.isArray(params)) return null;
+	const named = params as Record<string, Json>;
+	const list = (value: Json | undefined) =>
+		Array.isArray(value)
+			? value.flatMap((entry) => {
+					const { id, text_md } = (entry ?? {}) as { id?: Json; text_md?: Json };
+					return typeof id === 'string' && typeof text_md === 'string' ? [{ id, text_md }] : [];
+				})
+			: [];
+	if (answerType === 'choice') {
+		const options = list(named['options']);
+		return options.length >= 2
+			? { schema_version: 1, multiple: named['multiple'] === true, options }
+			: null;
+	}
+	if (answerType === 'ordering') {
+		const pieces = list(named['pieces']);
+		return pieces.length >= 2 ? { schema_version: 1, pieces } : null;
+	}
+	if (answerType === 'gaps') {
+		const gaps = Array.isArray(named['gaps'])
+			? named['gaps'].flatMap((gap) => {
+					const { id, options } = (gap ?? {}) as { id?: Json; options?: Json };
+					return typeof id === 'string' ? [{ id, options: list(options) }] : [];
+				})
+			: [];
+		return gaps.length >= 1 ? { schema_version: 1, gaps } : null;
+	}
+	return null;
+}
+
+/** The text of a template for one set of parameters: `{{answer}}` is the solver's answer. */
+export function renderWith(text: string, params: Json, answer: Json): string {
+	const named =
+		typeof params === 'object' && params !== null && !Array.isArray(params) ? params : {};
+	return renderPrompt(text, { ...named, answer: formatMath(answer) });
+}
+
+export interface VariantReport {
+	templateId: string;
+	/** Variants that were stored by this call. */
+	created: number;
+	/** Seeds whose parameters made a wrong answer equal to the right one (docs/06 G5). */
+	degenerate: number;
+	/** Seeds that gave a task that exists already, or one that did not run. */
+	duplicate: number;
+	failed: number;
+	/** How many variants the template has after the call. */
+	total: number;
+}
+
+interface Drawn {
+	seed: number;
+	output: CaseOutput;
+	spec: CheckerSpec;
+}
+
+async function mapLimit<T, R>(items: readonly T[], fn: (item: T) => Promise<R>): Promise<R[]> {
+	const out = new Array<R>(items.length);
+	let next = 0;
+	await Promise.all(
+		Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
+			while (next < items.length) {
+				const index = next++;
+				out[index] = await fn(items[index]!);
+			}
+		})
+	);
+	return out;
+}
+
+/** True when a wrong answer of the template is accepted for this draw: the set is degenerate. */
+async function isDegenerate(ports: GatePorts, draw: Drawn): Promise<boolean> {
+	for (const distractor of draw.output.distractors) {
+		if (distractor.answer === undefined) continue;
+		if (stableJson(distractor.answer) === stableJson(draw.output.answer)) return true;
+		const outcome = await ports.verifier.check(draw.spec, distractor.answer);
+		if (outcome.verdict === 'correct') return true;
+	}
+	return false;
+}
+
+/**
+ * Makes variants of an approved template until it has `target` (docs/06, stage 9, and the top-up
+ * a learner who runs low triggers). Parameter sets are sampled from seeds that came after those
+ * used before; each is run in the runner, a set for which a wrong answer would be accepted is
+ * dropped as degenerate, a task whose text exists already is dropped as a duplicate, and what
+ * is left is stored as frozen, active items. Repeating the call with the same target changes
+ * nothing, and a variant that was answered is never rewritten.
+ */
+export async function generateVariants(
+	ctx: FactoryContext,
+	templateId: string,
+	target: number = DEFAULT_VARIANTS
+): Promise<VariantReport | undefined> {
+	const row: ItemTemplate | undefined = await findItemTemplate(ctx.db, templateId);
+	if (row === undefined || row.courseId !== ctx.courseId) return undefined;
+	const report: VariantReport = {
+		templateId,
+		created: 0,
+		degenerate: 0,
+		duplicate: 0,
+		failed: 0,
+		total: 0
+	};
+	const have = await existingVariants(ctx.db, templateId);
+	report.total = have.length;
+	// Only an approved check, practice, probe or worked-example template makes items.
+	if (
+		row.status !== 'approved' ||
+		row.generatorCode === null ||
+		row.solverCode === null ||
+		row.checkerSpec === null
+	)
+		return report;
+
+	const texts = new Set(have.map((variant) => variant.promptMd));
+	let nextSeed =
+		Math.max(FIRST_SEED - 1, ...have.flatMap((variant) => seedOf(variant.variantKey) ?? [])) + 1;
+	const program = buildProgram({
+		generator: row.generatorCode,
+		solver: row.solverCode,
+		distractors: readDistractors(row.distractors) ?? []
+	});
+
+	for (let round = 0; round < ROUNDS && report.total < target; round += 1) {
+		const missing = target - report.total;
+		const seeds = Array.from({ length: Math.min(60, missing * 2 + 2) }, () => nextSeed++);
+		const batch = await ctx.ports.runner.runCases(program, CASE_ENTRY, seeds, LIMITS);
+		const drawn: Drawn[] = [];
+		seeds.forEach((seed, index) => {
+			const call = batch.results[index];
+			if (call === undefined || !call.ok) {
+				report.failed += 1;
+				return;
+			}
+			try {
+				const output = JSON.parse(call.value) as CaseOutput;
+				drawn.push({
+					seed,
+					output,
+					spec: resolveChecker(row.checkerSpec as CheckerSpec, output.params, output.answer)
+				});
+			} catch {
+				report.failed += 1;
+			}
+		});
+		const verdicts = await mapLimit(drawn, (draw) => isDegenerate(ctx.ports, draw));
+		const fresh: NewVariant[] = [];
+		drawn.forEach((draw, index) => {
+			if (report.total + fresh.length >= target) return;
+			if (verdicts[index]) {
+				report.degenerate += 1;
+				return;
+			}
+			const promptMd = renderPrompt(row.promptTemplateMd, draw.output.params);
+			if (texts.has(promptMd)) {
+				report.duplicate += 1;
+				return;
+			}
+			texts.add(promptMd);
+			const rungs = (row.hints as { rungs?: unknown } | null)?.rungs;
+			fresh.push({
+				variantKey: keyOf(draw.seed),
+				answerType: row.answerType,
+				params: { schema_version: 1, values: draw.output.params },
+				promptMd,
+				expected: { schema_version: 1, answer: draw.output.answer },
+				checkerSpec: draw.spec,
+				referenceSolutionMd:
+					row.solutionTemplateMd === null
+						? null
+						: renderWith(row.solutionTemplateMd, draw.output.params, draw.output.answer),
+				hints: Array.isArray(rungs)
+					? {
+							schema_version: 1,
+							rungs: rungs.map((rung) =>
+								renderWith(String(rung), draw.output.params, draw.output.answer)
+							)
+						}
+					: null,
+				choices: choicesFromParams(row.answerType, draw.output.params),
+				expectedSeconds: row.expectedSeconds
+			});
+		});
+		const stored = await insertVariants(ctx.db, row, fresh);
+		report.created += stored;
+		report.total += stored;
+		if (fresh.length === 0 && drawn.length === 0) break;
+	}
+	return report;
+}

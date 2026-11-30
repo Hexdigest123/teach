@@ -14,6 +14,18 @@ import {
 export const G6_VARIANTS = 3;
 export const G6_REQUIRED = 2;
 
+/** The options (or pieces) that a choice or ordering item shows next to its text. */
+function optionsOf(params: Json): { id: string; text: string }[] {
+	const list =
+		(params as { options?: unknown; pieces?: unknown } | null)?.options ??
+		(params as { pieces?: unknown } | null)?.pieces;
+	if (!Array.isArray(list)) return [];
+	return list.flatMap((entry) => {
+		const { id, text_md } = (entry ?? {}) as { id?: unknown; text_md?: unknown };
+		return typeof id === 'string' && typeof text_md === 'string' ? [{ id, text: text_md }] : [];
+	});
+}
+
 /**
  * G6 Blind solve (a warning): the validator model solves rendered variants without the
  * solution, and at least two of three answers must be accepted by the checker. A template that
@@ -33,10 +45,12 @@ export async function runBlindSolve(
 	try {
 		for (const sample of chosen) {
 			const task = renderPrompt(template.promptTemplateMd, sample.output.params);
+			const options = optionsOf(sample.output.params);
 			const { answer } = await models.blindSolve({
 				promptMd: task,
 				answerType: template.answerType,
-				primitive
+				primitive,
+				...(options.length === 0 ? {} : { options })
 			});
 			const miss = (code: string, message: string, tried: Json | null, verdict: string) =>
 				failures.push({

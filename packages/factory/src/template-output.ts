@@ -1,0 +1,125 @@
+import {
+	answerTypes,
+	targetLevels,
+	type AnswerType,
+	type CheckerSpec,
+	type TargetLevel,
+	type VersionedJson
+} from '@teach/core';
+import type { FactoryMisconception } from '@teach/db';
+
+/** What `factory.template` returns, as the schema of the prompt has it. */
+export interface TemplateOutput {
+	answer_type: string;
+	target_level: string;
+	prompt_template_md: string;
+	params: { name: string; type: string }[];
+	generator_code: string;
+	solver_code: string;
+	checker_primitive: string;
+	checker_options_json: string;
+	distractors: { misconception_id: string; solver_code: string }[];
+	hints: string[];
+	solution_template_md: string;
+	expected_seconds: number;
+}
+
+export interface DraftTemplate {
+	answerType: AnswerType;
+	targetLevel: TargetLevel;
+	promptTemplateMd: string;
+	paramSchema: VersionedJson;
+	generatorCode: string;
+	solverCode: string;
+	checkerSpec: CheckerSpec | null;
+	distractors: VersionedJson;
+	hints: VersionedJson | null;
+	solutionTemplateMd: string;
+	expectedSeconds: number;
+	/** Wrong-answer solvers that named a misconception that is not in the catalogue, and were left out. */
+	droppedDistractors: number;
+}
+
+export type ReadResult = { ok: true; draft: DraftTemplate } | { ok: false; reason: string };
+
+export const MIN_SECONDS = 20;
+export const MAX_SECONDS = 900;
+
+/**
+ * Turns what the model wrote into the columns of a template. Only what the database cannot hold
+ * is refused here (an answer type that does not exist, a code task, which has no solver of this
+ * kind); every other fault is stored and found by the gates, which say which gate failed on
+ * which input. A wrong-answer solver must name a misconception of the catalogue: one that
+ * names another is dropped, so that every distractor stands for a catalogued misconception.
+ */
+export function readTemplateOutput(
+	output: TemplateOutput,
+	context: { skillLevel: TargetLevel; misconceptions: readonly FactoryMisconception[] }
+): ReadResult {
+	const answerType = answerTypes.find((type) => type === output.answer_type);
+	if (answerType === undefined)
+		return { ok: false, reason: `unknown answer type "${output.answer_type}"` };
+	if (answerType === 'code')
+		return { ok: false, reason: 'code tasks have a reference implementation, not a solver' };
+
+	let checkerSpec: CheckerSpec | null = null;
+	try {
+		const options: unknown = JSON.parse(output.checker_options_json.trim() || '{}');
+		if (typeof options === 'object' && options !== null && !Array.isArray(options))
+			checkerSpec = {
+				...(options as Record<string, unknown>),
+				schema_version: 1,
+				primitive: output.checker_primitive
+			};
+	} catch {
+		// The gates report a missing checker.
+	}
+
+	const byId = new Map(context.misconceptions.map((entry) => [entry.id, entry]));
+	const seen = new Set<string>();
+	const items: { misconception: string; misconception_id: string; solver: string }[] = [];
+	let dropped = 0;
+	for (const entry of output.distractors) {
+		const known = byId.get(entry.misconception_id);
+		if (known === undefined || seen.has(known.id)) {
+			dropped += 1;
+			continue;
+		}
+		seen.add(known.id);
+		items.push({
+			misconception: known.label,
+			misconception_id: known.id,
+			solver: entry.solver_code
+		});
+	}
+
+	const rungs = output.hints
+		.map((hint) => hint.trim())
+		.filter((hint) => hint !== '')
+		.slice(0, 3);
+	const seconds = Math.round(output.expected_seconds);
+	return {
+		ok: true,
+		draft: {
+			answerType,
+			targetLevel:
+				targetLevels.find((level) => level === output.target_level) ?? context.skillLevel,
+			promptTemplateMd: output.prompt_template_md,
+			paramSchema: {
+				schema_version: 1,
+				params: Object.fromEntries(output.params.map((param) => [param.name, { type: param.type }]))
+			},
+			generatorCode: output.generator_code,
+			solverCode: output.solver_code,
+			checkerSpec,
+			distractors: { schema_version: 1, items },
+			hints: rungs.length === 0 ? null : { schema_version: 1, rungs },
+			solutionTemplateMd: output.solution_template_md,
+			expectedSeconds: Math.min(
+				MAX_SECONDS,
+				Math.max(MIN_SECONDS, Number.isFinite(seconds) ? seconds : 120)
+			),
+			droppedDistractors: dropped
+		}
+	};
+}

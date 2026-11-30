@@ -1,0 +1,33 @@
+{
+	"name": "@teach/factory",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./testing": "./src/testing/index.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run",
+		"test:integration": "vitest --run --config vitest.integration.config.ts",
+		"seeded-report": "bun src/testing/seeded-report.ts"
+	},
+	"dependencies": {
+		"@teach/core": "workspace:*",
+		"@teach/db": "workspace:*",
+		"@teach/ingest": "workspace:*",
+		"@teach/jobs": "workspace:*",
+		"@teach/llm": "workspace:*",
+		"@teach/prompts": "workspace:*",
+		"@teach/verify": "workspace:*",
+		"drizzle-orm": "^0.45.4",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"fast-check": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}
