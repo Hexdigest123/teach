@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, hasSchemaVersion, id, isOneOf, timestamptz, updatedAt } from './columns';
 import type { Versioned } from './columns';
+import { course } from './course';
 
 export const jobStatuses = ['queued', 'running', 'succeeded', 'failed'] as const;
 export type JobStatus = (typeof jobStatuses)[number];
@@ -22,8 +23,8 @@ export type JobStatus = (typeof jobStatuses)[number];
  * (`kind`, `entity_id`, `input_hash`) is the idempotency key: the same work for the same
  * entity is one row, and a row that has succeeded is never run again.
  *
- * `course_id` has no foreign key until the course table exists (M4). `user_id` is the person
- * whose event channel hears of the job; it is empty for work of the system.
+ * `user_id` is the person whose event channel hears of the job; it is empty for work of the
+ * system, and has no foreign key, so that the history of a job outlives the account.
  */
 export const jobRun = pgTable(
 	'job_run',
@@ -31,7 +32,8 @@ export const jobRun = pgTable(
 		id: id(),
 		kind: text('kind').notNull(),
 		queue: text('queue').notNull(),
-		courseId: uuid('course_id'),
+		// A deleted course keeps the history of its jobs, without the link.
+		courseId: uuid('course_id').references(() => course.id, { onDelete: 'set null' }),
 		userId: uuid('user_id'),
 		entityType: text('entity_type').notNull(),
 		entityId: text('entity_id').notNull(),
