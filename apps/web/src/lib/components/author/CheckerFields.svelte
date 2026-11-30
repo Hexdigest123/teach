@@ -25,7 +25,7 @@
 	</Field>
 	<Field
 		label={m.author_field_checker_options()}
-		hint={template ? m.author_field_checker_hint() : undefined}
+		hint={template ? `${m.author_field_checker_hint()} {"$param": "A"}` : undefined}
 		error={problemOf(form, 'checkerOptions')}
 	>
 		<Textarea
