@@ -62,6 +62,7 @@ import { createFilesystemDriver, sourceKey } from '@teach/storage';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCourseProcessedHandler } from './handlers/course-mail';
 import { createIngestHandlers, type IngestRuntime } from './handlers/ingest';
 import { selftestHandler } from './handlers/selftest';
 import { startWorker, type RunningWorker } from './runtime';
@@ -197,7 +198,19 @@ beforeAll(async () => {
 		db: database.db,
 		redisUrl,
 		definitions: jobDefinitions,
-		handlers: { 'system.selftest': selftestHandler, ...createIngestHandlers(runtime) },
+		handlers: {
+			'system.selftest': selftestHandler,
+			...createIngestHandlers(runtime),
+			// The mail that tells the owner is sent to nobody here: the review test reads it in Mailpit.
+			'mail.course-processed': createCourseProcessedHandler({
+				mailer: () => ({
+					send: () => Promise.resolve(),
+					verify: () => Promise.resolve(),
+					close: () => {}
+				}),
+				origin: () => 'http://localhost'
+			})
+		},
 		prefix,
 		concurrency: 4
 	});
@@ -240,7 +253,10 @@ describe('the whole pipeline on the fixture course', () => {
 		);
 		expect(count('ingest.draft-graph')).toBeGreaterThanOrEqual(1);
 		// A job that ran once ran once: no retries in a clean run.
-		expect(all.every((r) => r.attempts === 1)).toBe(true);
+		// The mail waits for the steps by trying again; the steps themselves do not.
+		expect(all.filter((r) => r.kind.startsWith('ingest.')).every((r) => r.attempts === 1)).toBe(
+			true
+		);
 
 		const docs = await database.db.select().from(sourceDocument);
 		expect(docs.every((d) => d.parseStatus === 'parsed')).toBe(true);
@@ -464,7 +480,8 @@ describe('the whole pipeline on the fixture course', () => {
 				'ingest.segment',
 				'ingest.extract-tasks',
 				'ingest.draft-graph',
-				'ingest.map-tasks'
+				'ingest.map-tasks',
+				'mail.course-processed'
 			])
 		);
 		expect(
