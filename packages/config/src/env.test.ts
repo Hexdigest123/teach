@@ -5,6 +5,7 @@ import {
 	assertSecretIsOwn,
 	envKeys,
 	parseEnv,
+	parseMasterKeyEntry,
 	publishedSecret,
 	secretIssue
 } from './env';
@@ -24,7 +25,14 @@ const valid = {
 };
 
 /** The variables that may stay unset. */
-const optional = ['SMTP_USER', 'SMTP_PASS', 'ADMIN_EMAIL', 'WORKER_CONCURRENCY'];
+const optional = [
+	'SMTP_USER',
+	'SMTP_PASS',
+	'ADMIN_EMAIL',
+	'WORKER_CONCURRENCY',
+	'MASTER_KEY',
+	'MASTER_KEY_RETIRED'
+];
 const required = Object.fromEntries(
 	Object.entries(valid).filter(([key]) => !optional.includes(key))
 );
@@ -181,6 +189,37 @@ describe('.env.example', () => {
 	});
 });
 
+describe('the master key', () => {
+	const key = `3:${Buffer.alloc(32, 7).toString('base64')}`;
+
+	it('is optional, and accepts a version with 32 bytes and a list of retired ones', () => {
+		expect(
+			parseEnv({
+				...valid,
+				MASTER_KEY: key,
+				MASTER_KEY_RETIRED: `2:${Buffer.alloc(32, 1).toString('base64')}, 1:${Buffer.alloc(32, 2).toString('base64')}`
+			})
+		).toMatchObject({ MASTER_KEY: key });
+		expect(parseEnv(valid).MASTER_KEY).toBeUndefined();
+	});
+
+	it.each([
+		['a bare key', Buffer.alloc(32, 7).toString('base64')],
+		['16 bytes', `1:${Buffer.alloc(16).toString('base64')}`],
+		['version 0', `0:${Buffer.alloc(32).toString('base64')}`]
+	])('refuses %s without repeating it', (_, value) => {
+		const error = catchEnvError(() => parseEnv({ ...valid, MASTER_KEY: value }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['MASTER_KEY']);
+		expect(error.message).not.toContain(value);
+	});
+
+	it('splits into a version and 32 bytes', () => {
+		const entry = parseMasterKeyEntry(key);
+		expect(entry.version).toBe(3);
+		expect(entry.key).toHaveLength(32);
+	});
+});
+
 describe('the secret of .env.example', () => {
 	const example = parseDotenv(
 		readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8')
@@ -196,7 +235,10 @@ describe('the secret of .env.example', () => {
 		const error = catchEnvError(() =>
 			parseEnv({ ...example, ORIGIN: 'https://teach.example.org' })
 		);
-		expect(error.issues.map((issue) => issue.variable)).toEqual(['BETTER_AUTH_SECRET']);
+		expect(error.issues.map((issue) => issue.variable)).toEqual([
+			'BETTER_AUTH_SECRET',
+			'MASTER_KEY'
+		]);
 		expect(error.message).toContain('BETTER_AUTH_SECRET');
 		expect(error.message).not.toContain(placeholder);
 		expect(error.message).not.toContain(publishedSecret);

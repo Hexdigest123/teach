@@ -8,6 +8,23 @@ function isOrigin(value: string): boolean {
 // without a dot, such as teach@localhost, are valid in development.
 const addressPattern = /^[^\s<>@]+@[^\s<>@]+$/;
 
+const masterKeyPattern = /^([1-9]\d{0,8}):([A-Za-z0-9+/]{43}=)$/;
+
+/** What is wrong with one `version:base64` master key entry, if anything. Never repeats the key. */
+export function masterKeyEntryIssue(entry: string): string | undefined {
+	return masterKeyPattern.test(entry) ? undefined : 'is not version:base64 of 32 bytes';
+}
+
+/** Splits a master key entry into its version and its 32 bytes. Throws when the entry is invalid. */
+export function parseMasterKeyEntry(entry: string): { version: number; key: Uint8Array } {
+	const match = masterKeyPattern.exec(entry);
+	if (!match) throw new Error('A master key must be version:base64 of 32 bytes');
+	return {
+		version: Number(match[1]),
+		key: new Uint8Array(Buffer.from(match[2] as string, 'base64'))
+	};
+}
+
 /**
  * One schema per environment variable. apps/web declares these to SvelteKit in
  * its src/env.ts; every other process calls parseEnv when it starts.
@@ -50,6 +67,24 @@ export const envSchema = {
 		.regex(/^\d+$/, 'must be a number')
 		.transform(Number)
 		.pipe(z.number().int().min(1).max(64))
+		.optional(),
+	// The master key that encrypts provider keys at rest, as `version:base64`, where the
+	// base64 holds 32 random bytes. Optional here because only the processes that call a
+	// model read it; packages/llm refuses to decrypt or encrypt without it.
+	MASTER_KEY: z
+		.string()
+		.refine(
+			(value) => masterKeyEntryIssue(value) === undefined,
+			'must be version:base64 of 32 bytes'
+		)
+		.optional(),
+	// Earlier master keys, comma separated, kept until every row is re-encrypted with MASTER_KEY.
+	MASTER_KEY_RETIRED: z
+		.string()
+		.refine(
+			(value) => value.split(',').every((entry) => masterKeyEntryIssue(entry.trim()) === undefined),
+			'must be a comma separated list of version:base64 of 32 bytes'
+		)
 		.optional()
 } as const;
 
@@ -97,6 +132,9 @@ export function parseEnvValue<K extends EnvKey>(key: K, raw: string | undefined)
  * is published with the code, so whoever has the code can sign a cookie with it.
  */
 export const publishedSecret = 'fake-secret-for-local-development-only';
+
+/** The master key that .env.example shows. It is published, so it protects nothing on https. */
+export const publishedMasterKey = '1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
 
 /**
  * What is wrong with the secret for the site at this origin, if anything: on https, where
@@ -154,6 +192,14 @@ export function parseEnv<K extends EnvKey = EnvKey>(
 			values.BETTER_AUTH_SECRET as string | undefined
 		);
 		if (issue !== undefined) issues.push(issue);
+		const origin = values.ORIGIN as string | undefined;
+		if (origin?.startsWith('https://') && values.MASTER_KEY === publishedMasterKey) {
+			issues.push({
+				variable: 'MASTER_KEY',
+				message:
+					'is the placeholder of .env.example, which is published; generate one with `echo 1:$(openssl rand -base64 32)`'
+			});
+		}
 	}
 
 	if (issues.length > 0) throw new EnvError(issues);
