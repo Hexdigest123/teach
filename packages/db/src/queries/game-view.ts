@@ -82,10 +82,7 @@ export async function forecastCourse(
 			dailyMinutes: enrollment.dailyMinutes
 		})
 		.from(course)
-		.leftJoin(
-			enrollment,
-			and(eq(enrollment.courseId, course.id), eq(enrollment.userId, userId))
-		)
+		.leftJoin(enrollment, and(eq(enrollment.courseId, course.id), eq(enrollment.userId, userId)))
 		.where(and(eq(course.id, courseId), isNull(course.deletedAt)))
 		.limit(1);
 	if (!row || row.status === 'archived') return EMPTY;
