@@ -22,7 +22,7 @@ import {
 // stand-in follows the progress over the event stream of a running dev server, signed in with
 // the code that Mailpit received. The job ends exactly once, and the stream tells the story.
 //
-// Needs the Compose stack (PostgreSQL, Redis, Mailpit). Redis database 9, keys of its own.
+// Needs the Compose stack (PostgreSQL, Redis, Mailpit). Redis database 10, keys of its own.
 
 const port = Number(process.env.E2E_PORT ?? 4108);
 const origin = `http://localhost:${port}`;

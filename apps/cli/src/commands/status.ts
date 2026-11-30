@@ -76,8 +76,12 @@ async function run(ctx: Context): Promise<number> {
 			await check('Migrations', async () => {
 				const status = await migrationStatus(ctx.db());
 				if (status.pending.length > 0) {
+					// The message is clipped to a line, so it names the first few and counts the rest:
+					// the hint at its end must stay however many migrations the release has.
+					const shown = status.pending.slice(0, 2).join(', ');
+					const more = status.pending.length > 2 ? ', ...' : '';
 					throw new Error(
-						`${status.pending.length} not applied (${status.pending.join(', ')}); run \`teach db migrate\``
+						`${status.pending.length} not applied (${shown}${more}); run \`teach db migrate\``
 					);
 				}
 				if (status.applied > status.onDisk.length) {

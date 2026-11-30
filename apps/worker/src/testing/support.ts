@@ -8,8 +8,8 @@ import { inputHash, type AnyJobDefinition } from '@teach/jobs';
 import { Redis } from 'ioredis';
 import { createEffectTable } from './definitions';
 
-/** Redis database 9 belongs to tests that empty their own keys; the development stack keeps to 0. */
-export const testRedisDatabase = 9;
+/** Redis database 10 is for tests that keep to keys of their own; the development stack keeps to 0. */
+export const testRedisDatabase = 10;
 
 export function testRedisUrl(): string {
 	const { REDIS_URL } = parseEnv(process.env, ['REDIS_URL']);
