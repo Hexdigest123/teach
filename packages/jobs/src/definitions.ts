@@ -56,6 +56,26 @@ export const studyCheck = defineJob({
 });
 
 /**
+ * Derives the skill states of a course again from the attempt log: after a new policy version,
+ * an accepted appeal, or as the nightly consistency check (`check` reports and writes nothing).
+ * One learner, or every learner with attempts in the course. The same input is the same job.
+ */
+export const courseRecompute = defineJob({
+	kind: 'course.recompute',
+	queue: 'schedule',
+	entityType: 'course',
+	input: z.object({
+		courseId: z.string().uuid(),
+		userId: z.string().uuid().optional(),
+		mode: z.enum(['rebuild', 'check']),
+		policyVersion: z.number().int().min(1).optional(),
+		/** Tells two runs of the same work apart, such as the id of the policy change. */
+		reason: z.string().min(1).max(64).default('manual')
+	}),
+	retry: { attempts: 3, delayMs: 2_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
@@ -67,6 +87,7 @@ export const jobDefinitions = defineJobs(
 	ingestSegment,
 	ingestExtractTasks,
 	ingestDraftGraph,
-	ingestMapTasks
+	ingestMapTasks,
+	courseRecompute
 );
 export type JobKind = keyof typeof jobDefinitions;

@@ -7,7 +7,13 @@ export type {
 	JobSpec,
 	RetryPolicy
 } from './definition';
-export { explainAttempt, jobDefinitions, selftest, studyCheck } from './definitions';
+export {
+	courseRecompute,
+	explainAttempt,
+	jobDefinitions,
+	selftest,
+	studyCheck
+} from './definitions';
 export {
 	ingestDraftGraph,
 	ingestExtractTasks,
