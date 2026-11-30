@@ -10,6 +10,7 @@ import Calendar from '@lucide/svelte/icons/calendar';
 import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
 import Check from '@lucide/svelte/icons/check';
+import Clock from '@lucide/svelte/icons/clock';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -90,6 +91,7 @@ export const icons = {
 	'theme-dark': Moon,
 	today: CalendarCheck,
 	game: Gamepad2,
+	clock: Clock,
 
 	// Progress: the three numbers, the forecast and the views of the skills
 	delayed: CalendarClock,

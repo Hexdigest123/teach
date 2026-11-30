@@ -15,6 +15,7 @@ import {
 	mockExamPart,
 	mockSitting,
 	mockSittingAnswer,
+	skill,
 	studySession,
 	type Versioned
 } from '../schema';
@@ -100,7 +101,11 @@ export async function createMockExam(db: Executor, input: NewMockExam): Promise<
 				itemId: copy.id,
 				ordinal,
 				points: part.points,
-				grading: part.grading ?? 'checker'
+				grading:
+					part.grading ??
+					((original.key.checkerSpec as { primitive?: string }).primitive === 'rubric'
+						? 'self'
+						: 'checker')
 			});
 		}
 		const [done] = await tx
@@ -463,4 +468,26 @@ export async function saveSelfPoints(
 			});
 		return true;
 	});
+}
+
+/** The items of the user in a course that already have an attempt in a check or practice, . */
+export async function attemptedItemIds(
+	db: Executor,
+	userId: string,
+	courseId: string
+): Promise<Set<string>> {
+	const rows = await db
+		.selectDistinct({ itemId: attempt.itemId })
+		.from(attempt)
+		.where(and(eq(attempt.userId, userId), eq(attempt.courseId, courseId)));
+	return new Set(rows.map((row) => row.itemId));
+}
+
+/** The names of the skills of a course, by id. */
+export async function skillNames(db: Executor, courseId: string): Promise<Map<string, string>> {
+	const rows = await db
+		.select({ id: skill.id, name: skill.name })
+		.from(skill)
+		.where(eq(skill.courseId, courseId));
+	return new Map(rows.map((row) => [row.id, row.name]));
 }

@@ -55,10 +55,10 @@ export interface StudyDeps {
 
 type User = { id: string; locale?: string } | null;
 
-const contentLanguage = (course: Pick<Course, 'locale'>): ContentLanguage =>
+export const contentLanguage = (course: Pick<Course, 'locale'>): ContentLanguage =>
 	course.locale === 'de' ? 'de' : 'en';
 
-const modalityOf: Record<AnswerType, Modality> = {
+export const modalityOf: Record<AnswerType, Modality> = {
 	math: 'math',
 	matrix: 'math',
 	set: 'math',
@@ -153,7 +153,7 @@ function richTextOf(
 	);
 }
 
-function taskOf(
+export function taskOf(
 	item: ServerItem,
 	position: number,
 	language: ContentLanguage,

@@ -455,6 +455,7 @@ export type {
 	SharingErrorCode
 } from './queries/sharing';
 export {
+	attemptedItemIds,
 	createMockExam,
 	createSitting,
 	finishSittingSession,
@@ -472,7 +473,8 @@ export {
 	primarySkillsOf,
 	saveSelfPoints,
 	saveSittingAnswer,
-	setMockExamStatus
+	setMockExamStatus,
+	skillNames
 } from './queries/mock';
 export type {
 	MockExam,
