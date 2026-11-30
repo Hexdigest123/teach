@@ -49,6 +49,7 @@
 	const columns: TableColumn[] = $derived([
 		{ id: 'role', header: m.admin_slots_col_role(), rowHeader: true },
 		{ id: 'model', header: m.admin_slots_col_model() },
+		{ id: 'facts', header: m.admin_slots_col_facts(), collapse: true },
 		{ id: 'price', header: m.admin_slots_col_price(), collapse: true },
 		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, collapse: true }
 	]);
@@ -375,9 +376,7 @@
 
 	const anyTicked = $derived(preview?.rows.some((row) => ticked[row.role]) ?? false);
 	const presetColumns: TableColumn[] = $derived([
-		{ id: 'apply', header: m.admin_slots_preset_col_apply() },
 		{ id: 'role', header: m.admin_slots_col_role(), rowHeader: true },
-		{ id: 'now', header: m.admin_slots_preset_col_now(), collapse: true },
 		{ id: 'preset', header: m.admin_slots_preset_col_preset() }
 	]);
 	type PresetRow = PresetPreview['rows'][number];
@@ -418,25 +417,24 @@
 					<span class="block text-ink-muted">
 						{row.providerLabel ?? m.admin_slots_provider_gone()}
 					</span>
-					{#if Object.keys(row.facts).length > 0}
-						<span class="block text-ink-muted">
-							{[
-								row.facts.contextWindow
-									? m.admin_slots_facts_context({
-											tokens: row.facts.contextWindow.value.toLocaleString(locale)
-										})
-									: null,
-								row.facts.vision?.value ? m.admin_slots_cap_vision() : null,
-								row.facts.tools?.value ? m.admin_slots_cap_tools() : null,
-								row.facts.structuredOutput?.value ? m.admin_slots_cap_structured() : null,
-								row.facts.embeddings?.value ? m.admin_slots_cap_embeddings() : null
-							]
-								.filter(Boolean)
-								.join(' · ')}
-						</span>
-					{/if}
 				{:else}
 					<Chip>{m.admin_slots_not_set()}</Chip>
+				{/if}
+			{:else if column.id === 'facts'}
+				{#if row.set}
+					{[
+						row.facts.contextWindow
+							? m.admin_slots_facts_context({
+									tokens: row.facts.contextWindow.value.toLocaleString(locale)
+								})
+							: null,
+						row.facts.vision?.value ? m.admin_slots_cap_vision() : null,
+						row.facts.tools?.value ? m.admin_slots_cap_tools() : null,
+						row.facts.structuredOutput?.value ? m.admin_slots_cap_structured() : null,
+						row.facts.embeddings?.value ? m.admin_slots_cap_embeddings() : null
+					]
+						.filter(Boolean)
+						.join(' · ')}
 				{/if}
 			{:else if column.id === 'price'}
 				{#if row.set}
@@ -664,7 +662,7 @@
 					density="dense"
 				>
 					{#snippet cell(row: PresetRow, column: TableColumn)}
-						{#if column.id === 'apply'}
+						{#if column.id === 'role'}
 							<Checkbox
 								size="dense"
 								name="role"
@@ -673,19 +671,20 @@
 								bind:checked={ticked[row.role]}
 								disabled={row.state === 'same'}
 							/>
-						{:else if column.id === 'role'}
-							<span class="font-medium">{roleLabel[row.role]?.() ?? row.role}</span>
-						{:else if column.id === 'now'}
-							{#if row.current}
-								<span class="[overflow-wrap:anywhere]">{row.current.model}</span>
-								<span class="block text-ink-muted">{row.current.providerLabel ?? ''}</span>
-							{:else}
-								<Chip>{m.admin_slots_preset_empty()}</Chip>
-							{/if}
 						{:else}
 							<span class="[overflow-wrap:anywhere]">{row.model}</span>
-							{#if row.state === 'same'}
+							{#if row.current && row.state !== 'same'}
+								<span class="block [overflow-wrap:anywhere] text-ink-muted">
+									{m.admin_slots_preset_now({
+										model: row.current.providerLabel
+											? `${row.current.model} (${row.current.providerLabel})`
+											: row.current.model
+									})}
+								</span>
+							{:else if row.state === 'same'}
 								<span class="block text-ink-muted">{m.admin_slots_preset_same()}</span>
+							{:else}
+								<span class="block text-ink-muted">{m.admin_slots_preset_empty()}</span>
 							{/if}
 							{#if row.listed === false}
 								<Chip tone="inconclusive">{m.admin_slots_preset_not_listed()}</Chip>

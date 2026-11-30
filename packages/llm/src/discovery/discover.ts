@@ -1,6 +1,6 @@
 import type { ProviderKind } from '../types';
 import { listEndpointModels, type EndpointModel } from './endpoints';
-import { gaps, mergeFacts, type ModelFacts } from './facts';
+import { factNames, gaps, mergeFacts, type ModelFacts, type RawFacts } from './facts';
 import type { ModelsDevSource } from './models-dev';
 import { DiscoveryError, type SafeFetchOptions } from './net';
 
@@ -68,7 +68,7 @@ export async function discoverModel(
 	const supplied = found?.facts ?? {};
 	const missing = gaps(request.current, supplied);
 	let modelsDev: DiscoveryResult['modelsDev'] = { status: 'not_needed' };
-	let fromCatalogue;
+	let fromCatalogue: RawFacts | undefined;
 	if (missing.length > 0) {
 		const result = await services.modelsDev.lookup(request.kind, request.baseUrl, request.model);
 		if (result.status === 'found') {
@@ -78,7 +78,16 @@ export async function discoverModel(
 			modelsDev = result.status === 'failed' ? result : { status: 'no_match' };
 		}
 	}
-	// With the endpoint down nothing is supplied: the stored facts stay and only gaps get filled.
+	// With the endpoint down, what an earlier lookup stored stays and models.dev only fills gaps:
+	// a catalogue entry is not allowed to replace a fact that the provider itself had given.
+	if (fromCatalogue && endpoint.status === 'failed' && request.current) {
+		const fillOnly: RawFacts = {};
+		for (const name of factNames) {
+			if (request.current[name] === undefined && fromCatalogue[name] !== undefined)
+				Object.assign(fillOnly, { [name]: fromCatalogue[name] });
+		}
+		fromCatalogue = fillOnly;
+	}
 	return {
 		models,
 		listed: found !== undefined,

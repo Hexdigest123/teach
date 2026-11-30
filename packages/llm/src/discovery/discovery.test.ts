@@ -612,6 +612,21 @@ describe('discovering a model', () => {
 		expect(result.facts.contextWindow).toEqual({ value: 111, source: 'models.dev' });
 	});
 
+	it('lets models.dev only fill gaps, not replace what the provider gave earlier, when the endpoint is down', async () => {
+		mock.models({ status: 500 });
+		const { source } = asked();
+		const current: ModelFacts = { contextWindow: { value: 5, source: 'endpoint' } };
+		const result = await discoverModel(services(source), {
+			kind: 'mistral',
+			...base,
+			baseUrl: mock.url,
+			model: 'part',
+			current
+		});
+		expect(result.facts.contextWindow).toEqual({ value: 5, source: 'endpoint' });
+		expect(result.facts.maxOutput).toEqual({ value: 222, source: 'models.dev' });
+	});
+
 	it('lists the models without asking for facts when no model is chosen', async () => {
 		mock.models({ data: [{ id: 'a' }, { id: 'b' }] });
 		const { calls, source } = asked();
