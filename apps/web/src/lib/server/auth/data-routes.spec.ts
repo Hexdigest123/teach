@@ -313,7 +313,7 @@ const leanReviewGuard: Proof[] = [
 	}
 ];
 
-const reviewGuard: Proof[] = [
+const itemReviewGuard: Proof[] = [
 	{
 		spec: '../templates-review/review.spec.ts',
 		test: 'sends a person who is not signed in to sign in, on every route'
@@ -716,77 +716,93 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	// The review of the item factory: only the owner and the editors of a course; a learner gets 403 and a
 	// stranger 404. A batch of a bulk approval is the person's own, and anybody else's is a 404.
 	'courses/[id]/review/templates/+page.server.ts': {
-		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: itemReviewGuard
+		},
 		'actions.bulk': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		}
 	},
 	'courses/[id]/review/templates/[templateId]/+page.server.ts': {
-		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: itemReviewGuard
+		},
 		'actions.approve': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.reject': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.retire': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.reinstate': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		}
 	},
 	'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts': {
-		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: itemReviewGuard
+		},
 		'actions.looked': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.reject': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.approve': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		}
 	},
 	'courses/[id]/review/flags/+page.server.ts': {
-		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: itemReviewGuard }
 	},
 	'courses/[id]/review/flags/[flagId]/+page.server.ts': {
-		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: itemReviewGuard
+		},
 		'actions.accept': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.dismiss': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		},
 		'actions.reinstate': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: reviewGuard
+			proof: itemReviewGuard
 		}
 	},
 	'courses/[id]/review/coverage/+page.server.ts': {
-		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: itemReviewGuard }
 	},
 	// A learner reports a problem with the item of one of their own answers, or appeals its verdict.
 	'courses/[id]/flag/+server.ts': {
