@@ -1,4 +1,5 @@
 import type { OutcomeSource } from '@teach/core';
+import type { TableView } from '#lib/table-query.ts';
 import type { Forecast } from './forecast.ts';
 import type { SkillView } from './assemble.ts';
 import type { UnmetRule } from './unmet.ts';
@@ -53,7 +54,9 @@ export interface SkillPageData {
 	skill: SkillView;
 	unmet: UnmetRule[];
 	numbers: ThreeNumbers;
+	/** The rows of the page the address asks for. */
 	history: HistoryRow[];
+	historyTable: TableView;
 	/** Skills that need this one, and skills this one needs, with their status. */
 	needs: { id: string; name: string; status: SkillView['status'] }[];
 	unlocks: { id: string; name: string; status: SkillView['status'] }[];

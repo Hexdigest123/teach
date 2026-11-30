@@ -33,8 +33,8 @@ describe('the workload forecast', () => {
 			timeZone: 'Europe/Berlin',
 			examDate: null
 		});
-		expect(forecast.days[0]!.count).toBe(0);
-		expect(forecast.days[1]!.count).toBe(1);
+		expect(forecast.days[0].count).toBe(0);
+		expect(forecast.days[1].count).toBe(1);
 	});
 
 	it('runs up to the exam date, at most eight weeks, and tells what comes later', () => {
@@ -48,7 +48,7 @@ describe('the workload forecast', () => {
 			examDate: '2026-03-16'
 		});
 		expect(forecast.days).toHaveLength(7);
-		expect(forecast.days[3]!.count).toBe(1);
+		expect(forecast.days[3].count).toBe(1);
 		expect(forecast.later).toBe(1);
 	});
 });

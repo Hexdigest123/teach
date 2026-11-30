@@ -5,7 +5,6 @@ import {
 	getEnrollmentSettings,
 	rebuildSkillStates,
 	saveEnrollmentSettings,
-	type EnrollmentAccent,
 	type EnrollmentSettings
 } from '@teach/db';
 import { requireMember, type CourseEvent } from '../courses/access.ts';
@@ -142,6 +141,6 @@ export async function saveSettingsAction(deps: ProgressDeps, event: CourseEvent,
 	return {
 		form: 'settings' as const,
 		saved: true as const,
-		accent: checked.settings.accent as EnrollmentAccent
+		accent: checked.settings.accent
 	};
 }

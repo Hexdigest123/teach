@@ -7,6 +7,8 @@ import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 import BookOpen from '@lucide/svelte/icons/book-open';
 import Calendar from '@lucide/svelte/icons/calendar';
+import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+import ChartColumn from '@lucide/svelte/icons/chart-column';
 import Check from '@lucide/svelte/icons/check';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -20,23 +22,28 @@ import FileText from '@lucide/svelte/icons/file-text';
 import FingerprintPattern from '@lucide/svelte/icons/fingerprint-pattern';
 import Gamepad2 from '@lucide/svelte/icons/gamepad-2';
 import House from '@lucide/svelte/icons/house';
+import Gauge from '@lucide/svelte/icons/gauge';
 import Inbox from '@lucide/svelte/icons/inbox';
 import Info from '@lucide/svelte/icons/info';
 import KeyRound from '@lucide/svelte/icons/key-round';
 import Languages from '@lucide/svelte/icons/languages';
+import ListIcon from '@lucide/svelte/icons/list';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 import LogIn from '@lucide/svelte/icons/log-in';
 import LogOut from '@lucide/svelte/icons/log-out';
 import Mail from '@lucide/svelte/icons/mail';
+import MapIcon from '@lucide/svelte/icons/map';
 import Monitor from '@lucide/svelte/icons/monitor';
 import Moon from '@lucide/svelte/icons/moon';
 import OctagonExclamationPoint from '@lucide/svelte/icons/octagon-exclamation-point';
 import Pencil from '@lucide/svelte/icons/pencil';
 import Plus from '@lucide/svelte/icons/plus';
 import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+import Route from '@lucide/svelte/icons/route';
 import ScrollText from '@lucide/svelte/icons/scroll-text';
 import Search from '@lucide/svelte/icons/search';
 import Send from '@lucide/svelte/icons/send';
+import Shuffle from '@lucide/svelte/icons/shuffle';
 import Settings from '@lucide/svelte/icons/settings';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Smartphone from '@lucide/svelte/icons/smartphone';
@@ -82,6 +89,15 @@ export const icons = {
 	'theme-dark': Moon,
 	today: CalendarCheck,
 	game: Gamepad2,
+
+	// Progress: the three numbers, the forecast and the views of the skills
+	delayed: CalendarClock,
+	variants: Shuffle,
+	calibration: Gauge,
+	forecast: ChartColumn,
+	'view-path': Route,
+	'view-list': ListIcon,
+	'view-map': MapIcon,
 
 	// Messages. The four kinds of Alert.
 	info: Info,

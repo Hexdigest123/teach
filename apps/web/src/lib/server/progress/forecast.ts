@@ -51,9 +51,9 @@ export function buildForecast(input: {
 		const offset = dayDistance(today, dayInZone(due, input.timeZone));
 		if (offset < 0) {
 			overdue += 1;
-			counts[0]! += 1;
+			counts[0] += 1;
 		} else if (offset >= length) later += 1;
-		else counts[offset]! += 1;
+		else counts[offset] += 1;
 	}
 	return {
 		days: counts.map((count, offset) => ({

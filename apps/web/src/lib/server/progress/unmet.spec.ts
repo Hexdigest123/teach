@@ -25,7 +25,7 @@ describe('the rules that are still unmet', () => {
 		const passed = fold({
 			status: 'learning',
 			practiceCount: practice.length,
-			practice: practice as SkillFold['practice']
+			practice: practice
 		});
 		expect(entryGatePassed(passed, POLICY_V1)).toBe(true);
 		expect(unmetRules(passed, 'learning', POLICY_V1, none)).toEqual([]);

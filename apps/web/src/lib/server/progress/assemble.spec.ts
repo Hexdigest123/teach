@@ -45,9 +45,9 @@ describe('assembling the skills of a learner', () => {
 			['b', 2, 'unseen'],
 			['c', 3, 'unseen']
 		]);
-		expect(views[0]!.returnsInDays).toBe(6);
-		expect(views[0]!.sources).toEqual(['cas', 'key']);
-		expect(views[2]!.selfAssessed).toBe(true);
+		expect(views[0].returnsInDays).toBe(6);
+		expect(views[0].sources).toEqual(['cas', 'key']);
+		expect(views[2].selfAssessed).toBe(true);
 		expect(groupStages(views).map((group) => group.skills.length)).toEqual([1, 1, 1]);
 		expect(statusCounts(views)).toMatchObject({ mastered: 1, unseen: 2 });
 	});
@@ -61,8 +61,8 @@ describe('assembling the skills of a learner', () => {
 			now,
 			timeZone: 'UTC'
 		});
-		expect(views[1]!.needs).toEqual([{ id: 'a', name: 'Skill a' }]);
-		expect(views[2]!.needs).toEqual([{ id: 'b', name: 'Skill b' }]);
+		expect(views[1].needs).toEqual([{ id: 'a', name: 'Skill a' }]);
+		expect(views[2].needs).toEqual([{ id: 'b', name: 'Skill b' }]);
 	});
 
 	it('lets a provisional skill open the next one, and marks the inferred ones', () => {
@@ -74,8 +74,8 @@ describe('assembling the skills of a learner', () => {
 			now,
 			timeZone: 'UTC'
 		});
-		expect(views[0]!.inferred).toBe(true);
-		expect(views[1]!.needs).toEqual([]);
+		expect(views[0].inferred).toBe(true);
+		expect(views[1].needs).toEqual([]);
 	});
 
 	it('returns a lapsed or overdue skill today, never a negative number of days', () => {
@@ -87,6 +87,6 @@ describe('assembling the skills of a learner', () => {
 			now,
 			timeZone: 'UTC'
 		});
-		expect(views[0]!.returnsInDays).toBe(0);
+		expect(views[0].returnsInDays).toBe(0);
 	});
 });

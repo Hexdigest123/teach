@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
 import {
+	attemptModes,
+	attemptOutcomes,
 	calibrationGap,
 	delayedAccuracy,
 	learnerStatuses,
@@ -161,6 +163,17 @@ export async function loadProgress(
 	};
 }
 
+const historyTable = {
+	sorts: ['time'] as const,
+	defaultSort: { column: 'time' as const, direction: 'desc' as const },
+	filters: {
+		mode: (value: string) => attemptModes.find((mode) => mode === value) ?? undefined,
+		outcome: (value: string) => attemptOutcomes.find((outcome) => outcome === value) ?? undefined
+	},
+	pageSizes: [10, 25, 50],
+	defaultPageSize: 10
+};
+
 const statusOrder = new Map<LearnerStatus, number>(learnerStatuses.map((status, i) => [status, i]));
 
 export const skillViews = ['path', 'list', 'map'] as const;
@@ -193,11 +206,10 @@ export interface SkillsData {
 export async function loadSkills(
 	deps: ProgressDeps,
 	event: CourseEvent,
-	courseId: string
+	courseId: string,
+	view: SkillViewKind
 ): Promise<SkillsData> {
 	const learner = await loadLearnerCourse(deps, event, courseId);
-	const asked = event.url.searchParams.get('view');
-	const view = skillViews.find((candidate) => candidate === asked) ?? 'path';
 	const state = readTableState(event.url.searchParams, skillTable);
 	const ids = new Set(learner.skills.map((skill) => skill.id));
 
@@ -263,9 +275,23 @@ export async function loadSkillPage(
 			: unmetRules(fold, skill.status, params, { examDate: learner.head.examDate });
 
 	const own = learner.log.filter((attempt) => attempt.skillId === skillId);
-	const history: HistoryRow[] = [...own]
-		.reverse()
-		.slice(0, 25)
+	const table = readTableState(event.url.searchParams, historyTable);
+	const needle = table.q.toLowerCase();
+	const matching = own.filter(
+		(attempt) =>
+			(table.filters.mode === '' || attempt.mode === table.filters.mode) &&
+			(table.filters.outcome === '' || attempt.outcome === table.filters.outcome) &&
+			(needle === '' ||
+				attempt.mode.includes(needle) ||
+				attempt.outcome.includes(needle) ||
+				(attempt.outcomeSource ?? '').includes(needle))
+	);
+	// The log is in the order of time; the newest first is the default.
+	const ordered = table.direction === 'desc' ? [...matching].reverse() : matching;
+	const last = Math.max(1, Math.ceil(ordered.length / table.pageSize));
+	const page = Math.min(table.page, last);
+	const history: HistoryRow[] = ordered
+		.slice((page - 1) * table.pageSize, page * table.pageSize)
 		.map((attempt) => ({
 			id: attempt.id,
 			at: attempt.submittedAt.toISOString(),
@@ -293,11 +319,14 @@ export async function loadSkillPage(
 		unmet,
 		numbers: threeNumbers(own),
 		history,
+		historyTable: finishView(table, ordered.length, page),
 		needs,
 		unlocks: named(graph.dependants.get(skillId) ?? []),
 		confusable: named(
 			learner.edges
-				.filter((edge) => edge.type === 'confusable' && (edge.from === skillId || edge.to === skillId))
+				.filter(
+					(edge) => edge.type === 'confusable' && (edge.from === skillId || edge.to === skillId)
+				)
 				.map((edge) => (edge.from === skillId ? edge.to : edge.from))
 		),
 		canPractise:
