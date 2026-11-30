@@ -1,4 +1,4 @@
-import type { Json, ServerItem } from '@teach/core';
+import type { ServerItem } from '@teach/core';
 import type { ItemTemplate, Skill, SkillLink } from '@teach/db';
 import type { FormValues } from './parse.ts';
 
@@ -17,7 +17,10 @@ type Filled = FormValues;
 
 function checkerFields(spec: unknown): Filled {
 	if (typeof spec !== 'object' || spec === null) return {};
-	const { primitive, schema_version: _version, ...options } = spec as Record<string, unknown>;
+	const { primitive, ...rest } = spec as Record<string, unknown>;
+	const options = Object.fromEntries(
+		Object.entries(rest).filter(([name]) => name !== 'schema_version')
+	);
 	return {
 		checkerPrimitive: typeof primitive === 'string' ? primitive : '',
 		checkerOptions: Object.keys(options).length === 0 ? '' : pretty(options)
@@ -104,7 +107,7 @@ export function itemForm(
 		fields['entryPoints'] = (tests.entry_points ?? []).join(', ');
 		fields['starterCode'] = tests.starter_code ?? '';
 		fields['visibleTests'] = pretty(tests.visible ?? []);
-		fields['hiddenTests'] = pretty((tests.hidden ?? []) as Json);
+		fields['hiddenTests'] = pretty(tests.hidden ?? []);
 	}
 	return fields;
 }

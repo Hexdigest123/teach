@@ -6,6 +6,5 @@ export const load: PageServerLoad = (event) =>
 	loadTemplateForm(authorDeps(), event, event.params.id, event.params.templateId);
 
 export const actions = {
-	save: (event) =>
-		saveTemplateAction(authorDeps(), event, event.params.id, event.params.templateId)
+	save: (event) => saveTemplateAction(authorDeps(), event, event.params.id, event.params.templateId)
 } satisfies Actions;

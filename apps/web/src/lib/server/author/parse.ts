@@ -15,8 +15,7 @@ import {
 	type SkillKind,
 	type SkillStatus,
 	type TargetLevel,
-	type TemplatePurpose,
-	type VersionedJson
+	type TemplatePurpose
 } from '@teach/core';
 import type { ManualItemChanges, SkillChanges, TemplateChanges } from '@teach/db';
 
@@ -88,7 +87,7 @@ class Reader {
 		if (value === '' && fallback !== undefined) return fallback;
 		if ((allowed as readonly string[]).includes(value)) return value as T;
 		this.problems[name] = value === '' ? 'required' : 'unknown_value';
-		return allowed[0]!;
+		return allowed[0];
 	}
 
 	integer(name: string, min: number, max: number, fallback: number): number {
@@ -242,14 +241,14 @@ function readChecker(reader: Reader): CheckerSpec | null {
 		reader.problems['checkerOptions'] = 'reserved_key';
 		return null;
 	}
-	return { schema_version: 1, primitive, ...options } as CheckerSpec;
+	return { schema_version: 1, primitive, ...options };
 }
 
 function rowsOf(reader: Reader, ...names: string[]): Record<string, string>[] {
 	const out: Record<string, string>[] = [];
 	for (let index = 0; index < rows; index += 1) {
 		const row = Object.fromEntries(names.map((name) => [name, reader.raw(`${name}_${index}`)]));
-		if (names.every((name) => row[name]!.trim() === '')) continue;
+		if (names.every((name) => row[name].trim() === '')) continue;
 		out.push({ ...row, index: String(index) });
 	}
 	return out;
@@ -287,10 +286,10 @@ export function parseTemplate(form: FormData, fixedType?: AnswerType): Parsed<Te
 	const params: Record<string, { type: ParamType }> = {};
 	for (const row of rowsOf(reader, 'paramName', 'paramType')) {
 		const key = `paramName_${row['index']}`;
-		const name = row['paramName']!.trim();
+		const name = row['paramName'].trim();
 		if (!paramName.test(name)) reader.problems[key] = 'invalid_name';
 		else if (name in params) reader.problems[key] = 'duplicate';
-		const type = row['paramType']!.trim();
+		const type = row['paramType'].trim();
 		if (!(paramTypes as readonly string[]).includes(type))
 			reader.problems[`paramType_${row['index']}`] = type === '' ? 'required' : 'unknown_value';
 		else params[name] = { type: type as ParamType };
@@ -298,8 +297,8 @@ export function parseTemplate(form: FormData, fixedType?: AnswerType): Parsed<Te
 
 	const items: { misconception: string; solver: string }[] = [];
 	for (const row of rowsOf(reader, 'distractorMisconception', 'distractorSolver')) {
-		const misconception = row['distractorMisconception']!.trim();
-		const solver = row['distractorSolver']!.replace(/\s+$/, '');
+		const misconception = row['distractorMisconception'].trim();
+		const solver = row['distractorSolver'].replace(/\s+$/, '');
 		if (misconception === '')
 			reader.problems[`distractorMisconception_${row['index']}`] = 'required';
 		if (solver.trim() === '') reader.problems[`distractorSolver_${row['index']}`] = 'required';
@@ -369,8 +368,8 @@ function readOptions(reader: Reader, name: 'option' | 'piece'): { id: string; te
 	const out: { id: string; text_md: string }[] = [];
 	const seen = new Set<string>();
 	for (const row of rowsOf(reader, `${name}Id`, `${name}Text`)) {
-		const id = row[`${name}Id`]!.trim();
-		const text = row[`${name}Text`]!.trim();
+		const id = row[`${name}Id`].trim();
+		const text = row[`${name}Text`].trim();
 		if (id === '' || id.length > 64)
 			reader.problems[`${name}Id_${row['index']}`] = id === '' ? 'required' : 'too_long';
 		else if (seen.has(id)) reader.problems[`${name}Id_${row['index']}`] = 'duplicate';
@@ -463,8 +462,7 @@ export function parseItem(form: FormData, fixedType?: AnswerType): Parsed<ItemIn
 			answerType,
 			promptMd,
 			checkerSpec: checkerSpec as CheckerSpec,
-			expected:
-				expected === undefined ? null : ({ schema_version: 1, value: expected } as VersionedJson),
+			expected: expected === undefined ? null : { schema_version: 1, value: expected },
 			referenceSolutionMd: solution === '' ? null : solution,
 			hints: rungs.some((rung) => rung !== '')
 				? { schema_version: 1, rungs: rungs.filter((r) => r !== '') }

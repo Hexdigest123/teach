@@ -3,7 +3,6 @@ import {
 	primitivesByAnswerType,
 	toClientItem,
 	type AnswerType,
-	type CheckerSpec,
 	type ClientItem,
 	type Json
 } from '@teach/core';
@@ -21,14 +20,14 @@ import {
 import { finishView, readTableState } from '#lib/table-query.ts';
 import { isId, requireAuthor, type AuthorDeps, type AuthorEvent } from './access.ts';
 import { askedAnswerType, audit, invalid, itemTable, refused, skillChoices } from './common.ts';
-import { formValues, parseItem, parseSkillChoice, skillLinks } from './parse.ts';
+import { formValues, type FormValues, parseItem, parseSkillChoice, skillLinks } from './parse.ts';
 import { verifierSpec } from './ports.ts';
 import { itemForm } from './values.ts';
 
 const base = (courseId: string) => `/courses/${courseId}/author/items`;
 
 export async function loadItems(deps: AuthorDeps, event: AuthorEvent, courseId: string) {
-	await requireAuthor(deps, event, courseId);
+	const { user } = await requireAuthor(deps, event, courseId);
 	const state = readTableState(event.url.searchParams, itemTable);
 	const status = state.filters.status === '' ? undefined : (state.filters.status as never);
 	const answerType =
@@ -55,6 +54,7 @@ export async function loadItems(deps: AuthorDeps, event: AuthorEvent, courseId: 
 	}
 	return {
 		courseId,
+		timeZone: user.timeZone,
 		table: finishView(state, page?.total ?? 0, page?.page ?? 1),
 		failed: page === null,
 		items: (page?.items ?? []).map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
@@ -90,7 +90,7 @@ export async function loadItemForm(
 			itemId: null,
 			status: null,
 			answerType,
-			values: answerType === null ? {} : { answerType },
+			values: (answerType === null ? {} : { answerType }) as FormValues,
 			primitives: primitiveOptions(answerType),
 			preview: null as ClientItem | null
 		};
@@ -205,10 +205,10 @@ export async function reviewItemAction(
 		const spec = item.key.checkerSpec;
 		const parsed = ports.schemas.parseChecker(verifierSpec(spec));
 		if (!parsed.ok) return refused('item_review', 'checker_invalid');
-		const key = (spec as CheckerSpec)['expected'] as Json | undefined;
+		const key = spec['expected'] as Json | undefined;
 		if (key !== undefined && keyIsAnswer.has(spec.primitive ?? '')) {
 			try {
-				const verdict = await ports.verifier.check(spec as CheckerSpec, key);
+				const verdict = await ports.verifier.check(spec, key);
 				if (
 					verdict.verdict === 'inconclusive' &&
 					['timeout', 'busy', 'internal_error'].includes(verdict.reason ?? '')

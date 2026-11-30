@@ -20,14 +20,20 @@ import { finishView, readTableState } from '#lib/table-query.ts';
 import { isId, requireAuthor, type AuthorDeps, type AuthorEvent } from './access.ts';
 import { askedAnswerType, audit, invalid, refused, skillChoices, templateTable } from './common.ts';
 import { runTemplateGates } from './gates.ts';
-import { formValues, parseSkillChoice, parseTemplate, skillLinks } from './parse.ts';
+import {
+	formValues,
+	type FormValues,
+	parseSkillChoice,
+	parseTemplate,
+	skillLinks
+} from './parse.ts';
 import { templateForm } from './values.ts';
 
 const base = (courseId: string) => `/courses/${courseId}/author/templates`;
 
 /** The list of the parameterised templates of a course. */
 export async function loadTemplates(deps: AuthorDeps, event: AuthorEvent, courseId: string) {
-	await requireAuthor(deps, event, courseId);
+	const { user } = await requireAuthor(deps, event, courseId);
 	const state = readTableState(event.url.searchParams, templateTable);
 	const status = state.filters.status === '' ? undefined : (state.filters.status as never);
 	const answerType =
@@ -54,6 +60,7 @@ export async function loadTemplates(deps: AuthorDeps, event: AuthorEvent, course
 	}
 	return {
 		courseId,
+		timeZone: user.timeZone,
 		table: finishView(state, page?.total ?? 0, page?.page ?? 1),
 		failed: page === null,
 		templates: (page?.items ?? []).map((row) => ({
@@ -79,7 +86,7 @@ export async function loadTemplateForm(
 			skills,
 			templateId: null,
 			answerType,
-			values: answerType === null ? {} : { answerType },
+			values: (answerType === null ? {} : { answerType }) as FormValues,
 			primitives: primitiveOptions(answerType)
 		};
 	}
@@ -171,7 +178,7 @@ export async function loadTemplate(
 	courseId: string,
 	templateId: string
 ) {
-	await requireAuthor(deps, event, courseId);
+	const { user } = await requireAuthor(deps, event, courseId);
 	const row = await existing(deps, courseId, templateId);
 	const [links, skills, all] = await Promise.all([
 		listTemplateSkills(deps.db, row.id),
@@ -191,6 +198,7 @@ export async function loadTemplate(
 	const names = new Map(skills.map((skill) => [skill.id, skill.name]));
 	return {
 		courseId,
+		timeZone: user.timeZone,
 		template: {
 			id: row.id,
 			status: row.status,

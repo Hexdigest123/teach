@@ -36,8 +36,7 @@ function issues(error: { issues: readonly { path: PropertyKey[]; message: string
 /** The stored specification carries `schema_version`; the verifier's schema does not know it. */
 export function verifierSpec(spec: unknown): unknown {
 	if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) return spec;
-	const { schema_version: _version, ...rest } = spec as Record<string, unknown>;
-	return rest;
+	return Object.fromEntries(Object.entries(spec).filter(([name]) => name !== 'schema_version'));
 }
 
 /** The zod schemas of `@teach/verify` in the shape the gates ask for. */

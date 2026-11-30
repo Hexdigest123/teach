@@ -68,14 +68,14 @@ function evaluate(node: Json): Json {
 	if (!Array.isArray(node)) return node;
 	const [head, ...rest] = node;
 	if (head === 'Add' || head === 'Subtract' || head === 'Multiply' || head === 'Divide') {
-		const [x, y] = rest.map((entry) => evaluate(entry as Json) as number);
+		const [x, y] = rest.map((entry) => evaluate(entry) as number);
 		return head === 'Add'
-			? x! + y!
+			? x + y
 			: head === 'Subtract'
-				? x! - y!
+				? x - y
 				: head === 'Multiply'
-					? x! * y!
-					: x! / y!;
+					? x * y
+					: x / y;
 	}
 	return node.map(evaluate);
 }
@@ -130,7 +130,7 @@ describe('the authoring of a course', () => {
 			.insert(schema.user)
 			.values({ name, email: `${name}${++counter}@example.org` })
 			.returning();
-		return sessionUser(row!.id, name);
+		return sessionUser(row.id, name);
 	};
 
 	const event = (
@@ -485,12 +485,12 @@ describe('the authoring of a course', () => {
 			const row = (await findItemTemplate(db, templateId))!;
 			expect(row.status).toBe('rejected');
 			const g4 = (
-				row.validationReport as {
+				row.validationReport as unknown as {
 					gates: { id: string; status: string; failures: { code: string }[] }[];
 				}
 			).gates.find((g) => g.id === 'G4')!;
 			expect(g4).toMatchObject({ status: 'failed' });
-			expect(g4.failures[0]!.code).toBe('solver_answer_rejected');
+			expect(g4.failures[0].code).toBe('solver_answer_rejected');
 			expect(
 				await reviewTemplateAction(deps, event(owner, {}), courseId, templateId, 'approve')
 			).toMatchObject({
@@ -532,7 +532,7 @@ describe('the authoring of a course', () => {
 			let edited = false;
 			const racing: AuthorDeps = {
 				...deps,
-				gatePorts: async () => {
+				gatePorts: () => {
 					const ports = fakePorts();
 					const original = ports.runner.runCases.bind(ports.runner);
 					ports.runner.runCases = async (...args) => {
@@ -550,7 +550,7 @@ describe('the authoring of a course', () => {
 						}
 						return original(...args);
 					};
-					return ports;
+					return Promise.resolve(ports);
 				}
 			};
 			expect(await runGatesAction(racing, event(owner, {}), courseId, templateId)).toMatchObject({
@@ -582,7 +582,7 @@ describe('the authoring of a course', () => {
 			const id = result.split('/').at(-1)!;
 			const form = await loadItemForm(deps, event(editor), courseId, id);
 			expect(form).toMatchObject({ status: 'draft', answerType: 'math' });
-			expect(form.values['checkerPrimitive']).toBe('number');
+			expect((form.values as Record<string, string>)['checkerPrimitive']).toBe('number');
 			expect(JSON.stringify(form.preview)).not.toContain('"expected"');
 			expect((await loadItems(deps, event(editor), courseId)).items.map((i) => i.id)).toContain(id);
 		});

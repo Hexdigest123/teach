@@ -1,11 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-	runGates,
-	statusAfterRun,
-	type CheckerSpec,
-	type GateTemplate,
-	type ValidationReport
-} from '@teach/core';
+import { runGates, statusAfterRun, type GateTemplate, type ValidationReport } from '@teach/core';
 import { findItemTemplate, saveValidationReport, type ItemTemplate } from '@teach/db';
 import type { AuthorDeps } from './access.ts';
 
@@ -17,7 +11,7 @@ export function toGateTemplate(row: ItemTemplate): GateTemplate {
 		paramSchema: row.paramSchema,
 		generatorCode: row.generatorCode,
 		solverCode: row.solverCode,
-		checkerSpec: row.checkerSpec as CheckerSpec | null,
+		checkerSpec: row.checkerSpec,
 		distractors: row.distractors,
 		expectedSeconds: row.expectedSeconds
 	};
