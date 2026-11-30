@@ -285,3 +285,62 @@ describe('the audit log for the admin', () => {
 		});
 	});
 });
+
+describe('the audit log for the command line', () => {
+	let database: TestDatabase;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+		const at = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+		for (const [action, hoursAgo] of [
+			['cli.admin.invite', 5],
+			['cli.user.sign_out', 3],
+			['auth.sign_in.code', 2],
+			['auth.sign_in.passkey', 1],
+			['clx.other', 1],
+			['cli_underscore', 1]
+		] as const) {
+			await database.db.insert(schema.auditLog).values({
+				action,
+				detail: { schema_version: 1 },
+				createdAt: at(hoursAgo)
+			});
+		}
+	});
+	afterAll(() => database.drop());
+
+	const actions = async (filter: Parameters<typeof listAuditEntries>[1]) =>
+		(await listAuditEntries(database.db, filter)).items.map((item) => item.action).sort();
+
+	it('can be limited to the actions that begin with a text', async () => {
+		expect(await actions({ actionPrefix: 'cli.' })).toEqual([
+			'cli.admin.invite',
+			'cli.user.sign_out'
+		]);
+		expect(await actions({ actionPrefix: 'auth.sign_in' })).toEqual([
+			'auth.sign_in.code',
+			'auth.sign_in.passkey'
+		]);
+		expect(await actions({ actionPrefix: 'cli.user.sign_out' })).toEqual(['cli.user.sign_out']);
+		expect(await actions({ actionPrefix: 'nothing.' })).toEqual([]);
+	});
+
+	it('takes the wildcards of a pattern literally', async () => {
+		expect(await actions({ actionPrefix: 'cli_' })).toEqual(['cli_underscore']);
+		expect(await actions({ actionPrefix: '%' })).toEqual([]);
+		expect(await actions({ actionPrefix: 'cl_.' })).toEqual([]);
+	});
+
+	it('can be limited to the entries since a moment, that moment included', async () => {
+		const since = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000 - 60_000);
+		expect(await actions({ since: since(2) })).toEqual(
+			['auth.sign_in.code', 'auth.sign_in.passkey', 'clx.other', 'cli_underscore'].sort()
+		);
+		expect(await actions({ since: since(1) })).toHaveLength(3);
+		expect(await actions({ since: new Date(Date.now() + 60_000) })).toEqual([]);
+		expect(await actions({ since: since(2), actionPrefix: 'auth.' })).toEqual([
+			'auth.sign_in.code',
+			'auth.sign_in.passkey'
+		]);
+	});
+});

@@ -1,7 +1,7 @@
-import { and, desc, eq, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, like, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { auditLog, user, type Versioned } from '../schema';
-import { containsPattern, isoDate, isUuid } from './search';
+import { containsPattern, isoDate, isUuid, prefixPattern } from './search';
 
 export interface AuditEntry {
 	/** The acting user, or null for an action of the system itself. */
@@ -31,6 +31,10 @@ export async function recordAudit(db: Executor, entry: AuditEntry): Promise<void
 export interface AuditFilter {
 	/** Only entries of exactly this action. */
 	action?: string;
+	/** Only entries whose action begins with this text, such as `cli.` or `auth.sign_in`. */
+	actionPrefix?: string;
+	/** Only entries made at or after this moment. */
+	since?: Date;
 	/** Only entries whose actor has this text in their address or name, in any case. */
 	actor?: string;
 	/** The first day, as `YYYY-MM-DD` in `timeZone`. A text that is not a date is ignored. */
@@ -83,6 +87,10 @@ export async function listAuditEntries(db: Executor, filter: AuditFilter = {}): 
 		filter.action === undefined || filter.action === ''
 			? undefined
 			: eq(auditLog.action, filter.action),
+		filter.actionPrefix === undefined || filter.actionPrefix === ''
+			? undefined
+			: like(auditLog.action, prefixPattern(filter.actionPrefix)),
+		filter.since === undefined ? undefined : gte(auditLog.createdAt, filter.since),
 		actor === ''
 			? undefined
 			: or(ilike(user.email, containsPattern(actor)), ilike(user.name, containsPattern(actor))),

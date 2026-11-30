@@ -6,6 +6,11 @@ export function containsPattern(text: string): string {
 	return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
+/** The text as a LIKE pattern that matches what begins with it, literally. */
+export function prefixPattern(text: string): string {
+	return `${text.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Whether the text can be compared with a uuid column; anything else would fail the query. */
