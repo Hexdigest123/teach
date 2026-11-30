@@ -2,6 +2,9 @@ import type { ModelRole, ProviderKind } from '@teach/db';
 
 export type { ModelRole, ProviderKind };
 
+export const reasoningEfforts = ['none', 'low', 'medium', 'high'] as const;
+export type ReasoningEffort = (typeof reasoningEfforts)[number];
+
 export interface TextPart {
 	type: 'text';
 	text: string;
@@ -25,6 +28,11 @@ export interface ModelRequest {
 	messages: Message[];
 	maxTokens: number;
 	temperature?: number;
+	/**
+	 * How much a reasoning model thinks before it answers. Sent as `reasoning_effort` by the
+	 * chat completions servers; the Anthropic adapter ignores it.
+	 */
+	reasoningEffort?: ReasoningEffort;
 	/** Ask for JSON that follows this JSON Schema. */
 	jsonSchema?: { name: string; schema: Record<string, unknown> };
 	/** Wire-format switches of a slot, such as the Anthropic API version. */

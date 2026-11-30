@@ -406,7 +406,8 @@ describe('the admin screens for models and jobs', () => {
 					providerId: provider.id,
 					model: 'claude-sonnet-5-5',
 					temperature: '0,2',
-					maxTokens: '800'
+					maxTokens: '800',
+					reasoningEffort: 'low'
 				})
 			);
 			expect(saved).toMatchObject({ form: 'save', done: true, role: 'explainer' });
@@ -415,7 +416,8 @@ describe('the admin screens for models and jobs', () => {
 				set: true,
 				model: 'claude-sonnet-5-5',
 				temperature: 0.2,
-				maxTokens: 800
+				maxTokens: 800,
+				reasoningEffort: 'low'
 			});
 			expect(page.slots.find((slot) => slot.role === 'tutor')).toEqual({
 				role: 'tutor',

@@ -121,6 +121,24 @@ describe('structured output with bounded repair', () => {
 		expect(provider.requests).toHaveLength(3);
 	});
 
+	it('sends a cut-off request again with twice the room, without the cut text', async () => {
+		const { gateway, provider } = setup((_, call) =>
+			call === 1 ? { ...reply(''), finishReason: 'length' } : reply(good)
+		);
+		const result = await ask(gateway);
+		expect(result).toMatchObject({ ok: true, repairRounds: 1 });
+		expect(provider.requests.map((request) => request.maxTokens)).toEqual([16_384, 32_768]);
+		expect(provider.requests[1]!.messages.map((message) => message.role)).toEqual(['user']);
+	});
+
+	it('passes the reasoning effort of the slot to the provider', async () => {
+		const { gateway, provider } = setup(() => reply(good), {
+			slots: { author: { params: { reasoningEffort: 'none' } } }
+		});
+		await ask(gateway);
+		expect(provider.requests[0]?.reasoningEffort).toBe('none');
+	});
+
 	it('allows fewer rounds, never more', async () => {
 		const none = setup(() => reply('nope'));
 		await ask(none.gateway, { maxRepairRounds: 0 });

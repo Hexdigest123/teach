@@ -63,6 +63,12 @@ describe.each(kinds)('the %s wire format', (kind) => {
 		}
 	});
 
+	it('sends the reasoning effort to a chat completions server and not to Anthropic', async () => {
+		mock.reply({ text: '{"hi":"there"}', inputTokens: 1, outputTokens: 1 });
+		await adapter().complete({ ...request, reasoningEffort: 'none' });
+		expect(last().body.reasoning_effort).toBe(kind === 'anthropic' ? undefined : 'none');
+	});
+
 	it('streams text in order and ends with the usage', async () => {
 		mock.reply({ text: 'Hello, streaming world', inputTokens: 30, outputTokens: 4, chunks: 4 });
 		const events: StreamEvent[] = [];

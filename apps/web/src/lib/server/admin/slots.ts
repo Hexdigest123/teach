@@ -18,6 +18,7 @@ import {
 	mistralPreset,
 	parseFacts,
 	priceFor,
+	reasoningEfforts,
 	reconcileFacts,
 	slotPresets,
 	testSlot,
@@ -45,6 +46,7 @@ const providerIdSchema = z.uuid();
 const paramsSchema = z.object({
 	temperature: z.number().min(0).max(2).optional(),
 	maxTokens: z.number().int().min(1).max(200_000).optional(),
+	reasoningEffort: z.enum(reasoningEfforts).optional(),
 	price: z.object({ inputPerMTok: z.number().min(0), outputPerMTok: z.number().min(0) }).optional()
 });
 
@@ -134,6 +136,7 @@ export async function loadSlots(deps: LlmAdminDeps, event: LlmAdminEvent) {
 				model: slot.model,
 				temperature: params.temperature ?? null,
 				maxTokens: params.maxTokens ?? null,
+				reasoningEffort: params.reasoningEffort ?? null,
 				price: params.price ?? null,
 				facts: params.facts,
 				// A model with no price is logged at cost 0: the screen says so.
@@ -222,6 +225,7 @@ export async function saveSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	const params = paramsSchema.safeParse({
 		temperature,
 		maxTokens,
+		reasoningEffort: text(data, 'reasoningEffort', 10) || undefined,
 		price:
 			inputPrice === undefined || outputPrice === undefined
 				? undefined
@@ -541,7 +545,12 @@ export async function applyPresetAction(deps: LlmAdminDeps, event: LlmAdminEvent
 			role,
 			providerId: provider.id,
 			model,
-			params: { schema_version: 1, ...(facts.price ? { price: facts.price.value } : {}), facts }
+			params: {
+				schema_version: 1,
+				...(facts.price ? { price: facts.price.value } : {}),
+				...preset.params?.[role],
+				facts
+			}
 		});
 		await audit(deps, event, admin, {
 			action: 'model_slot.set',

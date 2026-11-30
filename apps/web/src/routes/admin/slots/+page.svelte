@@ -198,6 +198,13 @@
 		{ value: 'yes', label: m.admin_slots_cap_yes() },
 		{ value: 'no', label: m.admin_slots_cap_no() }
 	]);
+	const reasoningOptions = $derived([
+		{ value: '', label: m.admin_slots_reasoning_default() },
+		{ value: 'none', label: m.admin_slots_reasoning_none() },
+		{ value: 'low', label: m.admin_slots_reasoning_low() },
+		{ value: 'medium', label: m.admin_slots_reasoning_medium() },
+		{ value: 'high', label: m.admin_slots_reasoning_high() }
+	]);
 	const flagLabel = {
 		vision: () => m.admin_slots_cap_vision(),
 		tools: () => m.admin_slots_cap_tools(),
@@ -606,6 +613,14 @@
 						size="dense"
 						maxlength={7}
 						value={number(editing.slot?.maxTokens ?? null)}
+					/>
+				</Field>
+				<Field label={m.admin_slots_reasoning()}>
+					<Select
+						name="reasoningEffort"
+						size="dense"
+						options={reasoningOptions}
+						value={editing.slot?.reasoningEffort ?? ''}
 					/>
 				</Field>
 			</div>

@@ -6,6 +6,7 @@ import { costMicroUsd, priceFor, type Price } from './pricing';
 import type { CallSubject, GatewayStore, ResolvedSlot } from './store';
 import {
 	ProviderError,
+	reasoningEfforts,
 	type FinishReason,
 	type Message,
 	type ModelRequest,
@@ -16,6 +17,9 @@ import {
 
 /** Repair rounds after the first answer: the model sees what was wrong at most twice. */
 export const MAX_REPAIR_ROUNDS = 2;
+
+/** The highest output limit a slot can set, and the ceiling when a cut-off reply is retried. */
+const MAX_OUTPUT_TOKENS = 200_000;
 
 /** What the gateway needs to know of a prompt. `@teach/prompts` has this shape. */
 export interface PromptLike {
@@ -113,7 +117,8 @@ export type StreamResult =
 const slotParamsSchema = z.object({
 	schema_version: z.number().int().optional(),
 	temperature: z.number().min(0).max(2).optional(),
-	maxTokens: z.number().int().min(1).max(200_000).optional(),
+	maxTokens: z.number().int().min(1).max(MAX_OUTPUT_TOKENS).optional(),
+	reasoningEffort: z.enum(reasoningEfforts).optional(),
 	price: z.object({ inputPerMTok: z.number().min(0), outputPerMTok: z.number().min(0) }).optional(),
 	anthropicVersion: z.string().min(1).optional()
 });
@@ -139,7 +144,11 @@ interface Prepared {
 	maxTokens: number;
 }
 
-const DEFAULT_MAX_TOKENS = 4096;
+/**
+ * The output limit of a call whose slot sets none. A reasoning model spends part of it on
+ * thinking before the answer, so 4096 cut off the JSON of a dense page.
+ */
+const DEFAULT_MAX_TOKENS = 16_384;
 
 function schemaName(id: string): string {
 	return id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
@@ -317,14 +326,16 @@ export class Gateway {
 		args: CallArgs,
 		prepared: Prepared,
 		messages: Message[],
-		schema?: z.ZodType
+		schema?: z.ZodType,
+		maxTokens = prepared.maxTokens
 	): ModelRequest {
 		const request: ModelRequest = {
 			model: prepared.slot.model,
 			system: args.system ?? args.prompt.system,
 			messages,
-			maxTokens: prepared.maxTokens,
+			maxTokens,
 			temperature: prepared.params.temperature,
+			reasoningEffort: prepared.params.reasoningEffort,
 			extra: { anthropicVersion: prepared.params.anthropicVersion }
 		};
 		if (schema) {
@@ -466,6 +477,7 @@ export class Gateway {
 		const started = performance.now();
 		const usage: Usage = { inputTokens: 0, outputTokens: 0 };
 		const messages = [...args.messages];
+		let maxTokens = prepared.maxTokens;
 		let issues: string[] = [];
 
 		const finish = async (
@@ -519,7 +531,7 @@ export class Gateway {
 			let finishReason: FinishReason;
 			try {
 				const response = await prepared.adapter.complete(
-					this.#request(args, prepared, messages, schema),
+					this.#request(args, prepared, messages, schema, maxTokens),
 					args.signal
 				);
 				usage.inputTokens += response.usage.inputTokens;
@@ -551,10 +563,15 @@ export class Gateway {
 				problem = describeIssues(checked.error);
 			}
 			issues = problem;
-			messages.push(
-				{ role: 'assistant', content: text.slice(0, 8_000) },
-				{ role: 'user', content: repairMessage(issues) }
-			);
+			if (finishReason === 'length') {
+				// A cut-off reply is not wrong, it is short: the same request goes again with twice
+				// the room. Sending the cut text back would ask a reasoning model, whose reply can
+				// be all thinking and no text, to repair an empty turn, which providers refuse.
+				maxTokens = Math.min(maxTokens * 2, MAX_OUTPUT_TOKENS);
+				continue;
+			}
+			if (text.trim() !== '') messages.push({ role: 'assistant', content: text.slice(0, 8_000) });
+			messages.push({ role: 'user', content: repairMessage(issues) });
 		}
 		return {
 			ok: false,

@@ -91,6 +91,7 @@ export class ChatCompletionsAdapter implements ProviderAdapter {
 			max_tokens: request.maxTokens
 		};
 		if (request.temperature !== undefined) body.temperature = request.temperature;
+		if (request.reasoningEffort) body.reasoning_effort = request.reasoningEffort;
 		if (request.jsonSchema) {
 			body.response_format = {
 				type: 'json_schema',

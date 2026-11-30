@@ -463,6 +463,14 @@ describe('model discovery and the Mistral preset', () => {
 		await applyPresetAction(deps(), eventFor(admin, { providerId, role: 'author' }));
 		expect((await slotOf('author'))!.model).toBe('mistral-large-4');
 
+		// A role with settings in the preset gets them with its model: vision reads with reasoning off.
+		await applyPresetAction(deps(), eventFor(admin, { providerId, role: 'vision' }));
+		expect(await slotOf('vision')).toMatchObject({
+			model: 'mistral-small-2603',
+			params: { reasoningEffort: 'none' }
+		});
+		expect((await slotOf('author'))!.params).not.toHaveProperty('reasoningEffort');
+
 		// A provider of another kind and an empty selection are refused, and nothing is written.
 		expect(
 			await applyPresetAction(deps(), eventFor(admin, { providerId, role: 'unknown' }))
@@ -475,9 +483,10 @@ describe('model discovery and the Mistral preset', () => {
 		const sets = await listAuditEntries(database.db, { actionPrefix: 'model_slot.set' });
 		expect(
 			sets.items.filter(
-				(entry) => (entry.detail as { preset?: string }).preset === 'mistral@2026-11-30'
+				(entry) =>
+					(entry.detail as { preset?: string }).preset === `mistral@${mistralPreset.version}`
 			)
-		).toHaveLength(4);
+		).toHaveLength(5);
 		expect(JSON.stringify(sets.items)).not.toContain(apiKey);
 		expect((await listLlmCalls(database.db, { limit: 200 })).length).toBe(callsBefore);
 	});

@@ -28,7 +28,7 @@ export { createDbStore, memorySpendCache, redisSpendCache } from './store';
 export type { CallSubject, GatewayStore, RedisLike, ResolvedSlot, SpendCache } from './store';
 export { testSlot } from './test-call';
 export type { SlotTestResult } from './test-call';
-export { ProviderError } from './types';
+export { ProviderError, reasoningEfforts } from './types';
 export type {
 	FinishReason,
 	EmbeddingRequest,
@@ -41,6 +41,7 @@ export type {
 	ProviderAdapter,
 	ProviderErrorCode,
 	ProviderKind,
+	ReasoningEffort,
 	StreamEvent,
 	TextPart,
 	Usage
