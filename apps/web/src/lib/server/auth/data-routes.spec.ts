@@ -212,6 +212,24 @@ const mockProof: Proof[] = [
 	}
 ];
 
+const diagnoseProof: Proof[] = [
+	{
+		spec: '../diagnose/service.spec.ts',
+		test: 'refuses everybody who is not a member, and everybody who is not signed in'
+	},
+	{
+		spec: '../diagnose/service.spec.ts',
+		test: 'resumes at the same probe after leaving, and refuses a probe that is not the current one'
+	}
+];
+const introduceProof: Proof[] = [
+	{ spec: '../diagnose/introduce.spec.ts', test: 'refuses everybody who is not a member' },
+	{
+		spec: '../diagnose/introduce.spec.ts',
+		test: 'leads through the steps, stores answers as introduction attempts and starts the skill'
+	}
+];
+
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
 const authorGuard: Proof[] = [
 	{
@@ -436,6 +454,48 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	'courses/[id]/study/proof/attempt/[attemptId]/+server.ts': {
 		GET: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: proofProof },
 		POST: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: proofProof }
+	},
+	// The placement and the introductions: the course in the address, and the session and the task in
+	// the request, are the identifiers; another person gets the 404 of a course that is not there.
+	'courses/[id]/diagnose/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
+		'actions.start': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
+		'actions.skip': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
+		'actions.stop': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
+		'actions.confirm': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof }
+	},
+	'courses/[id]/diagnose/answer/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course, a session and an item',
+			proof: diagnoseProof
+		}
+	},
+	'courses/[id]/introduce/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the ids of a course, a skill and a session',
+			proof: introduceProof
+		},
+		'actions.start': {
+			access: 'own',
+			identifier: 'the ids of a course and of a skill',
+			proof: introduceProof
+		}
+	},
+	'courses/[id]/introduce/answer/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course, a session and an item',
+			proof: introduceProof
+		}
+	},
+	'courses/[id]/introduce/advance/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course and of a session',
+			proof: introduceProof
+		}
 	},
 	'events/+server.ts': {
 		GET: {
@@ -1128,7 +1188,17 @@ describe('the data routes of the app', () => {
 			'courses/[id]/board/+page.server.ts: actions.join',
 			'courses/[id]/board/+page.server.ts: actions.leave',
 			'courses/[id]/board/+page.server.ts: load',
+			'courses/[id]/diagnose/+page.server.ts: actions.confirm',
+			'courses/[id]/diagnose/+page.server.ts: actions.skip',
+			'courses/[id]/diagnose/+page.server.ts: actions.start',
+			'courses/[id]/diagnose/+page.server.ts: actions.stop',
+			'courses/[id]/diagnose/+page.server.ts: load',
+			'courses/[id]/diagnose/answer/+server.ts: POST',
 			'courses/[id]/files/[docId]/+server.ts: GET',
+			'courses/[id]/introduce/+page.server.ts: actions.start',
+			'courses/[id]/introduce/+page.server.ts: load',
+			'courses/[id]/introduce/advance/+server.ts: POST',
+			'courses/[id]/introduce/answer/+server.ts: POST',
 			'courses/[id]/members/+page.server.ts: actions.invite',
 			'courses/[id]/members/+page.server.ts: actions.leave',
 			'courses/[id]/members/+page.server.ts: actions.remove',
