@@ -1,0 +1,26 @@
+{
+	"name": "@teach/handwriting",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./evaluate": "./src/evaluate.ts"
+	},
+	"scripts": {
+		"check": "tsc",
+		"test": "vitest --run",
+		"evaluate": "bun src/evaluate-cli.ts"
+	},
+	"dependencies": {
+		"@teach/llm": "workspace:*",
+		"@teach/prompts": "workspace:*",
+		"@teach/storage": "workspace:*",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

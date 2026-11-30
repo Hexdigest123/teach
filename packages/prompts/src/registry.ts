@@ -8,6 +8,7 @@ import { ingestSkillMisconceptions } from './prompts/ingest-skill-misconceptions
 import { ingestMapTasks } from './prompts/ingest-map-tasks';
 import { adminSlotTest } from './prompts/admin-slot-test';
 import { explainAttempt } from './prompts/explain-attempt';
+import { handwritingTranscribe } from './prompts/handwriting-transcribe';
 
 /** Every prompt, by id. A prompt that is not listed here has no version lock and is not shipped. */
 export const prompts = {
@@ -19,7 +20,8 @@ export const prompts = {
 	[ingestSkillConsolidate.id]: ingestSkillConsolidate,
 	[ingestSkillEdges.id]: ingestSkillEdges,
 	[ingestSkillMisconceptions.id]: ingestSkillMisconceptions,
-	[ingestMapTasks.id]: ingestMapTasks
+	[ingestMapTasks.id]: ingestMapTasks,
+	[handwritingTranscribe.id]: handwritingTranscribe
 } as const satisfies Record<string, Prompt>;
 
 export type PromptId = keyof typeof prompts;

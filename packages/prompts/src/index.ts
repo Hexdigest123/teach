@@ -14,5 +14,16 @@ export { ingestSkillConsolidate } from './prompts/ingest-skill-consolidate';
 export { ingestSkillEdges } from './prompts/ingest-skill-edges';
 export { ingestSkillMisconceptions } from './prompts/ingest-skill-misconceptions';
 export { ingestMapTasks } from './prompts/ingest-map-tasks';
+export {
+	handwritingMessage,
+	handwritingOutput,
+	handwritingTranscribe
+} from './prompts/handwriting-transcribe';
+export type {
+	HandwritingKind,
+	HandwritingMessageInput,
+	HandwritingOutput,
+	HandwritingPart
+} from './prompts/handwriting-transcribe';
 export { prompts } from './registry';
 export type { PromptId } from './registry';

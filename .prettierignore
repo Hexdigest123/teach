@@ -8,3 +8,6 @@ bun.lock
 
 # Written by `bun run --filter @teach/ingest report`
 packages/ingest/fixtures/linear-algebra/REPORT.md
+
+# written by `bun run evaluate -- --write` in packages/handwriting
+tests/fixtures/handwriting/REPORT.md

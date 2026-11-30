@@ -1,0 +1,439 @@
+[
+	{
+		"id": "formula-01",
+		"kind": "formula",
+		"taskMd": "Compute $2\\cdot(3+4)$.",
+		"written": {
+			"kind": "math",
+			"latex": "14"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "formula-02",
+		"kind": "formula",
+		"taskMd": "Differentiate $x^3$.",
+		"written": {
+			"kind": "math",
+			"latex": "3x^{2}"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "formula-03",
+		"kind": "formula",
+		"taskMd": "Integrate $\\int_0^1 2x\\,dx$.",
+		"written": {
+			"kind": "math",
+			"latex": "1"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "formula-04",
+		"kind": "formula",
+		"taskMd": "Simplify $\\frac{6}{8}$.",
+		"written": {
+			"kind": "math",
+			"latex": "\\frac{3}{4}"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "formula-05",
+		"kind": "formula",
+		"taskMd": "Solve $2x+3=11$.",
+		"written": {
+			"kind": "math",
+			"latex": "x=4"
+		},
+		"deliberateError": false,
+		"real": false,
+		"stub": {
+			"misread": [
+				{
+					"path": "answer",
+					"text": "x=1"
+				}
+			],
+			"uncertain": ["answer"]
+		}
+	},
+	{
+		"id": "formula-06",
+		"kind": "formula",
+		"taskMd": "Compute $\\sqrt{49}$.",
+		"written": {
+			"kind": "math",
+			"latex": "7"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "formula-07",
+		"kind": "formula",
+		"taskMd": "Compute $2\\cdot(3+4)$.",
+		"written": {
+			"kind": "math",
+			"latex": "15"
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "math",
+			"latex": "14"
+		}
+	},
+	{
+		"id": "formula-08",
+		"kind": "formula",
+		"taskMd": "Differentiate $\\sin(2x)$.",
+		"written": {
+			"kind": "math",
+			"latex": "\\cos(2x)"
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "math",
+			"latex": "2\\cos(2x)"
+		}
+	},
+	{
+		"id": "formula-09",
+		"kind": "formula",
+		"taskMd": "Expand $(a+b)^2$.",
+		"written": {
+			"kind": "math",
+			"latex": "a^{2}+b^{2}"
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "math",
+			"latex": "a^{2}+2ab+b^{2}"
+		}
+	},
+	{
+		"id": "formula-10",
+		"kind": "formula",
+		"taskMd": "Compute $\\lim_{x\\to 0}\\frac{\\sin x}{x}$.",
+		"written": {
+			"kind": "math",
+			"latex": "1"
+		},
+		"deliberateError": false,
+		"real": false,
+		"stub": {
+			"misread": [
+				{
+					"path": "answer",
+					"text": "l"
+				}
+			]
+		}
+	},
+	{
+		"id": "set-01",
+		"kind": "set",
+		"taskMd": "Solve $x^2=4$. Give the set of solutions.",
+		"written": {
+			"kind": "math",
+			"latex": "\\{-2,2\\}"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "set-02",
+		"kind": "set",
+		"taskMd": "Solve $x^2-5x+6=0$.",
+		"written": {
+			"kind": "math",
+			"latex": "\\{2,3\\}"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "set-03",
+		"kind": "set",
+		"taskMd": "Give the interval where $x^2<1$.",
+		"written": {
+			"kind": "math",
+			"latex": "(-1,1)"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "set-04",
+		"kind": "set",
+		"taskMd": "Solve $x^2=9$.",
+		"written": {
+			"kind": "math",
+			"latex": "\\{3\\}"
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "math",
+			"latex": "\\{-3,3\\}"
+		}
+	},
+	{
+		"id": "matrix-01",
+		"kind": "matrix",
+		"taskMd": "Compute $A^2$ for $A=\\begin{pmatrix}1&1\\\\0&1\\end{pmatrix}$.",
+		"written": {
+			"kind": "matrix",
+			"rows": [
+				["1", "2"],
+				["0", "1"]
+			]
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "matrix-02",
+		"kind": "matrix",
+		"taskMd": "Give the identity matrix of size 2.",
+		"written": {
+			"kind": "matrix",
+			"rows": [
+				["1", "0"],
+				["0", "1"]
+			]
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "matrix-03",
+		"kind": "matrix",
+		"taskMd": "Transpose $\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}$.",
+		"written": {
+			"kind": "matrix",
+			"rows": [
+				["1", "3"],
+				["2", "4"]
+			]
+		},
+		"deliberateError": false,
+		"real": false,
+		"stub": {
+			"misread": [
+				{
+					"path": "cell:0:1",
+					"text": "8"
+				}
+			],
+			"uncertain": ["cell:0:1"]
+		}
+	},
+	{
+		"id": "matrix-04",
+		"kind": "matrix",
+		"taskMd": "Compute $\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}1\\\\1\\end{pmatrix}$.",
+		"written": {
+			"kind": "matrix",
+			"rows": [["3"], ["8"]]
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "matrix",
+			"rows": [["3"], ["7"]]
+		}
+	},
+	{
+		"id": "steps-01",
+		"kind": "steps",
+		"taskMd": "Solve $2x+3=11$ step by step.",
+		"written": {
+			"kind": "steps",
+			"lines": ["2x+3=11", "2x=8", "x=4"]
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "steps-02",
+		"kind": "steps",
+		"taskMd": "Solve $3x-6=0$ step by step.",
+		"written": {
+			"kind": "steps",
+			"lines": ["3x-6=0", "3x=6", "x=2"]
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "steps-03",
+		"kind": "steps",
+		"taskMd": "Expand $(x+1)^2-x^2$.",
+		"written": {
+			"kind": "steps",
+			"lines": ["(x+1)^{2}-x^{2}", "x^{2}+2x+1-x^{2}", "2x+1"]
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "steps-04",
+		"kind": "steps",
+		"taskMd": "Differentiate $x^2\\sin x$.",
+		"written": {
+			"kind": "steps",
+			"lines": ["(x^{2}\\sin x)'", "2x\\sin x+x^{2}\\cos x"]
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "steps-05",
+		"kind": "steps",
+		"taskMd": "Solve $2x+3=11$ step by step.",
+		"written": {
+			"kind": "steps",
+			"lines": ["2x+3=11", "2x=14", "x=7"]
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "steps",
+			"lines": ["2x+3=11", "2x=8", "x=4"]
+		}
+	},
+	{
+		"id": "steps-06",
+		"kind": "steps",
+		"taskMd": "Expand $(x+1)^2-x^2$.",
+		"written": {
+			"kind": "steps",
+			"lines": ["(x+1)^{2}-x^{2}", "x^{2}+1-x^{2}", "1"]
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "steps",
+			"lines": ["(x+1)^{2}-x^{2}", "x^{2}+2x+1-x^{2}", "2x+1"]
+		}
+	},
+	{
+		"id": "steps-07",
+		"kind": "steps",
+		"taskMd": "Solve $x^2=16$ step by step.",
+		"written": {
+			"kind": "steps",
+			"lines": ["x^{2}=16", "x=4"]
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "steps",
+			"lines": ["x^{2}=16", "x=\\pm 4"]
+		}
+	},
+	{
+		"id": "steps-08",
+		"kind": "steps",
+		"taskMd": "Compute $\\int_0^1 3x^2\\,dx$.",
+		"written": {
+			"kind": "steps",
+			"lines": ["\\int_0^1 3x^{2}\\,dx", "[x^{3}]_0^1", "1"]
+		},
+		"deliberateError": false,
+		"real": false,
+		"stub": {
+			"misread": [
+				{
+					"path": "step:1",
+					"text": "[x^{2}]_0^1"
+				}
+			],
+			"uncertain": ["step:1"]
+		}
+	},
+	{
+		"id": "gaps-01",
+		"kind": "gaps",
+		"taskMd": "The derivative of $x^2$ is [[a]], of $x^3$ it is [[b]].",
+		"written": {
+			"kind": "gaps",
+			"values": {
+				"a": "2x",
+				"b": "3x^2"
+			}
+		},
+		"deliberateError": false,
+		"real": false,
+		"gapIds": ["a", "b"]
+	},
+	{
+		"id": "gaps-02",
+		"kind": "gaps",
+		"taskMd": "A matrix is invertible if its determinant is [[a]].",
+		"written": {
+			"kind": "gaps",
+			"values": {
+				"a": "nonzero"
+			}
+		},
+		"deliberateError": false,
+		"real": false,
+		"gapIds": ["a"]
+	},
+	{
+		"id": "gaps-03",
+		"kind": "gaps",
+		"taskMd": "The sum of the angles of a triangle is [[a]] degrees.",
+		"written": {
+			"kind": "gaps",
+			"values": {
+				"a": "190"
+			}
+		},
+		"deliberateError": true,
+		"real": false,
+		"gapIds": ["a"],
+		"intended": {
+			"kind": "gaps",
+			"values": {
+				"a": "180"
+			}
+		}
+	},
+	{
+		"id": "code-01",
+		"kind": "code",
+		"taskMd": "Write a function that returns the square of n.",
+		"written": {
+			"kind": "code",
+			"text": "def sq(n):\n    return n * n"
+		},
+		"deliberateError": false,
+		"real": false
+	},
+	{
+		"id": "code-02",
+		"kind": "code",
+		"taskMd": "Write a function that returns the larger of a and b.",
+		"written": {
+			"kind": "code",
+			"text": "def big(a, b):\n    if a < b:\n        return a\n    return b"
+		},
+		"deliberateError": true,
+		"real": false,
+		"intended": {
+			"kind": "code",
+			"text": "def big(a, b):\n    if a > b:\n        return a\n    return b"
+		}
+	}
+]
