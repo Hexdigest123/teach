@@ -114,6 +114,22 @@ const studyProof: Proof[] = [
 ];
 
 /** Route file, relative to src/routes, then the handler: `load`, `actions.<name>` or the HTTP method. */
+const authorGuard: Proof[] = [
+	{
+		spec: '../author/author.spec.ts',
+		test: 'sends a person who is not signed in to sign in, on every route'
+	},
+	{ spec: '../author/author.spec.ts', test: 'refuses a member who only learns, on every route' },
+	{
+		spec: '../author/author.spec.ts',
+		test: 'answers a person of another course as if the course did not exist, on every route'
+	},
+	{
+		spec: '../author/author.spec.ts',
+		test: 'does not show a template of another course through this one'
+	}
+];
+
 const dataRoutes: Record<string, Record<string, Row>> = {
 	'+layout.server.ts': {
 		load: {
@@ -316,6 +332,103 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 					test: 'removes a source and its file for those who build the course only'
 				}
 			]
+		}
+	},
+	// The authoring screens: only the owner and the editors of a course; a learner gets 403 and a stranger 404.
+	'courses/[id]/author/+layout.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard }
+	},
+	'courses/[id]/author/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard }
+	},
+	'courses/[id]/author/skills/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard }
+	},
+	'courses/[id]/author/skills/new/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		}
+	},
+	'courses/[id]/author/skills/[skillId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		}
+	},
+	'courses/[id]/author/templates/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard }
+	},
+	'courses/[id]/author/templates/new/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		}
+	},
+	'courses/[id]/author/templates/[templateId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.gates': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		},
+		'actions.approve': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		},
+		'actions.reject': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		},
+		'actions.retire': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		}
+	},
+	'courses/[id]/author/templates/[templateId]/edit/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		}
+	},
+	'courses/[id]/author/items/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard }
+	},
+	'courses/[id]/author/items/new/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		}
+	},
+	'courses/[id]/author/items/[itemId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: authorGuard },
+		'actions.save': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		},
+		'actions.activate': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
+		},
+		'actions.retire': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: authorGuard
 		}
 	},
 	// The file route: the exam files of a course are never served to a learner, and the held-out
@@ -678,6 +791,30 @@ describe('the data routes of the app', () => {
 			'courses/[id]/+page.server.ts: actions.archive',
 			'courses/[id]/+page.server.ts: actions.update',
 			'courses/[id]/+page.server.ts: load',
+			'courses/[id]/author/+layout.server.ts: load',
+			'courses/[id]/author/+page.server.ts: load',
+			'courses/[id]/author/items/+page.server.ts: load',
+			'courses/[id]/author/items/[itemId]/+page.server.ts: actions.activate',
+			'courses/[id]/author/items/[itemId]/+page.server.ts: actions.retire',
+			'courses/[id]/author/items/[itemId]/+page.server.ts: actions.save',
+			'courses/[id]/author/items/[itemId]/+page.server.ts: load',
+			'courses/[id]/author/items/new/+page.server.ts: actions.save',
+			'courses/[id]/author/items/new/+page.server.ts: load',
+			'courses/[id]/author/skills/+page.server.ts: load',
+			'courses/[id]/author/skills/[skillId]/+page.server.ts: actions.save',
+			'courses/[id]/author/skills/[skillId]/+page.server.ts: load',
+			'courses/[id]/author/skills/new/+page.server.ts: actions.save',
+			'courses/[id]/author/skills/new/+page.server.ts: load',
+			'courses/[id]/author/templates/+page.server.ts: load',
+			'courses/[id]/author/templates/[templateId]/+page.server.ts: actions.approve',
+			'courses/[id]/author/templates/[templateId]/+page.server.ts: actions.gates',
+			'courses/[id]/author/templates/[templateId]/+page.server.ts: actions.reject',
+			'courses/[id]/author/templates/[templateId]/+page.server.ts: actions.retire',
+			'courses/[id]/author/templates/[templateId]/+page.server.ts: load',
+			'courses/[id]/author/templates/[templateId]/edit/+page.server.ts: actions.save',
+			'courses/[id]/author/templates/[templateId]/edit/+page.server.ts: load',
+			'courses/[id]/author/templates/new/+page.server.ts: actions.save',
+			'courses/[id]/author/templates/new/+page.server.ts: load',
 			'courses/[id]/files/[docId]/+server.ts: GET',
 			'courses/[id]/sources/+page.server.ts: actions.classify',
 			'courses/[id]/sources/+page.server.ts: actions.remove',
