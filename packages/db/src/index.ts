@@ -297,3 +297,36 @@ export { findExplanationInput, insertExplanationOnce } from './queries/explain';
 export type { ExplanationInput, NewExplanation } from './queries/explain';
 export { jobSorts, listJobKinds, queryJobTable } from './queries/job-list';
 export type { JobListItem, JobSort, JobTableFilter } from './queries/job-list';
+export {
+	createManualItem,
+	itemSorts,
+	listItemSkillLinks,
+	queryItemTable,
+	querySkillTable,
+	queryTemplateTable,
+	reviewManualItem,
+	reviewTemplate,
+	saveValidationReport,
+	skillSorts,
+	templateSorts,
+	updateItemTemplate,
+	updateManualItem,
+	updateSkill
+} from './queries/authoring';
+export type {
+	ItemReview,
+	ItemSort,
+	ItemTableFilter,
+	ItemTableRow,
+	ManualItemChanges,
+	ManualItemInput,
+	SkillChanges,
+	SkillRow,
+	SkillSort,
+	SkillTableFilter,
+	TemplateChanges,
+	TemplateReview,
+	TemplateRow,
+	TemplateSort,
+	TemplateTableFilter
+} from './queries/authoring';
