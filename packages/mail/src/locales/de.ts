@@ -1,7 +1,8 @@
 import { productName } from '../content';
-import type { Copy } from '../content';
+import type { Content, Copy } from '../content';
 import {
 	cleanName,
+	count,
 	formatInstant,
 	positiveInteger,
 	safeAddress,
@@ -213,6 +214,43 @@ export const de: Copy = {
 					fallback: 'Um diese E-Mails zu beenden, öffne diesen Link:'
 				}
 			],
+			footer
+		};
+	},
+
+	'course-processed'(data) {
+		const title = cleanName(data.courseTitle) ?? 'deinen Kurs';
+		const link = safeLink('link', data.link);
+		const skills = count('skills', data.skills);
+		const pages = count('pagesToCheck', data.pagesToCheck);
+		const failed = count('failed', data.failed);
+		const attention = failed > 0;
+		const blocks: Content['blocks'] = [
+			{
+				type: 'paragraph',
+				text: attention
+					? `${failed} ${failed === 1 ? 'Schritt' : 'Schritte'} der Verarbeitung von „${title}“ ${failed === 1 ? 'ist' : 'sind'} nicht fertig geworden. Der Rest ist erledigt.`
+					: `„${title}“ ist verarbeitet und wartet auf deine Durchsicht.`
+			},
+			{
+				type: 'paragraph',
+				text: `${skills} ${skills === 1 ? 'Fertigkeit wurde' : 'Fertigkeiten wurden'} gefunden. ${pages === 0 ? 'Keine Seite braucht einen zweiten Blick.' : `${pages} ${pages === 1 ? 'Seite braucht' : 'Seiten brauchen'} einen zweiten Blick.`}`
+			},
+			{
+				type: 'action',
+				label: attention ? 'Verarbeitung öffnen' : 'Fertigkeiten durchsehen',
+				url: link,
+				fallback: linkFallback
+			}
+		];
+		return {
+			subject: attention
+				? `Die Verarbeitung von „${title}“ braucht deine Aufmerksamkeit`
+				: `„${title}“ ist bereit zur Durchsicht`,
+			heading: attention
+				? 'Die Verarbeitung braucht deine Aufmerksamkeit'
+				: 'Dein Kurs ist bereit zur Durchsicht',
+			blocks,
 			footer
 		};
 	}

@@ -7,7 +7,8 @@ export type MessageKind =
 	| 'code-sign-in'
 	| 'email-changed'
 	| 'course-invitation'
-	| 'daily-reminder';
+	| 'daily-reminder'
+	| 'course-processed';
 
 /** What each message needs. `timeZone` is an IANA name and defaults to UTC. */
 export interface MessageData {
@@ -31,6 +32,17 @@ export interface MessageData {
 	 * also sent as the List-Unsubscribe header.
 	 */
 	'daily-reminder': { dueCount: number; minutes: number; link: string; unsubscribeLink: string };
+	/**
+	 * A course has been through the pipeline. `failed` counts the steps that gave up, which makes
+	 * the message one that asks for attention; `pagesToCheck` the pages the parse was unsure of.
+	 */
+	'course-processed': {
+		courseTitle: string;
+		link: string;
+		skills: number;
+		pagesToCheck: number;
+		failed: number;
+	};
 }
 
 export interface RenderedMessage {

@@ -44,5 +44,12 @@ export const sampleData = {
 		minutes: 9,
 		link: 'https://teach.example.org/',
 		unsubscribeLink: 'https://teach.example.org/unsubscribe/3f1c9d2e.abcdef'
+	},
+	'course-processed': {
+		courseTitle: 'Lineare Algebra I',
+		link: 'https://teach.example.org/courses/0192a3b4-0000-7000-8000-000000000001/review/graph',
+		skills: 24,
+		pagesToCheck: 3,
+		failed: 0
 	}
 } satisfies MessageData;

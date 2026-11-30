@@ -26,7 +26,14 @@ const samples = {
 		link: courseLink,
 		expiresAt: at
 	},
-	'daily-reminder': { dueCount: 4, minutes: 9, link: appLink, unsubscribeLink: unsubscribeLink }
+	'daily-reminder': { dueCount: 4, minutes: 9, link: appLink, unsubscribeLink: unsubscribeLink },
+	'course-processed': {
+		courseTitle: 'Lineare Algebra I',
+		link: 'https://teach.example.org/courses/c1/review/graph',
+		skills: 24,
+		pagesToCheck: 3,
+		failed: 0
+	}
 } satisfies MessageData;
 
 const links: Record<MessageKind, string[]> = {
@@ -36,7 +43,8 @@ const links: Record<MessageKind, string[]> = {
 	'code-sign-in': [settingsLink],
 	'email-changed': [],
 	'course-invitation': [courseLink],
-	'daily-reminder': [appLink, unsubscribeLink]
+	'daily-reminder': [appLink, unsubscribeLink],
+	'course-processed': ['https://teach.example.org/courses/c1/review/graph']
 };
 
 const kinds = Object.keys(samples) as MessageKind[];
@@ -633,5 +641,47 @@ describe('the reminder', () => {
 			render('daily-reminder', 'de', { dueCount: 1, minutes: 1, link: appLink, unsubscribeLink })
 				.subject
 		).toBe('1 Check ist fällig, etwa 1 Minute.');
+	});
+});
+
+describe('course-processed', () => {
+	const data = samples['course-processed'];
+
+	it('says in both languages that the course waits for review, with the numbers and the link', () => {
+		const de = render('course-processed', 'de');
+		const en = render('course-processed', 'en');
+		expect(de.subject).toBe('„Lineare Algebra I“ ist bereit zur Durchsicht');
+		expect(en.subject).toBe('“Lineare Algebra I” is ready for your review');
+		expect(de.text).toContain('24 Fertigkeiten wurden gefunden');
+		expect(en.text).toContain('3 pages need a second look');
+		for (const message of [de, en]) {
+			expect(message.text).toContain(data.link);
+			expect(hrefsIn(message.html)).toContain(data.link);
+		}
+	});
+
+	it('asks for attention when a step gave up, and says so in the subject', () => {
+		const en = render('course-processed', 'en', { ...data, failed: 2, pagesToCheck: 0 });
+		expect(en.subject).toBe('Processing of “Lineare Algebra I” needs your attention');
+		expect(en.text).toContain('2 steps');
+		expect(en.text).toContain('No page needs a second look');
+		expect(render('course-processed', 'de', { ...data, failed: 1 }).text).toContain('1 Schritt');
+	});
+
+	it('escapes the title in the markup and keeps line breaks out of the subject', () => {
+		const rendered = render('course-processed', 'en', {
+			...data,
+			courseTitle: '<b>Algebra</b>\r\nBcc: x@example.test'
+		});
+		expect(rendered.html).not.toContain('<b>Algebra</b>');
+		expect(rendered.subject).not.toMatch(/[\r\n]/);
+	});
+
+	it('refuses counts that are not counts and links that are not web links', () => {
+		expect(() => render('course-processed', 'en', { ...data, skills: -1 })).toThrow();
+		expect(() => render('course-processed', 'en', { ...data, failed: 1.5 })).toThrow();
+		expect(() =>
+			render('course-processed', 'de', { ...data, link: 'javascript:alert(1)' })
+		).toThrow();
 	});
 });

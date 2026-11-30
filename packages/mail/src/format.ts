@@ -81,6 +81,13 @@ export function positiveInteger(name: string, value: number): number {
 	return value;
 }
 
+export function count(name: string, value: number): number {
+	if (!Number.isInteger(value) || value < 0 || value > 1_000_000) {
+		throw new MailError('invalid-data', `${name} is not a count`);
+	}
+	return value;
+}
+
 /** An unknown zone falls back to UTC, which the message then names. */
 function resolveTimeZone(value: string | undefined): string {
 	if (value === undefined || value === '') return 'UTC';

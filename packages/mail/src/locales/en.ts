@@ -1,7 +1,8 @@
 import { productName } from '../content';
-import type { Copy } from '../content';
+import type { Content, Copy } from '../content';
 import {
 	cleanName,
+	count,
 	formatInstant,
 	positiveInteger,
 	safeAddress,
@@ -209,6 +210,41 @@ export const en: Copy = {
 					fallback: 'To stop these emails, open this link:'
 				}
 			],
+			footer
+		};
+	},
+
+	'course-processed'(data) {
+		const title = cleanName(data.courseTitle) ?? 'your course';
+		const link = safeLink('link', data.link);
+		const skills = count('skills', data.skills);
+		const pages = count('pagesToCheck', data.pagesToCheck);
+		const failed = count('failed', data.failed);
+		const attention = failed > 0;
+		const blocks: Content['blocks'] = [
+			{
+				type: 'paragraph',
+				text: attention
+					? `${failed} ${failed === 1 ? 'step' : 'steps'} of the processing of “${title}” did not finish. The rest is done.`
+					: `“${title}” has been processed and waits for your review.`
+			},
+			{
+				type: 'paragraph',
+				text: `${skills} ${skills === 1 ? 'skill was' : 'skills were'} found. ${pages === 0 ? 'No page needs a second look.' : `${pages} ${pages === 1 ? 'page needs' : 'pages need'} a second look.`}`
+			},
+			{
+				type: 'action',
+				label: attention ? 'Open the processing' : 'Review the skills',
+				url: link,
+				fallback: linkFallback
+			}
+		];
+		return {
+			subject: attention
+				? `Processing of “${title}” needs your attention`
+				: `“${title}” is ready for your review`,
+			heading: attention ? 'Processing needs your attention' : 'Your course is ready for review',
+			blocks,
 			footer
 		};
 	}

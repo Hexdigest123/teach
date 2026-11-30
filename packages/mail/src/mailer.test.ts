@@ -56,6 +56,13 @@ const samples = {
 		minutes: 2,
 		link: 'https://teach.example.org/',
 		unsubscribeLink: 'https://teach.example.org/unsubscribe/3f1c9d2e.abcdef'
+	},
+	'course-processed': {
+		courseTitle: 'Lineare Algebra I',
+		link: 'https://teach.example.org/courses/c1/review/graph',
+		skills: 24,
+		pagesToCheck: 3,
+		failed: 0
 	}
 } satisfies MessageData;
 
