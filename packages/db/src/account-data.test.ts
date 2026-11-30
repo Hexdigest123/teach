@@ -122,7 +122,7 @@ describe('the plan of account data', () => {
 		};
 		for (const reference of toUser) {
 			expect(expected[reference.rule], `${reference.table}.${reference.column}`).toContain(
-				plan[reference.table]?.onDelete
+				plan[reference.table]?.columnRules?.[reference.column] ?? plan[reference.table]?.onDelete
 			);
 		}
 	});
@@ -461,22 +461,30 @@ describe('account data of a person: export and deletion', () => {
 				expiresAt: now
 			})
 			.where(eq(schema.accountExport.id, requested.id));
-		// The tables of a package that is not here yet are filled when they exist.
-		if (await tableExists('item_flag')) {
-			await db.execute(
-				sql`insert into item_flag (user_id, attempt_id, item_id, course_id, reason) values (${subject.id}, ${first.id}, ${items[0]!.id}, ${own.id}, 'wrong')`
-			);
-		}
+		// Flags of an item, one the person raised and one they resolved for somebody else, and the
+		// state of a bulk review of templates.
+		await db.insert(schema.itemFlag).values([
+			{ userId: subject.id, itemId: items[0]!.id, courseId: own.id, kind: 'other', note: 'mine' },
+			{
+				userId: other.id,
+				itemId: items[1]!.id,
+				courseId: own.id,
+				kind: 'other',
+				status: 'accepted',
+				resolvedBy: subject.id,
+				resolvedAt: now
+			}
+		]);
+		await db
+			.insert(schema.templateBulkReview)
+			.values({ courseId: own.id, userId: subject.id, state: { schema_version: 1 } });
 
 		// What the other person owns must survive: count it by the mentions of their identifier.
 		const othersBefore = await mentions(other.id);
 
 		// --- export
 		const data = await collectAccountData(db, subject.id);
-		const present = (await tablesPresent()).filter((name) =>
-			exportedTables.includes(name as never)
-		);
-		for (const name of present) {
+		for (const name of exportedTables) {
 			expect(data.tables[name]?.length ?? 0, `the export has no row of ${name}`).toBeGreaterThan(0);
 		}
 		const exported = JSON.stringify(data);
@@ -528,16 +536,24 @@ describe('account data of a person: export and deletion', () => {
 		expect(Object.keys(await mentions(auditPseudonym(subject.id)))).toEqual(['audit_log']);
 
 		// The other person's rows are as they were, and their course lost nothing but the member.
-		// Only two tables change for them: the course they were handed, and the invitation that was
-		// meant for the deleted address.
+		// Three tables change for them: the course they were handed, the invitation that was meant
+		// for the deleted address, and their flag on an item of a course that went.
 		const {
 			course: gainedCourse,
 			invitation: lostInvitation,
+			item_flag: flagsAfter,
 			...othersAfter
 		} = await mentions(other.id);
-		const { course: ownedBefore, invitation: invitedBefore, ...othersKept } = othersBefore;
+		const {
+			course: ownedBefore,
+			invitation: invitedBefore,
+			item_flag: flagsBefore,
+			...othersKept
+		} = othersBefore;
 		expect(othersAfter).toEqual(othersKept);
 		expect(gainedCourse).toBe(ownedBefore! + 1);
+		// Their flag sat on an item of the course that went with the account.
+		expect([flagsBefore, flagsAfter]).toEqual([1, undefined]);
 		expect([lostInvitation, invitedBefore]).toEqual([undefined, 1]);
 		const stillThere = await db
 			.select()
@@ -550,12 +566,4 @@ describe('account data of a person: export and deletion', () => {
 		const [after] = await db.select().from(schema.course).where(eq(schema.course.id, shared.id));
 		expect(after!.ownerId).toBe(other.id);
 	});
-
-	const tablesPresent = async (): Promise<string[]> =>
-		(
-			(await db.execute(sql`select tablename from pg_tables where schemaname = 'public'`)).rows as {
-				tablename: string;
-			}[]
-		).map((row) => row.tablename);
-	const tableExists = async (name: string) => (await tablesPresent()).includes(name);
 });

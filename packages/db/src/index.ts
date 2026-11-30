@@ -633,6 +633,7 @@ export type {
 	ReviewSort,
 	ReviewTableFilter
 } from './queries/template-review';
+export {
 	AccountDeletionBlocked,
 	auditPseudonym,
 	collectAccountData,

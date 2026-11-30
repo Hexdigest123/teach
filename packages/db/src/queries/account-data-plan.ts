@@ -33,6 +33,8 @@ export interface AccountTablePlan {
 	references?: readonly string[];
 	/** What deletion does to the rows that name the person. */
 	onDelete?: 'cascade' | 'set null' | 'delete' | 'anonymise';
+	/** A column whose rule differs from `onDelete`. */
+	columnRules?: Readonly<Record<string, 'cascade' | 'set null'>>;
 	/** `kept`: why. */
 	reason?: string;
 }
@@ -71,7 +73,12 @@ export const accountDataPlan = {
 	enrollment: own(),
 	course_member: own(),
 	mock_sitting: own(),
-	item_flag: { ...own(), references: ['user_id', 'resolved_by'] },
+	item_flag: {
+		...own(),
+		references: ['user_id', 'resolved_by'],
+		// A flag the person resolved for somebody else stays, without the name of the editor.
+		columnRules: { resolved_by: 'set null' }
+	},
 	template_bulk_review: own(),
 	notification_settings: own(),
 	board_membership: own(),
@@ -213,7 +220,4 @@ export const exportedTables = (
  * the work of that package is covered the day it arrives; the export skips a table the database
  * does not have, and the test of the plan allows these to be missing.
  */
-export const tablesAwaitingMerge: readonly AccountTableName[] = [
-	'item_flag',
-	'template_bulk_review'
-];
+export const tablesAwaitingMerge: readonly AccountTableName[] = [];
