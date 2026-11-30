@@ -44,10 +44,16 @@
 
 	const columns = $derived<DataColumn<Row>[]>([
 		{ id: 'prompt', header: m.author_col_prompt(), rowHeader: true, minWidth: '16rem' },
-		{ id: 'skill', header: m.author_col_skill(), sortable: true },
-		{ id: 'status', header: m.author_field_status(), sortable: true },
+		{ id: 'skill', header: m.author_col_skill(), sortable: true, collapse: true },
+		{ id: 'status', header: m.author_field_status(), sortable: true, collapse: true },
 		{ id: 'report', header: m.author_col_report(), collapse: true },
-		{ id: 'impact', header: m.review_col_impact(), sortable: true, firstDirection: 'desc' },
+		{
+			id: 'impact',
+			header: m.review_col_impact(),
+			sortable: true,
+			firstDirection: 'desc',
+			collapse: true
+		},
 		{ id: 'answerType', header: m.author_field_answer_type(), sortable: true, collapse: true },
 		{
 			id: 'updatedAt',

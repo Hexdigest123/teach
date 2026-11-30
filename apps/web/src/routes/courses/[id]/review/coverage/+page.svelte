@@ -55,21 +55,24 @@
 			header: m.review_col_weight(),
 			sortable: true,
 			firstDirection: 'desc',
-			align: 'end'
+			align: 'end',
+			collapse: true
 		},
 		{
 			id: 'templates',
 			header: m.review_col_templates(),
 			sortable: true,
 			firstDirection: 'desc',
-			align: 'end'
+			align: 'end',
+			collapse: true
 		},
 		{
 			id: 'variants',
 			header: m.review_col_variants(),
 			sortable: true,
 			firstDirection: 'desc',
-			align: 'end'
+			align: 'end',
+			collapse: true
 		},
 		{ id: 'sources', header: m.review_col_sources(), collapse: true },
 		{ id: 'state', header: m.review_col_state() }
