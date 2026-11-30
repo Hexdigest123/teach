@@ -23,6 +23,12 @@ describe('where the items of a course may be used', () => {
 		expect(buildPools([use('a', { source: 'exam' })], new Set()).probes.has('s1')).toBe(false);
 	});
 
+	it('leaves proofs out: they are answered on a screen of their own', () => {
+		const pools = buildPools([use('a', { answerType: 'proof' }), use('b')], new Set());
+		expect(pools.probes.get('s1')).toEqual(['b']);
+		expect(pools.introductions.get('s1')?.task).toEqual(['b']);
+	});
+
 	it('prefers probe templates, and tasks the learner has not seen', () => {
 		const uses = [use('c1'), use('p1', { purpose: 'probe' }), use('p2', { purpose: 'probe' })];
 		expect(buildPools(uses, new Set()).probes.get('s1')).toEqual(['p1', 'p2']);

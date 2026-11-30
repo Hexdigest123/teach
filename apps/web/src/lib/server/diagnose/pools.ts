@@ -20,13 +20,16 @@ const by = (uses: readonly ItemUse[], skillId: string) =>
 /**
  * Where the items of a course may be used.
  *
+ * - Proofs are left out of both: they have a screen of their own.
  * - Probes: items of probe templates. Without one, a task of a check template that is not an
  *   old exam task. Exam tasks are never probes.
  * - Introductions: predictions are probes; worked examples are items of worked-example templates
  *   with a solution; completion and practice tasks are items of practice templates, and until
  *   the pipeline writes such templates, check tasks that are not exam tasks.
  */
-export function buildPools(uses: readonly ItemUse[], seen: ReadonlySet<string>): SkillPools {
+export function buildPools(all: readonly ItemUse[], seen: ReadonlySet<string>): SkillPools {
+	// A proof is answered on its own screen and judged by a rubric: it is neither a probe nor a step.
+	const uses = all.filter((use) => use.answerType !== 'proof');
 	const probes = new Map<string, string[]>();
 	const introductions = new Map<string, IntroPools>();
 	for (const skillId of new Set(uses.map((use) => use.skillId))) {

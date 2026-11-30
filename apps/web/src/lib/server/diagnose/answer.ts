@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { toClientItem, type AnswerType, type Modality, type ServerItem } from '@teach/core';
+import { toClientItem, type ServerItem } from '@teach/core';
 import {
 	createAttempt,
 	findSessionItemAttempt,
@@ -14,18 +14,7 @@ import { AnswerShapeError, validateAnswer } from '@teach/verify';
 import { checkAttempt, type StoredAnswer } from '@teach/verify/attempt';
 import type { AnswerBody } from '#lib/study/types.ts';
 import { displayOf, toCheckerAnswer } from '../study/answer.ts';
-import type { StudyDeps } from '../study/service.ts';
-
-const modalityOf: Record<AnswerType, Modality> = {
-	math: 'math',
-	matrix: 'math',
-	set: 'math',
-	steps: 'math',
-	choice: 'choice',
-	ordering: 'choice',
-	gaps: 'choice',
-	code: 'code'
-};
+import { modalityOf, type StudyDeps } from '../study/service.ts';
 
 const idShape = /^[0-9a-f-]{36}$/i;
 

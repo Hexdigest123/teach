@@ -393,7 +393,9 @@ async function confirmationTargets(
 	);
 	const targets: { skillId: string; itemId: string }[] = [];
 	for (const skillId of order) {
-		const checks = context.uses.filter((use) => use.skillId === skillId && use.purpose === 'check');
+		const checks = context.uses.filter(
+			(use) => use.skillId === skillId && use.purpose === 'check' && use.answerType !== 'proof'
+		);
 		const pick = checks.find((use) => !seen.has(use.itemId)) ?? checks[0];
 		if (pick) targets.push({ skillId, itemId: pick.itemId });
 	}
