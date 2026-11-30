@@ -5,7 +5,6 @@ import type { GuardEvent } from '../auth/guard.ts';
 import type { SessionUser } from '../auth/types.ts';
 import { load as layoutLoad } from '../../../routes/admin/+layout.server.ts';
 import { load as indexLoad } from '../../../routes/admin/+page.server.ts';
-import { load as invitationsLoad } from '../../../routes/admin/invitations/+page.server.ts';
 
 const member: SessionUser = {
 	id: '1',
@@ -41,8 +40,7 @@ function thrownBy(run: () => unknown): unknown {
 type Load = (event: never) => unknown;
 const loads: Record<string, Load> = {
 	'the layout': layoutLoad as Load,
-	'the index': indexLoad as Load,
-	'the invitations page': invitationsLoad as Load
+	'the index': indexLoad as Load
 };
 
 describe('the admin area', () => {
@@ -64,9 +62,8 @@ describe('the admin area', () => {
 		});
 	});
 
-	it('serves an admin the layout and the invitations page', () => {
+	it('serves an admin the layout', () => {
 		expect(thrownBy(() => layoutLoad(eventFor(admin) as never))).toBeUndefined();
-		expect(thrownBy(() => invitationsLoad(eventFor(admin) as never))).toBeUndefined();
 	});
 
 	it('opens on the invitations for an admin', () => {

@@ -1,6 +1,7 @@
 import { ADMIN_EMAIL, BETTER_AUTH_SECRET, ORIGIN } from '$app/env/private';
 import { getRequestEvent } from '$app/server';
 import type { RequestEvent } from '@sveltejs/kit';
+import type { Actor } from '@teach/db';
 import { getDb, getMailer, getRedis } from '../connections.ts';
 import type { EventAudit } from './audit.ts';
 import { bootstrapFirstAdmin } from './bootstrap.ts';
@@ -35,6 +36,11 @@ export const acceptInvitationFromEvent: AuthServices['acceptInvitation'] = (even
  */
 export function auditFromEvent(event: RequestEvent, entry: EventAudit): Promise<void> {
 	return getAuthServices().auditor.fromEvent(event, entry);
+}
+
+/** Who is behind this request, for the query modules that write their own audit entries. */
+export function actorFromEvent(event: Pick<RequestEvent, 'locals' | 'getClientAddress'>): Actor {
+	return getAuthServices().auditor.actorOf(event);
 }
 
 /**

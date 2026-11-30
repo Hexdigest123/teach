@@ -1,6 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { recordAudit, type AuditEntry, type Db } from '@teach/db';
-import { clientIp, clientIpHeader } from './client-ip.ts';
+import { recordAudit, type Actor, type AuditEntry, type Db } from '@teach/db';
+import { addressOf, clientIp, clientIpHeader } from './client-ip.ts';
 
 /** An entry as the code of a feature writes it: who did it is added from the request. */
 export type EventAudit = Omit<AuditEntry, 'actorId' | 'ipHash'>;
@@ -21,21 +21,30 @@ export interface AuditorDeps {
  * entries from one address can be matched without the address being kept.
  */
 export function createAuditor({ db, hashIp }: AuditorDeps) {
-	async function record({ address, ...entry }: AuditInput): Promise<void> {
+	function hashAddress(address: string | null | undefined): string | undefined {
 		// The same reduction as Better Auth applies to addresses: an IPv6 address
 		// counts as its /64 network, so one person on a network is one hash.
 		const normalised =
 			address === undefined || address === null
 				? null
 				: clientIp(new Headers({ [clientIpHeader]: address }));
-		await recordAudit(db, {
-			...entry,
-			ipHash: normalised === null ? undefined : hashIp(normalised)
-		});
+		return normalised === null ? undefined : hashIp(normalised);
+	}
+
+	async function record({ address, ...entry }: AuditInput): Promise<void> {
+		await recordAudit(db, { ...entry, ipHash: hashAddress(address) });
 	}
 
 	return {
 		record,
+		/**
+		 * Who is behind a request, for the query modules that write the audit entry
+		 * of what they do themselves: the signed-in person, and the address of the
+		 * client as a keyed hash.
+		 */
+		actorOf(event: Pick<RequestEvent, 'locals' | 'getClientAddress'>): Actor {
+			return { id: event.locals.user?.id ?? null, ipHash: hashAddress(addressOf(event)) };
+		},
 		/**
 		 * An entry for something the person behind a request did: the actor is the
 		 * signed-in person, or nobody, and the address is that of the client.

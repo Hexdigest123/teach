@@ -9,6 +9,7 @@ export {
 	findPendingInvitation,
 	hashInvitationToken,
 	InvitationError,
+	listInvitationPage,
 	listInvitations,
 	resendInvitation,
 	revokeInvitation
@@ -18,6 +19,9 @@ export type {
 	AcceptOptions,
 	Actor,
 	InvitationErrorCode,
+	InvitationListFilter,
+	InvitationListItem,
+	InvitationPage,
 	InvitationRecord,
 	NewInvitation
 } from './queries/invitation';

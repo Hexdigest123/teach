@@ -9,11 +9,12 @@ import {
 	type Locale,
 	type UserRole
 } from '@teach/core';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, like, lt, lte, sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { invitation, user } from '../schema';
 import { recordAudit } from './audit';
 import { violatedConstraint } from './errors';
+import { containsPattern, isUuid } from './search';
 
 /** Why an operation on an invitation was refused. Routes map the code to a response. */
 export type InvitationErrorCode =
@@ -210,6 +211,89 @@ export async function listInvitations(
 		.orderBy(desc(invitation.id))
 		.limit(limit);
 	return rows.map((row) => withStatus(row, now));
+}
+
+export interface InvitationListFilter {
+	/** Only invitations in this state. */
+	status?: InvitationStatus;
+	/** Only addresses that contain this text, in any case. */
+	search?: string;
+	/** The `nextCursor` of the page before; the page that follows it. */
+	cursor?: string;
+	/** Defaults to 25. */
+	limit?: number;
+}
+
+/** An invitation with the person who sent it; null for the system, or when their account is gone. */
+export interface InvitationListItem extends InvitationRecord {
+	inviter: { id: string; name: string; email: string } | null;
+}
+
+export interface InvitationPage {
+	items: InvitationListItem[];
+	/** Pass as `cursor` for the next page; null on the last page. */
+	nextCursor: string | null;
+}
+
+const DEFAULT_PAGE_SIZE = 25;
+
+function statusCondition(status: InvitationStatus, now: Date): SQL | undefined {
+	switch (status) {
+		case 'accepted':
+			return isNotNull(invitation.acceptedAt);
+		case 'revoked':
+			return isNotNull(invitation.revokedAt);
+		case 'pending':
+			return and(
+				isNull(invitation.acceptedAt),
+				isNull(invitation.revokedAt),
+				gt(invitation.expiresAt, now)
+			);
+		case 'expired':
+			return and(
+				isNull(invitation.acceptedAt),
+				isNull(invitation.revokedAt),
+				lte(invitation.expiresAt, now)
+			);
+	}
+}
+
+/**
+ * One page of invitations, newest first, for the admin's table. The cursor is
+ * the id of the last row of the page before: identifiers are time-ordered, so
+ * the pages stay the same while invitations are added at the top. A cursor
+ * that is not an identifier gives the first page.
+ */
+export async function listInvitationPage(
+	db: Executor,
+	filter: InvitationListFilter,
+	now: Date
+): Promise<InvitationPage> {
+	const limit = filter.limit ?? DEFAULT_PAGE_SIZE;
+	const search = filter.search === undefined ? '' : normaliseEmail(filter.search);
+	const conditions = [
+		filter.status === undefined ? undefined : statusCondition(filter.status, now),
+		// Addresses are stored in lower case, so a plain LIKE finds any case.
+		search === '' ? undefined : like(invitation.email, containsPattern(search)),
+		filter.cursor === undefined || !isUuid(filter.cursor)
+			? undefined
+			: lt(invitation.id, filter.cursor)
+	];
+
+	const rows = await db
+		.select({ ...publicColumns, inviter: { id: user.id, name: user.name, email: user.email } })
+		.from(invitation)
+		.leftJoin(user, eq(user.id, invitation.invitedBy))
+		.where(and(...conditions))
+		.orderBy(desc(invitation.id))
+		.limit(limit + 1);
+
+	const page = rows.slice(0, limit);
+	const last = page.at(-1);
+	return {
+		items: page.map((row) => ({ ...withStatus(row, now), inviter: row.inviter })),
+		nextCursor: rows.length > limit && last !== undefined ? last.id : null
+	};
 }
 
 /** Locks the row for the rest of the transaction. */
