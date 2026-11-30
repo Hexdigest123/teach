@@ -13,6 +13,7 @@ async function invoke(argv: string[], env: Record<string, string> = {}) {
 	const io: RunIo = {
 		env,
 		stdout: (text) => out.push(text),
+		stdoutBytes: () => Promise.resolve(),
 		stderr: (text) => err.push(text),
 		interactive: false,
 		stdoutIsTerminal: false,

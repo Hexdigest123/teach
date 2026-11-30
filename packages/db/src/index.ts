@@ -1,5 +1,5 @@
 export { createDb, ping } from './client';
-export { databaseContents, serverMajorVersion } from './inspect';
+export { countTables, databaseContents, serverMajorVersion } from './inspect';
 export type { Contents } from './inspect';
 export type { Db, DbHandle, Executor, Tx } from './client';
 export { listAuditActions, listAuditEntries, recordAudit } from './queries/audit';

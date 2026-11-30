@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { databaseContents, serverMajorVersion } from './inspect';
+import { countTables, databaseContents, serverMajorVersion } from './inspect';
 import { createTestDatabase, type TestDatabase } from './testing';
 
 describe('looking into a database', () => {
@@ -36,6 +36,28 @@ describe('looking into a database', () => {
 		await database.db.execute(sql`drop sequence counter`);
 		await database.db.execute(sql`drop schema other`);
 		expect(await databaseContents(database.db)).toEqual({ relations: [], schemas: [] });
+	});
+
+	it('counts tables, and not views or sequences', async () => {
+		expect(await countTables(database.db)).toBe(0);
+		await database.db.execute(sql`create table counted (id int)`);
+		await database.db.execute(sql`create view counted_view as select 1 as one`);
+		await database.db.execute(sql`create sequence counted_sequence`);
+		expect(await countTables(database.db)).toBe(1);
+		await database.db.execute(sql`drop view counted_view`);
+		await database.db.execute(sql`drop sequence counted_sequence`);
+		await database.db.execute(sql`drop table counted`);
+		const migrated = await createTestDatabase();
+		try {
+			// The tables of the app and the table of the migrations, and no index or sequence.
+			const listed = await migrated.pool.query<{ total: string }>(
+				"select count(*) as total from pg_tables where schemaname in ('public', 'drizzle')"
+			);
+			expect(await countTables(migrated.db)).toBe(Number(listed.rows[0]?.total));
+			expect(await countTables(migrated.db)).toBeGreaterThanOrEqual(6);
+		} finally {
+			await migrated.drop();
+		}
 	});
 
 	it('finds the tables and the schema of the migrations in a migrated database', async () => {

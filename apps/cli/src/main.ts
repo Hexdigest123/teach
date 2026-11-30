@@ -27,6 +27,7 @@ function operator(): string {
 const io: RunIo = {
 	env: process.env,
 	stdout: (text) => process.stdout.write(text),
+	stdoutBytes: (chunk) => new Promise((resolve) => process.stdout.write(chunk, () => resolve())),
 	stderr: (text) => process.stderr.write(text),
 	interactive: process.stdin.isTTY === true && process.stderr.isTTY === true,
 	stdoutIsTerminal: process.stdout.isTTY === true,

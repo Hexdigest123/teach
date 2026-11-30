@@ -42,3 +42,16 @@ export async function databaseContents(db: Executor): Promise<Contents> {
 		schemas: schemas.rows.map((row) => row.name)
 	};
 }
+
+/** How many tables the database holds outside the system's schemas: the tables a restore brought. */
+export async function countTables(db: Executor): Promise<number> {
+	const result = await db.execute<{ total: string }>(sql`
+		select count(*) as total
+		from pg_class c
+		join pg_namespace n on n.oid = c.relnamespace
+		where n.nspname not in ('pg_catalog', 'information_schema')
+			and n.nspname not like 'pg\_toast%'
+			and n.nspname not like 'pg\_temp%'
+			and c.relkind in ('r', 'p')`);
+	return Number(result.rows[0]?.total ?? 0);
+}

@@ -127,6 +127,24 @@ describe('the teach process', () => {
 			expect(restored.err).toContain('This will:');
 			expect(restored.status).toBe(0);
 			expect((await databaseContents(target.db)).relations).toContain('public.user');
+			// Both are audited, each in the database that it concerns.
+			const audited = async (h: Harness, action: string) =>
+				(
+					await h.database.pool.query<{ detail: Record<string, unknown> }>(
+						'select detail from audit_log where action = $1',
+						[action]
+					)
+				).rows;
+			expect(await audited(h, 'cli.db.export')).toEqual([
+				expect.objectContaining({
+					detail: expect.objectContaining({
+						via: 'cli',
+						mode: 'full',
+						bytes: Buffer.byteLength(exported.out)
+					}) as unknown
+				})
+			]);
+			expect(await audited(target, 'cli.db.restore')).toHaveLength(1);
 			const copies = await target.database.pool.query<{ count: string }>(
 				'select count(*) from "user"'
 			);

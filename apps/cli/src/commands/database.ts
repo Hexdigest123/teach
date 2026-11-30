@@ -10,13 +10,14 @@ import {
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
-import { databaseContents, serverMajorVersion } from '@teach/db';
+import { countTables, databaseContents, recordAudit, serverMajorVersion } from '@teach/db';
 import { migrationStatus, runMigrations } from '@teach/db/migrate';
 import { flag, text, yesOption, type Command } from '../command';
+import type { Context } from '../context';
 import { confirmChange } from '../confirm';
 import { describeError, Failure, UsageError } from '../errors';
 import { printable } from '../format';
-import { declared } from './shared';
+import { declared, via } from './shared';
 import {
 	clientMajor,
 	connectionEnvironment,
@@ -109,6 +110,64 @@ function runTo(
 	});
 }
 
+/**
+ * Runs a client program with what it writes to standard output handed on to `write`, one piece at a
+ * time, and counted. Resolves with the number of bytes when it ended well.
+ */
+function runStreaming(
+	tool: Tool,
+	args: readonly string[],
+	env: Record<string, string>,
+	write: (chunk: Uint8Array) => Promise<void>
+): Promise<Run & { bytes: number }> {
+	return new Promise((resolvePromise) => {
+		const child = spawn(tool.command, [...tool.prefix, ...args], {
+			env,
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
+		let stderr = '';
+		let bytes = 0;
+		child.stderr.on(
+			'data',
+			(chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-8_192))
+		);
+		// The output is read to its end, and each piece is written before the next is taken.
+		const drained = (async () => {
+			for await (const chunk of child.stdout as AsyncIterable<Buffer>) {
+				bytes += chunk.length;
+				await write(chunk);
+			}
+		})().catch(() => undefined);
+		child.on('error', (error) => resolvePromise({ code: null, stderr, bytes, spawnError: error }));
+		child.on('close', (code) => void drained.then(() => resolvePromise({ code, stderr, bytes })));
+	});
+}
+
+/**
+ * Writes the entry of an export or a restore that is done. It is written after the work, and into the
+ * live database, so that a dump does not hold the entry of its own making. When it cannot be written
+ * the work stays as it is, and the operator is told in words that the trail has a gap, with a status
+ * that a script sees.
+ */
+async function recordCompleted(
+	ctx: Context,
+	action: 'cli.db.export' | 'cli.db.restore',
+	done: string,
+	detail: Record<string, string | number>
+): Promise<void> {
+	try {
+		await recordAudit(ctx.db(), {
+			actorId: null,
+			action,
+			detail: { ...via(ctx), ...detail }
+		});
+	} catch (error) {
+		throw new Failure(
+			`${done}, but its audit entry ${action} could not be written (${printable(describeError(error))}). The audit log has no record of it; note it down yourself.`
+		);
+	}
+}
+
 const sensitivity =
 	'The dump holds email addresses and hashed tokens: keep it as private as the database itself.';
 
@@ -126,6 +185,9 @@ export const dbExport: Command = {
 		'THE DUMP IS SENSITIVE: it holds email addresses, hashed invitation tokens, hashed address',
 		'identifiers and the whole audit log. A file is made with mode 0600, and an existing file is',
 		'never overwritten unless --force is given. Keep the dump as private as the database.',
+		'Each export is written to the audit log (cli.db.export, with the mode and the size, never the path)',
+		'when it is complete, so the dump itself does not hold it; if that write fails the dump stays and the',
+		'command exits with status 1.',
 		'',
 		'pg_dump must be version 18 or newer, as the server is. If it is not installed here, set PG_DUMP to',
 		'a command that runs it where it can reach the database, for example:',
@@ -188,12 +250,18 @@ export const dbExport: Command = {
 			...connectionOptions(connection)
 		];
 
+		const mode = schemaOnly ? 'schema-only' : dataOnly ? 'data-only' : 'full';
+
 		if (out === undefined) {
-			const result = await runTo(tool, options, env, 'inherit');
+			const result = await runStreaming(tool, options, env, (chunk) => ctx.outBytes(chunk));
 			if (result.spawnError !== undefined || result.code !== 0) {
 				throw new Failure(`pg_dump failed.\n  ${tail(result.stderr)}`);
 			}
 			ctx.err(sensitivity);
+			await recordCompleted(ctx, 'cli.db.export', 'The dump was written to standard output', {
+				mode,
+				bytes: result.bytes
+			});
 			return 0;
 		}
 
@@ -220,19 +288,17 @@ export const dbExport: Command = {
 			);
 		}
 		let finished = false;
+		let bytes: number;
 		try {
 			const result = await runTo(tool, options, env, descriptor);
 			if (result.spawnError !== undefined || result.code !== 0) {
 				throw new Failure(`pg_dump failed. No file was kept.\n  ${tail(result.stderr)}`);
 			}
-			const bytes = fstatSync(descriptor).size;
+			bytes = fstatSync(descriptor).size;
 			closeSync(descriptor);
 			descriptor = -1;
 			if (force) renameSync(written, target);
 			finished = true;
-			ctx.err(`Wrote ${bytes} bytes to ${printable(out)} with mode 0600.`);
-			ctx.err(sensitivity);
-			return 0;
 		} finally {
 			if (descriptor !== -1) closeSync(descriptor);
 			// A dump that did not complete is no dump.
@@ -244,6 +310,15 @@ export const dbExport: Command = {
 				}
 			}
 		}
+
+		ctx.err(`Wrote ${bytes} bytes to ${printable(out)} with mode 0600.`);
+		ctx.err(sensitivity);
+		// The file is closed and in place; only now does the live database learn of it.
+		await recordCompleted(ctx, 'cli.db.export', `The dump was written to ${printable(out)}`, {
+			mode,
+			bytes
+		});
+		return 0;
 	}
 };
 
@@ -256,6 +331,10 @@ export const dbRestore: Command = {
 		'transaction that stops at the first error: either all of it is loaded or none. The database must',
 		'be empty, as `create database` leaves it: not one table, view or sequence, and no schema but',
 		'public. A database that holds anything is refused, and there is no option that changes that.',
+		'',
+		'The restore is written to the audit log of the restored database (cli.db.restore, with the size of the',
+		'file and the number of tables) after it has committed; if that write fails the data stays and the',
+		'command exits with status 1.',
 		'',
 		'This is for moving to another machine and for the restore drill. Start the web app only after,',
 		'and run `teach db migrate` if the dump is from an older release. Redis is not restored; people',
@@ -343,15 +422,21 @@ export const dbRestore: Command = {
 		}
 
 		const after = await databaseContents(ctx.db());
+		const tables = await countTables(ctx.db());
 		const migrations = await migrationStatus(ctx.db());
 		ctx.out(
-			`Loaded ${printable(file)}: ${after.relations.length} tables, views and sequences; ${migrations.applied} migrations recorded.`
+			`Loaded ${printable(file)}: ${tables} tables (${after.relations.length} with the views and sequences); ${migrations.applied} migrations recorded.`
 		);
 		if (migrations.pending.length > 0) {
 			ctx.out(
 				`${migrations.pending.length} migrations of this release are still to apply: run \`teach db migrate\`.`
 			);
 		}
+		// The load has committed; the entry goes into the database that it made, as its only new row.
+		await recordCompleted(ctx, 'cli.db.restore', `${printable(file)} was loaded`, {
+			bytes: size,
+			tables
+		});
 		return 0;
 	}
 };

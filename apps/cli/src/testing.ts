@@ -31,6 +31,8 @@ export interface RunResult {
 	status: number;
 	out: string;
 	err: string;
+	/** What was written to standard output as bytes: a dump. */
+	bytes: Buffer;
 	/** The questions that were asked. */
 	asked: string[];
 }
@@ -115,12 +117,17 @@ export async function createHarness(options: { migrate?: boolean } = {}): Promis
 
 		async run(argv, runOptions = {}) {
 			const out: string[] = [];
+			const bytes: Buffer[] = [];
 			const err: string[] = [];
 			const asked: string[] = [];
 			const answers = [...(runOptions.answers ?? [])];
 			const io: RunIo = {
 				env: { ...env, ...runOptions.env },
 				stdout: (text) => out.push(text),
+				stdoutBytes: (chunk) => {
+					bytes.push(Buffer.from(chunk));
+					return Promise.resolve();
+				},
 				stderr: (text) => err.push(text),
 				interactive: runOptions.interactive ?? false,
 				stdoutIsTerminal: runOptions.stdoutIsTerminal ?? false,
@@ -140,6 +147,7 @@ export async function createHarness(options: { migrate?: boolean } = {}): Promis
 					mailer: runOptions.services?.mailer ?? (() => mailer),
 					sessions: runOptions.services?.sessions ?? (() => sessions),
 					out: say.out,
+					outBytes: io.stdoutBytes,
 					err: say.err,
 					interactive: io.interactive,
 					stdoutIsTerminal: io.stdoutIsTerminal,
@@ -150,7 +158,7 @@ export async function createHarness(options: { migrate?: boolean } = {}): Promis
 				close: () => Promise.resolve()
 			});
 			const status = await run(argv, io, factory);
-			return { status, out: out.join(''), err: err.join(''), asked };
+			return { status, out: out.join(''), err: err.join(''), bytes: Buffer.concat(bytes), asked };
 		},
 
 		async person(personOptions = {}) {

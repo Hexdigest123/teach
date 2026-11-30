@@ -78,6 +78,7 @@ export const createContext: ContextFactory = (_command, env, io, say) => {
 			return sessions;
 		},
 		out: say.out,
+		outBytes: io.stdoutBytes,
 		err: say.err,
 		interactive: io.interactive,
 		stdoutIsTerminal: io.stdoutIsTerminal,

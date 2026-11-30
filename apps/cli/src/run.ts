@@ -11,6 +11,8 @@ export interface RunIo {
 	/** The whole environment of the process. */
 	env: Record<string, string | undefined>;
 	stdout: (text: string) => void;
+	/** Raw bytes on standard output, resolved when they have been written. */
+	stdoutBytes: (chunk: Uint8Array) => Promise<void>;
 	stderr: (text: string) => void;
 	interactive: boolean;
 	stdoutIsTerminal: boolean;

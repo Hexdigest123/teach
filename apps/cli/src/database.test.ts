@@ -45,6 +45,28 @@ function pretending(version: string, output = ''): string {
 
 const modeOf = (file: string) => statSync(file).mode & 0o777;
 
+/** The audit entries of one action, or of all of them. */
+const auditRows = (h: Harness, action?: string) =>
+	h.database.pool.query<{
+		action: string;
+		actor_id: string | null;
+		entity_id: string | null;
+		detail: Record<string, unknown>;
+	}>(
+		`select action, actor_id, entity_id, detail from audit_log ${action === undefined ? '' : 'where action = $1'} order by id`,
+		action === undefined ? [] : [action]
+	);
+const auditActions = async (h: Harness) =>
+	(await auditRows(h)).rows.map((row) => row.action).sort();
+
+/** A rule of the database that refuses to write the entry of `action`, as a full disk or a lost right would. */
+const refuseAudit = (h: Harness, action: string) =>
+	h.database.pool.query(`
+		create function refuse_${action.replaceAll('.', '_')}() returns trigger language plpgsql as $$
+		begin raise exception 'the audit log is not writable'; end $$;
+		create trigger refuse_${action.replaceAll('.', '_')} before insert on audit_log
+			for each row when (new.action = '${action}') execute function refuse_${action.replaceAll('.', '_')}();`);
+
 describe('teach db migrate', () => {
 	it('applies what is missing in a fresh database, after saying what it will do, and then has nothing to do', async () => {
 		const fresh = await createHarness({ migrate: false });
@@ -272,11 +294,141 @@ describe('teach db export', () => {
 	});
 });
 
+describe('the audit of an export', () => {
+	let h: Harness;
+
+	beforeAll(async () => {
+		h = await createHarness();
+		await h.person({ role: 'admin', name: 'Audited Admin' });
+	});
+	afterAll(() => h.cleanup());
+
+	const exports = async () => (await auditRows(h, 'cli.db.export')).rows;
+
+	it('writes the entry after the dump is done, with the mode and the size, and the dump does not hold it', async () => {
+		const file = path('audited.sql');
+		const before = (await exports()).length;
+
+		const { status } = await h.run(['db', 'export', '--out', file]);
+
+		expect(status).toBe(0);
+		const written = await exports();
+		expect(written).toHaveLength(before + 1);
+		expect(written.at(-1)).toMatchObject({
+			actor_id: null,
+			entity_id: null,
+			detail: { via: 'cli', operator: 'test-operator', mode: 'full', bytes: statSync(file).size }
+		});
+		// The dump was taken before the entry existed.
+		expect(readFileSync(file, 'utf8').split('cli.db.export')).toHaveLength(before + 1);
+		// Never the path, and nothing of the content.
+		const log = JSON.stringify(await auditRows(h));
+		expect(log).not.toContain(file);
+		expect(log).not.toContain(directory);
+	});
+
+	it.each([
+		['--schema-only', 'schema-only'],
+		['--data-only', 'data-only']
+	])('says the mode of the dump, %s', async (option, mode) => {
+		const file = path(`${mode}.sql`);
+		expect((await h.run(['db', 'export', '--out', file, option])).status).toBe(0);
+		expect((await exports()).at(-1)?.detail).toMatchObject({ mode, bytes: statSync(file).size });
+	});
+
+	it('writes it when the dump replaces a file with --force', async () => {
+		const file = path('replaced.sql');
+		writeFileSync(file, 'old');
+		const before = (await exports()).length;
+		expect((await h.run(['db', 'export', '--out', file, '--force'])).status).toBe(0);
+		expect(await exports()).toHaveLength(before + 1);
+	});
+
+	it('writes it for a dump to standard output, with the number of bytes that were written', async () => {
+		const before = (await exports()).length;
+
+		const { status, bytes, err } = await h.run(['db', 'export', '--data-only']);
+
+		expect(status).toBe(0);
+		expect(bytes.toString('utf8')).toContain('COPY public."user"');
+		// The entries of the exports before are in the dump, and the entry of this one is not.
+		expect(bytes.toString('utf8').split('cli.db.export')).toHaveLength(before + 1);
+		expect(err).toContain('keep it as private as the database itself');
+		const written = await exports();
+		expect(written).toHaveLength(before + 1);
+		expect(written.at(-1)?.detail).toMatchObject({
+			via: 'cli',
+			mode: 'data-only',
+			bytes: bytes.length
+		});
+	});
+
+	it('writes none for a dump that failed, or was refused', async () => {
+		const before = (await exports()).length;
+		const file = path('failed.sql');
+		const failed = await h.run(['db', 'export', '--out', file], {
+			env: { PG_DUMP: pretending('18.7', "echo 'partial dump'") }
+		});
+		expect(failed.status).toBe(1);
+		const existing = path('existing-audited.sql');
+		writeFileSync(existing, 'precious');
+		expect((await h.run(['db', 'export', '--out', existing])).status).toBe(1);
+		expect((await h.run(['db', 'export', '--schema-only', '--data-only'])).status).toBe(2);
+		expect(await exports()).toHaveLength(before);
+	});
+
+	describe('when the entry cannot be written', () => {
+		let broken: Harness;
+
+		beforeAll(async () => {
+			broken = await createHarness();
+			await broken.person();
+			await refuseAudit(broken, 'cli.db.export');
+		});
+		afterAll(() => broken.cleanup());
+
+		it('keeps the dump, says in words that the trail has a gap, and exits with 1', async () => {
+			const file = path('kept.sql');
+
+			const { status, err, out } = await broken.run(['db', 'export', '--out', file]);
+
+			expect(status).toBe(1);
+			expect(out).toBe('');
+			expect(err).toContain(`The dump was written to ${file}`);
+			expect(err).toContain('its audit entry cli.db.export could not be written');
+			expect(err).toContain('The audit log has no record of it');
+			// The dump is complete and private.
+			expect(modeOf(file)).toBe(0o600);
+			expect(readFileSync(file, 'utf8')).toContain('CREATE TABLE public."user"');
+			expect((await auditRows(broken, 'cli.db.export')).rows).toEqual([]);
+		});
+
+		it('keeps what was written to standard output, and exits with 1 as well', async () => {
+			const { status, err, bytes } = await broken.run(['db', 'export']);
+			expect(status).toBe(1);
+			expect(err).toContain('The dump was written to standard output');
+			expect(err).toContain('The audit log has no record of it');
+			expect(bytes.toString('utf8')).toContain('CREATE TABLE public."user"');
+		});
+
+		it('keeps the file that a forced export put in place', async () => {
+			const file = path('kept-forced.sql');
+			writeFileSync(file, 'old');
+			const { status } = await broken.run(['db', 'export', '--out', file, '--force']);
+			expect(status).toBe(1);
+			expect(readFileSync(file, 'utf8')).toContain('CREATE TABLE public."user"');
+			expect(modeOf(file)).toBe(0o600);
+		});
+	});
+});
+
 describe('teach db restore', () => {
 	let source: Harness;
 	let target: Harness;
 	let dump: string;
 	let adminEmail: string;
+	/** What the source held when the dump was taken, before the entry of the export itself. */
+	let dumped: { counts: Record<string, number>; actions: string[] };
 
 	/** The tables of the public and drizzle schemas, with the number of rows of each. */
 	async function rowCounts(h: Harness): Promise<Record<string, number>> {
@@ -315,6 +467,7 @@ describe('teach db restore', () => {
 		});
 		await recordAudit(source.db, { actorId: admin.id, action: 'test.moved', detail: { n: 1 } });
 		dump = path('moved.sql');
+		dumped = { counts: await rowCounts(source), actions: await auditActions(source) };
 		const exported = await source.run(['db', 'export', '--out', dump]);
 		expect(exported.status).toBe(0);
 	});
@@ -333,12 +486,37 @@ describe('teach db restore', () => {
 			expect(err).toContain('one transaction');
 			expect(status).toBe(0);
 			expect(out).toMatch(
-				/Loaded .*moved\.sql: \d+ tables, views and sequences; 3 migrations recorded\.\n$/
+				/Loaded .*moved\.sql: \d+ tables \(\d+ with the views and sequences\); 3 migrations recorded\.\n$/
 			);
 
-			const before = await rowCounts(source);
+			// The same rows as the source had when it was dumped, and one more in the audit log: the
+			// entry of the restore itself, which is the only row that it added.
 			const after = await rowCounts(target);
-			expect(after).toEqual(before);
+			expect(after).toEqual({
+				...dumped.counts,
+				'public.audit_log': (dumped.counts['public.audit_log'] ?? 0) + 1
+			});
+			expect(await auditActions(target)).toEqual([...dumped.actions, 'cli.db.restore'].sort());
+			const [entry] = (await auditRows(target, 'cli.db.restore')).rows;
+			expect(entry).toMatchObject({
+				actor_id: null,
+				entity_id: null,
+				detail: {
+					via: 'cli',
+					operator: 'test-operator',
+					bytes: statSync(dump).size,
+					tables: expect.any(Number) as number
+				}
+			});
+			// Never the path, the password or any content of the dump.
+			expect(JSON.stringify(entry)).not.toContain(dump);
+			expect(JSON.stringify(entry)).not.toContain(adminEmail);
+			// The rules of the audit log came with the dump and hold in the restored database.
+			await expect(
+				target.database.pool.query("update audit_log set action = 'changed'")
+			).rejects.toThrow();
+			await expect(target.database.pool.query('delete from audit_log')).rejects.toThrow();
+			await expect(target.database.pool.query('truncate audit_log')).rejects.toThrow();
 			expect(Object.keys(after)).toEqual(
 				expect.arrayContaining([
 					'public.user',
@@ -479,6 +657,49 @@ describe('teach db restore', () => {
 			expect(folder.status).toBe(1);
 			expect(folder.err).toContain('is not a file');
 			expect((await target2.run(['db', 'restore', '--yes'])).status).toBe(2);
+		} finally {
+			await target2.cleanup();
+		}
+	});
+
+	it('keeps what it loaded, says in words that the trail has a gap, and exits with 1, when its entry cannot be written', async () => {
+		const marked = await createHarness();
+		const empty = await createHarness({ migrate: false });
+		try {
+			await marked.person();
+			// The rule that refuses the entry is part of the dump, so it is in the database that is restored.
+			await refuseAudit(marked, 'cli.db.restore');
+			const file = path('marked.sql');
+			const dumpedRows = await rowCounts(marked);
+			expect((await marked.run(['db', 'export', '--out', file])).status).toBe(0);
+
+			const { status, out, err } = await empty.run(['db', 'restore', file, '--yes']);
+
+			expect(status).toBe(1);
+			expect(out).toMatch(/^Loaded /);
+			expect(err).toContain('its audit entry cli.db.restore could not be written');
+			expect(err).toContain('The audit log has no record of it');
+			// The data is there, all of it, and no other row.
+			expect(await rowCounts(empty)).toEqual(dumpedRows);
+			expect((await auditRows(empty, 'cli.db.restore')).rows).toEqual([]);
+		} finally {
+			await marked.cleanup();
+			await empty.cleanup();
+		}
+	});
+
+	it('writes no entry for a restore that was refused, rolled back or not confirmed', async () => {
+		const target2 = await createHarness({ migrate: false });
+		try {
+			const broken = path('broken-audited.sql');
+			writeFileSync(broken, `${readFileSync(dump, 'utf8')}\nSELECT 1/0;\n`);
+			expect((await target2.run(['db', 'restore', broken, '--yes'])).status).toBe(1);
+			expect((await target2.run(['db', 'restore', dump])).status).toBe(1);
+			expect(await databaseContents(target2.db)).toEqual({ relations: [], schemas: [] });
+			// A refusal because the database is not empty adds nothing either.
+			const before = await rowCounts(source);
+			expect((await source.run(['db', 'restore', dump, '--yes'])).status).toBe(1);
+			expect(await rowCounts(source)).toEqual(before);
 		} finally {
 			await target2.cleanup();
 		}

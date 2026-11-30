@@ -21,6 +21,8 @@ export interface Context {
 	sessions(): SessionEnder;
 	/** A line on standard output: the result of the command, which scripts read. */
 	out(line: string): void;
+	/** Raw bytes on standard output, for what is not text of ours: a dump. Resolves when they are written. */
+	outBytes(chunk: Uint8Array): Promise<void>;
 	/** A line on standard error: what the command is about to do, questions, warnings. */
 	err(line: string): void;
 	/** Whether a person can be asked: standard input and standard error are a terminal. */
