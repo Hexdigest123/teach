@@ -10,7 +10,6 @@ import {
 	scheduleParams,
 	sittingState,
 	toClientItem,
-	type MockGrading,
 	type PartInput,
 	type PartOutcome,
 	type PolicyParams,
@@ -66,8 +65,6 @@ import type {
 	MockListPage,
 	PredictedBand,
 	ResultPart,
-	SaveAnswerBody,
-	SelfAssessBody,
 	SittingLabel,
 	SittingPart
 } from '#lib/mock/types.ts';
@@ -105,11 +102,7 @@ function requireManager(access: Access): void {
 	if (!access.canManage) error(403, 'Only the people who build the course may do this');
 }
 
-async function examOf(
-	deps: MockDeps,
-	access: Access,
-	examId: string
-): Promise<MockExam> {
+async function examOf(deps: MockDeps, access: Access, examId: string): Promise<MockExam> {
 	const exam = uuid.safeParse(examId).success ? await findMockExam(deps.db, examId) : undefined;
 	if (!exam || exam.courseId !== access.course.id) error(404, 'Not found');
 	// A learner never learns of an exam that is not ready.
@@ -201,10 +194,12 @@ const createSchema = z.strictObject({
 export type CreateExamBody = z.infer<typeof createSchema>;
 
 /** Reads the form of the new exam: `title`, `duration`, and for each chosen task `item` with `points-<id>`. */
+const text = (value: FormDataEntryValue | null): string => (typeof value === 'string' ? value : '');
+
 export function parseCreateForm(form: FormData): unknown {
 	const items = form.getAll('item').filter((value): value is string => typeof value === 'string');
 	return {
-		title: String(form.get('title') ?? ''),
+		title: text(form.get('title')),
 		durationMinutes: Number(form.get('duration')),
 		parts: items.map((itemId) => ({
 			itemId,
@@ -335,9 +330,7 @@ export async function saveAnswer(
 	examId: string,
 	rawBody: unknown
 ): Promise<{ savedAt: number }> {
-	const body = z
-		.strictObject({ partId: uuid, answer: z.unknown() })
-		.safeParse(rawBody);
+	const body = z.strictObject({ partId: uuid, answer: z.unknown() }).safeParse(rawBody);
 	if (!body.success) error(400, 'The answer is not in the form the route reads');
 	if (JSON.stringify(body.data.answer ?? null).length > MAX_ANSWER_BYTES) {
 		error(413, 'The answer is too long');
@@ -390,7 +383,10 @@ async function settleSitting(
 	const { db } = deps;
 	const now = deps.now();
 	const state = sittingState(
-		{ deadlineAt: sitting.deadlineAt.getTime(), submittedAt: sitting.submittedAt?.getTime() ?? null },
+		{
+			deadlineAt: sitting.deadlineAt.getTime(),
+			submittedAt: sitting.submittedAt?.getTime() ?? null
+		},
 		now.getTime()
 	);
 	if (state !== 'submitted') {
@@ -401,7 +397,10 @@ async function settleSitting(
 	const parts = await listMockParts(db, exam.id);
 	const answers = await listSittingAnswers(db, sitting.id);
 	const existing = new Map(
-		(await listSessionAttempts(db, sitting.studySessionId)).map((attempt) => [attempt.itemId, attempt])
+		(await listSessionAttempts(db, sitting.studySessionId)).map((attempt) => [
+			attempt.itemId,
+			attempt
+		])
 	);
 	for (const part of parts) {
 		if (part.grading !== 'checker') continue;
@@ -480,7 +479,10 @@ async function partStates(
 	parts: MockExamPart[]
 ): Promise<PartState[]> {
 	const attempts = new Map(
-		(await listSessionAttempts(db, sitting.studySessionId)).map((attempt) => [attempt.itemId, attempt])
+		(await listSessionAttempts(db, sitting.studySessionId)).map((attempt) => [
+			attempt.itemId,
+			attempt
+		])
 	);
 	const selfBy = new Map(
 		(await listSittingAnswers(db, sitting.id)).map((row) => [row.partId, row.selfPoints])
@@ -498,8 +500,10 @@ async function partStates(
 			if (outcome === 'partial') {
 				const verdicts = await listVerdicts(db, attempt.id);
 				score =
-					(verdicts.findLast((verdict) => verdict.source === attempt.outcomeSource) ?? verdicts.at(-1))
-						?.score ?? 0;
+					(
+						verdicts.findLast((verdict) => verdict.source === attempt.outcomeSource) ??
+						verdicts.at(-1)
+					)?.score ?? 0;
 			}
 		}
 		if ((part.grading === 'self' || outcome === 'inconclusive') && selfPoints !== null) {
@@ -513,7 +517,11 @@ async function partStates(
 	return states;
 }
 
-async function partInputs(db: Db, sitting: MockSitting, parts: MockExamPart[]): Promise<PartInput[]> {
+async function partInputs(
+	db: Db,
+	sitting: MockSitting,
+	parts: MockExamPart[]
+): Promise<PartInput[]> {
 	return (await partStates(db, sitting, parts)).map(
 		({ partId, points, outcome, score, source }) => ({ partId, points, outcome, score, source })
 	);
@@ -588,7 +596,7 @@ export async function loadMockExam(
 				? parts.map((part) => ({
 						ordinal: part.ordinal,
 						points: part.points,
-						grading: part.grading as MockGrading
+						grading: part.grading
 					}))
 				: null
 		};
@@ -597,7 +605,9 @@ export async function loadMockExam(
 	const language = contentLanguage(a.course);
 	const now = deps.now();
 	if (sitting.submittedAt === null && now < sitting.deadlineAt) {
-		const answers = new Map((await listSittingAnswers(db, sitting.id)).map((row) => [row.partId, row]));
+		const answers = new Map(
+			(await listSittingAnswers(db, sitting.id)).map((row) => [row.partId, row])
+		);
 		const sittingParts: SittingPart[] = [];
 		for (const part of parts) {
 			const item = await findServerItem(db, part.itemId);
@@ -627,7 +637,7 @@ export async function loadMockExam(
 	const resultParts: ResultPart[] = [];
 	for (const [index, state] of states.entries()) {
 		const item = await findServerItem(db, state.part.itemId);
-		const awarded = grade.parts[index]!.awarded;
+		const awarded = grade.parts[index].awarded;
 		resultParts.push({
 			id: state.partId,
 			ordinal: state.part.ordinal,
@@ -635,7 +645,7 @@ export async function loadMockExam(
 			awarded,
 			outcome: state.outcome,
 			source: state.source,
-			grading: state.part.grading as MockGrading,
+			grading: state.part.grading,
 			selfAssessable:
 				state.part.grading === 'self' ||
 				state.outcome === 'inconclusive' ||
@@ -693,7 +703,10 @@ export async function startCalibrationExam(
 		userId: user!.id,
 		courseId: a.course.id,
 		mode: 'check',
-		plan: { schema_version: 1, itemIds: ordered.slice(0, CALIBRATION_TASKS).map((task) => task.itemId) }
+		plan: {
+			schema_version: 1,
+			itemIds: ordered.slice(0, CALIBRATION_TASKS).map((task) => task.itemId)
+		}
 	});
 	return session.id;
 }

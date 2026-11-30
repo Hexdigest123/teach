@@ -8,7 +8,7 @@ import {
 	settleAttempt,
 	type Db
 } from '@teach/db';
-import { m2Items, seedM2Course } from '@teach/db/seeds';
+import { m2Items, m2Skills, seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type CheckResult, type VerifierClient } from '@teach/verify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -151,7 +151,7 @@ describe('the mock exam', () => {
 		for (const entry of [list, page]) {
 			for (const task of m2Items) expect(entry).not.toContain(task.promptMd);
 		}
-		expect(JSON.parse(list).candidates).toEqual([]);
+		expect((JSON.parse(list) as { candidates: unknown[] }).candidates).toEqual([]);
 		// The people who build the course see the shape of the exam, still without its tasks.
 		const overview = await loadMockExam(deps, owner, courseId, examId);
 		expect(overview).toMatchObject({ state: 'start' });
@@ -169,7 +169,7 @@ describe('the mock exam', () => {
 		expect(first.deadlineAt.getTime()).toBe(T0 + 60 * MINUTE);
 		// The band was predicted before the first task and is stored with the sitting.
 		expect(first.predictedBand).toMatchObject({ schema_version: 1, calibrated: false });
-		const band = first.predictedBand as { low: number; high: number; expected: number };
+		const band = first.predictedBand as unknown as { low: number; high: number; expected: number };
 		expect(band.high).toBeGreaterThan(band.low);
 
 		// Starting again changes nothing.
@@ -212,11 +212,7 @@ describe('the mock exam', () => {
 
 		clock.at = T0 + 40 * MINUTE;
 		await submitSitting(deps, learner, courseId, examId);
-		expect(
-			await status(
-				saveAnswer(deps, learner, courseId, examId, body(0, true))
-			)
-		).toBe(409);
+		expect(await status(saveAnswer(deps, learner, courseId, examId, body(0, true)))).toBe(409);
 
 		const result = await loadMockExam(deps, learner, courseId, examId);
 		if (result.state !== 'result') throw new Error('expected a result');
@@ -289,7 +285,9 @@ describe('the mock exam', () => {
 		if (result.state !== 'result') throw new Error('expected a result');
 		expect(result.parts.every((part) => !part.selfAssessable)).toBe(true);
 		expect(
-			await status(selfAssess(deps, learner, courseId, examId, { partId: result.parts[0].id, points: 1 }))
+			await status(
+				selfAssess(deps, learner, courseId, examId, { partId: result.parts[0].id, points: 1 })
+			)
 		).toBe(409);
 	});
 
@@ -336,7 +334,7 @@ describe('the mock exam', () => {
 		expect(report.calibrationTasks).toBe(1);
 		expect(report.rows).toHaveLength(1);
 		expect(report.rows[0]).toMatchObject({
-			name: expect.any(String),
+			name: m2Skills.arithmetic,
 			variantAttempts: 6,
 			examAttempts: 6,
 			deviation: 'variants_easier'
@@ -350,7 +348,9 @@ describe('the mock exam', () => {
 
 		// The calibration exam is a check session over the original exam tasks, never the held-out copies.
 		const sessionId = await startCalibrationExam(deps, learner, courseId);
-		const session = (await db.select().from(schema.studySession)).find((row) => row.id === sessionId)!;
+		const session = (await db.select().from(schema.studySession)).find(
+			(row) => row.id === sessionId
+		)!;
 		expect(session.mode).toBe('check');
 		expect(session.plan).toEqual({ schema_version: 1, itemIds: [original.id] });
 	});

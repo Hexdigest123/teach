@@ -174,6 +174,13 @@
 				>
 					{m.sharing_nav_board()}
 				</Button>
+				<Button
+					variant="secondary"
+					icon="clock"
+					href={resolve('/courses/[id]/mock', { id: data.course.id })}
+				>
+					{m.mock_heading()}
+				</Button>
 				{#if data.can.statistics}
 					<Button
 						variant="secondary"

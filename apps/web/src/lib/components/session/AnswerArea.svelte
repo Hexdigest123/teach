@@ -11,6 +11,15 @@
 	import SetInput from '../answer/SetInput.svelte';
 	import StepsInput from '../answer/StepsInput.svelte';
 	import {
+		seedChoice,
+		seedCode,
+		seedGaps,
+		seedMath,
+		seedMatrix,
+		seedOrder,
+		seedSteps
+	} from '../answer/seed.ts';
+	import {
 		emptyMath,
 		type ChoiceValue,
 		type GapsValue,
@@ -27,19 +36,24 @@
 		onchange: (value: unknown) => void;
 		/** Shown under the input when a submit was refused for lack of an answer. */
 		error?: string | null;
+		/** A plain value saved earlier, which the input starts with: a sitting that is resumed. */
+		initial?: unknown;
 	}
 
-	let { task, disabled = false, onchange, error = null }: Props = $props();
+	let { task, disabled = false, onchange, error = null, initial = null }: Props = $props();
 
 	const layout = $derived(task.item.layout);
 	const plain = (text: string) => text.replaceAll('$', '');
 
-	let math = $state<MathValue>(emptyMath());
-	let matrix = $state<MatrixValue | undefined>(undefined);
-	let steps = $state<StepsValue | undefined>(undefined);
-	let chosen = $state<ChoiceValue>([]);
+	// The input starts with the saved value, once: the task is keyed, so a new task is a new component.
+	// svelte-ignore state_referenced_locally
+	const start = initial;
+	let math = $state<MathValue>(seedMath(start) ?? emptyMath());
+	let matrix = $state<MatrixValue | undefined>(seedMatrix(start));
+	let steps = $state<StepsValue | undefined>(seedSteps(start));
+	let chosen = $state<ChoiceValue>(seedChoice(start));
 	let order = $state<OrderingValue>([]);
-	let gaps = $state<GapsValue>({});
+	let gaps = $state<GapsValue>(seedGaps(start));
 	let code = $state('');
 
 	const formula = (value: MathValue) => ({ latex: value.latex, json: value.json });
@@ -89,8 +103,13 @@
 
 	onMount(() => {
 		// An ordering is an answer as it stands; so is the code of a stub that is changed later.
-		if (layout.kind === 'ordering') reportOrder(layout.pieces.map((piece) => piece.id));
-		if (layout.kind === 'code') code = layout.starterCode;
+		if (layout.kind === 'ordering') {
+			const pieces = layout.pieces.map((piece) => piece.id);
+			const saved = seedOrder(start, pieces);
+			if (saved === null) reportOrder(pieces);
+			else order = saved;
+		}
+		if (layout.kind === 'code') code = seedCode(start) ?? layout.starterCode;
 	});
 </script>
 

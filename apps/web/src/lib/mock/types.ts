@@ -73,14 +73,26 @@ export type MockExamPage =
 	| {
 			state: 'start';
 			course: { id: string; title: string };
-			exam: { id: string; title: string; durationMinutes: number; totalPoints: number; partCount: number };
+			exam: {
+				id: string;
+				title: string;
+				durationMinutes: number;
+				totalPoints: number;
+				partCount: number;
+			};
 			/** For owners and editors: the shape of the exam without its tasks. */
 			overview: MockOverviewPart[] | null;
 	  }
 	| {
 			state: 'sitting';
 			course: { id: string; title: string; locale: string };
-			exam: { id: string; title: string; durationMinutes: number; totalPoints: number; partCount: number };
+			exam: {
+				id: string;
+				title: string;
+				durationMinutes: number;
+				totalPoints: number;
+				partCount: number;
+			};
 			/** Milliseconds since the epoch: the end fixed by the server, and the server's clock when this was made. */
 			deadlineAt: number;
 			serverNow: number;
@@ -89,7 +101,13 @@ export type MockExamPage =
 	| {
 			state: 'result';
 			course: { id: string; title: string; locale: string };
-			exam: { id: string; title: string; durationMinutes: number; totalPoints: number; partCount: number };
+			exam: {
+				id: string;
+				title: string;
+				durationMinutes: number;
+				totalPoints: number;
+				partCount: number;
+			};
 			parts: ResultPart[];
 			awarded: number;
 			total: number;
@@ -117,15 +135,4 @@ export interface CalibrationPage {
 	canManage: boolean;
 	rows: CalibrationRow[];
 	calibrationTasks: number;
-}
-
-export interface SaveAnswerBody {
-	partId: string;
-	/** The plain value of the answer input; null clears the answer. */
-	answer: unknown;
-}
-
-export interface SelfAssessBody {
-	partId: string;
-	points: number;
 }
