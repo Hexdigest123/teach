@@ -4,20 +4,46 @@ function isOrigin(value: string): boolean {
 	return URL.canParse(value) && new URL(value).origin === value;
 }
 
+// Not an RFC 5322 parser: one at sign, no whitespace or angle brackets. Hosts
+// without a dot, such as teach@localhost, are valid in development.
+const addressPattern = /^[^\s<>@]+@[^\s<>@]+$/;
+
 /**
  * One schema per environment variable. apps/web declares these to SvelteKit in
  * its src/env.ts; every other process calls parseEnv when it starts.
  *
  * A variable is added here in the milestone that first reads it, together with
- * its line in .env.example.
+ * its line in .env.example. A variable is optional when its schema accepts
+ * undefined; an empty value then counts as unset.
  */
 export const envSchema = {
 	// The name is the one the SvelteKit Bun adapter reads, so there is one variable for both.
+	// Better Auth takes it as its base URL and passkey origin; BETTER_AUTH_URL is not used.
 	ORIGIN: z
 		.url({ protocol: /^https?$/ })
 		.refine(isOrigin, 'must be an origin such as https://example.org, without a path'),
 	DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-	REDIS_URL: z.url({ protocol: /^rediss?$/ })
+	REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+	// Signs cookies and, through a derived key, the address hashes in the audit log.
+	BETTER_AUTH_SECRET: z.string().min(32),
+	SMTP_HOST: z.string().min(1),
+	SMTP_PORT: z
+		.string()
+		.regex(/^\d+$/, 'must be a port number')
+		.transform(Number)
+		.pipe(z.number().int().min(1).max(65_535)),
+	// true for implicit TLS (port 465), false for plain SMTP or STARTTLS.
+	SMTP_SECURE: z.enum(['true', 'false']).transform((value) => value === 'true'),
+	SMTP_USER: z.string().optional(),
+	SMTP_PASS: z.string().optional(),
+	// The sender, as a bare address: the mail package refuses a display name.
+	MAIL_FROM: z.string().regex(addressPattern, 'must be an address such as teach@example.org'),
+	// The address that receives the invitation of the first admin. It signs in with
+	// email codes, so it must be one that Better Auth accepts: a dotted host.
+	ADMIN_EMAIL: z
+		.email()
+		.transform((value) => value.toLowerCase())
+		.optional()
 } as const;
 
 export type EnvKey = keyof typeof envSchema;
@@ -43,15 +69,20 @@ export class EnvError extends Error {
 }
 
 /**
- * Validates the value of one variable and returns it. Throws an Error that
- * says what is wrong without naming the variable or repeating the value.
+ * Validates the value of one variable and returns it, or undefined for an
+ * optional variable that is not set. Throws an Error that says what is wrong
+ * without naming the variable or repeating the value.
  */
 export function parseEnvValue<K extends EnvKey>(key: K, raw: string | undefined): Env[K] {
-	if (raw === undefined || raw === '') throw new Error('is not set');
+	if (raw === undefined || raw === '') {
+		if (envSchema[key].safeParse(undefined).success) return undefined as Env[K];
+		throw new Error('is not set');
+	}
 	const result = envSchema[key].safeParse(raw);
 	// The first problem is enough to fix a single string value.
 	if (!result.success) throw new Error(result.error.issues[0]?.message ?? 'is invalid');
-	return result.data;
+	// TypeScript cannot relate the output of the schema picked by `key` to Env[K].
+	return result.data as Env[K];
 }
 
 /**

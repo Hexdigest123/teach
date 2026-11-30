@@ -59,6 +59,12 @@ jobs:
       ORIGIN: http://localhost:5173
       DATABASE_URL: postgres://teach:teach@localhost:5432/teach
       REDIS_URL: redis://localhost:6379
+      # The secret is a placeholder. Mail goes to the Mailpit service above.
+      BETTER_AUTH_SECRET: fake-secret-for-ci-only-0123456789abcdef0123
+      SMTP_HOST: localhost
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
+      MAIL_FROM: teach@localhost
 
     steps:
       # Actions are pinned to commits; the comment names the release.

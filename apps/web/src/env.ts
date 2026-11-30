@@ -6,7 +6,7 @@ import { parseEnvValue, type Env, type EnvKey } from '@teach/config';
  * Validates one variable with the schema that every process shares. The build
  * runs the app once to analyse it and has no environment to offer, so nothing
  * is checked there. The server checks when it starts, and does not start with
- * an invalid environment.
+ * an invalid environment. An optional variable that is not set yields undefined.
  */
 function shared<K extends EnvKey>(key: K) {
 	return (value: string | undefined): Env[K] => {
@@ -18,5 +18,22 @@ function shared<K extends EnvKey>(key: K) {
 export const variables = defineEnvVars({
 	ORIGIN: { schema: shared('ORIGIN'), description: "The site's URL, without a path" },
 	DATABASE_URL: { schema: shared('DATABASE_URL'), description: 'PostgreSQL connection' },
-	REDIS_URL: { schema: shared('REDIS_URL'), description: 'Redis connection' }
+	REDIS_URL: { schema: shared('REDIS_URL'), description: 'Redis connection' },
+	BETTER_AUTH_SECRET: {
+		schema: shared('BETTER_AUTH_SECRET'),
+		description: 'Signs cookies and keys the audit log hashes of IP addresses'
+	},
+	SMTP_HOST: { schema: shared('SMTP_HOST'), description: 'Mail server host' },
+	SMTP_PORT: { schema: shared('SMTP_PORT'), description: 'Mail server port' },
+	SMTP_SECURE: {
+		schema: shared('SMTP_SECURE'),
+		description: 'Whether the mail connection uses implicit TLS'
+	},
+	SMTP_USER: { schema: shared('SMTP_USER'), description: 'Mail server login, if it needs one' },
+	SMTP_PASS: { schema: shared('SMTP_PASS'), description: 'Mail server password, if it needs one' },
+	MAIL_FROM: { schema: shared('MAIL_FROM'), description: 'Sender of every message' },
+	ADMIN_EMAIL: {
+		schema: shared('ADMIN_EMAIL'),
+		description: 'Address invited as the first admin when no admin exists'
+	}
 });

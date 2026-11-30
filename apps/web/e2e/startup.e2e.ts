@@ -14,7 +14,12 @@ function validEnv(port: number) {
 		PORT: String(port),
 		ORIGIN: `http://localhost:${port}`,
 		DATABASE_URL: 'postgres://teach:teach@localhost:5432/teach',
-		REDIS_URL: 'redis://localhost:6379'
+		REDIS_URL: 'redis://localhost:6379',
+		BETTER_AUTH_SECRET: 'fake-secret-for-e2e-only-0123456789abcdef0123',
+		SMTP_HOST: 'localhost',
+		SMTP_PORT: '1025',
+		SMTP_SECURE: 'false',
+		MAIL_FROM: 'teach@localhost'
 	};
 }
 

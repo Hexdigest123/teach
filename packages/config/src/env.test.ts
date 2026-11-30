@@ -5,8 +5,25 @@ import { EnvError, envKeys, parseEnv } from './env';
 const valid = {
 	ORIGIN: 'https://teach.example.org',
 	DATABASE_URL: 'postgres://app:hunter2@db.internal:5432/teach',
-	REDIS_URL: 'redis://cache.internal:6379'
+	REDIS_URL: 'redis://cache.internal:6379',
+	BETTER_AUTH_SECRET: 'fake-secret-for-config-tests-0123456789abcdef',
+	SMTP_HOST: 'smtp.example.org',
+	SMTP_PORT: '465',
+	SMTP_SECURE: 'true',
+	SMTP_USER: 'mailer',
+	SMTP_PASS: 'correct-horse-battery-staple',
+	MAIL_FROM: 'teach@example.org',
+	ADMIN_EMAIL: 'admin@example.org'
 };
+
+/** The variables that may stay unset. */
+const optional = ['SMTP_USER', 'SMTP_PASS', 'ADMIN_EMAIL'];
+const required = Object.fromEntries(
+	Object.entries(valid).filter(([key]) => !optional.includes(key))
+);
+
+/** What parseEnv returns for `valid`: numbers and booleans instead of strings. */
+const parsed = { ...valid, SMTP_PORT: 465, SMTP_SECURE: true };
 
 function parseDotenv(text: string): Record<string, string> {
 	const entries = text
@@ -32,17 +49,79 @@ function catchEnvError(run: () => unknown): EnvError {
 
 describe('parseEnv', () => {
 	it('returns the validated values', () => {
-		expect(parseEnv(valid)).toEqual(valid);
+		expect(parseEnv(valid)).toEqual(parsed);
 	});
 
 	it('ignores variables that are not in the schema', () => {
-		expect(parseEnv({ ...valid, HOME: '/root' })).toEqual(valid);
+		expect(parseEnv({ ...valid, HOME: '/root' })).toEqual(parsed);
 	});
 
-	it('reports every missing or empty variable by name', () => {
+	it('reports every missing or empty required variable by name', () => {
 		const error = catchEnvError(() => parseEnv({ REDIS_URL: '' }));
-		expect(error.issues.map((issue) => issue.variable)).toEqual(envKeys);
+		expect(error.issues.map((issue) => issue.variable)).toEqual(
+			envKeys.filter((key) => !optional.includes(key))
+		);
 		expect(error.message).toContain('DATABASE_URL: is not set');
+	});
+
+	it('leaves optional variables out when they are unset or empty', () => {
+		expect(parseEnv(required)).toEqual({
+			...parsed,
+			SMTP_USER: undefined,
+			SMTP_PASS: undefined,
+			ADMIN_EMAIL: undefined
+		});
+		const empty = parseEnv({ ...required, SMTP_USER: '', SMTP_PASS: '', ADMIN_EMAIL: '' });
+		expect(empty.SMTP_USER).toBeUndefined();
+		expect(empty.SMTP_PASS).toBeUndefined();
+		expect(empty.ADMIN_EMAIL).toBeUndefined();
+	});
+
+	it('still validates an optional variable that is set', () => {
+		const error = catchEnvError(() => parseEnv({ ...valid, ADMIN_EMAIL: 'not an address' }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['ADMIN_EMAIL']);
+	});
+
+	it('turns the port and the secure flag into a number and a boolean', () => {
+		const env = parseEnv({ ...valid, SMTP_PORT: '1025', SMTP_SECURE: 'false' });
+		expect(env.SMTP_PORT).toBe(1025);
+		expect(env.SMTP_SECURE).toBe(false);
+	});
+
+	it.each([
+		['SMTP_PORT', '0'],
+		['SMTP_PORT', '65536'],
+		['SMTP_PORT', '25abc'],
+		['SMTP_PORT', '-1'],
+		['SMTP_SECURE', 'yes'],
+		['SMTP_SECURE', 'TRUE'],
+		['SMTP_HOST', ''],
+		['MAIL_FROM', 'teach'],
+		['MAIL_FROM', 'Teach <teach@example.org>'],
+		['MAIL_FROM', 'teach@example.org\r\nBcc: someone@example.org'],
+		['MAIL_FROM', 'a@b@c'],
+		['ADMIN_EMAIL', 'admin@'],
+		['ADMIN_EMAIL', 'admin@localhost']
+	])('rejects %s=%j', (variable, value) => {
+		const error = catchEnvError(() => parseEnv({ ...valid, [variable]: value }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual([variable]);
+	});
+
+	it('accepts a sender on a host without a dot, as in development', () => {
+		expect(parseEnv({ ...valid, MAIL_FROM: 'teach@localhost' }).MAIL_FROM).toBe('teach@localhost');
+	});
+
+	it('writes the admin address in lower case', () => {
+		expect(parseEnv({ ...valid, ADMIN_EMAIL: 'Admin@Example.ORG' }).ADMIN_EMAIL).toBe(
+			'admin@example.org'
+		);
+	});
+
+	it('rejects a secret shorter than 32 characters without printing it', () => {
+		const short = 'short-secret-0123456789';
+		const error = catchEnvError(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: short }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['BETTER_AUTH_SECRET']);
+		expect(error.message).not.toContain(short);
 	});
 
 	it('never puts a value into the error', () => {
@@ -71,7 +150,7 @@ describe('parseEnv', () => {
 			DATABASE_URL: 'postgresql://app@localhost/teach',
 			REDIS_URL: 'rediss://cache.internal:6380'
 		};
-		expect(parseEnv(env)).toEqual(env);
+		expect(parseEnv({ ...valid, ...env })).toMatchObject(env);
 	});
 
 	it('validates only the requested variables', () => {
