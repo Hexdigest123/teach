@@ -9,6 +9,7 @@ import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
 import { followLanguage, withLanguage } from '#lib/server/language.ts';
+import { assertProductionOrigin } from '#lib/server/production-origin.ts';
 import { cacheControl, securityHeaders } from '#lib/server/response-headers.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
@@ -16,6 +17,8 @@ export const init: ServerInit = () => {
 	if (building) return;
 	// The server does not start with the secret of .env.example on https.
 	assertSecretIsOwn(ORIGIN, BETTER_AUTH_SECRET);
+	// And not with an origin that could not be the final domain: passkeys are bound to it.
+	assertProductionOrigin(ORIGIN);
 	// With ADMIN_EMAIL set and no admin yet, the first admin gets an invitation.
 	void inviteFirstAdmin();
 	if (dev) return;
