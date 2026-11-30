@@ -23,6 +23,8 @@ export const routeAccess = {
 	'/invite/[token]': 'public',
 	// A form that is posted. Someone who is not signed in is sent to the sign-in page.
 	'/sign-out': 'user',
+	// Where a new account lands to add a passkey. It needs the session the invitation started.
+	'/welcome': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',
