@@ -13,7 +13,9 @@
 		{ route: '/settings/profile', label: () => m.settings_nav_profile(), icon: 'user' },
 		{ route: '/settings/passkeys', label: () => m.settings_nav_passkeys(), icon: 'passkey' },
 		{ route: '/settings/sessions', label: () => m.settings_nav_sessions(), icon: 'session' },
-		{ route: '/settings/game', label: () => m.game_nav_game(), icon: 'game' }
+		{ route: '/settings/game', label: () => m.game_nav_game(), icon: 'game' },
+		{ route: '/settings/notifications', label: () => m.settings_nav_notifications(), icon: 'mail' },
+		{ route: '/transparency', label: () => m.settings_nav_providers(), icon: 'shield' }
 	] as const;
 
 	const items = $derived(

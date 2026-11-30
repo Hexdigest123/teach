@@ -84,6 +84,54 @@ const progressGuard: Proof[] = [
 	},
 	{ spec: '../progress/progress.spec.ts', test: 'a learner, an editor and the owner may open it' }
 ];
+const sharingSpec = '../sharing/sharing.spec.ts';
+const sharingMembers: Proof[] = [
+	{
+		spec: sharingSpec,
+		test: 'shows the owner the people and the invitations, and the others only their own role'
+	}
+];
+const sharingOwnerOnly: Proof[] = [
+	{
+		spec: sharingSpec,
+		test: 'is for the owner alone: editors, learners and others cannot invite, revoke, change roles or remove'
+	}
+];
+const sharingLeave: Proof[] = [
+	{ spec: sharingSpec, test: 'lets a member leave the course, and refuses the owner' }
+];
+const sharingBoard: Proof[] = [
+	{
+		spec: sharingSpec,
+		test: 'is open to every role, and shows nobody to a member who has not joined'
+	},
+	{
+		spec: sharingSpec,
+		test: 'lists only those who joined, with display name and weekly XP, and drops them at once on leaving'
+	}
+];
+const sharingStatistics: Proof[] = [
+	{ spec: sharingSpec, test: 'gives learners no item statistics, and editors only counts' }
+];
+const sharingJoin: Proof[] = [
+	{ spec: sharingSpec, test: 'can be accepted only by the address it was made for' }
+];
+const sharingSettings: Proof[] = [
+	{ spec: sharingSpec, test: 'keeps the mail settings of each person to themselves' }
+];
+const sharingTransparency: Proof[] = [
+	{
+		spec: sharingSpec,
+		test: 'names providers, models and what they receive to every signed-in person, and holds no key'
+	}
+];
+const sharingUnsubscribe: Proof[] = [
+	{
+		spec: sharingSpec,
+		test: 'switches the reminder off for the person it names, only with a valid signature'
+	}
+];
+
 const adminActions: Proof[] = [
 	{ spec: '../admin/invitations.spec.ts', test: 'sends nobody who is not signed in past the' },
 	{ spec: '../admin/invitations.spec.ts', test: 'action with 403 and changes nothing' },
@@ -546,6 +594,48 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: progressGuard
 		}
 	},
+	// Sharing (M10). Every handler asks `requireCourseAction` for the action of the role, or a
+	// signed-in person for their own settings. The proofs are in one spec that brings a second
+	// member, an editor, a learner, a stranger and a visitor to every handler.
+	'courses/[id]/members/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: sharingMembers },
+		'actions.invite': { access: 'own', identifier: 'the id of a course', proof: sharingOwnerOnly },
+		'actions.revoke': { access: 'own', identifier: 'the id of a course', proof: sharingOwnerOnly },
+		'actions.role': { access: 'own', identifier: 'the id of a course', proof: sharingOwnerOnly },
+		'actions.remove': { access: 'own', identifier: 'the id of a course', proof: sharingOwnerOnly },
+		'actions.leave': { access: 'own', identifier: 'the id of a course', proof: sharingLeave }
+	},
+	'courses/[id]/board/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: sharingBoard },
+		'actions.join': { access: 'own', identifier: 'the id of a course', proof: sharingBoard },
+		'actions.leave': { access: 'own', identifier: 'the id of a course', proof: sharingBoard }
+	},
+	'courses/[id]/statistics/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course', proof: sharingStatistics }
+	},
+	// The token in the address is the capability, looked up by its hash, and only the person whose
+	// address it was made for can use it.
+	'courses/join/[token]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the token in the address', proof: sharingJoin },
+		'actions.default': {
+			access: 'own',
+			identifier: 'the token in the address',
+			proof: sharingJoin
+		}
+	},
+	'settings/notifications/+page.server.ts': {
+		load: { access: 'own', identifier: null, proof: sharingSettings },
+		'actions.default': { access: 'own', identifier: null, proof: sharingSettings }
+	},
+	'transparency/+page.server.ts': {
+		load: { access: 'own', identifier: null, proof: sharingTransparency }
+	},
+	// The link of a reminder: signed with the key of the app, it can only stop mail for the person
+	// it names.
+	'unsubscribe/[token]/+page.server.ts': {
+		load: { access: 'public', proof: sharingUnsubscribe },
+		'actions.default': { access: 'public', proof: sharingUnsubscribe }
+	},
 	'health/+server.ts': {
 		GET: {
 			access: 'public',
@@ -912,7 +1002,16 @@ describe('the data routes of the app', () => {
 			'courses/[id]/author/templates/[templateId]/edit/+page.server.ts: load',
 			'courses/[id]/author/templates/new/+page.server.ts: actions.save',
 			'courses/[id]/author/templates/new/+page.server.ts: load',
+			'courses/[id]/board/+page.server.ts: actions.join',
+			'courses/[id]/board/+page.server.ts: actions.leave',
+			'courses/[id]/board/+page.server.ts: load',
 			'courses/[id]/files/[docId]/+server.ts: GET',
+			'courses/[id]/members/+page.server.ts: actions.invite',
+			'courses/[id]/members/+page.server.ts: actions.leave',
+			'courses/[id]/members/+page.server.ts: actions.remove',
+			'courses/[id]/members/+page.server.ts: actions.revoke',
+			'courses/[id]/members/+page.server.ts: actions.role',
+			'courses/[id]/members/+page.server.ts: load',
 			'courses/[id]/progress/+page.server.ts: load',
 			'courses/[id]/settings/+page.server.ts: actions.save',
 			'courses/[id]/settings/+page.server.ts: load',
@@ -924,6 +1023,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/sources/+page.server.ts: actions.remove',
 			'courses/[id]/sources/+page.server.ts: actions.upload',
 			'courses/[id]/sources/+page.server.ts: load',
+			'courses/[id]/statistics/+page.server.ts: load',
 			'courses/[id]/study/+page.server.ts: actions.start',
 			'courses/[id]/study/+page.server.ts: load',
 			'courses/[id]/study/answer/+server.ts: POST',
@@ -935,6 +1035,8 @@ describe('the data routes of the app', () => {
 			'courses/[id]/study/photo/[captureId]/retry/+server.ts: POST',
 			'courses/[id]/study/photo/upload/+server.ts: POST',
 			'courses/[id]/study/summary/+page.server.ts: load',
+			'courses/join/[token]/+page.server.ts: actions.default',
+			'courses/join/[token]/+page.server.ts: load',
 			'events/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',
@@ -952,7 +1054,8 @@ describe('the data routes of the app', () => {
 			'health/+server.ts',
 			'invite/[token]/+page.server.ts',
 			'sign-in/+page.server.ts',
-			'styleguide/+page.server.ts'
+			'styleguide/+page.server.ts',
+			'unsubscribe/[token]/+page.server.ts'
 		]);
 		for (const [file, rows] of Object.entries(dataRoutes)) {
 			if (!file.startsWith('admin/')) continue;

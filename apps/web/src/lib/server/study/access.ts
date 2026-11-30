@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { canDoInCourse } from '@teach/core';
 import { findMembership, type Course, type Db } from '@teach/db';
 import { isId } from '../courses/access.ts';
 
@@ -16,5 +17,6 @@ export async function studiedCourse(
 	if (!isId(courseId)) error(404, 'Not found');
 	const membership = await findMembership(db, courseId, user.id);
 	if (membership === undefined) error(404, 'Not found');
+	if (!canDoInCourse(membership.role, 'study')) error(403, 'Your role may not do this');
 	return membership.course;
 }

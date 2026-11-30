@@ -1,5 +1,5 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { canManageSources, type CourseMemberRole } from '@teach/core';
+import { canDoInCourse, type CourseAction, type CourseMemberRole } from '@teach/core';
 import { findMembership, type Db, type Membership } from '@teach/db';
 import { requireUser, type GuardEvent } from '../auth/guard.ts';
 import type { SessionUser } from '../auth/types.ts';
@@ -21,40 +21,34 @@ export interface CourseAccess {
 }
 
 /**
- * The course for the signed-in person. Someone who is not a member gets the answer of a course
- * that does not exist: 404, and nothing that says which of the two it is.
+ * THE guard of every course route: the signed-in person, their membership and the check that their
+ * role may do `action` (the table is `courseAllowedRoles` in `@teach/core`). A person who is not a
+ * member gets the answer of a course that does not exist, 404, and nothing that says which of the
+ * two it is; a member whose role may not do the action gets 403. A new route names an action from
+ * the table and calls this; it does not compare roles itself.
  */
-export async function requireMember(
+export async function requireCourseAction(
 	db: Db,
 	event: GuardEvent,
-	courseId: string
+	courseId: string,
+	action: CourseAction
 ): Promise<CourseAccess> {
 	const user = requireUser(event);
 	if (!isId(courseId)) error(404, 'Not found');
 	const membership = await findMembership(db, courseId, user.id);
 	if (membership === undefined) error(404, 'Not found');
+	if (!canDoInCourse(membership.role, action)) error(403, 'Your role may not do this');
 	return { user, membership, role: membership.role };
 }
 
+/** Any member of the course, whatever the role. */
+export const requireMember = (db: Db, event: GuardEvent, courseId: string) =>
+	requireCourseAction(db, event, courseId, 'view');
+
 /** As `requireMember`, for the people who add and classify sources: a learner gets a 403. */
-export async function requireSourceManager(
-	db: Db,
-	event: GuardEvent,
-	courseId: string
-): Promise<CourseAccess> {
-	const access = await requireMember(db, event, courseId);
-	if (!canManageSources(access.role))
-		error(403, 'Only the people who build the course may do this');
-	return access;
-}
+export const requireSourceManager = (db: Db, event: GuardEvent, courseId: string) =>
+	requireCourseAction(db, event, courseId, 'manage_sources');
 
 /** The owner changes what the course is called and archives it. */
-export async function requireOwner(
-	db: Db,
-	event: GuardEvent,
-	courseId: string
-): Promise<CourseAccess> {
-	const access = await requireMember(db, event, courseId);
-	if (access.role !== 'owner') error(403, 'Only the owner may do this');
-	return access;
-}
+export const requireOwner = (db: Db, event: GuardEvent, courseId: string) =>
+	requireCourseAction(db, event, courseId, 'manage_course');

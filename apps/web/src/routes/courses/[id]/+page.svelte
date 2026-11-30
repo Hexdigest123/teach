@@ -156,6 +156,37 @@
 		/>
 	{/if}
 
+	<section aria-labelledby="people-heading">
+		<Card>
+			<h2 id="people-heading" class="sr-only">{m.sharing_members_title()}</h2>
+			<div class="flex flex-wrap gap-2">
+				<Button
+					variant="secondary"
+					icon="users"
+					href={resolve('/courses/[id]/members', { id: data.course.id })}
+				>
+					{m.sharing_nav_members()}
+				</Button>
+				<Button
+					variant="secondary"
+					icon="today"
+					href={resolve('/courses/[id]/board', { id: data.course.id })}
+				>
+					{m.sharing_nav_board()}
+				</Button>
+				{#if data.can.statistics}
+					<Button
+						variant="secondary"
+						icon="info"
+						href={resolve('/courses/[id]/statistics', { id: data.course.id })}
+					>
+						{m.sharing_nav_statistics()}
+					</Button>
+				{/if}
+			</div>
+		</Card>
+	</section>
+
 	{#if data.role === 'owner'}
 		<section aria-labelledby="details-heading">
 			<Card>

@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import {
+	canDoInCourse,
 	locales,
 	sourceKinds,
 	type CourseMemberRole,
@@ -59,7 +60,7 @@ export async function loadCourseList(deps: CourseDeps, event: CourseEvent) {
 		examDate: entry.examDate,
 		daysRemaining: daysUntil(entry.examDate, today, user.timeZone),
 		// A learner sees what the course teaches, not what was uploaded to build it.
-		sourceCount: entry.role === 'learner' ? 0 : entry.sourceCount
+		sourceCount: canDoInCourse(entry.role, 'manage_sources') ? entry.sourceCount : 0
 	});
 	return { courses: active.map(summary), archived: archived.map(summary) };
 }
@@ -169,7 +170,7 @@ export async function loadOverview(deps: CourseDeps, event: CourseEvent, courseI
 		waiting: number;
 		byKind: Record<SourceKind, number>;
 	} | null = null;
-	if (role !== 'learner') {
+	if (canDoInCourse(role, 'manage_sources')) {
 		const documents = await listSourceDocuments(deps.db, courseId);
 		const byKind = Object.fromEntries(sourceKinds.map((kind) => [kind, 0])) as Record<
 			SourceKind,
@@ -193,6 +194,10 @@ export async function loadOverview(deps: CourseDeps, event: CourseEvent, courseI
 			status: course.status
 		},
 		role,
+		can: {
+			members: canDoInCourse(role, 'manage_members'),
+			statistics: canDoInCourse(role, 'view_statistics')
+		},
 		examDate,
 		daysRemaining: daysUntil(examDate, now(deps), user.timeZone),
 		sources,

@@ -79,6 +79,16 @@ export const routeAccess = {
 	'/courses/[id]/author/items': 'user',
 	'/courses/[id]/author/items/new': 'user',
 	'/courses/[id]/author/items/[itemId]': 'user',
+	// Sharing (M10). Each load and action asks `requireCourseAction` for the action of the role.
+	'/courses/[id]/members': 'user',
+	'/courses/[id]/board': 'user',
+	'/courses/[id]/statistics': 'user',
+	'/courses/join/[token]': 'user',
+	'/settings/notifications': 'user',
+	// The link of a reminder: signed with the secret of the app, it can only stop the mail.
+	'/unsubscribe/[token]': 'public',
+	// Which provider and model processes what: for every person who is signed in.
+	'/transparency': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',
