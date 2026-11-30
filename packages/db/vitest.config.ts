@@ -11,6 +11,8 @@ export default defineConfig({
 	test: {
 		expect: { requireAssertions: true },
 		// Files make databases of their own, which takes longer when the workspaces test at once.
-		hookTimeout: 30_000
+		hookTimeout: 30_000,
+		// A test that makes or migrates a database, or waits for a connection while the workspaces test at once, takes longer than the 5 seconds of the default.
+		testTimeout: 30_000
 	}
 });

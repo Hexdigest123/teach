@@ -11,6 +11,8 @@ export default defineConfig({
 		expect: { requireAssertions: true },
 		// The integration test starts the verifier and the runner: `bun run test:integration`.
 		exclude: ['**/node_modules/**', 'src/**/*.integration.test.ts'],
-		hookTimeout: 30_000
+		hookTimeout: 30_000,
+		// A test that makes or migrates a database, or waits for a connection while the workspaces test at once, takes longer than the 5 seconds of the default.
+		testTimeout: 30_000
 	}
 });
