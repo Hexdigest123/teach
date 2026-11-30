@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { afterAll, describe, expect, it } from 'vitest';
-import { BackupCryptoError, createDecrypt, createEncrypt, decryptFile, encryptFile } from './encryption';
+import {
+	BackupCryptoError,
+	createDecrypt,
+	createEncrypt,
+	decryptFile,
+	encryptFile
+} from './encryption';
 
 const directory = mkdtempSync(join(tmpdir(), 'teach-crypto-'));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -46,14 +52,20 @@ describe('backup encryption', () => {
 
 	it('refuses a wrong passphrase', async () => {
 		const sealed = await encrypt(randomBytes(3_000));
-		await expect(decrypt(sealed, 'another long passphrase!')).rejects.toBeInstanceOf(BackupCryptoError);
+		await expect(decrypt(sealed, 'another long passphrase!')).rejects.toBeInstanceOf(
+			BackupCryptoError
+		);
 	});
 
 	it('refuses a file that was cut short, at a frame or inside one', async () => {
 		const sealed = await encrypt(randomBytes(4 * frame));
 		const oneFrame = 5 + frame + 16;
-		await expect(decrypt(sealed.subarray(0, 24 + oneFrame))).rejects.toBeInstanceOf(BackupCryptoError);
-		await expect(decrypt(sealed.subarray(0, sealed.length - 5))).rejects.toBeInstanceOf(BackupCryptoError);
+		await expect(decrypt(sealed.subarray(0, 24 + oneFrame))).rejects.toBeInstanceOf(
+			BackupCryptoError
+		);
+		await expect(decrypt(sealed.subarray(0, sealed.length - 5))).rejects.toBeInstanceOf(
+			BackupCryptoError
+		);
 	});
 
 	it('refuses a changed byte and frames in another order', async () => {
@@ -73,9 +85,9 @@ describe('backup encryption', () => {
 	});
 
 	it('refuses what is not a backup file', async () => {
-		await expect(decrypt(Buffer.from('this is a plain text file, not a backup'))).rejects.toBeInstanceOf(
-			BackupCryptoError
-		);
+		await expect(
+			decrypt(Buffer.from('this is a plain text file, not a backup'))
+		).rejects.toBeInstanceOf(BackupCryptoError);
 	});
 
 	it('encrypts files, with mode 0600', async () => {

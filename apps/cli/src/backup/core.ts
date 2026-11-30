@@ -19,8 +19,20 @@ import { connectionEnvironment, connectionOf, connectionOptions, toolFor } from 
 import { runTo, tail } from '../commands/database';
 import { decryptFile, encryptFile } from './encryption';
 import { measureTree, packTree, sha256, unpackTree } from './files';
-import { compareCounts, parseManifest, type Counts, type CountDifference, type Manifest } from './manifest';
-import { backupName, backupTime, defaultRetention, selectRetained, type Retention } from './retention';
+import {
+	compareCounts,
+	parseManifest,
+	type Counts,
+	type CountDifference,
+	type Manifest
+} from './manifest';
+import {
+	backupName,
+	backupTime,
+	defaultRetention,
+	selectRetained,
+	type Retention
+} from './retention';
 
 export interface Queryable {
 	query<R = Record<string, unknown>>(text: string): Promise<{ rows: R[] }>;
@@ -77,7 +89,10 @@ function ensurePrivateDirectory(path: string): void {
 	mkdirSync(path, { recursive: true, mode: 0o700 });
 }
 
-async function stored(directory: string, file: string): Promise<{ file: string; bytes: number; sha256: string }> {
+async function stored(
+	directory: string,
+	file: string
+): Promise<{ file: string; bytes: number; sha256: string }> {
 	const path = join(directory, file);
 	return { file, bytes: statSync(path).size, sha256: await sha256(path) };
 }
@@ -93,7 +108,8 @@ export function passphraseFrom(env: Record<string, string | undefined>): string 
 			throw new Failure('BACKUP_PASSPHRASE_FILE cannot be read.');
 		}
 		const passphrase = text.replace(/\r?\n$/, '');
-		if (passphrase.length < 16) throw new Failure('The backup passphrase has fewer than 16 characters.');
+		if (passphrase.length < 16)
+			throw new Failure('The backup passphrase has fewer than 16 characters.');
 		return passphrase;
 	}
 	const direct = env.BACKUP_PASSPHRASE;
@@ -103,7 +119,10 @@ export function passphraseFrom(env: Record<string, string | undefined>): string 
 }
 
 /** Makes the database dump and the table counts of one snapshot, into `target`. */
-async function dumpDatabase(settings: BackupSettings, target: string): Promise<{ counts: Counts; major: number }> {
+async function dumpDatabase(
+	settings: BackupSettings,
+	target: string
+): Promise<{ counts: Counts; major: number }> {
 	const connection = connectionOf(settings.databaseUrl);
 	const tool = toolFor(settings.env, 'pg_dump', 'PG_DUMP');
 	const client = await settings.pool.connect();
@@ -112,8 +131,11 @@ async function dumpDatabase(settings: BackupSettings, target: string): Promise<{
 		await client.query('begin isolation level repeatable read read only');
 		const snapshot = await client.query<{ id: string }>('select pg_export_snapshot() as id');
 		const id = snapshot.rows[0]?.id;
-		if (id === undefined || !/^[0-9A-F-]+$/.test(id)) throw new Failure('The database gave no snapshot.');
-		const major = await client.query<{ v: string }>("select current_setting('server_version_num') as v");
+		if (id === undefined || !/^[0-9A-F-]+$/.test(id))
+			throw new Failure('The database gave no snapshot.');
+		const major = await client.query<{ v: string }>(
+			"select current_setting('server_version_num') as v"
+		);
 		const counts = await tableCounts(client);
 		const descriptor = openSync(target, 'w', 0o600);
 		let result;
@@ -194,7 +216,9 @@ export async function createBackup(settings: BackupSettings, now: Date): Promise
 			database: { ...(await stored(partial, databaseFile)), tables: counts },
 			files
 		};
-		writeFileSync(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, '\t')}\n`, { mode: 0o600 });
+		writeFileSync(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, '\t')}\n`, {
+			mode: 0o600
+		});
 		renameSync(partial, final);
 		return manifest;
 	} catch (error) {
@@ -207,7 +231,9 @@ export async function createBackup(settings: BackupSettings, now: Date): Promise
 export function listBackups(dir: string): string[] {
 	if (!existsSync(dir)) return [];
 	return readdirSync(dir)
-		.filter((name) => backupTime(name) !== undefined && existsSync(join(dir, name, 'manifest.json')))
+		.filter(
+			(name) => backupTime(name) !== undefined && existsSync(join(dir, name, 'manifest.json'))
+		)
 		.sort();
 }
 
@@ -283,7 +309,11 @@ export interface Restored {
 export async function restoreBackup(
 	settings: BackupSettings,
 	name: string,
-	target: { databaseUrl: string; storageRoot: string | undefined; countsOf(url: string): Promise<Counts> }
+	target: {
+		databaseUrl: string;
+		storageRoot: string | undefined;
+		countsOf(url: string): Promise<Counts>;
+	}
 ): Promise<Restored> {
 	const manifest = readManifest(settings.dir, name);
 	ensurePrivateDirectory(settings.dir);
@@ -331,7 +361,8 @@ export interface DrillReport {
 	tables: number;
 	rows: number;
 	differences: CountDifference[];
-	files: { expected: number; actual: number; bytesExpected: number; bytesActual: number } | undefined;
+	files:
+		{ expected: number; actual: number; bytesExpected: number; bytesActual: number } | undefined;
 	ok: boolean;
 }
 
@@ -367,7 +398,8 @@ export async function drillBackup(
 					}
 				: undefined;
 		const filesOk =
-			files === undefined || (files.expected === files.actual && files.bytesExpected === files.bytesActual);
+			files === undefined ||
+			(files.expected === files.actual && files.bytesExpected === files.bytesActual);
 		return {
 			name,
 			tables: Object.keys(restored.counts).length,
@@ -392,7 +424,11 @@ export function recordDrill(dir: string, report: DrillReport, now: Date): void {
 
 export function lastDrill(dir: string): { at: string; backup: string; ok: boolean } | undefined {
 	try {
-		return JSON.parse(readFileSync(join(dir, '.last-drill.json'), 'utf8'));
+		return JSON.parse(readFileSync(join(dir, '.last-drill.json'), 'utf8')) as {
+			at: string;
+			backup: string;
+			ok: boolean;
+		};
 	} catch {
 		return undefined;
 	}

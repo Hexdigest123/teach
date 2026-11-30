@@ -8,7 +8,7 @@ export function bearerMatches(header: string | null, token: string | undefined):
 	const match = /^Bearer (\S+)$/.exec(header);
 	if (match === null) return false;
 	const digest = (value: string) => createHash('sha256').update(value).digest();
-	return timingSafeEqual(digest(match[1] as string), digest(token));
+	return timingSafeEqual(digest(match[1]), digest(token));
 }
 
 export interface DetailDependencies {
@@ -34,7 +34,8 @@ export interface DetailResult {
  * (404) without a token, and 401 for a request that does not carry it.
  */
 export async function detailedHealth(deps: DetailDependencies): Promise<DetailResult> {
-	if (deps.token === undefined || deps.token === '') return { status: 404, body: { status: 'off' } };
+	if (deps.token === undefined || deps.token === '')
+		return { status: 404, body: { status: 'off' } };
 	if (!bearerMatches(deps.authorization, deps.token)) {
 		return {
 			status: 401,

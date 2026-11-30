@@ -41,8 +41,12 @@ describe('evaluate', () => {
 		const at = (change: Partial<Metrics>) => problems({ ...healthy, ...change }).map((p) => p.name);
 		expect(at({ database: { ok: false, reason: 'ECONNREFUSED' } })).toEqual(['Database']);
 		expect(at({ redis: { ok: false } })).toEqual(['Redis']);
-		expect(at({ disks: [{ path: '/d', usedPercent: thresholds.diskUsedPercent - 0.1, freeBytes: 1 }] })).toEqual([]);
-		expect(at({ disks: [{ path: '/d', usedPercent: thresholds.diskUsedPercent, freeBytes: 1 }] })).toEqual(['Disk /d']);
+		expect(
+			at({ disks: [{ path: '/d', usedPercent: thresholds.diskUsedPercent - 0.1, freeBytes: 1 }] })
+		).toEqual([]);
+		expect(
+			at({ disks: [{ path: '/d', usedPercent: thresholds.diskUsedPercent, freeBytes: 1 }] })
+		).toEqual(['Disk /d']);
 		expect(at({ memory: { availableBytes: 0.09e9, totalBytes: 1e9 } })).toEqual(['Memory']);
 		expect(at({ memory: { availableBytes: 0.1e9, totalBytes: 1e9 } })).toEqual([]);
 		expect(at({ backupAgeSeconds: thresholds.backupAgeSeconds })).toEqual([]);
@@ -73,7 +77,9 @@ describe('evaluate', () => {
 	});
 
 	it('leaves out what is not configured', () => {
-		const names = evaluate({ ...healthy, backupAgeSeconds: undefined, drill: undefined }).map((f) => f.name);
+		const names = evaluate({ ...healthy, backupAgeSeconds: undefined, drill: undefined }).map(
+			(f) => f.name
+		);
 		expect(names).not.toContain('Backup');
 		expect(names).not.toContain('Restore drill');
 	});
@@ -81,7 +87,9 @@ describe('evaluate', () => {
 
 describe('host figures', () => {
 	it('reads /proc/meminfo', () => {
-		expect(memoryFrom('MemTotal:       8000000 kB\nMemFree: 1 kB\nMemAvailable:   2000000 kB\n')).toEqual({
+		expect(
+			memoryFrom('MemTotal:       8000000 kB\nMemFree: 1 kB\nMemAvailable:   2000000 kB\n')
+		).toEqual({
 			totalBytes: 8_000_000 * 1_024,
 			availableBytes: 2_000_000 * 1_024
 		});

@@ -44,6 +44,8 @@ describe('assertProductionOrigin', () => {
 
 	it('leaves development, tests and local production builds alone', () => {
 		expect(() => assertProductionOrigin('http://localhost:5173', {})).not.toThrow();
-		expect(() => assertProductionOrigin('http://localhost:5173', { NODE_ENV: 'test' })).not.toThrow();
+		expect(() =>
+			assertProductionOrigin('http://localhost:5173', { NODE_ENV: 'test' })
+		).not.toThrow();
 	});
 });

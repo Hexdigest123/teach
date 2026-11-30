@@ -76,7 +76,9 @@ export function makeFile(index: number, sizeMb: number, salt: string): File {
 	const line = `Soak line of a lecture note, with a few words in it to look like text. ${salt}\n`;
 	const target = Math.max(1, Math.floor(sizeMb * 1_048_576));
 	const header = `# Soak ${salt} ${index}\n\n`;
-	const body = line.repeat(Math.ceil((target - header.length) / line.length)).slice(0, target - header.length);
+	const body = line
+		.repeat(Math.ceil((target - header.length) / line.length))
+		.slice(0, target - header.length);
 	return new File([header, body], `soak-${salt}-${index}.md`, { type: 'text/markdown' });
 }
 
@@ -91,7 +93,8 @@ async function readMemory(options: SoakOptions): Promise<number> {
 		headers: { authorization: `Bearer ${options.healthToken ?? ''}` },
 		signal: AbortSignal.timeout(10_000)
 	});
-	if (response.status === 404) throw new Error('the detailed health report is off: HEALTH_TOKEN is not set on the server');
+	if (response.status === 404)
+		throw new Error('the detailed health report is off: HEALTH_TOKEN is not set on the server');
 	if (response.status === 401) throw new Error('the health token is wrong');
 	const body = (await response.json()) as { process?: { rssBytes?: number } };
 	const rss = body.process?.rssBytes;
@@ -236,7 +239,8 @@ function parseArguments(argv: readonly string[]): SoakOptions {
 		return value;
 	};
 	const cookie = fromFile('cookie') ?? values.get('cookie') ?? process.env.SOAK_COOKIE;
-	if (cookie === undefined || cookie === '') throw new Error('--cookie-file (the session cookie) is needed');
+	if (cookie === undefined || cookie === '')
+		throw new Error('--cookie-file (the session cookie) is needed');
 	const healthToken = fromFile('health-token') ?? process.env.HEALTH_TOKEN;
 	const pid = values.has('pid') ? count('pid', 0) : undefined;
 	if (healthToken === undefined && pid === undefined) {

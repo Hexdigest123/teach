@@ -44,7 +44,9 @@ export const keysStatus: Command = {
 		const retired = configured.filter((version) => version !== keyring.currentVersion);
 		ctx.out(`Current version: ${keyring.currentVersion}`);
 		ctx.out(`Retired versions configured: ${retired.length === 0 ? 'none' : retired.join(', ')}`);
-		ctx.out(`Versions that stored provider keys use: ${inUse.length === 0 ? 'none stored' : inUse.join(', ')}`);
+		ctx.out(
+			`Versions that stored provider keys use: ${inUse.length === 0 ? 'none stored' : inUse.join(', ')}`
+		);
 		const unreadable = inUse.filter((version) => !configured.includes(version));
 		if (unreadable.length > 0) {
 			ctx.out(
@@ -54,9 +56,13 @@ export const keysStatus: Command = {
 		}
 		const old = inUse.filter((version) => version !== keyring.currentVersion);
 		if (old.length > 0) {
-			ctx.out(`Provider keys still use a retired key (${old.join(', ')}). Run \`teach keys rotate\`.`);
+			ctx.out(
+				`Provider keys still use a retired key (${old.join(', ')}). Run \`teach keys rotate\`.`
+			);
 		} else if (retired.length > 0) {
-			ctx.out('Every stored key uses the current version: the retired keys can be removed from MASTER_KEY_RETIRED.');
+			ctx.out(
+				'Every stored key uses the current version: the retired keys can be removed from MASTER_KEY_RETIRED.'
+			);
 		} else {
 			ctx.out('Nothing to rotate.');
 		}
@@ -93,7 +99,9 @@ export const keysRotate: Command = {
 		}
 		await confirmChange(
 			ctx,
-			[`re-encrypt the provider keys of version ${stale.join(', ')} with version ${keyring.currentVersion}`],
+			[
+				`re-encrypt the provider keys of version ${stale.join(', ')} with version ${keyring.currentVersion}`
+			],
 			{ yes: flag(values, 'yes') }
 		);
 		const result = await rotateProviderKeys(ctx.db(), keyring);
@@ -127,6 +135,7 @@ export const keysGenerate: Command = {
 	options: {},
 	positionals: [],
 	env: ['MASTER_KEY', 'MASTER_KEY_RETIRED'],
+	// eslint-disable-next-line @typescript-eslint/require-await -- nothing here waits; a command is async
 	async run(ctx) {
 		const next = ctx.env.MASTER_KEY === undefined ? 1 : keyringOf(ctx).currentVersion + 1;
 		ctx.err(`Version ${next}. Keep this out of shell history and logs.`);

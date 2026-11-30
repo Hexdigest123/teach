@@ -8,7 +8,12 @@ describe('backup names', () => {
 		const name = at('2026-11-30T02:15:09Z');
 		expect(name).toBe('teach-20261130T021509Z');
 		expect(backupTime(name)?.toISOString()).toBe('2026-11-30T02:15:09.000Z');
-		for (const other of ['teach-20261301T000000Z', 'manifest.json', '.teach-20261130T021509Z.partial', 'teach-1']) {
+		for (const other of [
+			'teach-20261301T000000Z',
+			'manifest.json',
+			'.teach-20261130T021509Z.partial',
+			'teach-1'
+		]) {
 			expect(backupTime(other)).toBeUndefined();
 		}
 	});
@@ -40,7 +45,11 @@ describe('retention', () => {
 	});
 
 	it('keeps one backup a day and always the newest', () => {
-		const twice = [at('2026-11-30T02:00:00Z'), at('2026-11-30T14:00:00Z'), at('2026-11-29T02:00:00Z')];
+		const twice = [
+			at('2026-11-30T02:00:00Z'),
+			at('2026-11-30T14:00:00Z'),
+			at('2026-11-29T02:00:00Z')
+		];
 		const kept = selectRetained(twice, { daily: 1, weekly: 1 });
 		expect([...kept]).toEqual([at('2026-11-30T14:00:00Z')]);
 	});

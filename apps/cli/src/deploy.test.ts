@@ -42,9 +42,13 @@ describe('deploy/entrypoint.sh', () => {
 
 	it('turns NAME_FILE into NAME, without the newline, and drops NAME_FILE', () => {
 		const secret = file('secret-a', 'value with $dollar and spaces\n\n');
-		const result = sh(script, ['sh', '-c', 'printf "[%s][%s]" "$A_SECRET" "${A_SECRET_FILE:-gone}"'], {
-			A_SECRET_FILE: secret
-		});
+		const result = sh(
+			script,
+			['sh', '-c', 'printf "[%s][%s]" "$A_SECRET" "${A_SECRET_FILE:-gone}"'],
+			{
+				A_SECRET_FILE: secret
+			}
+		);
 		expect(result.status).toBe(0);
 		expect(result.out).toBe('[value with $dollar and spaces][gone]');
 	});
@@ -98,7 +102,9 @@ describe('deploy/init-secrets.sh', () => {
 		expect(statSync(directory).mode & 0o777).toBe(0o700);
 
 		const read = (name: string) => readFileSync(join(directory, name), 'utf8');
-		expect(read('database_url')).toBe(`postgres://teach:${read('postgres_password')}@postgres:5432/teach`);
+		expect(read('database_url')).toBe(
+			`postgres://teach:${read('postgres_password')}@postgres:5432/teach`
+		);
 		expect(read('better_auth_secret').length).toBeGreaterThanOrEqual(32);
 		expect(read('health_token').length).toBeGreaterThanOrEqual(32);
 		expect(read('backup_passphrase').length).toBeGreaterThanOrEqual(32);
@@ -107,7 +113,9 @@ describe('deploy/init-secrets.sh', () => {
 		expect(() => Keyring.fromEnv({ MASTER_KEY: read('master_key') })).not.toThrow();
 		expect(Keyring.fromEnv({ MASTER_KEY: read('master_key') }).currentVersion).toBe(1);
 		// No two secrets are alike, and none is the published placeholder.
-		expect(new Set([read('better_auth_secret'), read('health_token'), read('backup_passphrase')]).size).toBe(3);
+		expect(
+			new Set([read('better_auth_secret'), read('health_token'), read('backup_passphrase')]).size
+		).toBe(3);
 		expect(read('better_auth_secret')).not.toContain('fake-secret');
 		for (const name of names) {
 			const value = read(name);
@@ -157,12 +165,18 @@ describe('deploy/backup.sh', () => {
 
 	it('exits 1 when the backup fails, and 2 when it could not be copied', () => {
 		const failing = fakeDocker('backup-bad', { status: 1, output: 'pg_dump failed' });
-		const failed = sh(script, [], { PATH: `${failing.bin}:${process.env.PATH}`, OFFSITE_COMMAND: 'true' });
+		const failed = sh(script, [], {
+			PATH: `${failing.bin}:${process.env.PATH}`,
+			OFFSITE_COMMAND: 'true'
+		});
 		expect(failed.status).toBe(1);
 		expect(failed.err).toContain('the backup failed');
 
 		const working = fakeDocker('backup-copy', { status: 0, output: 'ok' });
-		const notCopied = sh(script, [], { PATH: `${working.bin}:${process.env.PATH}`, OFFSITE_COMMAND: 'false' });
+		const notCopied = sh(script, [], {
+			PATH: `${working.bin}:${process.env.PATH}`,
+			OFFSITE_COMMAND: 'false'
+		});
 		expect(notCopied.status).toBe(2);
 		expect(notCopied.err).toContain('could not be copied off the server');
 
@@ -177,7 +191,10 @@ describe('deploy/monitor.sh', () => {
 
 	it('is silent and exits 0 when nothing is past a threshold', () => {
 		const docker = fakeDocker('monitor-ok', { status: 0, output: 'ok    Database: answers' });
-		const result = sh(script, [], { PATH: `${docker.bin}:${process.env.PATH}`, COMPOSE: 'docker compose' });
+		const result = sh(script, [], {
+			PATH: `${docker.bin}:${process.env.PATH}`,
+			COMPOSE: 'docker compose'
+		});
 		expect(result).toMatchObject({ status: 0, out: '', err: '' });
 		expect(docker.calls()).toBe('docker compose exec -T web teach monitor\n');
 	});
@@ -195,14 +212,19 @@ describe('deploy/monitor.sh', () => {
 			ALERT_COMMAND: `cat > '${received}'`
 		});
 		expect(result.status).toBe(1);
-		expect(docker.calls()).toBe('docker compose exec -T web teach monitor --url https://teach.example.org\n');
+		expect(docker.calls()).toBe(
+			'docker compose exec -T web teach monitor --url https://teach.example.org\n'
+		);
 		const report = readFileSync(received, 'utf8');
 		expect(report).toContain('teach monitor exited with status 1');
 		expect(report).toContain('ALERT Disk /data/storage: 91 percent used');
 	});
 
 	it('writes the report to standard error without an ALERT_COMMAND, for cron to mail', () => {
-		const docker = fakeDocker('monitor-stderr', { status: 1, output: 'ALERT Redis: does not answer' });
+		const docker = fakeDocker('monitor-stderr', {
+			status: 1,
+			output: 'ALERT Redis: does not answer'
+		});
 		const result = sh(script, [], { PATH: `${docker.bin}:${process.env.PATH}` });
 		expect(result.status).toBe(1);
 		expect(result.err).toContain('ALERT Redis: does not answer');
@@ -216,10 +238,32 @@ describe('deploy/update.sh', () => {
 		const repo = join(scratch, 'repo');
 		mkdirSync(repo, { recursive: true });
 		spawnSync('git', ['init', '-q'], { cwd: repo });
-		spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.test', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: repo });
-		const result = sh(script, [], { PATH: `${ok.bin}:${process.env.PATH}`, COMPOSE: 'docker compose' }, repo);
+		spawnSync(
+			'git',
+			[
+				'-c',
+				'user.name=t',
+				'-c',
+				'user.email=t@t.test',
+				'commit',
+				'-q',
+				'--allow-empty',
+				'-m',
+				'x'
+			],
+			{ cwd: repo }
+		);
+		const result = sh(
+			script,
+			[],
+			{ PATH: `${ok.bin}:${process.env.PATH}`, COMPOSE: 'docker compose' },
+			repo
+		);
 		expect(result.status).toBe(0);
-		const calls = ok.calls().split('\n').filter((line) => !line.startsWith('docker inspect'));
+		const calls = ok
+			.calls()
+			.split('\n')
+			.filter((line) => !line.startsWith('docker inspect'));
 		expect(calls.filter((line) => line !== '' && !line.includes(' ps '))).toEqual([
 			'docker compose exec -T web teach backup create',
 			'docker compose build',
@@ -228,7 +272,12 @@ describe('deploy/update.sh', () => {
 		]);
 
 		const bad = fakeDocker('update-bad', { status: 1, output: 'nope' });
-		const stopped = sh(script, [], { PATH: `${bad.bin}:${process.env.PATH}`, COMPOSE: 'docker compose' }, repo);
+		const stopped = sh(
+			script,
+			[],
+			{ PATH: `${bad.bin}:${process.env.PATH}`, COMPOSE: 'docker compose' },
+			repo
+		);
 		expect(stopped.status).toBe(1);
 		expect(stopped.err).toContain('nothing was changed');
 		expect(bad.calls()).not.toContain('build');
@@ -241,7 +290,16 @@ describe('compose.prod.yaml', () => {
 	const config = () => {
 		const result = spawnSync(
 			'docker',
-			['compose', '--env-file', environment, '-f', join(root, 'compose.prod.yaml'), 'config', '--format', 'json'],
+			[
+				'compose',
+				'--env-file',
+				environment,
+				'-f',
+				join(root, 'compose.prod.yaml'),
+				'config',
+				'--format',
+				'json'
+			],
 			{ cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: scratch } }
 		);
 		return { status: result.status, out: result.stdout, err: result.stderr };
@@ -270,25 +328,32 @@ describe('compose.prod.yaml', () => {
 	});
 
 	it.skipIf(!dockerAvailable)('refuses to start without the domain or the mail settings', () => {
-		const result = spawnSync('docker', ['compose', '-f', join(root, 'compose.prod.yaml'), 'config', '-q'], {
-			cwd: root,
-			encoding: 'utf8',
-			env: { PATH: process.env.PATH ?? '', HOME: scratch }
-		});
+		const result = spawnSync(
+			'docker',
+			['compose', '-f', join(root, 'compose.prod.yaml'), 'config', '-q'],
+			{
+				cwd: root,
+				encoding: 'utf8',
+				env: { PATH: process.env.PATH ?? '', HOME: scratch }
+			}
+		);
 		expect(result.status).not.toBe(0);
 		expect(result.stderr).toContain('DOMAIN');
 	});
 
-	it.skipIf(!dockerAvailable)('has the services of docs/13, and publishes the ports of Caddy only', () => {
-		const { services } = JSON.parse(config().out) as Config;
-		expect(Object.keys(services).sort()).toEqual(
-			['caddy', 'postgres', 'redis', 'runner', 'verifier', 'web', 'worker'].sort()
-		);
-		const published = Object.entries(services).flatMap(([name, service]) =>
-			(service.ports ?? []).map((port) => `${name}:${port.published}`)
-		);
-		expect(published.sort()).toEqual(['caddy:443', 'caddy:443', 'caddy:80']);
-	});
+	it.skipIf(!dockerAvailable)(
+		'has the services of docs/13, and publishes the ports of Caddy only',
+		() => {
+			const { services } = JSON.parse(config().out) as Config;
+			expect(Object.keys(services).sort()).toEqual(
+				['caddy', 'postgres', 'redis', 'runner', 'verifier', 'web', 'worker'].sort()
+			);
+			const published = Object.entries(services).flatMap(([name, service]) =>
+				(service.ports ?? []).map((port) => `${name}:${port.published}`)
+			);
+			expect(published.sort()).toEqual(['caddy:443', 'caddy:443', 'caddy:80']);
+		}
+	);
 
 	it.skipIf(!dockerAvailable)('gives every service a healthcheck and a pinned image', () => {
 		const { services } = JSON.parse(config().out) as Config;
@@ -310,42 +375,52 @@ describe('compose.prod.yaml', () => {
 		expect(runner.cap_drop).toEqual(['ALL']);
 	});
 
-	it.skipIf(!dockerAvailable)('keeps the networks of docs/13: the sandbox has no route out, the stores are on data only', () => {
-		const { services, networks } = JSON.parse(config().out) as Config;
-		const on = (name: string) => Object.keys(services[name]?.networks ?? {}).sort();
-		expect(networks.sandbox?.internal).toBe(true);
-		expect(on('caddy')).toEqual(['edge']);
-		expect(on('web')).toEqual(['data', 'edge', 'sandbox']);
-		expect(on('worker')).toEqual(['data', 'sandbox']);
-		expect(on('postgres')).toEqual(['data']);
-		expect(on('redis')).toEqual(['data']);
-		expect(on('verifier')).toEqual(['sandbox']);
-		expect(on('runner')).toEqual(['sandbox']);
-	});
+	it.skipIf(!dockerAvailable)(
+		'keeps the networks of docs/13: the sandbox has no route out, the stores are on data only',
+		() => {
+			const { services, networks } = JSON.parse(config().out) as Config;
+			const on = (name: string) => Object.keys(services[name]?.networks ?? {}).sort();
+			expect(networks.sandbox?.internal).toBe(true);
+			expect(on('caddy')).toEqual(['edge']);
+			expect(on('web')).toEqual(['data', 'edge', 'sandbox']);
+			expect(on('worker')).toEqual(['data', 'sandbox']);
+			expect(on('postgres')).toEqual(['data']);
+			expect(on('redis')).toEqual(['data']);
+			expect(on('verifier')).toEqual(['sandbox']);
+			expect(on('runner')).toEqual(['sandbox']);
+		}
+	);
 
-	it.skipIf(!dockerAvailable)('holds no secret in the environment and hardens the application containers', () => {
-		const { services } = JSON.parse(config().out) as Config;
-		const secretNames = /(SECRET|PASS|PASSWORD|MASTER_KEY|TOKEN|DATABASE_URL|SMTP_USER|PASSPHRASE)$/;
-		for (const [name, service] of Object.entries(services)) {
-			for (const [variable, value] of Object.entries(service.environment ?? {})) {
-				if (secretNames.test(variable)) {
-					expect(variable, `${name} gets ${variable} as a value`).toMatch(/_FILE$/);
-					expect(value).toMatch(/^\/run\/secrets\//);
+	it.skipIf(!dockerAvailable)(
+		'holds no secret in the environment and hardens the application containers',
+		() => {
+			const { services } = JSON.parse(config().out) as Config;
+			const secretNames =
+				/(SECRET|PASS|PASSWORD|MASTER_KEY|TOKEN|DATABASE_URL|SMTP_USER|PASSPHRASE)$/;
+			for (const [name, service] of Object.entries(services)) {
+				for (const [variable, value] of Object.entries(service.environment ?? {})) {
+					if (secretNames.test(variable)) {
+						expect(variable, `${name} gets ${variable} as a value`).toMatch(/_FILE$/);
+						expect(value).toMatch(/^\/run\/secrets\//);
+					}
 				}
 			}
+			const secretsOf = (name: string) =>
+				(services[name]?.secrets ?? []).map((secret) => secret.source);
+			expect(secretsOf('web')).toEqual(
+				expect.arrayContaining(['database_url', 'master_key', 'backup_passphrase', 'health_token'])
+			);
+			expect(secretsOf('worker')).not.toContain('backup_passphrase');
+			expect(secretsOf('verifier')).toEqual([]);
+			expect(secretsOf('runner')).toEqual([]);
+			for (const name of ['web', 'worker', 'verifier', 'runner']) {
+				expect(services[name]?.read_only, name).toBe(true);
+				expect(services[name]?.cap_drop, name).toEqual(['ALL']);
+			}
+			expect(services.web?.environment?.ORIGIN).toBe('https://teach.example.org');
+			expect(services.web?.environment?.NODE_ENV).toBe('production');
 		}
-		const secretsOf = (name: string) => (services[name]?.secrets ?? []).map((secret) => secret.source);
-		expect(secretsOf('web')).toEqual(expect.arrayContaining(['database_url', 'master_key', 'backup_passphrase', 'health_token']));
-		expect(secretsOf('worker')).not.toContain('backup_passphrase');
-		expect(secretsOf('verifier')).toEqual([]);
-		expect(secretsOf('runner')).toEqual([]);
-		for (const name of ['web', 'worker', 'verifier', 'runner']) {
-			expect(services[name]?.read_only, name).toBe(true);
-			expect(services[name]?.cap_drop, name).toEqual(['ALL']);
-		}
-		expect(services.web?.environment?.ORIGIN).toBe('https://teach.example.org');
-		expect(services.web?.environment?.NODE_ENV).toBe('production');
-	});
+	);
 });
 
 describe('deploy/Caddyfile', () => {

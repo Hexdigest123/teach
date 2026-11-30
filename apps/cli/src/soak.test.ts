@@ -9,10 +9,19 @@ import { makeFile, runSoak, type SoakOptions } from '../../../deploy/soak/upload
 
 const token = 'a-health-token-of-more-than-32-characters';
 let server: Server | undefined;
-afterEach(() => new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve())));
+afterEach(
+	() => new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()))
+);
 
 interface Seen {
-	uploads: { cookie?: string; origin?: string; action?: string; type?: string; bytes: number; fields: string[] }[];
+	uploads: {
+		cookie?: string;
+		origin?: string;
+		action?: string;
+		type?: string;
+		bytes: number;
+		fields: string[];
+	}[];
 }
 
 async function start(behaviour: {
@@ -29,7 +38,10 @@ async function start(behaviour: {
 			}
 			response.writeHead(200, { 'content-type': 'application/json' });
 			response.end(
-				JSON.stringify({ status: 'ok', process: { rssBytes: behaviour.rssAfter(seen.uploads.length) * 1_048_576 } })
+				JSON.stringify({
+					status: 'ok',
+					process: { rssBytes: behaviour.rssAfter(seen.uploads.length) * 1_048_576 }
+				})
 			);
 			return;
 		}
@@ -38,7 +50,9 @@ async function start(behaviour: {
 			request.on('data', (chunk: Buffer) => chunks.push(chunk));
 			request.on('end', () => {
 				const body = Buffer.concat(chunks);
-				const fields = [...body.toString('latin1').matchAll(/name="([a-zA-Z]+)"/g)].map((m) => m[1] as string);
+				const fields = [...body.toString('latin1').matchAll(/name="([a-zA-Z]+)"/g)].map(
+					(m) => m[1] as string
+				);
 				seen.uploads.push({
 					cookie: request.headers.cookie,
 					origin: request.headers.origin,
@@ -48,8 +62,12 @@ async function start(behaviour: {
 					fields
 				});
 				const index = seen.uploads.length - 1;
-				response.writeHead(behaviour.status?.(index) ?? 200, { 'content-type': 'application/json' });
-				response.end(behaviour.body ?? '{"type":"success","status":200,"data":"[{\\"outcomes\\":1}]"}');
+				response.writeHead(behaviour.status?.(index) ?? 200, {
+					'content-type': 'application/json'
+				});
+				response.end(
+					behaviour.body ?? '{"type":"success","status":200,"data":"[{\\"outcomes\\":1}]"}'
+				);
 			});
 			return;
 		}
@@ -126,7 +144,9 @@ describe('runSoak', () => {
 
 	it('does not take a run for a pass when the memory cannot be read', async () => {
 		const { url } = await start({ rssAfter: () => 200 });
-		await expect(runSoak(options(url, { healthToken: 'wrong' }))).rejects.toThrow('the health token is wrong');
+		await expect(runSoak(options(url, { healthToken: 'wrong' }))).rejects.toThrow(
+			'the health token is wrong'
+		);
 	});
 
 	it('does not take a run for a pass when there are no uploads after the warm-up', async () => {

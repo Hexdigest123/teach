@@ -77,7 +77,8 @@ describe('detailedHealth', () => {
 	it('answers 503 when a dependency fails, and says the queues are unavailable when they cannot be read', async () => {
 		const result = await detailedHealth(
 			dependencies({
-				health: () => Promise.resolve({ status: 'fail', checks: { database: 'fail', redis: 'ok' } }),
+				health: () =>
+					Promise.resolve({ status: 'fail', checks: { database: 'fail', redis: 'ok' } }),
 				queues: () => Promise.reject(new Error('connection refused to db.internal'))
 			})
 		);

@@ -10,7 +10,15 @@ export function backupName(date: Date): string {
 export function backupTime(name: string): Date | undefined {
 	const match = namePattern.exec(name);
 	if (match === null) return undefined;
-	const [, y, mo, d, h, mi, s] = match.map(Number) as [number, number, number, number, number, number, number];
+	const [, y, mo, d, h, mi, s] = match.map(Number) as [
+		number,
+		number,
+		number,
+		number,
+		number,
+		number,
+		number
+	];
 	const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
 	return backupName(date) === name ? date : undefined;
 }

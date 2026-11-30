@@ -19,7 +19,7 @@ describe('teach monitor', () => {
 		const quiet = await h.run(['monitor'], { env: { STORAGE_ROOT: scratch } });
 		expect(quiet.out).toContain('ok    Database: answers');
 		expect(quiet.out).toContain('ok    Redis: answers');
-		expect(quiet.out).toMatch(/ok    Disk .*: \d+ percent used/);
+		expect(quiet.out).toMatch(/ok {4}Disk .*: \d+ percent used/);
 		expect(quiet.status).toBe(0);
 
 		const none = await h.run(['monitor'], { env: { BACKUP_DIR: scratch } });

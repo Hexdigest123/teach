@@ -94,7 +94,10 @@ export const monitor: Command = {
 					signal: AbortSignal.timeout(8_000),
 					redirect: 'manual'
 				});
-				metrics.site = { ok: response.status === 200, detail: `/health answers ${response.status}` };
+				metrics.site = {
+					ok: response.status === 200,
+					detail: `/health answers ${response.status}`
+				};
 			} catch (error) {
 				metrics.site = { ok: false, detail: `does not answer (${reason(error)})` };
 			}

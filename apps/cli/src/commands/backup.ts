@@ -92,7 +92,11 @@ const needPassphrase = (settings: BackupSettings, values: OptionValues): void =>
 	}
 };
 
-async function audit(ctx: Context, action: string, detail: Record<string, string | number | boolean>) {
+async function audit(
+	ctx: Context,
+	action: string,
+	detail: Record<string, string | number | boolean>
+) {
 	try {
 		await recordAudit(ctx.db(), { actorId: null, action, detail: { ...via(ctx), ...detail } });
 	} catch (error) {
@@ -111,7 +115,8 @@ const sharedOptions = {
 	},
 	plain: {
 		type: 'boolean',
-		description: 'Without encryption. Otherwise BACKUP_PASSPHRASE_FILE or BACKUP_PASSPHRASE is needed.'
+		description:
+			'Without encryption. Otherwise BACKUP_PASSPHRASE_FILE or BACKUP_PASSPHRASE is needed.'
 	}
 } as const;
 
@@ -130,7 +135,8 @@ const retentionOptions = {
 
 export const backupCreate: Command = {
 	path: ['backup', 'create'],
-	summary: 'Back up the database and the uploaded files, and remove the backups past their retention.',
+	summary:
+		'Back up the database and the uploaded files, and remove the backups past their retention.',
 	usage: '[--dir <directory>] [--files <directory>] [--plain] [--no-prune]',
 	description: [
 		'Writes a directory teach-<UTC time> in the backup directory: a pg_dump in custom format, an',
@@ -176,10 +182,12 @@ export const backupList: Command = {
 	path: ['backup', 'list'],
 	summary: 'List the backups.',
 	usage: '[--dir <directory>]',
-	description: 'Lists the complete backups, newest last: name, size, rows, files and whether they are encrypted.',
+	description:
+		'Lists the complete backups, newest last: name, size, rows, files and whether they are encrypted.',
 	options: { dir: dirOption },
 	positionals: [],
 	env: [],
+	// eslint-disable-next-line @typescript-eslint/require-await -- nothing here waits; a command is async
 	async run(ctx, { values }) {
 		const dir = directory(ctx, values);
 		const names = listBackups(dir);

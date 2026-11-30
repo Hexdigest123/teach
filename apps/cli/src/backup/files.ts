@@ -41,9 +41,14 @@ function tar(args: readonly string[]): Promise<string | undefined> {
 	return new Promise((resolve) => {
 		const child = spawn('tar', args, { stdio: ['ignore', 'ignore', 'pipe'] });
 		let stderr = '';
-		child.stderr.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2_048)));
+		child.stderr.on(
+			'data',
+			(chunk: Buffer) => (stderr = (stderr + chunk.toString()).slice(-2_048))
+		);
 		child.on('error', (error) => resolve(`tar could not be run: ${error.message}`));
-		child.on('close', (code) => resolve(code === 0 ? undefined : stderr.trim() || `tar exited with ${code}`));
+		child.on('close', (code) =>
+			resolve(code === 0 ? undefined : stderr.trim() || `tar exited with ${code}`)
+		);
 	});
 }
 
