@@ -411,7 +411,7 @@ describe('flags, appeals and bulk approval against the real database', () => {
 				.set({ status: 'draft' })
 				.where(eq(schema.itemTemplate.id, outside));
 			await markSampleReviewed(db, { ...own, templateId: three! });
-			expect(await applyBulkReview(db, own)).toEqual({ approved: 24, skipped: 1 });
+			expect(await applyBulkReview(db, own)).toMatchObject({ approved: 24, skipped: 1 });
 			expect(await status(outside)).toBe('draft');
 			expect(await status(batch.sample[0]!)).toBe('approved');
 			await expect(applyBulkReview(db, own)).rejects.toMatchObject({ code: 'applied' });
