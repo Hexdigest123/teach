@@ -36,6 +36,7 @@ describe('the step-up check', () => {
 			auth: t.auth,
 			auditor: t.auditor,
 			limiter: t.limiter,
+			events: t.securityEvents,
 			hashKey: createKeyedHasher(t.secret, 'rate-limit'),
 			now: () => now
 		});

@@ -17,8 +17,10 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { STEP_UP_MINUTES, STEP_UP_REQUIRED } from '#lib/step-up.ts';
 import type { Auditor } from './audit.ts';
+import { addressOf } from './client-ip.ts';
 import type { Auth } from './config.ts';
 import { rateLimits, type Limiter } from './rate-limit.ts';
+import type { SecurityEvents } from './security-events.ts';
 
 // The step-up check: a sensitive action needs a passkey assertion or an email
 // code from the last ten minutes, proved by the session that asks. The proof is
@@ -85,6 +87,8 @@ export interface StepUpDeps {
 	auth: Auth;
 	auditor: Auditor;
 	limiter: Limiter;
+	/** Told when the limit of tries is reached or a code is used up, once for each window. */
+	events: SecurityEvents;
 	/** A keyed hash, so that no identifier is written to Redis. */
 	hashKey: (value: string) => string;
 	/** Milliseconds since 1970. Tests set their own. */
@@ -114,7 +118,7 @@ const assertionSchema = z.looseObject({
 });
 
 export function createStepUp(deps: StepUpDeps) {
-	const { db, redis, keyPrefix, origin, auth, auditor, limiter, hashKey } = deps;
+	const { db, redis, keyPrefix, origin, auth, auditor, limiter, events, hashKey } = deps;
 	const now = deps.now ?? Date.now;
 	const rpID = new URL(origin).hostname;
 
@@ -176,9 +180,21 @@ export function createStepUp(deps: StepUpDeps) {
 		return { ok: false, reason };
 	}
 
-	/** Counts a try. Not written to the audit log: the limit is the answer. */
-	async function withinLimit(userId: string): Promise<boolean> {
-		return limiter.allow(`step-up-tries:${hashKey(userId)}`, rateLimits.stepUpPerPerson);
+	/**
+	 * Counts a try. A try that is refused is not written down each time: the limit is the
+	 * answer, and the audit log hears of it once for the window.
+	 */
+	async function withinLimit(event: StepUpEvent, userId: string): Promise<boolean> {
+		const counter = `step-up-tries:${hashKey(userId)}`;
+		if (await limiter.allow(counter, rateLimits.stepUpPerPerson)) return true;
+		await events.rateLimited({
+			limiter: 'step_up',
+			counter,
+			...rateLimits.stepUpPerPerson,
+			address: addressOf(event),
+			actorId: userId
+		});
+		return false;
 	}
 
 	const limited = (): StepUpRefusal => ({
@@ -209,7 +225,7 @@ export function createStepUp(deps: StepUpDeps) {
 			event: StepUpEvent
 		): Promise<{ ok: true; options: PublicKeyCredentialRequestOptionsJSON } | StepUpRefusal> {
 			const { userId, sessionId } = who(event);
-			if (!(await withinLimit(userId))) return limited();
+			if (!(await withinLimit(event, userId))) return limited();
 			const credentials = await listPasskeyCredentials(db, userId);
 			if (credentials.length === 0) return { ok: false, reason: 'no_passkey' };
 			const options = await generateAuthenticationOptions({
@@ -239,7 +255,7 @@ export function createStepUp(deps: StepUpDeps) {
 		 */
 		async confirmWithPasskey(event: StepUpEvent, body: unknown): Promise<StepUpResult> {
 			const { userId, sessionId } = who(event);
-			if (!(await withinLimit(userId))) return limited();
+			if (!(await withinLimit(event, userId))) return limited();
 
 			// Used up by the try, right or wrong, so that a challenge cannot be tried twice.
 			const stored = await redis.getdel(challengeKey(sessionId));
@@ -300,7 +316,7 @@ export function createStepUp(deps: StepUpDeps) {
 		 */
 		async confirmWithCode(event: StepUpEvent, code: unknown): Promise<StepUpResult> {
 			const { userId, sessionId, email } = who(event);
-			if (!(await withinLimit(userId))) return limited();
+			if (!(await withinLimit(event, userId))) return limited();
 			if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
 				return failed(event, userId, 'code', 'bad_format');
 			}
@@ -312,8 +328,15 @@ export function createStepUp(deps: StepUpDeps) {
 				if (reason === 'INVALID_OTP' || reason === 'OTP_EXPIRED') {
 					return failed(event, userId, 'code', 'wrong_code');
 				}
-				if (reason === 'TOO_MANY_ATTEMPTS')
+				if (reason === 'TOO_MANY_ATTEMPTS') {
+					await events.lockout({
+						userId,
+						via: 'step_up',
+						actorId: userId,
+						address: addressOf(event)
+					});
 					return failed(event, userId, 'code', 'too_many_attempts');
+				}
 				return failed(event, userId, 'code', 'failed');
 			}
 			// Checking leaves a code valid, because other flows go on with it. This one is done.

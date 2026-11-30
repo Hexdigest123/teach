@@ -4,6 +4,7 @@ import { findInvitationByToken, type Db, type InvitationRecord } from '@teach/db
 import { addressOf, clientIp, headersWithClientIp } from './client-ip.ts';
 import type { Auth } from './config.ts';
 import { rateLimits, type Limiter } from './rate-limit.ts';
+import type { SecurityEvents } from './security-events.ts';
 
 export type InvitationLookup =
 	| { outcome: 'rate-limited' }
@@ -15,6 +16,8 @@ export interface InvitationOpenerDeps {
 	limiter: Limiter;
 	/** A keyed hash, so that no address is written to Redis. */
 	hashKey: (value: string) => string;
+	/** Told when a visit is refused, so that the audit log has it once for the window. */
+	events: SecurityEvents;
 }
 
 /**
@@ -26,7 +29,7 @@ export interface InvitationOpenerDeps {
  * Accepting the invitation is `auth.api.acceptInvitation`, which is not limited
  * here: it needs the token and the token has 256 bits.
  */
-export function createInvitationOpener({ db, limiter, hashKey }: InvitationOpenerDeps) {
+export function createInvitationOpener({ db, limiter, hashKey, events }: InvitationOpenerDeps) {
 	return async function openInvitation(
 		token: string,
 		address: string | null,
@@ -37,11 +40,17 @@ export function createInvitationOpener({ db, limiter, hashKey }: InvitationOpene
 		// holds a whole network and could otherwise use a new address for every visit.
 		const network =
 			address === null ? null : (clientIp(headersWithClientIp(new Headers(), address)) ?? address);
-		const allowed = await limiter.allow(
-			`invitation-open:${hashKey(network ?? 'unknown')}`,
-			rateLimits.invitationOpenPerIp
-		);
-		if (!allowed) return { outcome: 'rate-limited' };
+		const counter = `invitation-open:${hashKey(network ?? 'unknown')}`;
+		const allowed = await limiter.allow(counter, rateLimits.invitationOpenPerIp);
+		if (!allowed) {
+			await events.rateLimited({
+				limiter: 'invitation_link',
+				counter,
+				...rateLimits.invitationOpenPerIp,
+				address
+			});
+			return { outcome: 'rate-limited' };
+		}
 		const invitation = await findInvitationByToken(db, token, now);
 		return invitation === undefined ? { outcome: 'unknown' } : { outcome: 'found', invitation };
 	};

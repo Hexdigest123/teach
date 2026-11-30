@@ -23,6 +23,7 @@ import {
 	createLimiter,
 	rateLimits
 } from './rate-limit.ts';
+import { createSecurityEvents, type Limited } from './security-events.ts';
 import { createStepUp } from './step-up.ts';
 
 const DAY = 24 * 60 * 60;
@@ -78,6 +79,13 @@ const uniformRefusals: Record<
 	}
 };
 
+/** Which limit a path of Better Auth is counted for, by name. */
+function limitedBy(path: string): Limited {
+	if (path === '/email-otp/send-verification-otp') return 'code_request_ip';
+	if (path === '/sign-in/email-otp') return 'sign_in_ip';
+	return 'requests_ip';
+}
+
 /** The answer to a passkey that cannot be added, because its credential id is held already. */
 const passkeyNotAdded = { message: 'This passkey could not be added', code: 'PASSKEY_NOT_ADDED' };
 
@@ -123,6 +131,7 @@ export function createAuthServices(deps: AuthDeps) {
 	const hashIp = createKeyedHasher(secret, 'audit-ip');
 	const hashKey = createKeyedHasher(secret, 'rate-limit');
 	const auditor = createAuditor({ db, hashIp });
+	const events = createSecurityEvents({ redis, keyPrefix, auditor, hashKey });
 	const settingsLink = `${origin}/settings`;
 
 	// Who an ended session belonged to: the session is gone when the audit entry is written.
@@ -224,6 +233,21 @@ export function createAuthServices(deps: AuthDeps) {
 			customRules: {
 				'/email-otp/send-verification-otp': rateLimits.codeRequestPerIp,
 				'/sign-in/email-otp': rateLimits.codeVerificationPerIp
+			},
+			// The count that Better Auth keeps itself in secondary storage, kept here so that the
+			// audit log hears when it refuses a request. The key is `<address>|<path>`.
+			customStorage: {
+				async consume(key, rule) {
+					if (await limiter.allow(key, rule)) return { allowed: true, retryAfter: null };
+					const at = key.indexOf('|');
+					await events.rateLimited({
+						limiter: limitedBy(key.slice(at + 1)),
+						counter: key,
+						...rule,
+						address: key.slice(0, at)
+					});
+					return { allowed: false, retryAfter: rule.window };
+				}
 			}
 		},
 
@@ -259,11 +283,16 @@ export function createAuthServices(deps: AuthDeps) {
 							: undefined;
 					if (email === undefined) return;
 					// Counted for every address, so the answer does not tell which have accounts.
-					const allowed = await limiter.allow(
-						`code-address:${hashKey(email)}`,
-						rateLimits.codeRequestPerAddress
-					);
+					const counter = `code-address:${hashKey(email)}`;
+					const allowed = await limiter.allow(counter, rateLimits.codeRequestPerAddress);
 					if (!allowed) {
+						const headers = ctx.request?.headers ?? ctx.headers;
+						await events.rateLimited({
+							limiter: 'code_request_address',
+							counter,
+							...rateLimits.codeRequestPerAddress,
+							address: headers === undefined ? null : clientIp(headers)
+						});
 						throw new APIError(
 							'TOO_MANY_REQUESTS',
 							{ message: 'Too many requests. Please try again later.' },
@@ -309,6 +338,21 @@ export function createAuthServices(deps: AuthDeps) {
 					const reason =
 						typeof body === 'object' && body !== null && 'code' in body ? body.code : null;
 					if (!uniform.reasons.has(reason)) return;
+					// Written down before the minimum time is waited for, so that it adds none to it.
+					const headers = ctx.request?.headers ?? ctx.headers;
+					const address = headers === undefined ? null : clientIp(headers);
+					if (reason === 'TOO_MANY_ATTEMPTS') {
+						const email: unknown = (ctx.body as { email?: unknown } | undefined)?.email;
+						const person =
+							typeof email === 'string'
+								? await findUserByEmail(db, normaliseEmail(email))
+								: undefined;
+						if (person !== undefined)
+							await events.lockout({ userId: person.id, via: 'sign_in', address });
+					}
+					if (ctx.path === '/passkey/verify-authentication') {
+						await events.signInFailed({ method: 'passkey', address });
+					}
 					const wait =
 						refusalMinimumMs - (performance.now() - (attemptStarts.get(ctx.context) ?? 0));
 					if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -443,7 +487,7 @@ export function createAuthServices(deps: AuthDeps) {
 		]
 	});
 
-	const openInvitation = createInvitationOpener({ db, limiter, hashKey });
+	const openInvitation = createInvitationOpener({ db, limiter, hashKey, events });
 
 	const acceptInvitation = createInvitationAcceptor(auth);
 
@@ -455,11 +499,22 @@ export function createAuthServices(deps: AuthDeps) {
 		auth,
 		auditor,
 		limiter,
+		events,
 		hashKey,
 		now
 	});
 
-	return { auth, storage, limiter, hashIp, auditor, openInvitation, acceptInvitation, stepUp };
+	return {
+		auth,
+		storage,
+		limiter,
+		hashIp,
+		auditor,
+		securityEvents: events,
+		openInvitation,
+		acceptInvitation,
+		stepUp
+	};
 }
 
 export type AuthServices = ReturnType<typeof createAuthServices>;

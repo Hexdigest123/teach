@@ -37,6 +37,8 @@ export function createAuditor({ db, hashIp }: AuditorDeps) {
 
 	return {
 		record,
+		/** The keyed hash that entries carry for an address, or undefined when there is none. */
+		hashAddress,
 		/**
 		 * Who is behind a request, for the query modules that write the audit entry
 		 * of what they do themselves: the signed-in person, and the address of the
