@@ -39,6 +39,32 @@ services:
       - '127.0.0.1:1025:1025' # SMTP
       - '127.0.0.1:8025:8025' # web interface and API
 
+  # Untrusted code runs here. Behind the `sandbox` profile because it needs the
+  # gVisor runtime (`runsc`) registered with Docker; without it the container
+  # refuses to start. Start it with: docker compose --profile sandbox up -d runner
+  # Development without runsc: `bun run runner:dev` on the host (bubblewrap).
+  runner:
+    profiles: ['sandbox']
+    build: ./services/runner
+    runtime: runsc
+    read_only: true
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
+    tmpfs:
+      - /work:size=128m,uid=10001,gid=10001,mode=0700
+    environment:
+      REQUIRE_SANDBOX: ${REQUIRE_SANDBOX:-true}
+    networks: [sandbox]
+
+networks:
+  # No route out: containers on it cannot reach the internet.
+  sandbox:
+    internal: true
+
 volumes:
   postgres-data:
   redis-data:
