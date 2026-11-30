@@ -1,10 +1,31 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
+	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
+	import Disclosure from '#lib/components/Disclosure.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import { iconNames } from '#lib/components/icons.ts';
+	import Input from '#lib/components/Input.svelte';
+	import Link from '#lib/components/Link.svelte';
+	import Logo from '#lib/components/Logo.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
+	import RadioGroup from '#lib/components/RadioGroup.svelte';
 	import RenderedContent from '#lib/components/RenderedContent.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import Skeleton from '#lib/components/Skeleton.svelte';
+	import SubNav from '#lib/components/SubNav.svelte';
+	import Switch from '#lib/components/Switch.svelte';
+	import Table from '#lib/components/Table.svelte';
+	import Textarea from '#lib/components/Textarea.svelte';
+	import type { TableColumn, TableSort } from '#lib/components/types.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { courseColours, roleColours, type RoleColour } from '#lib/theme.ts';
@@ -39,6 +60,74 @@
 
 	const tasks = 11;
 	let answered = $state(4);
+
+	// The states that need the page to be interactive are shown with their own state.
+	let game = $state('calm');
+	let listChoice = $state('de');
+	let sound = $state(true);
+	let reminders = $state(true);
+	let tableSort = $state<TableSort>({ column: 'email', direction: 'ascending' });
+	let dialogOpen = $state(false);
+	let destructiveOpen = $state(false);
+
+	interface Person {
+		email: string;
+		role: 'admin' | 'member';
+		state: 'pending' | 'accepted' | 'revoked';
+	}
+
+	const people: Person[] = [
+		{ email: 'ada@example.test', role: 'admin', state: 'pending' },
+		{ email: 'grace@example.test', role: 'member', state: 'accepted' },
+		{ email: 'mia@example.test', role: 'member', state: 'revoked' }
+	];
+	const sortedPeople = $derived(
+		[...people].sort((a, b) => {
+			const key = tableSort.column === 'role' ? 'role' : 'email';
+			const order = a[key].localeCompare(b[key]);
+			return tableSort.direction === 'ascending' ? order : -order;
+		})
+	);
+	const columns: TableColumn[] = $derived([
+		{ id: 'email', header: m.admin_col_address(), rowHeader: true, sortable: true },
+		{ id: 'role', header: m.admin_col_role(), sortable: true },
+		{ id: 'state', header: m.admin_col_state() },
+		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true }
+	]);
+
+	function sortBy(column: string) {
+		tableSort = {
+			column,
+			direction:
+				tableSort.column === column && tableSort.direction === 'ascending'
+					? 'descending'
+					: 'ascending'
+		};
+	}
+
+	const roleOptions = $derived([
+		{ value: 'member', label: m.admin_role_member() },
+		{ value: 'admin', label: m.admin_role_admin() }
+	]);
+	const zoneOptions = [
+		{
+			label: 'Europe',
+			options: [
+				{ value: 'Europe/Berlin', label: 'Berlin' },
+				{ value: 'Europe/Zurich', label: 'Zurich' }
+			]
+		},
+		{ label: 'Asia', options: [{ value: 'Asia/Tokyo', label: 'Tokyo' }] }
+	];
+	const gameOptions = $derived([
+		{ value: 'full', label: m.ui_sg_radio_full() },
+		{ value: 'calm', label: m.ui_sg_radio_calm() },
+		{ value: 'off', label: m.ui_sg_radio_off() }
+	]);
+	const listOptions = $derived([
+		{ value: 'de', label: m.ui_sg_radio_list_de() },
+		{ value: 'en', label: m.ui_sg_radio_list_en() }
+	]);
 </script>
 
 <svelte:head>
@@ -153,6 +242,40 @@
 		<Button size="dense" variant="secondary">{m.styleguide_button_dense_secondary()}</Button>
 	</div>
 
+	<h3 class="mt-8 font-bold">{m.ui_sg_btn_icons()}</h3>
+	<div class="mt-3 flex flex-wrap items-start gap-3">
+		<Button icon="plus">{m.ui_sg_btn_invite()}</Button>
+		<Button variant="secondary" iconEnd="chevron-down">{m.ui_sg_btn_save()}</Button>
+		<Button variant="secondary" icon="close" aria-label={m.ui_sg_btn_close()} />
+		<Button href={resolve('/admin')} variant="secondary">{m.ui_sg_btn_link()}</Button>
+		<Button size="dense" icon="edit" variant="quiet">{m.ui_sg_btn_save()}</Button>
+	</div>
+	<div class="mt-3 max-w-sm">
+		<Button fullWidth>{m.ui_sg_btn_wide()}</Button>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_states()}</h3>
+	<div class="mt-3 grid gap-4 sm:grid-cols-4" data-states="button">
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_default()}</p>
+			<Button variant="secondary">{m.ui_sg_btn_save()}</Button>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_focus()}</p>
+			<div class="show-focus show-focus-card">
+				<Button variant="secondary">{m.ui_sg_btn_save()}</Button>
+			</div>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_disabled()}</p>
+			<Button variant="secondary" disabled>{m.ui_sg_btn_save()}</Button>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_loading()}</p>
+			<Button loading>{m.ui_sg_btn_sending()}</Button>
+		</div>
+	</div>
+
 	<h3 class="mt-8 font-bold">{m.styleguide_controls_card()}</h3>
 	<div class="mt-3 max-w-sm" data-course="teal">
 		<Card tone="course">
@@ -200,6 +323,356 @@
 	</div>
 </section>
 
+<section aria-labelledby="fields-heading" class="mt-12">
+	<h2 id="fields-heading" class="text-heading">{m.ui_sg_fields_heading()}</h2>
+
+	<h3 class="mt-5 font-bold">{m.ui_sg_fields_text()}</h3>
+	<div class="mt-3 grid gap-6 sm:grid-cols-2" data-states="fields">
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_default()}</p>
+			<Field label={m.ui_sg_email_label()} hint={m.ui_sg_email_hint()}>
+				<Input type="email" name="demo-email" autocomplete="off" />
+			</Field>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_focus()}</p>
+			<Field label={m.ui_sg_email_label()}>
+				<div class="show-focus"><Input type="email" name="demo-focus" autocomplete="off" /></div>
+			</Field>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_disabled()}</p>
+			<Field label={m.ui_sg_email_label()}>
+				<Input type="email" name="demo-disabled" value="ada@example.test" disabled />
+			</Field>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_error()}</p>
+			<Field label={m.ui_sg_email_label()} error={m.ui_sg_email_error()}>
+				<Input type="email" name="demo-error" value="ada.example.test" autocomplete="off" />
+			</Field>
+		</div>
+		<div>
+			<Field label={m.ui_sg_code_label()}>
+				<Input
+					variant="code"
+					name="demo-code"
+					value="123456"
+					inputmode="numeric"
+					autocomplete="off"
+					maxlength={6}
+				/>
+			</Field>
+		</div>
+		<div>
+			<Field label={m.ui_sg_select_label()}>
+				<Select name="demo-role" options={roleOptions} value="member" />
+			</Field>
+		</div>
+		<div>
+			<Field label={m.ui_sg_select_zone_label()}>
+				<Select name="demo-zone" options={zoneOptions} value="Europe/Berlin" size="dense" />
+			</Field>
+		</div>
+		<div>
+			<Field label={m.ui_sg_select_label()}>
+				<Select name="demo-role-off" options={roleOptions} value="admin" disabled />
+			</Field>
+		</div>
+		<div class="sm:col-span-2">
+			<Field label={m.ui_sg_note_label()}>
+				<Textarea name="demo-note" value={m.ui_sg_note_text()} />
+			</Field>
+		</div>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_choices()}</h3>
+	<div class="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-2" data-states="choices">
+		<div>
+			<Checkbox
+				name="demo-reminders"
+				label={m.ui_sg_check_label()}
+				hint={m.ui_sg_check_hint()}
+				bind:checked={reminders}
+			/>
+			<Checkbox name="demo-unchecked" label={m.ui_sg_check_label()} />
+			<Checkbox name="demo-checkbox-off" label={m.ui_sg_check_label()} checked disabled />
+			<Checkbox name="demo-checkbox-error" label={m.ui_sg_check_label()} invalid />
+		</div>
+		<div>
+			<Switch
+				name="demo-sound"
+				label={m.ui_sg_switch_label()}
+				hint={m.ui_sg_switch_hint()}
+				bind:checked={sound}
+			/>
+			<Switch name="demo-sound-off" label={m.ui_sg_switch_label()} />
+			<Switch name="demo-sound-disabled" label={m.ui_sg_switch_label()} checked disabled />
+		</div>
+		<div>
+			<RadioGroup
+				legend={m.ui_sg_radio_list_legend()}
+				name="demo-language"
+				options={listOptions}
+				bind:value={listChoice}
+			/>
+		</div>
+		<div>
+			<RadioGroup
+				legend={m.ui_sg_radio_legend()}
+				name="demo-game"
+				options={gameOptions}
+				layout="segments"
+				bind:value={game}
+			/>
+			<div class="mt-4">
+				<RadioGroup
+					legend={m.ui_sg_radio_legend()}
+					name="demo-game-error"
+					options={gameOptions}
+					layout="segments"
+					error={m.ui_sg_radio_error()}
+				/>
+			</div>
+			<div class="mt-4">
+				<RadioGroup
+					legend={m.ui_sg_radio_legend()}
+					name="demo-game-disabled"
+					options={gameOptions}
+					layout="segments"
+					value="off"
+					disabled
+				/>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section aria-labelledby="feedback-heading" class="mt-12">
+	<h2 id="feedback-heading" class="text-heading">{m.ui_sg_feedback_heading()}</h2>
+
+	<h3 class="mt-5 font-bold">{m.ui_sg_alerts()}</h3>
+	<div class="mt-3 grid max-w-2xl gap-3" data-states="alerts">
+		<Alert tone="info" live="off">{m.ui_sg_alert_info()}</Alert>
+		<Alert tone="success" live="off">{m.ui_sg_alert_success()}</Alert>
+		<Alert tone="warning" live="off" title={m.ui_sg_alert_title()}>{m.ui_sg_alert_warning()}</Alert>
+		<Alert tone="error" live="off">{m.ui_sg_alert_error()}</Alert>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_skeletons()}</h3>
+	<div class="mt-3 max-w-md" data-states="skeleton">
+		<Card>
+			<div class="flex items-center gap-3">
+				<Skeleton variant="circle" />
+				<div class="grid flex-1 gap-2">
+					<Skeleton width="60%" />
+					<Skeleton width="85%" />
+				</div>
+			</div>
+			<div class="mt-4"><Skeleton variant="block" height="3rem" /></div>
+		</Card>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_state_empty()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="empty">
+		<EmptyState icon="mail" title={m.ui_sg_empty_title()} text={m.ui_sg_empty_text()}>
+			{#snippet action()}
+				<Button size="dense" icon="plus">{m.ui_sg_empty_action()}</Button>
+			{/snippet}
+		</EmptyState>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_state_error()}</h3>
+	<div class="mt-3 max-w-2xl">
+		<Card role="alert">
+			<Alert tone="error" live="off">{m.ui_sg_alert_error()}</Alert>
+			<div class="mt-3">
+				<Disclosure summary={m.ui_sg_disclosure_summary()}>
+					<p class="font-mono text-caption break-words text-ink-muted">
+						{m.ui_sg_disclosure_text()}
+					</p>
+				</Disclosure>
+			</div>
+		</Card>
+	</div>
+</section>
+
+<section aria-labelledby="data-heading" class="mt-12">
+	<h2 id="data-heading" class="text-heading">{m.ui_sg_data_heading()}</h2>
+
+	<h3 class="mt-5 font-bold">{m.ui_sg_table_sortable()}</h3>
+	<div class="mt-3" data-states="table">
+		<Table
+			caption={m.ui_sg_table_caption()}
+			{columns}
+			rows={sortedPeople}
+			rowKey={(row: Person) => row.email}
+			minWidth="40rem"
+			scrollHint={m.ui_table_scroll_hint()}
+			sort={tableSort}
+			onsort={sortBy}
+		>
+			{#snippet cell(row: Person, column: TableColumn)}
+				{#if column.id === 'email'}
+					{row.email}
+				{:else if column.id === 'role'}
+					{row.role === 'admin' ? m.admin_role_admin() : m.admin_role_member()}
+				{:else if column.id === 'state'}
+					<Chip tone={row.state === 'pending' ? 'accent' : 'neutral'}>
+						{row.state === 'pending'
+							? m.admin_state_pending()
+							: row.state === 'accepted'
+								? m.admin_state_accepted()
+								: m.admin_state_revoked()}
+					</Chip>
+				{:else}
+					<Button variant="quiet" size="dense" disabled={!hydrated.current}>
+						{m.ui_sg_table_revoke()}
+					</Button>
+				{/if}
+			{/snippet}
+		</Table>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_table_dense()}</h3>
+	<div class="mt-3 grid gap-4 lg:grid-cols-2" data-states="table-states">
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_loading()}</p>
+			<Table
+				caption={m.ui_sg_table_caption()}
+				{columns}
+				rows={[] as Person[]}
+				rowKey={(row: Person) => row.email}
+				density="dense"
+				loading
+				loadingLabel={m.ui_loading()}
+				skeletonRows={3}
+				minWidth="32rem"
+				scrollHint={m.ui_table_scroll_hint()}
+			>
+				{#snippet cell()}{/snippet}
+			</Table>
+		</div>
+		<div>
+			<p class="mb-2 text-caption text-ink-muted">{m.ui_sg_state_empty()}</p>
+			<Table
+				caption={m.ui_sg_table_caption()}
+				{columns}
+				rows={[] as Person[]}
+				rowKey={(row: Person) => row.email}
+				density="dense"
+			>
+				{#snippet cell()}{/snippet}
+				{#snippet empty()}
+					<EmptyState
+						icon="audit"
+						title={m.ui_sg_empty_title()}
+						text={m.ui_sg_empty_text()}
+						headingLevel={4}
+					/>
+				{/snippet}
+			</Table>
+		</div>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_links()}</h3>
+	<div class="mt-3 grid max-w-2xl gap-4">
+		<SubNav
+			label={m.ui_sg_subnav_label()}
+			items={[
+				{ href: resolve('/admin/invitations'), label: m.ui_sg_subnav_one(), current: true },
+				{ href: resolve('/admin/audit'), label: m.ui_sg_subnav_two(), icon: 'audit' }
+			]}
+		/>
+		<p class="max-w-prose">
+			<Link href={resolve('/admin')} variant="inline">{m.ui_sg_link_inline()}</Link>
+		</p>
+		<div class="flex flex-wrap items-center gap-x-6 gap-y-1">
+			<Link href={resolve('/admin/audit')}>{m.ui_sg_subnav_two()}</Link>
+			<Link href="https://example.test/help" external externalLabel={m.ui_external_link()}>
+				{m.ui_sg_link_external()}
+			</Link>
+		</div>
+		<Pagination
+			label={m.ui_sg_pagination_label()}
+			labels={{
+				first: m.admin_page_first(),
+				previous: m.ui_sg_pagination_previous(),
+				next: m.admin_page_next()
+			}}
+			first={resolve('/admin/audit')}
+			previous={resolve('/admin/audit')}
+			next={resolve('/admin/audit')}
+		/>
+	</div>
+</section>
+
+<section aria-labelledby="dialog-heading" class="mt-12">
+	<h2 id="dialog-heading" class="text-heading">{m.ui_sg_dialog_heading()}</h2>
+	<div class="mt-4 flex flex-wrap items-start gap-3">
+		<Button variant="secondary" disabled={!hydrated.current} onclick={() => (dialogOpen = true)}>
+			{m.ui_sg_dialog_open()}
+		</Button>
+		<Button
+			variant="secondary"
+			disabled={!hydrated.current}
+			onclick={() => (destructiveOpen = true)}
+		>
+			{m.ui_sg_dialog_open_destructive()}
+		</Button>
+	</div>
+
+	<Dialog
+		bind:open={dialogOpen}
+		title={m.ui_sg_dialog_title()}
+		confirmLabel={m.ui_sg_dialog_confirm()}
+		cancelLabel={m.ui_sg_dialog_cancel()}
+		onconfirm={() => (dialogOpen = false)}
+	>
+		<p>{m.ui_sg_dialog_text()}</p>
+	</Dialog>
+	<Dialog
+		bind:open={destructiveOpen}
+		tone="destructive"
+		title={m.ui_sg_dialog_title_destructive()}
+		confirmLabel={m.ui_sg_dialog_confirm_destructive()}
+		cancelLabel={m.ui_sg_dialog_cancel()}
+		onconfirm={() => (destructiveOpen = false)}
+	>
+		<p>{m.ui_sg_dialog_text_destructive()}</p>
+	</Dialog>
+</section>
+
+<section aria-labelledby="icons-heading" class="mt-12">
+	<h2 id="icons-heading" class="text-heading">{m.ui_sg_icons_heading()}</h2>
+	<p class="mt-3 max-w-prose text-ink-muted">{m.ui_sg_icons_text()}</p>
+	<ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-states="icons">
+		{#each iconNames as name (name)}
+			<li
+				class="flex items-center gap-2 rounded-control border-2 border-line bg-surface-raised px-3 py-2"
+			>
+				<Icon {name} size="lg" class="text-accent-text" />
+				<span class="font-mono text-caption break-words">{name}</span>
+			</li>
+		{/each}
+	</ul>
+	<div class="mt-4 flex items-end gap-4 text-ink">
+		<Icon name="passkey" size="sm" />
+		<Icon name="passkey" size="md" />
+		<Icon name="passkey" size="lg" />
+		<Icon name="passkey" size="xl" class="text-accent-text" />
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_logo_heading()}</h3>
+	<div class="mt-3 flex flex-wrap items-center gap-x-8 gap-y-4" data-states="logo">
+		<Logo variant="lockup" size="lg" />
+		<Logo variant="lockup" size="md" />
+		<Logo variant="lockup" size="sm" />
+		<Logo variant="mark" size="md" />
+		<Logo variant="wordmark" size="md" />
+	</div>
+</section>
+
 <section aria-labelledby="content-heading" class="mt-12">
 	<h2 id="content-heading" class="text-heading">{m.styleguide_content_heading()}</h2>
 	<div class="mt-4 max-w-3xl">
@@ -208,3 +681,17 @@
 		</Card>
 	</div>
 </section>
+
+<style>
+	/* The focus ring that a keyboard gives a control, drawn on purpose so that it can be looked at. */
+	.show-focus {
+		border-radius: var(--radius-control);
+		outline: 3px solid var(--focus);
+		outline-offset: 2px;
+	}
+
+	.show-focus-card {
+		display: inline-block;
+		border-radius: var(--radius-card);
+	}
+</style>

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { colorScheme, colourSteps, courseColours, parseTheme, roleColours, themes } from './theme';
 
@@ -122,11 +122,129 @@ describe('theme tokens', () => {
 		});
 	});
 
+	// Every pair of text or edge and background that a component draws, by component. A
+	// component that starts to use a pair that is not here has to add it, with the
+	// minimum that applies: 4.5 for text (1.4.3), 3 for what marks a control or carries
+	// meaning in a drawing (1.4.11).
+	type Pair = [component: string, foreground: string, background: string, minimum: 3 | 4.5];
+	const componentPairs: Pair[] = [
+		// Controls: Input, Textarea, Select
+		['control', 'ink', 'surface-raised', 4.5],
+		['control placeholder and read-only', 'ink-muted', 'surface-raised', 4.5],
+		['control disabled', 'ink-muted', 'surface-sunken', 4.5],
+		['control edge', 'line-strong', 'surface', 3],
+		['control edge', 'line-strong', 'surface-raised', 3],
+		['control edge when invalid', 'danger-deep', 'surface', 3],
+		['control edge when invalid', 'danger-deep', 'surface-raised', 3],
+		// Field
+		['field label', 'ink', 'surface', 4.5],
+		['field label', 'ink', 'surface-raised', 4.5],
+		['field hint', 'ink-muted', 'surface', 4.5],
+		['field hint', 'ink-muted', 'surface-raised', 4.5],
+		['field error', 'danger-text', 'surface', 4.5],
+		['field error', 'danger-text', 'surface-raised', 4.5],
+		// Checkbox and RadioGroup (list)
+		['checkbox edge', 'line-strong', 'surface-raised', 3],
+		['checkbox chosen edge', 'accent-deep', 'surface-raised', 3],
+		['checkbox tick', 'accent-ink', 'accent', 4.5],
+		['radio dot', 'accent-ink', 'accent', 3],
+		['radio disabled label', 'ink-muted', 'surface', 4.5],
+		// Switch
+		['switch track edge', 'line-strong', 'surface', 3],
+		['switch track edge', 'line-strong', 'surface-raised', 3],
+		['switch knob off, on the track', 'line-strong', 'surface-sunken', 3],
+		['switch knob on, on the track', 'accent-ink', 'accent', 3],
+		['switch tick', 'accent', 'accent-ink', 4.5],
+		['switch track on, edge', 'accent-deep', 'surface-raised', 3],
+		// RadioGroup (segments)
+		['segment label', 'ink', 'surface-raised', 4.5],
+		['segment chosen label', 'accent-text', 'accent-tint', 4.5],
+		['segment chosen edge', 'accent-deep', 'surface', 3],
+		['segment disabled', 'ink-muted', 'surface-sunken', 4.5],
+		// Alert: information and success, warning, error
+		['alert text', 'ink', 'accent-tint', 4.5],
+		['alert text', 'ink', 'surface-sunken', 4.5],
+		['alert text', 'ink', 'danger-tint', 4.5],
+		['alert edge, information', 'accent-deep', 'surface', 3],
+		['alert edge, information', 'accent-deep', 'surface-raised', 3],
+		['alert edge, warning', 'line-strong', 'surface', 3],
+		['alert edge, warning', 'line-strong', 'surface-raised', 3],
+		['alert edge, error', 'danger-deep', 'surface', 3],
+		['alert edge, error', 'danger-deep', 'surface-raised', 3],
+		['alert icon, information', 'accent-text', 'accent-tint', 4.5],
+		['alert icon, warning', 'ink', 'surface-sunken', 4.5],
+		['alert icon, error', 'danger-text', 'danger-tint', 4.5],
+		// Table
+		['table text', 'ink', 'surface-raised', 4.5],
+		['table header', 'ink', 'surface-sunken', 4.5],
+		['table header, sorted', 'accent-text', 'surface-sunken', 4.5],
+		['table hint', 'ink-muted', 'surface', 4.5],
+		// Link, SubNav, Pagination
+		['link', 'accent-text', 'surface', 4.5],
+		['link', 'accent-text', 'surface-raised', 4.5],
+		['link in the header, pointed at', 'accent-text', 'accent-tint', 4.5],
+		['subnav', 'ink', 'surface', 4.5],
+		['subnav, pointed at', 'ink', 'surface-sunken', 4.5],
+		['subnav, current', 'accent-text', 'accent-tint', 4.5],
+		['subnav, current, edge', 'accent-deep', 'surface', 3],
+		// EmptyState, Dialog, Disclosure
+		['empty state title', 'ink', 'surface-raised', 4.5],
+		['empty state text', 'ink-muted', 'surface-raised', 4.5],
+		['empty state icon', 'accent-text', 'surface-raised', 3],
+		['dialog text', 'ink', 'surface-raised', 4.5],
+		['disclosure', 'ink', 'surface', 4.5],
+		['disclosure', 'ink', 'surface-raised', 4.5],
+		// Button
+		['button label, quiet', 'accent-text', 'surface', 4.5],
+		['button label, quiet, pointed at', 'accent-text', 'accent-tint', 4.5],
+		['button label, disabled', 'ink-muted', 'surface-sunken', 4.5],
+		['button edge, secondary', 'line-strong', 'surface', 3],
+		// Logo
+		['wordmark', 'accent-text', 'surface-raised', 4.5],
+		['mark edge', 'accent-deep', 'surface-raised', 3],
+		['mark bars', 'accent-ink', 'accent', 3]
+	];
+
+	describe.each(schemes)('%s theme: the pairs that the components draw', (scheme) => {
+		it.each(componentPairs)('%s: %s on %s', (_component, foreground, background, minimum) => {
+			expect(pair(foreground, background, scheme)).toBeGreaterThanOrEqual(minimum);
+		});
+	});
+
 	it('names the focus ring and the stand-in for a course colour', () => {
 		const css = readFileSync(new URL('./styles/tokens.css', import.meta.url), 'utf8');
 		expect(css).toContain('--focus: var(--accent-text);');
 		for (const colour of courseColours) {
 			expect(css).toContain(`[data-course='${colour}']`);
 		}
+	});
+});
+
+describe('the styles of the components', () => {
+	const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+	const componentsDir = new URL('./components/', import.meta.url);
+	const files = readdirSync(componentsDir).filter((name) => name.endsWith('.svelte'));
+	const sources: [file: string, text: string][] = [
+		...files.map((name): [string, string] => [`components/${name}`, read(`./components/${name}`)]),
+		['styles/controls.css', read('./styles/controls.css')]
+	];
+
+	// Names that are declared: in the tokens, in the theme of Tailwind, and by a component itself.
+	const declared = new Set<string>();
+	for (const css of [
+		read('./styles/tokens.css'),
+		read('../routes/layout.css'),
+		...sources.map(([, text]) => text)
+	]) {
+		for (const match of css.matchAll(/(?:^|[\s{;"'])(?:style:)?(--[a-z0-9-]+)\s*[:=]/g)) {
+			declared.add(match[1] ?? '');
+		}
+	}
+
+	it.each(sources)('%s names only tokens that exist', (_file, text) => {
+		const missing = [...text.matchAll(/var\((--[a-z0-9-]+)/g)]
+			.map((match) => match[1] ?? '')
+			.filter((name) => !declared.has(name));
+		expect(missing).toEqual([]);
 	});
 });

@@ -1,0 +1,84 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import Icon from './Icon.svelte';
+	import type { IconName } from './icons.ts';
+
+	interface Props {
+		/** What belongs here, or what was not found. */
+		title: string;
+		/** A sentence that says what the person can do. */
+		text?: string;
+		/** A plain icon, until there is an illustration. */
+		icon?: IconName;
+		/** The illustration slot: the mascot and the neutral drawings arrive here. Decoration; it is hidden from assistive technology. */
+		illustration?: Snippet;
+		/** The one action: a button or a link. */
+		action?: Snippet;
+		headingLevel?: 2 | 3 | 4;
+		class?: string;
+	}
+
+	let {
+		title,
+		text,
+		icon,
+		illustration,
+		action,
+		headingLevel = 2,
+		class: className
+	}: Props = $props();
+</script>
+
+<!--
+	@component
+	What a screen shows when it has nothing to list: a picture, a sentence about
+	what belongs here and one action (09, "States every screen defines").
+-->
+<div class={['empty', className]}>
+	{#if illustration}
+		<div class="picture" aria-hidden="true">{@render illustration()}</div>
+	{:else if icon}
+		<span class="glyph"><Icon name={icon} size="xl" /></span>
+	{/if}
+	<svelte:element this={`h${headingLevel}`} class="title">{title}</svelte:element>
+	{#if text}
+		<p class="text">{text}</p>
+	{/if}
+	{#if action}
+		<div class="action">{@render action()}</div>
+	{/if}
+</div>
+
+<style>
+	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 2.5rem 1.25rem;
+		border: 2px solid var(--line);
+		border-radius: var(--radius-card);
+		background-color: var(--surface-raised);
+		text-align: center;
+	}
+
+	.glyph {
+		display: flex;
+		color: var(--accent-text);
+	}
+
+	.title {
+		font-size: var(--text-heading);
+		font-weight: var(--text-heading--font-weight);
+		line-height: var(--text-heading--line-height);
+	}
+
+	.text {
+		max-width: 65ch;
+		color: var(--ink-muted);
+	}
+
+	.action {
+		margin-block-start: 0.5rem;
+	}
+</style>

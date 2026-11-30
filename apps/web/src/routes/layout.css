@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '../lib/styles/tokens.css';
+@import '../lib/styles/controls.css';
 @plugin '@tailwindcss/typography';
 
 /* Only the tokens are available as colours. */

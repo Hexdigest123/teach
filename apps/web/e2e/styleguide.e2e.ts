@@ -15,7 +15,17 @@ for (const theme of themes) {
 		}) => {
 			await open(page, theme);
 
-			for (const name of ['Schrift', 'Farben', 'Bedienelemente', 'Aufgabe mit Formeln']) {
+			for (const name of [
+				'Schrift',
+				'Farben',
+				'Bedienelemente',
+				'Formularfelder',
+				'Rückmeldungen',
+				'Tabellen und Navigation',
+				'Dialoge',
+				'Symbole und Logo',
+				'Aufgabe mit Formeln'
+			]) {
 				await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
 			}
 			await expect(page.locator('[data-palette="roles"] > li')).toHaveCount(10);
@@ -106,6 +116,82 @@ test.describe('controls', () => {
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Space');
 		await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '6 von 11');
+	});
+});
+
+test.describe('the components on the style guide', () => {
+	test('a dialog takes the focus, closes with Escape and gives the focus back', async ({
+		page
+	}) => {
+		await open(page, 'light');
+		const trigger = page.getByRole('button', { name: 'Zerstörerischen Dialog öffnen' });
+		await expect(trigger).toBeEnabled();
+		await trigger.focus();
+		await page.keyboard.press('Enter');
+
+		const dialog = page.getByRole('dialog', { name: 'Einladung widerrufen?' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+		// The rest of the page is out of reach while it is open.
+		await expect(page.getByRole('button', { name: 'Dialog öffnen', exact: true })).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect(dialog.getByRole('button', { name: 'Widerrufen' })).toBeFocused();
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		await expect(trigger).toBeFocused();
+	});
+
+	test('the table sorts from its header and says so', async ({ page }) => {
+		await open(page, 'light');
+		const table = page.getByRole('table', { name: 'Eingeladene Personen' }).first();
+		const firstCell = () => table.getByRole('rowheader').first();
+		await expect(table.getByRole('columnheader', { name: 'Adresse' })).toHaveAttribute(
+			'aria-sort',
+			'ascending'
+		);
+		await expect(firstCell()).toHaveText('ada@example.test');
+
+		await table.getByRole('button', { name: 'Adresse' }).click();
+		await expect(table.getByRole('columnheader', { name: 'Adresse' })).toHaveAttribute(
+			'aria-sort',
+			'descending'
+		);
+		await expect(firstCell()).toHaveText('mia@example.test');
+	});
+
+	test('the choices are made from the keyboard', async ({ page }) => {
+		await open(page, 'light');
+		const game = page.getByRole('radiogroup', { name: 'Spielelemente' }).first();
+		await game.getByRole('radio', { name: 'Ruhig' }).focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(game.getByRole('radio', { name: 'Aus' })).toBeChecked();
+
+		const sound = page.getByRole('switch', { name: 'Ton' }).first();
+		await sound.focus();
+		await page.keyboard.press('Space');
+		await expect(sound).not.toBeChecked();
+	});
+
+	test('a table says that it scrolls, only while it does', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 740 });
+		await open(page, 'light');
+		await expect(
+			page.getByText('Seitlich wischen, um weitere Spalten zu sehen').first()
+		).toBeVisible();
+		await page.setViewportSize({ width: 1280, height: 900 });
+		// The table in its own frame fits; the narrow ones next to each other still scroll.
+		await expect(
+			page
+				.locator('[data-states="table"]')
+				.getByText('Seitlich wischen, um weitere Spalten zu sehen')
+		).toHaveCount(0);
+	});
+
+	test('the loading table is announced once and the empty one has a heading', async ({ page }) => {
+		await open(page, 'light');
+		await expect(page.getByRole('status').filter({ hasText: 'Wird geladen' })).toHaveCount(1);
+		await expect(page.getByRole('heading', { level: 4, name: 'Noch nichts da' })).toBeVisible();
 	});
 });
 

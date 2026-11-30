@@ -1,0 +1,52 @@
+/*
+ * The look of a control that takes text or a choice from a list: Input,
+ * Textarea and Select take it from here, so that they cannot drift apart.
+ * Everything is a token. The two-pixel edge is what marks the control (3 to 1
+ * against its surface); the fill is only a background. It sits in the components
+ * layer, so a utility class of Tailwind can still change the width.
+ */
+@layer components {
+	.ui-control {
+		--control-height: 3rem;
+
+		display: block;
+		width: 100%;
+		min-height: var(--control-height);
+		padding: 0 0.75rem;
+		border: 2px solid var(--line-strong);
+		border-radius: var(--radius-control);
+		background-color: var(--surface-raised);
+		color: var(--ink);
+		font: inherit;
+		line-height: 1.4;
+		transition:
+			border-color var(--motion-duration-press) var(--motion-ease-out),
+			background-color var(--motion-duration-press) var(--motion-ease-out);
+	}
+
+	/* Dense is for review and admin screens: the target is still 40 px high. */
+	.ui-control[data-size='dense'] {
+		--control-height: 2.5rem;
+	}
+
+	.ui-control::placeholder {
+		color: var(--ink-muted);
+		opacity: 1;
+	}
+
+	/* What is shown but not changed is quieter, and still readable. */
+	.ui-control[readonly] {
+		color: var(--ink-muted);
+	}
+
+	.ui-control[aria-invalid='true'] {
+		border-color: var(--danger-deep);
+	}
+
+	.ui-control:disabled {
+		border-color: var(--line);
+		background-color: var(--surface-sunken);
+		color: var(--ink-muted);
+		cursor: not-allowed;
+	}
+}
