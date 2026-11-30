@@ -591,7 +591,6 @@ export {
 	FlagError,
 	findFlagDetail,
 	flagSorts,
-	loadCourseSettings,
 	queryFlagTable,
 	reinstateItem,
 	reinstateTemplate,

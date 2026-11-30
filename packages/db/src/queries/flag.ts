@@ -14,10 +14,11 @@ import {
 } from '@teach/core';
 import { and, asc, count, desc, eq, ilike, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import type { Db, Executor } from '../client';
-import { attempt, enrollment, item, itemFlag, itemTemplate, skillEdge, user } from '../schema';
+import { attempt, item, itemFlag, itemTemplate, user } from '../schema';
 import { violatedConstraint } from './errors';
 import { addVerdict, listVerdicts } from './attempt';
 import { getPolicy } from './policy';
+import { courseSettingsFor } from './enrollment';
 import { containsPattern } from './search';
 import { resolveAttemptAndUpdateState, type CourseSettings } from './skill-state';
 import { placePage, type TablePage, type TableRequest } from './table';
@@ -476,34 +477,6 @@ export interface Resolved {
 	itemSuspended: boolean;
 }
 
-/** The exam date, the target retention and the approved `requires` edges: what a rebuild needs besides the log. */
-export async function loadCourseSettings(
-	db: Executor,
-	courseId: string,
-	userId: string
-): Promise<CourseSettings> {
-	const [enrolled] = await db
-		.select({ examDate: enrollment.examDate, targetRetention: enrollment.targetRetention })
-		.from(enrollment)
-		.where(and(eq(enrollment.courseId, courseId), eq(enrollment.userId, userId)))
-		.limit(1);
-	const edges = await db
-		.select({ from: skillEdge.fromSkillId, to: skillEdge.toSkillId })
-		.from(skillEdge)
-		.where(
-			and(
-				eq(skillEdge.courseId, courseId),
-				eq(skillEdge.type, 'requires'),
-				eq(skillEdge.status, 'approved')
-			)
-		);
-	return {
-		edges,
-		examDate: enrolled?.examDate ?? null,
-		targetRetention: enrolled?.targetRetention ?? null
-	};
-}
-
 /**
  * Accepts or dismisses a flag. Accepting an appeal adds corrected verdicts to the attempt (the
  * log is only ever appended to), resolves it again as a correction and rebuilds the learner's
@@ -554,7 +527,7 @@ export async function resolveFlag(db: Db, input: Resolution): Promise<Resolved> 
 					});
 				}
 				const settings =
-					input.settings ?? (await loadCourseSettings(tx, current.courseId, current.userId));
+					input.settings ?? (await courseSettingsFor(tx, current.userId, current.courseId));
 				const resolved = await resolveAttemptAndUpdateState(tx, current.id, {
 					settings,
 					correction: true

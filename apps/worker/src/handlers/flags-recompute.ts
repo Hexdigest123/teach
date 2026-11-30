@@ -1,4 +1,4 @@
-import { loadCourseSettings, runRecomputeJob } from '@teach/db';
+import { courseSettingsFor, runRecomputeJob } from '@teach/db';
 import type { flagsRecompute, InputOf } from '@teach/jobs';
 import type { JobHandler } from '../handler';
 
@@ -15,7 +15,7 @@ export const flagsRecomputeHandler: JobHandler<InputOf<typeof flagsRecompute>> =
 		courseId,
 		userId,
 		mode: 'rebuild',
-		settingsFor: (id) => loadCourseSettings(context.db, courseId, id)
+		settingsFor: (id) => courseSettingsFor(context.db, id, courseId)
 	});
 	await context.commit();
 };
