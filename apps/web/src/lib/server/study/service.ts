@@ -1,0 +1,399 @@
+import { error } from '@sveltejs/kit';
+import { toClientItem, type AnswerType, type Modality, type ServerItem } from '@teach/core';
+import {
+	createAttempt,
+	endStudySession,
+	findAttempt,
+	findServerItem,
+	findSessionItemAttempt,
+	findStudySession,
+	hasExplanationJob,
+	LearningError,
+	listFeedback,
+	listServerItems,
+	listSessionAttempts,
+	listStudySessions,
+	listVerdicts,
+	startStudySession,
+	type Attempt,
+	type Course,
+	type Db,
+	type StudySession
+} from '@teach/db';
+import { z } from 'zod';
+import type { CheckDeps } from '@teach/verify';
+import { checkAttempt, type StoredAnswer } from '@teach/verify/attempt';
+import { validateAnswer } from '@teach/verify';
+import type {
+	AnswerBody,
+	AttemptState,
+	CurrentTask,
+	GapPart,
+	StudyPage,
+	SubmitResult,
+	VerdictView
+} from '#lib/study/types.ts';
+import { renderMarkdown, type ContentLanguage } from '../markdown.ts';
+import { studiedCourse } from './access.ts';
+
+export interface StudyDeps {
+	db: Db;
+	check: CheckDeps;
+	/** Queues the check of an attempt that the request could not decide. */
+	enqueueCheck(target: { attemptId: string; userId: string; courseId: string }): Promise<void>;
+}
+
+type User = { id: string } | null;
+
+const contentLanguage = (course: Pick<Course, 'locale'>): ContentLanguage =>
+	course.locale === 'de' ? 'de' : 'en';
+
+const modalityOf: Record<AnswerType, Modality> = {
+	math: 'math',
+	matrix: 'math',
+	set: 'math',
+	steps: 'math',
+	choice: 'choice',
+	ordering: 'choice',
+	gaps: 'choice',
+	code: 'code'
+};
+
+/** The order of the tasks of a session: the ids of its items. */
+export function planOf(session: Pick<StudySession, 'plan'>): string[] {
+	const ids = (session.plan as { itemIds?: unknown }).itemIds;
+	return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** The session of a person in a course, or a 404 that says the same for every other case. */
+async function ownedSession(
+	db: Db,
+	user: { id: string },
+	course: Course,
+	sessionId: string
+): Promise<StudySession> {
+	const session = /^[0-9a-f-]{36}$/i.test(sessionId)
+		? await findStudySession(db, sessionId)
+		: undefined;
+	if (!session || session.userId !== user.id || session.courseId !== course.id) {
+		error(404, 'Not found');
+	}
+	return session;
+}
+
+/** Starts a check session over the active items of the course, in the order they were written. */
+export async function startCheckSession(
+	deps: StudyDeps,
+	user: User,
+	courseId: string
+): Promise<StudySession> {
+	const course = await studiedCourse(deps.db, user, courseId);
+	const items = await listServerItems(deps.db, course.id, { status: 'active' });
+	if (items.length === 0) error(409, 'The course has no tasks yet');
+	return startStudySession(deps.db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'check',
+		plan: { schema_version: 1, itemIds: items.map((item) => item.id) }
+	});
+}
+
+/** The newest session of the person in this course that has not ended, if there is one. */
+async function openCheckSession(
+	db: Db,
+	userId: string,
+	courseId: string
+): Promise<StudySession | undefined> {
+	const sessions = await listStudySessions(db, userId, courseId, 5);
+	return sessions.find((session) => session.mode === 'check' && session.endedAt === null);
+}
+
+/** `[[id]]` in the text of a gaps item marks a gap; the layout says whether it is chosen or typed. */
+export function gapPartsOf(
+	promptMd: string,
+	gaps: { id: string; options?: { id: string; textMd: string }[] }[]
+): GapPart[] {
+	const byId = new Map(gaps.map((gap) => [gap.id, gap]));
+	const parts: GapPart[] = [];
+	const marker = /\[\[([A-Za-z0-9_-]{1,40})\]\]/g;
+	let last = 0;
+	for (const match of promptMd.matchAll(marker)) {
+		const gap = byId.get(match[1]!);
+		if (!gap) continue;
+		if (match.index > last) parts.push({ kind: 'text', text: promptMd.slice(last, match.index) });
+		parts.push({
+			kind: 'gap',
+			id: gap.id,
+			options: gap.options?.map((option) => option.textMd)
+		});
+		last = match.index + match[0].length;
+	}
+	if (last < promptMd.length) parts.push({ kind: 'text', text: promptMd.slice(last) });
+	return parts;
+}
+
+function taskOf(
+	item: ServerItem,
+	position: number,
+	language: ContentLanguage,
+	attempt: AttemptState | null
+): CurrentTask {
+	const client = toClientItem(item);
+	const layout = client.layout;
+	return {
+		item: client,
+		promptHtml: layout.kind === 'gaps' ? null : renderMarkdown(client.promptMd, language),
+		gapParts: layout.kind === 'gaps' ? gapPartsOf(client.promptMd, layout.gaps) : null,
+		position,
+		attempt
+	};
+}
+
+const reasonFrom = (detail: unknown): string | null => {
+	const reason = (detail as { reason?: unknown } | null)?.reason;
+	return typeof reason === 'string' ? reason : null;
+};
+
+/**
+ * What a browser may know about the verdict of an attempt. Only for an attempt with an outcome:
+ * the reference solution is key material until then.
+ */
+export async function verdictViewOf(
+	db: Db,
+	attempt: Attempt,
+	item: ServerItem,
+	language: ContentLanguage
+): Promise<VerdictView> {
+	const verdicts = await listVerdicts(db, attempt.id);
+	// The verdict that decided: the source of the outcome, else the last one.
+	const deciding =
+		verdicts.findLast((verdict) => verdict.source === attempt.outcomeSource) ??
+		verdicts[verdicts.length - 1];
+	const detail = (deciding?.detail ?? null) as {
+		reason?: unknown;
+		details?: { cases?: unknown };
+	} | null;
+	const stored = attempt.answer as unknown as StoredAnswer;
+	const cases = detail?.details?.cases;
+	const feedback = (await listFeedback(db, attempt.id))[0];
+	let explanation: VerdictView['explanation'] = null;
+	if (feedback) explanation = { state: 'ready', html: renderMarkdown(feedback.bodyMd, language) };
+	else if (await hasExplanationJob(db, attempt.id)) explanation = { state: 'pending' };
+	const source = attempt.outcomeSource ?? deciding?.source ?? null;
+	return {
+		attemptId: attempt.id,
+		outcome: attempt.outcome === 'pending' ? 'inconclusive' : attempt.outcome,
+		source: source === 'cas' || source === 'key' || source === 'tests' ? source : null,
+		reason: reasonFrom(detail),
+		firstErrorStep: deciding?.firstErrorStep ?? null,
+		skipped: stored.skipped === true,
+		cases:
+			Array.isArray(cases) && cases.every((value) => typeof value === 'boolean') ? cases : null,
+		confidence: attempt.confidence,
+		display: stored.display ?? null,
+		referenceHtml: item.key.referenceSolutionMd
+			? renderMarkdown(item.key.referenceSolutionMd, language)
+			: null,
+		explanation
+	};
+}
+
+async function stateOf(
+	db: Db,
+	attempt: Attempt,
+	item: ServerItem,
+	language: ContentLanguage
+): Promise<AttemptState> {
+	if (attempt.outcome === 'pending') return { status: 'pending', attemptId: attempt.id };
+	return { status: 'resolved', verdict: await verdictViewOf(db, attempt, item, language) };
+}
+
+/** The page of the session player: the start screen, or the session with the task in front. */
+export async function loadStudyPage(
+	deps: StudyDeps,
+	user: User,
+	courseId: string,
+	sessionId: string | null
+): Promise<StudyPage> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const language = contentLanguage(course);
+	const session =
+		sessionId === null
+			? await openCheckSession(db, user!.id, course.id)
+			: await ownedSession(db, user!, course, sessionId);
+	if (!session) {
+		const items = await listServerItems(db, course.id, { status: 'active' });
+		return {
+			state: 'start',
+			course: { id: course.id, title: course.title },
+			taskCount: items.length
+		};
+	}
+
+	const plan = planOf(session);
+	const attempts = await listSessionAttempts(db, session.id);
+	const byItem = new Map(attempts.map((attempt) => [attempt.itemId, attempt]));
+	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
+	const nextId = pending?.itemId ?? plan.find((id) => !byItem.has(id));
+	const progress = plan.flatMap((id) => {
+		const attempt = byItem.get(id);
+		return attempt ? [attempt.outcome] : [];
+	});
+
+	let current: CurrentTask | null = null;
+	if (nextId !== undefined) {
+		const item = await findServerItem(db, nextId);
+		if (item && item.courseId === course.id) {
+			const attempt = byItem.get(nextId);
+			current = taskOf(
+				item,
+				plan.indexOf(nextId) + 1,
+				language,
+				attempt ? await stateOf(db, attempt, item, language) : null
+			);
+		}
+	}
+
+	const finished = current === null;
+	if (finished && session.endedAt === null)
+		await endStudySession(db, session.id, { finished: true });
+	return {
+		state: 'session',
+		course: { id: course.id, title: course.title, locale: course.locale },
+		sessionId: session.id,
+		total: plan.length,
+		answered: attempts.length,
+		progress,
+		current,
+		finished
+	};
+}
+
+const uuid = z.uuid();
+const bodySchema = z.strictObject({
+	sessionId: uuid,
+	itemId: uuid,
+	confidence: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+	skipped: z.boolean().optional(),
+	answer: z.unknown().optional(),
+	display: z.unknown().optional(),
+	durationMs: z.number().int().min(0).max(86_400_000).optional()
+});
+
+export function parseAnswerBody(body: unknown): AnswerBody {
+	const parsed = bodySchema.safeParse(body);
+	if (!parsed.success) error(400, 'The answer is not in the form the route reads');
+	return parsed.data as AnswerBody;
+}
+
+/** A display echo is kept only when it is small: it is shown again, not read by any checker. */
+const boundedDisplay = (display: unknown): unknown => {
+	if (display === undefined) return undefined;
+	try {
+		return JSON.stringify(display).length <= 20_000 ? display : undefined;
+	} catch {
+		return undefined;
+	}
+};
+
+/**
+ * The answer route: stores the answer as a pending attempt and checks it. The check of the
+ * request has two seconds; when it cannot decide in them, the attempt stays pending and the
+ * check is queued, and the person hears of the result on their event stream.
+ *
+ * Sending the same answer twice is one attempt: the second call returns what the first made.
+ */
+export async function submitAnswer(
+	deps: StudyDeps,
+	user: User,
+	courseId: string,
+	rawBody: unknown
+): Promise<SubmitResult> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const body = parseAnswerBody(rawBody);
+	const session = await ownedSession(db, user!, course, body.sessionId);
+	if (session.mode !== 'check' || session.endedAt !== null) error(409, 'The session is over');
+	if (!planOf(session).includes(body.itemId)) error(404, 'Not found');
+	const item = await findServerItem(db, body.itemId);
+	if (!item || item.courseId !== course.id) error(404, 'Not found');
+	const language = contentLanguage(course);
+
+	const existing = await findSessionItemAttempt(db, session.id, item.id);
+	if (existing) return finish(deps, user!.id, course, item, existing, language);
+
+	const skipped = body.skipped === true;
+	if (!skipped) {
+		try {
+			validateAnswer(item, body.answer);
+		} catch {
+			error(422, 'The answer does not fit the task');
+		}
+	}
+	const stored: StoredAnswer = skipped
+		? { schema_version: 1, skipped: true }
+		: { schema_version: 1, value: body.answer, display: boundedDisplay(body.display) };
+
+	let attempt: Attempt;
+	try {
+		attempt = await createAttempt(db, {
+			userId: user!.id,
+			courseId: course.id,
+			itemId: item.id,
+			studySessionId: session.id,
+			mode: 'check',
+			answer: stored as never,
+			modality: modalityOf[item.answerType],
+			// Skipping counts as incorrect with confidence "guessing".
+			confidence: skipped ? 1 : body.confidence,
+			durationMs: body.durationMs
+		});
+	} catch (caught) {
+		if (caught instanceof LearningError && caught.code === 'already_answered') {
+			const again = await findSessionItemAttempt(db, session.id, item.id);
+			if (again) return finish(deps, user!.id, course, item, again, language);
+		}
+		throw caught;
+	}
+	return finish(deps, user!.id, course, item, attempt, language);
+}
+
+/** Checks a pending attempt in the time of the request, or queues it. */
+async function finish(
+	deps: StudyDeps,
+	userId: string,
+	course: Course,
+	item: ServerItem,
+	attempt: Attempt,
+	language: ContentLanguage
+): Promise<SubmitResult> {
+	let current = attempt;
+	if (current.outcome === 'pending') {
+		const outcome = await checkAttempt(deps.db, deps.check, current.id);
+		if (outcome.kind === 'retry') {
+			await deps.enqueueCheck({ attemptId: current.id, userId, courseId: course.id });
+			return { status: 'pending', attemptId: current.id };
+		}
+		current = outcome.attempt;
+	}
+	return stateOf(deps.db, current, item, language);
+}
+
+/** The state of one attempt, for the page that waits for the queued check. */
+export async function loadAttemptState(
+	deps: StudyDeps,
+	user: User,
+	courseId: string,
+	attemptId: string
+): Promise<AttemptState> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const attempt = /^[0-9a-f-]{36}$/i.test(attemptId) ? await findAttempt(db, attemptId) : undefined;
+	if (!attempt || attempt.userId !== user!.id || attempt.courseId !== course.id) {
+		error(404, 'Not found');
+	}
+	const item = await findServerItem(db, attempt.itemId);
+	if (!item) error(404, 'Not found');
+	return stateOf(db, attempt, item, contentLanguage(course));
+}
