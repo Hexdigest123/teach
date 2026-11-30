@@ -237,6 +237,9 @@
     "packages/verify": {
       "name": "@teach/verify",
       "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
       "devDependencies": {
         "@types/node": "catalog:",
         "fast-check": "catalog:",
