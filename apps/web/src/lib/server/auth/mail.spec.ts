@@ -5,7 +5,16 @@ import { extractCode, extractLink, waitForMessage } from '@teach/mail/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bootstrapFirstAdmin } from './bootstrap.ts';
 import { createAuthServices } from './config.ts';
-import { call, createPerson, createTestAuth, uniqueEmail, type TestAuth } from './testing.ts';
+import {
+	call,
+	cookieOf,
+	createPerson,
+	createTestAuth,
+	jsonOf,
+	uniqueEmail,
+	type TestAuth
+} from './testing.ts';
+import { createVirtualAuthenticator } from './virtual-authenticator.ts';
 
 // These tests send mail over SMTP to Mailpit, which `bun run infra:up` and the CI
 // workflow provide, and read it back through Mailpit's API.
@@ -69,6 +78,71 @@ describe('mail through the real mailer', () => {
 			body: { email: person.email, otp: code }
 		});
 		expect(response.status).toBe(200);
+	});
+
+	it('delivers the notice of a new passkey and of a code sign-in, in the language and time zone of the person', async () => {
+		const person = await createPerson(t, { email: uniqueEmail('security-mail') });
+		await call(t, '/update-user', {
+			cookie: person.cookie,
+			body: { locale: 'en', timeZone: 'Europe/Berlin' }
+		});
+
+		const addedAt = new Date();
+		const options = await call(t, '/passkey/generate-register-options', { cookie: person.cookie });
+		const registered = await call(t, '/passkey/verify-registration', {
+			cookie: `${person.cookie}; ${cookieOf(options)}`,
+			body: {
+				response: createVirtualAuthenticator(t.origin).register((await jsonOf(options)) as never),
+				name: 'Work laptop'
+			}
+		});
+		expect(registered.status).toBe(200);
+		const passkeyMail = await waitForMessage(person.email, {
+			since: addedAt,
+			subject: /^New passkey/
+		});
+		expect(passkeyMail.locale).toBe('en');
+		expect(passkeyMail.text).toContain('Work laptop');
+		expect(passkeyMail.text).toContain('(Europe/Berlin)');
+		expect(extractLink(passkeyMail)).toContain('/settings');
+
+		const askedAt = new Date();
+		await call(t, '/email-otp/send-verification-otp', {
+			body: { email: person.email, type: 'sign-in' }
+		});
+		const code = extractCode(
+			await waitForMessage(person.email, { since: askedAt, subject: /sign-in code/i })
+		);
+		const signedInAt = new Date();
+		const signedIn = await call(t, '/sign-in/email-otp', {
+			body: { email: person.email, otp: code }
+		});
+		expect(signedIn.status).toBe(200);
+		const notice = await waitForMessage(person.email, {
+			since: signedInAt,
+			subject: /with an email code$/
+		});
+		expect(notice.locale).toBe('en');
+		expect(notice.text).toContain('(Europe/Berlin)');
+		expect(notice.text).not.toContain(code);
+	});
+
+	it('delivers the notice of a code sign-in in German, in UTC, to a person who set nothing', async () => {
+		const person = await createPerson(t, { email: uniqueEmail('security-de') });
+		const askedAt = new Date();
+		await call(t, '/email-otp/send-verification-otp', {
+			body: { email: person.email, type: 'sign-in' }
+		});
+		const code = extractCode(await waitForMessage(person.email, { since: askedAt }));
+		const signedInAt = new Date();
+		await call(t, '/sign-in/email-otp', { body: { email: person.email, otp: code } });
+
+		const notice = await waitForMessage(person.email, {
+			since: signedInAt,
+			subject: /mit E-Mail-Code$/
+		});
+		expect(notice.locale).toBe('de');
+		expect(notice.text).toContain('(UTC)');
 	});
 
 	it('delivers the invitation of the first admin, and its link opens that invitation', async () => {

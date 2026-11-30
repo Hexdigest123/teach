@@ -3,8 +3,8 @@ import { passkey } from '@better-auth/passkey';
 import { redisStorage } from '@better-auth/redis-storage';
 import type { RequestEvent } from '@sveltejs/kit';
 import { isTimeZone, locales, normaliseEmail } from '@teach/core';
-import { findUserByEmail, findUserById, schema, type Db } from '@teach/db';
-import type { Mailer } from '@teach/mail';
+import { findUserByEmail, findUserById, schema, type Db, type UserSummary } from '@teach/db';
+import { MailError, type MailMessage, type Mailer } from '@teach/mail';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins';
@@ -27,6 +27,21 @@ const sessionEndingPaths: ReadonlySet<string> = new Set([
 	'/revoke-sessions',
 	'/revoke-other-sessions'
 ]);
+
+/** The messages that tell a person about a change to their account's security. */
+type SecurityMail = 'new-passkey' | 'code-sign-in';
+
+/**
+ * What can be said about a failed send without saying who it was for. SMTP
+ * errors carry the recipient in their message, so only the name of the error
+ * and its short code, such as ECONNECTION, are kept.
+ */
+function failureReason(cause: unknown): string {
+	if (cause instanceof MailError) return `${cause.name}:${cause.reason}`;
+	if (!(cause instanceof Error)) return 'unknown';
+	const code = (cause as { code?: unknown }).code;
+	return typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : cause.name;
+}
 
 const sessionScopes: Record<string, 'one' | 'all' | 'others'> = {
 	'/revoke-session': 'one',
@@ -72,6 +87,44 @@ export function createAuthServices(deps: AuthDeps) {
 
 	// Who an ended session belonged to: the session is gone when the audit entry is written.
 	const sessionOwners = new WeakMap<object, string>();
+
+	/**
+	 * Mails the person about a change to their account's security, in their
+	 * language and time zone. A message that cannot be sent must not undo what
+	 * happened or fail the request that caused it: the failure is logged
+	 * without the address, written to the audit log, and not thrown.
+	 */
+	async function announce(
+		userId: string,
+		kind: SecurityMail,
+		address: string | null,
+		compose: (person: UserSummary) => MailMessage
+	): Promise<void> {
+		try {
+			const person = await findUserById(db, userId);
+			if (person === undefined) return;
+			await mailer.send(compose(person));
+		} catch (cause) {
+			const reason = failureReason(cause);
+			console.error(
+				JSON.stringify({ level: 'error', event: 'security_mail_failed', kind, reason })
+			);
+			try {
+				await auditor.record({
+					actorId: userId,
+					action: 'auth.mail.failed',
+					entityType: 'user',
+					entityId: userId,
+					detail: { kind, reason },
+					address
+				});
+			} catch {
+				console.error(
+					JSON.stringify({ level: 'error', event: 'security_mail_audit_failed', kind })
+				);
+			}
+		}
+	}
 
 	const auth = betterAuth({
 		appName: 'teach',
@@ -201,15 +254,13 @@ export function createAuthServices(deps: AuthDeps) {
 						});
 						// A sign-in with a code is announced, because a code can be read by someone else.
 						if (byCode) {
-							const person = await findUserById(db, signedIn.id);
-							if (person === undefined) return;
 							await ctx.context.runInBackgroundOrAwait(
-								mailer.send({
+								announce(signedIn.id, 'code-sign-in', address, (person) => ({
 									to: person.email,
 									kind: 'code-sign-in',
 									locale: person.locale,
 									data: { at: new Date(), timeZone: person.timeZone, settingsLink }
-								})
+								}))
 							);
 						}
 						return;
@@ -226,10 +277,8 @@ export function createAuthServices(deps: AuthDeps) {
 							detail: { device_type: added.deviceType },
 							address
 						});
-						const person = await findUserById(db, owner.id);
-						if (person === undefined) return;
 						await ctx.context.runInBackgroundOrAwait(
-							mailer.send({
+							announce(owner.id, 'new-passkey', address, (person) => ({
 								to: person.email,
 								kind: 'new-passkey',
 								locale: person.locale,
@@ -239,7 +288,7 @@ export function createAuthServices(deps: AuthDeps) {
 									timeZone: person.timeZone,
 									settingsLink
 								}
-							})
+							}))
 						);
 						return;
 					}
