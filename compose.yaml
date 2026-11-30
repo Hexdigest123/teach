@@ -39,6 +39,25 @@ services:
       - '127.0.0.1:1025:1025' # SMTP
       - '127.0.0.1:8025:8025' # web interface and API
 
+  # Trusted checker library (M2). Holds no secrets and needs no network; the production
+  # topology puts it on an internal network without a route out (M11).
+  verifier:
+    build: ./services/verifier
+    environment:
+      VERIFIER_WORKERS: '4'
+    ports:
+      - '127.0.0.1:8100:8100'
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=2).status == 200 else 1)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
   # Untrusted code runs here. Behind the `sandbox` profile because it needs the
   # gVisor runtime (`runsc`) registered with Docker; without it the container
   # refuses to start. Start it with: docker compose --profile sandbox up -d runner
