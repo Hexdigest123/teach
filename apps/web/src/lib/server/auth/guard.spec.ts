@@ -20,10 +20,12 @@ function eventFor(
 		method?: string;
 		accept?: string;
 		isDataRequest?: boolean;
+		enhancedForm?: boolean;
 	} = {}
 ): GuardEvent {
 	const headers = new Headers();
 	if (options.accept !== undefined) headers.set('accept', options.accept);
+	if (options.enhancedForm) headers.set('x-sveltekit-action', 'true');
 	return {
 		locals: { theme: 'system', user, session: null },
 		url: new URL(options.url ?? 'http://localhost:5173/courses?tab=skills'),
@@ -99,6 +101,15 @@ describe('requireUser', () => {
 			requireUser(eventFor(null, { accept: 'application/json', isDataRequest: true }))
 		);
 		expect(isRedirect(data)).toBe(true);
+	});
+
+	it('redirects an enhanced form, which hands a redirect to the page by itself', () => {
+		const thrown = refusal(() =>
+			requireUser(
+				eventFor(null, { accept: 'application/json', method: 'POST', enhancedForm: true })
+			)
+		);
+		expect(isRedirect(thrown) && thrown.location).toBe('/sign-in');
 	});
 });
 

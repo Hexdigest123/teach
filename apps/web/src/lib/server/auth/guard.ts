@@ -19,8 +19,10 @@ export function signInLocation(event: Pick<GuardEvent, 'url' | 'request'>): stri
 }
 
 function wantsJson(event: GuardEvent): boolean {
-	// Client-side navigation asks for data and handles a redirect itself.
+	// Client-side navigation asks for data and handles a redirect itself, and so
+	// does a form that was sent with use:enhance, which also accepts JSON.
 	if (event.isDataRequest) return false;
+	if (event.request.headers.get('x-sveltekit-action') === 'true') return false;
 	const accept = event.request.headers.get('accept') ?? '';
 	return accept.includes('application/json') && !accept.includes('text/html');
 }
