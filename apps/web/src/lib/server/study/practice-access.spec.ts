@@ -210,7 +210,7 @@ describe('access to practice', () => {
 			const [chunk] = await db
 				.insert(schema.sourceChunk)
 				.values({
-					documentId: document!.id,
+					documentId: document.id,
 					courseId,
 					ordinal: 1,
 					pageFrom: 2,
@@ -221,44 +221,44 @@ describe('access to practice', () => {
 				})
 				.returning();
 
-			const passage = await loadPassage(deps, member, courseId, chunk!.id);
+			const passage = await loadPassage(deps, member, courseId, chunk.id);
 			expect(passage).toMatchObject({
-				id: chunk!.id,
+				id: chunk.id,
 				filename: 'lecture-1.pdf',
 				pageFrom: 2,
 				pageTo: 3,
-				documentId: document!.id
+				documentId: document.id
 			});
 			// The lecturer's notation is set, by the same renderer as every other text.
 			expect(passage.html).toContain('katex');
-			expect(await status(loadPassage(deps, stranger, courseId, chunk!.id))).toBe(404);
+			expect(await status(loadPassage(deps, stranger, courseId, chunk.id))).toBe(404);
 			// A passage of one course is not found through another course.
-			expect(await status(loadPassage(deps, stranger, otherCourseId, chunk!.id))).toBe(404);
+			expect(await status(loadPassage(deps, stranger, otherCourseId, chunk.id))).toBe(404);
 
 			// The explanation of an attempt carries its citations to the verdict panel.
 			const [attempt] = await db.select().from(schema.attempt);
 			// The verifier of this file is down, so the attempt waits; the key decides it here.
-			await settleAttempt(db, attempt!.id, {
+			await settleAttempt(db, attempt.id, {
 				source: 'key',
 				outcome: 'correct',
 				engineVersion: 'test'
 			});
 			await addFeedback(db, {
-				attemptId: attempt!.id,
+				attemptId: attempt.id,
 				bodyMd: 'It rests on the lecture.',
 				citations: {
 					schema_version: 1,
 					items: [
-						{ passage_id: chunk!.id, sentence: 'It rests on the lecture.' },
+						{ passage_id: chunk.id, sentence: 'It rests on the lecture.' },
 						{ passage_id: 'not an id' }
 					]
 				}
 			});
-			const state = await loadAttemptState(deps, owner, courseId, attempt!.id);
+			const state = await loadAttemptState(deps, owner, courseId, attempt.id);
 			if (state.status !== 'resolved') throw new Error('expected a verdict');
 			expect(state.verdict.explanation).toMatchObject({
 				state: 'ready',
-				citations: [{ passageId: chunk!.id, sentence: 'It rests on the lecture.' }]
+				citations: [{ passageId: chunk.id, sentence: 'It rests on the lecture.' }]
 			});
 		});
 	});

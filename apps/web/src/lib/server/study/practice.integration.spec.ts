@@ -216,7 +216,7 @@ describe('practice with hints and a tutor against the stub provider', () => {
 		// Practice is no evidence: the skill is not mastered and the schedule did not move.
 		const states = await listSkillStates(db, owner.id, courseId);
 		expect(states).toHaveLength(1);
-		expect(states[0]!.status).not.toBe('mastered');
+		expect(states[0].status).not.toBe('mastered');
 		const reviews = await db.select().from(schema.reviewLog);
 		expect(reviews).toHaveLength(0);
 

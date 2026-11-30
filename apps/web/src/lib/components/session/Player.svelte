@@ -105,7 +105,7 @@
 							lang={data.course.locale}
 							last={data.current.position === data.total}
 							gameMode={data.game.mode}
-							onxp={(amount) => (gained = amount)}
+							onxp={(amount: number) => (gained = amount)}
 							onanswered={() => (answeredHere = data.current?.item.id ?? null)}
 							onnext={next}
 						/>
