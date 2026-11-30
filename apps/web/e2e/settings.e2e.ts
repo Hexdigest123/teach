@@ -326,6 +326,86 @@ test.describe('who may reach the settings', () => {
 	});
 });
 
+test.describe('the step-up endpoints', () => {
+	const paths = ['/step-up/passkey/options', '/step-up/passkey/verify', '/step-up/code'];
+
+	test('refuse someone who is not signed in', async ({ request, baseURL }) => {
+		for (const path of paths) {
+			const response = await request.post(path, {
+				headers: { origin: baseURL ?? '', accept: 'application/json' },
+				data: { code: '123456' }
+			});
+			expect(response.status(), path).toBe(401);
+		}
+	});
+
+	test('take JSON from this site only', async ({ page, baseURL }) => {
+		const person = await createAcceptedPerson();
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		for (const path of paths) {
+			const asForm = await page.request.post(path, {
+				headers: { origin: baseURL ?? '' },
+				form: { code: '123456' }
+			});
+			// The endpoint that asks for a challenge takes no body, so there is nothing to refuse.
+			expect(asForm.status(), path).toBe(path.endsWith('/options') ? 409 : 415);
+			const elsewhere = await page.request.post(path, {
+				headers: { origin: 'https://evil.example' },
+				form: { code: '123456' }
+			});
+			expect(elsewhere.status(), path).toBe(403);
+		}
+		const noPasskey = await page.request.post('/step-up/passkey/options', {
+			headers: { origin: baseURL ?? '' },
+			data: {}
+		});
+		expect(noPasskey.status()).toBe(409);
+		expect(await noPasskey.json()).toEqual({ code: 'no_passkey' });
+	});
+
+	test('confirm a session with the code from the mail, once, and leave the session as it is', async ({
+		page,
+		baseURL
+	}) => {
+		const person = await createAcceptedPerson();
+		await signInWithoutPage(page, baseURL ?? '', person.email);
+		const headers = { origin: baseURL ?? '' };
+		const before = (await (await page.request.get('/api/auth/get-session')).json()) as {
+			session: { id: string };
+		};
+
+		const since = new Date();
+		const asked = await page.request.post('/api/auth/email-otp/send-verification-otp', {
+			headers,
+			data: { email: person.email, type: 'sign-in' }
+		});
+		expect(asked.ok()).toBe(true);
+		const code = extractCode(
+			await waitForMessage(person.email, { since, subject: /Anmeldecode|sign-in code/i })
+		);
+
+		const wrong = code === '000000' ? '000001' : '000000';
+		const refused = await page.request.post('/step-up/code', { headers, data: { code: wrong } });
+		expect(refused.status()).toBe(400);
+		expect(await refused.json()).toEqual({ code: 'wrong_code' });
+
+		const confirmed = await page.request.post('/step-up/code', { headers, data: { code } });
+		expect(confirmed.status()).toBe(200);
+		expect(await confirmed.json()).toEqual({ ok: true });
+		const again = await page.request.post('/step-up/code', { headers, data: { code } });
+		expect(again.status()).toBe(400);
+
+		// The same session, with no new cookie.
+		expect(confirmed.headers()['set-cookie']).toBeUndefined();
+		const after = (await (await page.request.get('/api/auth/get-session')).json()) as {
+			session: { id: string };
+		};
+		expect(after.session.id).toBe(before.session.id);
+		expect(await countAudit('auth.step_up.success', person.id)).toBe(1);
+		expect(await countAudit('auth.step_up.failure', person.id)).toBe(2);
+	});
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 360, height: 740 } });
 

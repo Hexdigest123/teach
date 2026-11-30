@@ -20,17 +20,14 @@ function secondsIn(value: string | null): number | undefined {
 	return seconds > 0 ? seconds : undefined;
 }
 
-/**
- * What the server answered, or undefined when there was no answer: the
- * network failed, or the request was aborted through `signal`.
- */
-export async function ask(
-	path: string,
+/** What a request to this address got, or undefined when there was no answer. */
+async function send(
+	url: string,
 	init: RequestInit,
-	signal?: AbortSignal
+	signal: AbortSignal | undefined
 ): Promise<Answer | undefined> {
 	try {
-		const response = await fetch(`${basePath}${path}`, { ...init, signal });
+		const response = await fetch(url, { ...init, signal });
 		const body: unknown = await response.json().catch(() => null);
 		return {
 			ok: response.ok,
@@ -43,6 +40,44 @@ export async function ask(
 	} catch {
 		return undefined;
 	}
+}
+
+/**
+ * What Better Auth answered, or undefined when there was no answer: the
+ * network failed, or the request was aborted through `signal`.
+ */
+export function ask(
+	path: string,
+	init: RequestInit,
+	signal?: AbortSignal
+): Promise<Answer | undefined> {
+	return send(`${basePath}${path}`, init, signal);
+}
+
+/** A request to a path of the site itself, such as an endpoint under /step-up. */
+export function askSite(
+	path: string,
+	init: RequestInit,
+	signal?: AbortSignal
+): Promise<Answer | undefined> {
+	return send(path, init, signal);
+}
+
+/** A POST with a JSON body to a path of the site itself. */
+export function postSiteJson(
+	path: string,
+	body: unknown,
+	signal?: AbortSignal
+): Promise<Answer | undefined> {
+	return askSite(
+		path,
+		{
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body)
+		},
+		signal
+	);
 }
 
 /** A POST with a JSON body. */

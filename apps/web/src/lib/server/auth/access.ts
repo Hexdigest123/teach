@@ -30,6 +30,10 @@ export const routeAccess = {
 	'/settings/profile': 'user',
 	// The language switch of the header, for someone who is signed in.
 	'/settings/language': 'user',
+	// Confirming it is them, for a sensitive action: a passkey or a code from the last minutes.
+	'/step-up/passkey/options': 'user',
+	'/step-up/passkey/verify': 'user',
+	'/step-up/code': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',

@@ -5,7 +5,12 @@ import type { Theme } from '#lib/theme.ts';
 // for information about these interfaces
 declare global {
 	namespace App {
-		// interface Error {}
+		interface Error {
+			status: number;
+			message: string;
+			/** Says what the answer asks of the page, such as `step_up_required`. */
+			code?: string;
+		}
 		interface Locals {
 			theme: Theme;
 			/** The signed-in person, or null. Set by the authentication hook on every request. */

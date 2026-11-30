@@ -17,6 +17,7 @@ import { invitationPlugin } from './invitation-plugin.ts';
 import { createInvitationAcceptor, createInvitationOpener } from './invitations.ts';
 import { createKeyedHasher } from './keyed-hash.ts';
 import { codeAttempts, codeValidMinutes, createLimiter, rateLimits } from './rate-limit.ts';
+import { createStepUp } from './step-up.ts';
 
 const DAY = 24 * 60 * 60;
 
@@ -65,6 +66,8 @@ export interface AuthDeps {
 	 * as in tests, there is nothing to copy them to.
 	 */
 	getRequestEvent?: () => RequestEvent;
+	/** The clock of the step-up check, in milliseconds since 1970. Tests set their own. */
+	now?: () => number;
 }
 
 /**
@@ -75,7 +78,7 @@ export interface AuthDeps {
  * because handler.ts forwards only the paths the app uses.
  */
 export function createAuthServices(deps: AuthDeps) {
-	const { db, redis, mailer, origin, secret, keyPrefix = 'auth:', getRequestEvent } = deps;
+	const { db, redis, mailer, origin, secret, keyPrefix = 'auth:', getRequestEvent, now } = deps;
 	const secure = origin.startsWith('https://');
 
 	const storage = redisStorage({ client: redis, keyPrefix });
@@ -363,7 +366,19 @@ export function createAuthServices(deps: AuthDeps) {
 
 	const acceptInvitation = createInvitationAcceptor(auth);
 
-	return { auth, storage, limiter, hashIp, auditor, openInvitation, acceptInvitation };
+	const stepUp = createStepUp({
+		db,
+		redis,
+		keyPrefix,
+		origin,
+		auth,
+		auditor,
+		limiter,
+		hashKey,
+		now
+	});
+
+	return { auth, storage, limiter, hashIp, auditor, openInvitation, acceptInvitation, stepUp };
 }
 
 export type AuthServices = ReturnType<typeof createAuthServices>;

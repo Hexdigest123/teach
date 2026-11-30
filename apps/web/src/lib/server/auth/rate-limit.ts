@@ -22,7 +22,13 @@ export const rateLimits = {
 	 */
 	codeVerificationPerIp: { window: 15 * 60, max: 30 },
 	/** Opening an invitation link, per IP address. */
-	invitationOpenPerIp: { window: 60 * 60, max: 10 }
+	invitationOpenPerIp: { window: 60 * 60, max: 10 },
+	/**
+	 * Tries to confirm it is them, for a sensitive action: challenges, passkey answers and
+	 * codes together. The limit that counts for codes is `codeAttempts`; this one keeps a
+	 * stolen session from asking without end.
+	 */
+	stepUpPerPerson: { window: 15 * 60, max: 30 }
 } as const satisfies Record<string, RateRule>;
 
 /** Wrong guesses per code. The sixth attempt is refused even with the right code. */

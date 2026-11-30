@@ -8,7 +8,7 @@ import {
 	type PublicKeyCredentialCreationOptionsJSON,
 	type PublicKeyCredentialRequestOptionsJSON
 } from '@simplewebauthn/browser';
-import { ask, codeOf, postJson, type Answer } from './auth-api.ts';
+import { ask, codeOf, postJson, postSiteJson, type Answer } from './auth-api.ts';
 
 // Passkeys in the browser. Browser-only code: it talks to the paths of Better
 // Auth that the app exposes (see exposedPaths in server/auth/handler.ts) and to
@@ -211,6 +211,63 @@ function registrationRefusal(
 	if (answer?.status === 401) return { ok: false, reason: 'no_session' };
 	if (answer?.status === 403 && codeOf(answer.body) === 'SESSION_NOT_FRESH') {
 		return { ok: false, reason: 'no_session' };
+	}
+	return refusal(answer, signal);
+}
+
+/** Why a passkey did not confirm that it is the person. */
+export type ConfirmFailure =
+	| AuthenticateFailure
+	/** The account has no passkey to ask for. */
+	| 'no_passkey'
+	/** The answer did not verify: not a passkey of this account, or the challenge is gone. */
+	| 'not_accepted'
+	/** Nobody is signed in any more. */
+	| 'session_ended';
+
+/**
+ * Confirms with a passkey of the signed-in person that it is them, for a
+ * sensitive action (the step-up check of the server). The server asks only for
+ * the passkeys of this account, and the session stays as it is: nothing is
+ * signed in again and no cookie changes. Never throws.
+ */
+export async function confirmWithPasskey(
+	options: { signal?: AbortSignal } = {}
+): Promise<PasskeyResult<ConfirmFailure>> {
+	const { signal } = options;
+	if (!passkeysSupported()) return { ok: false, reason: 'unsupported' };
+	if (signal?.aborted) return { ok: false, reason: 'cancelled' };
+
+	const challenge = await postSiteJson('/step-up/passkey/options', {}, signal);
+	if (challenge === undefined || !challenge.ok) return confirmationRefusal(challenge, signal);
+
+	const stopListening = cancelOnAbort(signal);
+	let assertion: Awaited<ReturnType<typeof startAuthentication>>;
+	try {
+		assertion = await startAuthentication({
+			optionsJSON: challenge.body as PublicKeyCredentialRequestOptionsJSON
+		});
+	} catch (error) {
+		return { ok: false, reason: isCancellation(error) ? 'cancelled' : 'failed' };
+	} finally {
+		stopListening();
+	}
+	if (signal?.aborted) return { ok: false, reason: 'cancelled' };
+
+	const verified = await postSiteJson('/step-up/passkey/verify', { response: assertion }, signal);
+	if (verified === undefined || !verified.ok) return confirmationRefusal(verified, signal);
+	return { ok: true };
+}
+
+function confirmationRefusal(
+	answer: Answer | undefined,
+	signal: AbortSignal | undefined
+): { ok: false; reason: ConfirmFailure; retryAfterSeconds?: number } {
+	const code = codeOf(answer?.body);
+	if (answer?.status === 401) return { ok: false, reason: 'session_ended' };
+	if (answer?.status === 409 && code === 'no_passkey') return { ok: false, reason: 'no_passkey' };
+	if (answer?.status === 400 && (code === 'passkey_not_accepted' || code === 'challenge_expired')) {
+		return { ok: false, reason: 'not_accepted' };
 	}
 	return refusal(answer, signal);
 }

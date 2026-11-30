@@ -72,6 +72,7 @@
 		"@better-auth/passkey": "1.7.29",
 		"@better-auth/redis-storage": "1.7.29",
 		"@simplewebauthn/browser": "13.3.0",
+		"@simplewebauthn/server": "13.3.3",
 		"better-auth": "1.7.29",
 		"zod": "catalog:"
 	}

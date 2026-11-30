@@ -25,6 +25,13 @@ export type {
 	InvitationRecord,
 	NewInvitation
 } from './queries/invitation';
+export {
+	findPasskeyCredential,
+	listPasskeyCredentials,
+	listPasskeys,
+	setPasskeyCounter
+} from './queries/passkey';
+export type { PasskeyCredential, PasskeySummary } from './queries/passkey';
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
 export { findUserByEmail, findUserById, hasAdmin } from './queries/user';

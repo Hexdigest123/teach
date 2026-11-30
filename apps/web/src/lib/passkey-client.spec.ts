@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	authenticateWithPasskey,
 	conditionalMediationSupported,
+	confirmWithPasskey,
 	passkeysSupported,
 	registerPasskey
 } from './passkey-client.ts';
@@ -301,6 +302,75 @@ describe('adding a passkey', () => {
 
 		answers(json({}, 429, { 'x-retry-after': '900' }));
 		expect(await registerPasskey()).toEqual({
+			ok: false,
+			reason: 'rate_limited',
+			retryAfterSeconds: 900
+		});
+	});
+});
+
+describe('confirming with a passkey', () => {
+	it('fetches the challenge from the step-up endpoint, answers it and succeeds when the server accepts', async () => {
+		const sent = answers(json(authenticateOptions), json({ ok: true }));
+		authenticate.mockResolvedValue(credential as never);
+		expect(await confirmWithPasskey()).toEqual({ ok: true });
+		expect(sent).toEqual([
+			{ url: '/step-up/passkey/options', method: 'POST', body: {} },
+			{ url: '/step-up/passkey/verify', method: 'POST', body: { response: credential } }
+		]);
+		// A confirmation asks for the passkeys of the account, not for any passkey.
+		expect(authenticate).toHaveBeenCalledWith({ optionsJSON: authenticateOptions });
+	});
+
+	it('reports unsupported without asking the server', async () => {
+		const sent = answers();
+		supports.mockReturnValue(false);
+		expect(await confirmWithPasskey()).toEqual({ ok: false, reason: 'unsupported' });
+		expect(sent).toEqual([]);
+	});
+
+	it('reports a closed dialog as cancelled, and sends nothing more', async () => {
+		const sent = answers(json(authenticateOptions));
+		authenticate.mockRejectedValue(dismissal());
+		expect(await confirmWithPasskey()).toEqual({ ok: false, reason: 'cancelled' });
+		expect(sent).toHaveLength(1);
+	});
+
+	it('reports a failure of the browser', async () => {
+		answers(json(authenticateOptions));
+		authenticate.mockRejectedValue(webAuthnError('ERROR_AUTHENTICATOR_GENERAL_ERROR'));
+		expect(await confirmWithPasskey()).toEqual({ ok: false, reason: 'failed' });
+	});
+
+	it('stops when the signal is aborted before it starts', async () => {
+		const sent = answers();
+		const controller = new AbortController();
+		controller.abort();
+		expect(await confirmWithPasskey({ signal: controller.signal })).toEqual({
+			ok: false,
+			reason: 'cancelled'
+		});
+		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		['an account without a passkey', json({ code: 'no_passkey' }, 409), 'no_passkey'],
+		['an answer that does not verify', json({ code: 'passkey_not_accepted' }, 400), 'not_accepted'],
+		['a challenge that is gone', json({ code: 'challenge_expired' }, 400), 'not_accepted'],
+		['someone who is no longer signed in', json({ message: 'Sign in' }, 401), 'session_ended'],
+		['a server error', json({}, 500), 'failed']
+	])('tells %s when the challenge is asked for', async (_, reply, reason) => {
+		answers(reply);
+		expect(await confirmWithPasskey()).toEqual({ ok: false, reason });
+	});
+
+	it('tells that the answer was not accepted, and how long to wait after too many tries', async () => {
+		answers(json(authenticateOptions), json({ code: 'passkey_not_accepted' }, 400));
+		authenticate.mockResolvedValue(credential as never);
+		expect(await confirmWithPasskey()).toEqual({ ok: false, reason: 'not_accepted' });
+
+		answers(json({ code: 'rate_limited' }, 429, { 'retry-after': '900' }));
+		expect(await confirmWithPasskey()).toEqual({
 			ok: false,
 			reason: 'rate_limited',
 			retryAfterSeconds: 900

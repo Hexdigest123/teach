@@ -47,6 +47,17 @@ export function auditFromEvent(event: RequestEvent, entry: EventAudit): Promise<
 	return getAuthServices().auditor.fromEvent(event, entry);
 }
 
+/**
+ * Throws a 403 with the code `step_up_required` unless the session behind this request
+ * confirmed itself with a passkey or an email code in the last ten minutes. Sensitive
+ * actions call it first; see createStepUp.
+ */
+export function requireStepUp(
+	event: Pick<RequestEvent, 'locals' | 'getClientAddress'>
+): Promise<void> {
+	return getAuthServices().stepUp.require(event);
+}
+
 /** Who is behind this request, for the query modules that write their own audit entries. */
 export function actorFromEvent(event: Pick<RequestEvent, 'locals' | 'getClientAddress'>): Actor {
 	return getAuthServices().auditor.actorOf(event);
