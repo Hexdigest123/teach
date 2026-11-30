@@ -12,7 +12,7 @@ let jobs: JobSystem | undefined;
 let deps: StudyDeps | undefined;
 
 /** The queue of the check jobs, opened when the first check needs it. */
-function jobSystem(): JobSystem {
+export function jobSystem(): JobSystem {
 	jobs ??= createJobSystem({ db: getDb(), redisUrl: REDIS_URL, definitions: jobDefinitions });
 	return jobs;
 }

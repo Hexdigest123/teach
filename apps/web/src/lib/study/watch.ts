@@ -6,14 +6,16 @@ export interface EventSourceLike {
 	close(): void;
 }
 
-export interface WatchOptions {
+export interface WatchOptions<State = AttemptState> {
 	courseId: string;
 	attemptId: string;
-	onstate: (state: AttemptState) => void;
+	onstate: (state: State) => void;
+	/** Where the state is read, when it is not the attempt of the session player. */
+	path?: string;
 	/** The kind of job whose end is heard on the event stream. Default: the queued check. */
 	kind?: string;
 	/** When the state is the one that was waited for. Default: the attempt has a verdict. */
-	done?: (state: AttemptState) => boolean;
+	done?: (state: State) => boolean;
 	fetch?: typeof fetch;
 	/** Browsers have EventSource; a test passes its own. */
 	eventSource?: (url: string) => EventSourceLike;
@@ -26,7 +28,9 @@ export interface WatchOptions {
  * the attempt is read then; a slow poll runs beside it, so that a lost event or a stream that
  * is not open does not leave the answer pending. Returns the function that stops both.
  */
-export function watchAttempt(options: WatchOptions): () => void {
+export function watchAttempt<State = AttemptState>(
+	options: WatchOptions<NoInfer<State>>
+): () => void {
 	const send = options.fetch ?? fetch;
 	let stopped = false;
 
@@ -34,14 +38,14 @@ export function watchAttempt(options: WatchOptions): () => void {
 		if (stopped) return;
 		try {
 			const response = await send(
-				`/courses/${options.courseId}/study/attempt/${options.attemptId}`,
+				options.path ?? `/courses/${options.courseId}/study/attempt/${options.attemptId}`,
 				{
 					headers: { accept: 'application/json' }
 				}
 			);
 			if (!response.ok || stopped) return;
-			const state = (await response.json()) as AttemptState;
-			if (options.done ? options.done(state) : state.status === 'resolved') {
+			const state = (await response.json()) as State;
+			if (options.done ? options.done(state) : (state as AttemptState).status === 'resolved') {
 				stopped = true;
 				cleanup();
 				options.onstate(state);

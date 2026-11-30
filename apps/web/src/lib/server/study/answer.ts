@@ -239,6 +239,6 @@ export function displayOf(layout: ClientLayout, raw: unknown): DisplayLine[] {
 		case 'code':
 			return [{ kind: 'code', text: clip(raw as string, 20_000) }];
 		case 'proof':
-			return [{ kind: 'text', text: clip(String(raw ?? ''), 20_000) }];
+			return [{ kind: 'text', text: clip(typeof raw === 'string' ? raw : '', 20_000) }];
 	}
 }

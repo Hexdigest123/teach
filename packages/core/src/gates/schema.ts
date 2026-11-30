@@ -11,7 +11,9 @@ export const primitivesByAnswerType: Record<AnswerType, readonly string[]> = {
 	choice: ['choice'],
 	ordering: ['ordering'],
 	gaps: ['gaps'],
-	code: ['code_io']
+	code: ['code_io'],
+	// Judged by a rubric and by the learner's own assessment, not by a checker library.
+	proof: ['rubric']
 };
 
 /** The types a parameter can have in a parameter schema. */

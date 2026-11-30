@@ -19,7 +19,8 @@ export const answerTypeLabel: Record<AnswerType, () => string> = {
 	choice: () => m.author_type_choice(),
 	ordering: () => m.author_type_ordering(),
 	gaps: () => m.author_type_gaps(),
-	code: () => m.author_type_code()
+	code: () => m.author_type_code(),
+	proof: () => m.author_type_proof()
 };
 
 export const templateStatusLabel: Record<TemplateStatus, () => string> = {

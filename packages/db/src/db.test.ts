@@ -78,6 +78,7 @@ describe('migrations', () => {
 			'notification_settings',
 			'passkey',
 			'policy',
+			'proof_assessment',
 			'provider',
 			'reminder_log',
 			'review_log',

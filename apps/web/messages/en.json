@@ -1547,6 +1547,7 @@
 	"handwriting_part_code": "Code",
 	"handwriting_confirm": "Confirm and check",
 	"handwriting_confirm_unreadable": "Complete the answer before you confirm it.",
+<<<<<<< HEAD
 	"sharing_nav_members": "People",
 	"sharing_nav_board": "Weekly board",
 	"sharing_nav_statistics": "Item statistics",
@@ -1654,6 +1655,7 @@
 	"transparency_not_eu": "At least one provider processes data outside the EU or in a place that is not known.",
 	"transparency_none": "No model provider is set up.",
 	"transparency_mail": "The email provider receives your email address and the text of each email.",
+<<<<<<< HEAD
 	"transparency_no_identity": "Names, email addresses and user ids are never sent to a model provider.",
 	"mock_page_title": "Mock exams · {course}",
 	"mock_heading": "Mock exams",
@@ -1775,4 +1777,43 @@
 	"mock_band_thin": "{count} of {total} skills had little evidence",
 	"mock_band_pending": "The comparison follows when every task is decided.",
 	"mock_result_back": "Back to the mock exams"
+=======
+	"transparency_no_identity": "Names, email addresses and user ids are never sent to a model provider."
+=======
+	"proofs_page_title": "Proof · {course}",
+	"proofs_index_heading": "Proofs",
+	"proofs_index_empty_title": "No proofs yet",
+	"proofs_index_empty_text": "This course has no proof tasks.",
+	"proofs_back_to_course": "Back to the course",
+	"proofs_open": "Write the proof",
+	"proofs_all": "All proofs",
+	"proofs_again": "Write it again",
+	"proofs_task_heading": "Proof",
+	"proofs_answer_legend": "Your proof",
+	"proofs_your_proof": "Your proof",
+	"proofs_answer_empty": "Write your proof before you submit.",
+	"proofs_submit": "Submit proof",
+	"proofs_too_long": "The proof is longer than 20,000 characters. Shorten it.",
+	"proofs_self_legend": "Which criteria does your proof meet?",
+	"proofs_self_submit": "Save my assessment",
+	"proofs_self_failed": "Your assessment could not be saved. Try again.",
+	"proofs_points": "Points: {points}",
+	"proofs_waiting": "Two independent AI assessments are running",
+	"proofs_criteria_heading": "Criteria, {total} points",
+	"proofs_met": "met",
+	"proofs_not_met": "not met",
+	"proofs_mark_self": "You: {state}",
+	"proofs_mark_ai": "AI: {count} of {total} awarded",
+	"proofs_quote": "Quoted from your proof",
+	"proofs_source_ai_self": "AI assessment and self-assessment",
+	"proofs_source_none": "Not decided",
+	"proofs_ai_reason_agreed": "Both AI assessments agree.",
+	"proofs_ai_reason_disagreed": "The two AI assessments disagree, so the AI verdict does not decide.",
+	"proofs_ai_reason_assessor_failed": "An AI assessment failed, so the AI verdict does not decide.",
+	"proofs_ai_reason_too_short": "The proof is too short to be assessed.",
+	"proofs_self_assessed": "Self-assessed",
+	"proofs_self_assessed_title": "Counted from an AI assessment and your own, not from an answer key",
+	"author_type_proof": "Proof"
+>>>>>>> 6825cfd (Add the proof screen: free-text input, self-assessment, result and its routes)
+>>>>>>> e0098cb (Add the proof screen: free-text input, self-assessment, result and its routes)
 }

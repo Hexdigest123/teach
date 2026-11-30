@@ -96,9 +96,7 @@ describe('a free-text proof from submission to outcome', () => {
 		expect(first.needsAssessment).toBe(true);
 		await assess(first.attemptId);
 		expect((await findAttempt(database.db, first.attemptId))?.outcome).toBe('pending');
-		expect((await listVerdicts(database.db, first.attemptId)).map((v) => v.source)).toEqual([
-			'ai'
-		]);
+		expect((await listVerdicts(database.db, first.attemptId)).map((v) => v.source)).toEqual(['ai']);
 		await recordSelfAssessment(database.db, first.attemptId, ['setup', 'sum', 'conclude']);
 		expect(await findAttempt(database.db, first.attemptId)).toMatchObject({
 			outcome: 'correct',

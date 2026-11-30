@@ -28,7 +28,9 @@ export const seedProofs: Command = {
 			throw new Failure(`${person.email} owns the course "${demoCourseTitle}" already.`);
 		}
 		const { course, structuredItemIds } = await seedProofCourse(db, person.id);
-		ctx.out(`Created "${course.title}" with a proof task and ${structuredItemIds.length} structured tasks.`);
+		ctx.out(
+			`Created "${course.title}" with a proof task and ${structuredItemIds.length} structured tasks.`
+		);
 		ctx.out(`Write the proof at /courses/${course.id}/study/proof`);
 		return 0;
 	}

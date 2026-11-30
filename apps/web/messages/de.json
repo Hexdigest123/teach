@@ -1547,6 +1547,7 @@
 	"handwriting_part_code": "Code",
 	"handwriting_confirm": "Bestätigen und prüfen",
 	"handwriting_confirm_unreadable": "Vervollständige die Antwort, bevor du sie bestätigst.",
+<<<<<<< HEAD
 	"sharing_nav_members": "Personen",
 	"sharing_nav_board": "Wochenwertung",
 	"sharing_nav_statistics": "Aufgabenstatistik",
@@ -1654,6 +1655,7 @@
 	"transparency_not_eu": "Mindestens ein Anbieter verarbeitet Daten außerhalb der EU oder an einem unbekannten Ort.",
 	"transparency_none": "Es ist kein Modellanbieter eingerichtet.",
 	"transparency_mail": "Der E-Mail-Anbieter erhält deine E-Mail-Adresse und den Text jeder E-Mail.",
+<<<<<<< HEAD
 	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet.",
 	"mock_page_title": "Probeklausuren · {course}",
 	"mock_heading": "Probeklausuren",
@@ -1775,4 +1777,43 @@
 	"mock_band_thin": "{count} von {total} Fähigkeiten hatten wenig Belege",
 	"mock_band_pending": "Der Vergleich folgt, sobald jede Aufgabe entschieden ist.",
 	"mock_result_back": "Zurück zu den Probeklausuren"
+=======
+	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet."
+=======
+	"proofs_page_title": "Beweis · {course}",
+	"proofs_index_heading": "Beweise",
+	"proofs_index_empty_title": "Noch keine Beweise",
+	"proofs_index_empty_text": "In diesem Kurs gibt es keine Beweisaufgaben.",
+	"proofs_back_to_course": "Zurück zum Kurs",
+	"proofs_open": "Beweis schreiben",
+	"proofs_all": "Alle Beweise",
+	"proofs_again": "Noch einmal schreiben",
+	"proofs_task_heading": "Beweis",
+	"proofs_answer_legend": "Dein Beweis",
+	"proofs_your_proof": "Dein Beweis",
+	"proofs_answer_empty": "Schreibe deinen Beweis, bevor du ihn abgibst.",
+	"proofs_submit": "Beweis abgeben",
+	"proofs_too_long": "Der Beweis ist länger als 20.000 Zeichen. Kürze ihn.",
+	"proofs_self_legend": "Welche Kriterien erfüllt dein Beweis?",
+	"proofs_self_submit": "Meine Einschätzung speichern",
+	"proofs_self_failed": "Deine Einschätzung konnte nicht gespeichert werden. Versuche es noch einmal.",
+	"proofs_points": "Punkte: {points}",
+	"proofs_waiting": "Zwei unabhängige KI-Bewertungen laufen",
+	"proofs_criteria_heading": "Kriterien, {total} Punkte",
+	"proofs_met": "erfüllt",
+	"proofs_not_met": "nicht erfüllt",
+	"proofs_mark_self": "Du: {state}",
+	"proofs_mark_ai": "KI: {count} von {total} vergeben",
+	"proofs_quote": "Zitat aus deinem Beweis",
+	"proofs_source_ai_self": "KI-Bewertung und Selbsteinschätzung",
+	"proofs_source_none": "Nicht entschieden",
+	"proofs_ai_reason_agreed": "Beide KI-Bewertungen stimmen überein.",
+	"proofs_ai_reason_disagreed": "Die beiden KI-Bewertungen widersprechen sich, deshalb entscheidet das KI-Urteil nicht.",
+	"proofs_ai_reason_assessor_failed": "Eine KI-Bewertung ist fehlgeschlagen, deshalb entscheidet das KI-Urteil nicht.",
+	"proofs_ai_reason_too_short": "Der Beweis ist zu kurz, um bewertet zu werden.",
+	"proofs_self_assessed": "Selbst eingeschätzt",
+	"proofs_self_assessed_title": "Gezählt aus einer KI-Bewertung und deiner eigenen, nicht aus einem Lösungsschlüssel",
+	"author_type_proof": "Beweis"
+>>>>>>> 6825cfd (Add the proof screen: free-text input, self-assessment, result and its routes)
+>>>>>>> e0098cb (Add the proof screen: free-text input, self-assessment, result and its routes)
 }
