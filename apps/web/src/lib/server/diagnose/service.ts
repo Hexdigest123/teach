@@ -34,6 +34,7 @@ import {
 	type StudySession
 } from '@teach/db';
 import { loadPolicyParams } from './policy.ts';
+import { countSessionInGame } from '../game/count.ts';
 import { memberMayDo } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 import { parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
@@ -183,6 +184,12 @@ async function finish(
 		courseId: context.course.id,
 		settings: { edges: context.edges, examDate: context.examDate }
 	});
+	// The placement earns its XP once, the first time it is finished.
+	await countSessionInGame(
+		db,
+		session.id,
+		attempts.map((attempt) => attempt.id)
+	);
 }
 
 /** The page of the diagnosis: start, the probe in front of the person, a wait, or the result. */

@@ -305,6 +305,9 @@ export {
 export type { BadgeAwardRow, GameOptions, GameStateRecord, XpEventRow } from './queries/game';
 export { isFirstFinishedOfDay } from './queries/session-summary';
 export {
+	countFinishedSession,
+	dayFactsOf,
+	rebuildGameOf,
 	forecastCourse,
 	getGameSetting,
 	listDueDays,

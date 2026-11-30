@@ -20,6 +20,7 @@ import {
 	listApprovedRequires,
 	listAttemptedItemIds,
 	listItemUses,
+	listSessionAttempts,
 	listSkillStates,
 	listSkills,
 	listStudySessions,
@@ -36,6 +37,7 @@ import type {
 	IntroStepView
 } from '#lib/diagnose/types.ts';
 import type { AttemptState } from '#lib/study/types.ts';
+import { countSessionInGame } from '../game/count.ts';
 import { memberMayDo } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 import { loadAttemptState, parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
@@ -329,5 +331,13 @@ export async function advanceIntroduction(
 		courseId: course.id,
 		settings: { edges: context.edges, examDate: context.examDate }
 	});
+	if (done) {
+		const own = await listSessionAttempts(db, session.id);
+		await countSessionInGame(
+			db,
+			session.id,
+			own.map((attempt) => attempt.id)
+		);
+	}
 	return { done };
 }

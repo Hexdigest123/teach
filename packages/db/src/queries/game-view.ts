@@ -1,5 +1,7 @@
 import {
+	type DayFacts,
 	type GameMode,
+	localDay,
 	composeSession,
 	composerSkills,
 	courseGraph,
@@ -19,6 +21,7 @@ import {
 	studySession,
 	user
 } from '../schema';
+import { applyFinishedSession, rebuildGame, type GameOptions } from './game';
 import { getLatestPolicy, getPolicy } from './policy';
 import { loadCourseSnapshot } from './skill-state';
 
@@ -282,4 +285,51 @@ export async function getGameSetting(
 		.where(eq(user.id, userId))
 		.limit(1);
 	return row ?? { mode: 'full', sound: false };
+}
+
+/**
+ * What the schedule says about each day of one person, derived from the log alone: a day with a
+ * finished session was a day with something to do, and so were the days a check was due. The
+ * live paths and the rebuild ask this one function, so that both count the same days.
+ */
+export async function dayFactsOf(
+	db: Executor,
+	userId: string,
+	now: Date = new Date()
+): Promise<DayFacts> {
+	const [person] = await db
+		.select({ timeZone: user.timeZone })
+		.from(user)
+		.where(eq(user.id, userId))
+		.limit(1);
+	if (!person) throw new Error('user not found');
+	const goalDays = await listGoalDays(db, userId, person.timeZone, '2000-01-01');
+	const today = localDay(now, person.timeZone);
+	const due = new Set(await listDueDays(db, userId, person.timeZone, goalDays[0] ?? today, today));
+	for (const day of goalDays) due.add(day);
+	return { due, introducible: new Set(goalDays) };
+}
+
+/** Counts a finished session in the game tables with the days of the log. Counting twice changes nothing. */
+export async function countFinishedSession(db: Executor, sessionId: string): Promise<void> {
+	const [found] = await db
+		.select({ userId: studySession.userId })
+		.from(studySession)
+		.where(eq(studySession.id, sessionId));
+	if (!found) return;
+	await applyFinishedSession(db, sessionId, await dayFactsOf(db, found.userId));
+}
+
+/**
+ * Rebuilds the game tables of one person from the log (the recompute job). The stored XP events
+ * and the state are replaced; badges are only added to, and a badge for a skill that became
+ * mastered needs the status changes, which the caller passes when it has them.
+ */
+export async function rebuildGameOf(
+	db: Executor,
+	userId: string,
+	options: Pick<GameOptions, 'statusChanges'> = {},
+	now: Date = new Date()
+) {
+	return rebuildGame(db, userId, { ...options, facts: await dayFactsOf(db, userId, now) });
 }

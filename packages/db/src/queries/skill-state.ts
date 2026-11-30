@@ -577,6 +577,8 @@ export interface RecomputeJobInput {
 	policyVersion?: number;
 	/** The enrolment settings of a learner (exam date, retention) and the graph. */
 	settingsFor?: (userId: string) => Promise<CourseSettings> | CourseSettings;
+	/** Called after the skill states of a learner were rebuilt (mode `rebuild` only): the game tables. */
+	afterRebuild?: (userId: string) => Promise<void>;
 }
 
 export interface RecomputeJobResult {
@@ -615,6 +617,7 @@ export async function runRecomputeJob(
 		};
 		if (input.mode === 'rebuild') {
 			await rebuildSkillStates(db, common);
+			if (input.afterRebuild) await input.afterRebuild(userId);
 			result.rebuilt += 1;
 		} else {
 			const report = await checkSkillStates(db, common);
