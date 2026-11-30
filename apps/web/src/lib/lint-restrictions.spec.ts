@@ -35,6 +35,23 @@ async function flagged(code: string, file: string): Promise<string[]> {
 const screen = 'src/routes/admin/example/+page.svelte';
 const component = 'src/lib/components/Example.svelte';
 
+describe('provider SDKs', () => {
+	it.each(['openai', '@anthropic-ai/sdk', '@mistralai/mistralai', 'ai', '@ai-sdk/openai'])(
+		'cannot be imported from %s anywhere in the web app',
+		async (from) => {
+			expect(await flagged(`import x from '${from}';`, 'src/lib/server/model.ts')).toEqual([
+				'no-restricted-imports'
+			]);
+			expect(
+				await flagged(`<script lang="ts">import x from '${from}';</script>`, 'src/routes/+page.svelte')
+			).toEqual(['no-restricted-imports']);
+			expect(await flagged(`import x from '${from}';`, 'src/lib/motion/burst.ts')).toEqual([
+				'no-restricted-imports'
+			]);
+		}
+	);
+});
+
 describe('GSAP', () => {
 	const script = (from: string) => `<script lang="ts">import { gsap } from '${from}';</script>`;
 

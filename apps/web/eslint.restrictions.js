@@ -4,6 +4,8 @@
  * of the configuration and check that they flag what they should.
  */
 
+import { providerSdks } from '../../eslint.provider-sdks.js';
+
 const gsap = {
 	group: ['gsap', 'gsap/*'],
 	message: 'GSAP is used only inside src/lib/motion. Add the effect there and import it from there.'
@@ -170,15 +172,15 @@ export const restrictions = [
 		files: ['src/lib/components/{Button,Link,MenuItem,SubNav}.svelte'],
 		rules: { 'svelte/no-navigation-without-resolve': 'off' }
 	},
-	{ name: 'restrictions/imports', rules: noImports(gsap, icons) },
+	{ name: 'restrictions/imports', rules: noImports(gsap, icons, providerSdks) },
 	{
 		name: 'restrictions/imports/motion',
 		files: ['src/lib/motion/**'],
-		rules: noImports(icons)
+		rules: noImports(icons, providerSdks)
 	},
 	{
 		name: 'restrictions/imports/icons',
 		files: ['src/lib/components/Icon.svelte', 'src/lib/components/icons.ts'],
-		rules: noImports(gsap)
+		rules: noImports(gsap, providerSdks)
 	}
 ];

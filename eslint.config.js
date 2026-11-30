@@ -3,6 +3,7 @@ import prettier from 'eslint-config-prettier';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
+import { providerSdks } from './eslint.provider-sdks.js';
 
 export default defineConfig(
 	// apps/web lints itself with the Svelte rules.
@@ -24,6 +25,13 @@ export default defineConfig(
 		// Configuration files at the root belong to no TypeScript project.
 		files: ['*.js'],
 		extends: [ts.configs.disableTypeChecked]
+	},
+	{
+		// Only the model gateway talks to a provider. core has its own, stricter import rule below.
+		ignores: ['packages/llm/**'],
+		rules: {
+			'no-restricted-imports': ['error', { patterns: [providerSdks] }]
+		}
 	},
 	{
 		// core does no input or output and reads no clock or random source, so its
