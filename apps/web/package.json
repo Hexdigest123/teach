@@ -16,7 +16,7 @@
 		"prepare": "paraglide-js compile --project ./project.inlang --silent && svelte-kit sync || echo ''",
 		"check": "bun run i18n && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "bun run i18n && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"lint": "prettier --check . && eslint .",
+		"lint": "bun run i18n && svelte-kit sync && prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "vitest --run",
