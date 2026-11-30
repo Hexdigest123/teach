@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EnvError, envKeys, parseEnv } from './env';
+import {
+	EnvError,
+	assertSecretIsOwn,
+	envKeys,
+	parseEnv,
+	publishedSecret,
+	secretIssue
+} from './env';
 
 const valid = {
 	ORIGIN: 'https://teach.example.org',
@@ -170,5 +177,77 @@ describe('.env.example', () => {
 
 	it('is a valid environment', () => {
 		expect(() => parseEnv(example)).not.toThrow();
+	});
+});
+
+describe('the secret of .env.example', () => {
+	const example = parseDotenv(
+		readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8')
+	);
+	const placeholder = example.BETTER_AUTH_SECRET ?? '';
+
+	it('is what the check looks for, so changing the file means changing the check', () => {
+		expect(placeholder).toContain(publishedSecret);
+		expect(placeholder.length).toBeGreaterThanOrEqual(32);
+	});
+
+	it('is refused on https, by parseEnv, and the error names the variable and not the value', () => {
+		const error = catchEnvError(() =>
+			parseEnv({ ...example, ORIGIN: 'https://teach.example.org' })
+		);
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['BETTER_AUTH_SECRET']);
+		expect(error.message).toContain('BETTER_AUTH_SECRET');
+		expect(error.message).not.toContain(placeholder);
+		expect(error.message).not.toContain(publishedSecret);
+		expect(JSON.stringify(error.issues)).not.toContain('fake-secret');
+	});
+
+	it.each([
+		['the placeholder as it is', placeholder],
+		['the placeholder with something before and after it', `x${placeholder}y-and-more-0123456789`],
+		['the placeholder in capitals', placeholder.toUpperCase()],
+		['the start of it, with another end', `${publishedSecret}-another-ending-0123456789`]
+	])('is refused on https when the secret is %s', (_, secret) => {
+		const error = catchEnvError(() =>
+			parseEnv({ ...valid, ORIGIN: 'https://teach.example.org', BETTER_AUTH_SECRET: secret })
+		);
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['BETTER_AUTH_SECRET']);
+		expect(error.message).not.toContain(secret);
+	});
+
+	it('is allowed on http, in development, in tests and in CI', () => {
+		for (const origin of ['http://localhost:5173', 'http://localhost:4190', 'http://teach.test']) {
+			expect(() => parseEnv({ ...example, ORIGIN: origin })).not.toThrow();
+		}
+	});
+
+	it('does not stop a secret of its own on https', () => {
+		expect(() => parseEnv(valid)).not.toThrow();
+		expect(
+			secretIssue('https://teach.example.org', 'k3J9xQ2mZ8vL0pW5nB7tR4yC6uH1gD3fA9sE2jM8qX5oV')
+		).toBe(undefined);
+	});
+
+	it('is checked by a process that reads only the two variables, and by none that reads one of them', () => {
+		expect(() =>
+			parseEnv({ ...example, ORIGIN: 'https://teach.example.org' }, [
+				'ORIGIN',
+				'BETTER_AUTH_SECRET'
+			])
+		).toThrow(EnvError);
+		// With no origin there is nothing to say about the secret.
+		expect(() => parseEnv(example, ['BETTER_AUTH_SECRET'])).not.toThrow();
+		expect(secretIssue(undefined, placeholder)).toBeUndefined();
+		expect(secretIssue('https://teach.example.org', undefined)).toBeUndefined();
+	});
+
+	it('is refused by assertSecretIsOwn for a process that has the two values and no environment', () => {
+		expect(() => assertSecretIsOwn('https://teach.example.org', placeholder)).toThrow(EnvError);
+		expect(() => assertSecretIsOwn('http://localhost:5173', placeholder)).not.toThrow();
+		try {
+			assertSecretIsOwn('https://teach.example.org', placeholder);
+		} catch (error) {
+			expect((error as EnvError).message).not.toContain('fake-secret');
+		}
 	});
 });

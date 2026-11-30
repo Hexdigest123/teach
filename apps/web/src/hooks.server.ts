@@ -1,5 +1,7 @@
 import { building, dev } from '$app/env';
+import { BETTER_AUTH_SECRET, ORIGIN } from '$app/env/private';
 import { sequence } from '@sveltejs/kit/hooks';
+import { assertSecretIsOwn } from '@teach/config';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
@@ -12,6 +14,8 @@ import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
 export const init: ServerInit = () => {
 	if (building) return;
+	// The server does not start with the secret of .env.example on https.
+	assertSecretIsOwn(ORIGIN, BETTER_AUTH_SECRET);
 	// With ADMIN_EMAIL set and no admin yet, the first admin gets an invitation.
 	void inviteFirstAdmin();
 	if (dev) return;

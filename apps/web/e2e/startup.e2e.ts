@@ -109,6 +109,38 @@ test.describe('a running server', () => {
 	});
 });
 
+test.describe('a server with the secret of .env.example', () => {
+	// The placeholder is published with the code. Real people sign in over https, and there it is refused.
+	const placeholder = 'fake-secret-for-local-development-only-0123456789abcdef';
+
+	test('does not start on https, names the variable and does not print the value', async () => {
+		const port = ownPort();
+		const server = start({
+			...validEnv(port),
+			ORIGIN: `https://localhost:${port}`,
+			BETTER_AUTH_SECRET: placeholder
+		});
+
+		expect(await server.exited).toBeGreaterThan(0);
+		expect(server.output()).toContain('BETTER_AUTH_SECRET');
+		expect(server.output()).not.toContain('fake-secret');
+		expect(server.output()).not.toContain('Listening');
+	});
+
+	test('starts on http, as it does for development and tests', async () => {
+		const port = ownPort();
+		const server = start({ ...validEnv(port), BETTER_AUTH_SECRET: placeholder });
+		const client = await newClient.newContext();
+		try {
+			await expect.poll(server.output, { timeout: 10_000 }).toContain('Listening');
+			expect((await client.get(`http://localhost:${port}/health`)).status()).toBe(200);
+		} finally {
+			await client.dispose();
+		}
+		await expectCleanStop(server);
+	});
+});
+
 test.describe('a server whose Redis cannot be reached', () => {
 	test('starts, answers 503 on its health endpoint, names Redis, and can still stop', async () => {
 		const port = ownPort();

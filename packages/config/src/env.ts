@@ -86,6 +86,38 @@ export function parseEnvValue<K extends EnvKey>(key: K, raw: string | undefined)
 }
 
 /**
+ * The start of the secret that .env.example shows, which is for local development only. It
+ * is published with the code, so whoever has the code can sign a cookie with it.
+ */
+export const publishedSecret = 'fake-secret-for-local-development-only';
+
+/**
+ * What is wrong with the secret for the site at this origin, if anything: on https, where
+ * real people sign in, the secret of .env.example, or any that contains it, is refused. On
+ * http, in development, tests and CI, it is allowed. The issue names the variable and never
+ * holds its value.
+ */
+export function secretIssue(
+	origin: string | undefined,
+	secret: string | undefined
+): EnvIssue | undefined {
+	if (origin === undefined || secret === undefined) return undefined;
+	if (!origin.startsWith('https://')) return undefined;
+	if (!secret.toLowerCase().includes(publishedSecret)) return undefined;
+	return {
+		variable: 'BETTER_AUTH_SECRET',
+		message:
+			'is the placeholder of .env.example, which is published; generate one with `openssl rand -base64 48`'
+	};
+}
+
+/** Throws an EnvError, for a process that does not read all the variables, if the secret is refused. */
+export function assertSecretIsOwn(origin: string | undefined, secret: string | undefined): void {
+	const issue = secretIssue(origin, secret);
+	if (issue !== undefined) throw new EnvError([issue]);
+}
+
+/**
  * Validates the given variables, all of them by default, and returns their
  * values. Throws an EnvError that lists every problem, so a process with an
  * invalid environment does not start.
@@ -106,6 +138,15 @@ export function parseEnv<K extends EnvKey = EnvKey>(
 				message: error instanceof Error ? error.message : 'is invalid'
 			});
 		}
+	}
+
+	// A secret that is valid by itself can still be refused for this site.
+	if (issues.length === 0) {
+		const issue = secretIssue(
+			values.ORIGIN as string | undefined,
+			values.BETTER_AUTH_SECRET as string | undefined
+		);
+		if (issue !== undefined) issues.push(issue);
 	}
 
 	if (issues.length > 0) throw new EnvError(issues);

@@ -2,6 +2,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { passkey } from '@better-auth/passkey';
 import { redisStorage } from '@better-auth/redis-storage';
 import type { RequestEvent } from '@sveltejs/kit';
+import { assertSecretIsOwn } from '@teach/config';
 import { isTimeZone, locales, normaliseDisplayName, normaliseEmail } from '@teach/core';
 import { findUserByEmail, findUserById, schema, type Db, type UserSummary } from '@teach/db';
 import { MailError, type MailMessage, type Mailer } from '@teach/mail';
@@ -127,6 +128,8 @@ export interface AuthDeps {
  */
 export function createAuthServices(deps: AuthDeps) {
 	const { db, redis, mailer, origin, secret, keyPrefix = 'auth:', getRequestEvent, now } = deps;
+	// Whoever calls this, the secret of .env.example does not sign the cookies of a site on https.
+	assertSecretIsOwn(origin, secret);
 	const secure = origin.startsWith('https://');
 
 	const storage = redisStorage({ client: redis, keyPrefix });

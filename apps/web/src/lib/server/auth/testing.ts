@@ -73,6 +73,8 @@ export async function createTestAuth(
 		mailer?: RecordingMailer;
 		/** A logical database of Redis of its own, for a test that empties all of it. */
 		redisDatabase?: number;
+		/** BETTER_AUTH_SECRET; a random one by default. */
+		secret?: string;
 	} = {}
 ): Promise<TestAuth> {
 	const { REDIS_URL } = parseEnv(process.env, ['REDIS_URL']);
@@ -84,7 +86,7 @@ export async function createTestAuth(
 	// Unique, so that tests never touch the keys of anything else that uses Redis.
 	const keyPrefix = `auth:test-${randomBytes(6).toString('hex')}:`;
 	const origin = options.origin ?? testOrigin;
-	const secret = randomBytes(32).toString('base64');
+	const secret = options.secret ?? randomBytes(32).toString('base64');
 
 	const services = createAuthServices({
 		db: database.db,
