@@ -27,6 +27,7 @@ import Gauge from '@lucide/svelte/icons/gauge';
 import Inbox from '@lucide/svelte/icons/inbox';
 import Info from '@lucide/svelte/icons/info';
 import KeyRound from '@lucide/svelte/icons/key-round';
+import Lightbulb from '@lucide/svelte/icons/lightbulb';
 import Languages from '@lucide/svelte/icons/languages';
 import ListIcon from '@lucide/svelte/icons/list';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -34,11 +35,13 @@ import LogIn from '@lucide/svelte/icons/log-in';
 import LogOut from '@lucide/svelte/icons/log-out';
 import Mail from '@lucide/svelte/icons/mail';
 import MapIcon from '@lucide/svelte/icons/map';
+import MessageCircle from '@lucide/svelte/icons/message-circle';
 import Monitor from '@lucide/svelte/icons/monitor';
 import Moon from '@lucide/svelte/icons/moon';
 import OctagonExclamationPoint from '@lucide/svelte/icons/octagon-exclamation-point';
 import Pencil from '@lucide/svelte/icons/pencil';
 import Plus from '@lucide/svelte/icons/plus';
+import Quote from '@lucide/svelte/icons/quote';
 import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 import Route from '@lucide/svelte/icons/route';
 import ScrollText from '@lucide/svelte/icons/scroll-text';
@@ -49,6 +52,7 @@ import Settings from '@lucide/svelte/icons/settings';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Smartphone from '@lucide/svelte/icons/smartphone';
 import Sun from '@lucide/svelte/icons/sun';
+import Target from '@lucide/svelte/icons/target';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Trash from '@lucide/svelte/icons/trash';
 import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
@@ -92,6 +96,11 @@ export const icons = {
 	today: CalendarCheck,
 	game: Gamepad2,
 	clock: Clock,
+	practice: Target,
+	hint: Lightbulb,
+	tutor: MessageCircle,
+	quote: Quote,
+	send: Send,
 
 	// Progress: the three numbers, the forecast and the views of the skills
 	delayed: CalendarClock,

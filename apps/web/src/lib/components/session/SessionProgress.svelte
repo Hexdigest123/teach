@@ -9,9 +9,11 @@
 		/** Tasks with an answer, the one being checked included. */
 		done: number;
 		onleave: () => void;
+		/** The mode in words and colour: check is violet and has no help, practice is teal and has a tutor. */
+		mode?: 'check' | 'practice';
 	}
 
-	let { total, done, onleave }: Props = $props();
+	let { total, done, onleave, mode = 'check' }: Props = $props();
 </script>
 
 <!--
@@ -19,22 +21,26 @@
 	The header band of a check: the mode colour itself, the way out, the segmented progress and
 	the mode in words and with an icon, so that nobody wonders which mode they are in.
 -->
-<header class="band">
+<header class="band" data-mode={mode}>
 	<div class="inner">
 		<Button variant="quiet" icon="close" onclick={onleave} class="leave">{m.study_leave()}</Button>
 		<p class="mode">
-			<Icon name="shield" size="sm" />
-			<span class="name">{m.study_mode_check()}</span>
-			<span class="note">{m.study_mode_note()}</span>
+			<Icon name={mode === 'practice' ? 'practice' : 'shield'} size="sm" />
+			<span class="name">
+				{mode === 'practice' ? m.practice_mode_name() : m.study_mode_check()}
+			</span>
+			<span class="note">
+				{mode === 'practice' ? m.practice_mode_note() : m.study_mode_note()}
+			</span>
 		</p>
 		<div class="bar">
 			<ProgressBar
 				{total}
 				{done}
-				label={m.study_progress_label()}
-				tone="check-ink"
-				track="var(--check)"
-				edge="var(--check-ink)"
+				label={mode === 'practice' ? m.practice_progress_label() : m.study_progress_label()}
+				tone={mode === 'practice' ? 'practice-ink' : 'check-ink'}
+				track="var(--mode)"
+				edge="var(--mode-ink)"
 			/>
 		</div>
 		<p class="count">{m.progress_of({ done, total })}</p>
@@ -43,9 +49,18 @@
 
 <style>
 	.band {
-		background-color: var(--check);
-		color: var(--check-ink);
-		border-bottom: 2px solid var(--check-deep);
+		--mode: var(--check);
+		--mode-ink: var(--check-ink);
+		--mode-deep: var(--check-deep);
+		background-color: var(--mode);
+		color: var(--mode-ink);
+		border-bottom: 2px solid var(--mode-deep);
+	}
+
+	.band[data-mode='practice'] {
+		--mode: var(--practice);
+		--mode-ink: var(--practice-ink);
+		--mode-deep: var(--practice-deep);
 	}
 
 	.inner {
@@ -72,7 +87,7 @@
 	/* The way out sits on the mode colour: its text is the dark ink of that colour, not the accent. */
 	.inner :global(.leave[data-variant='quiet']) {
 		grid-area: leave;
-		color: var(--check-ink);
+		color: var(--mode-ink);
 		justify-self: start;
 	}
 

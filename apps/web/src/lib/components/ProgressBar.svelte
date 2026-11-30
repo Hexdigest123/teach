@@ -12,7 +12,7 @@
 		 * The colour of the filled segments. `check-ink` is for a bar that sits on the check colour
 		 * itself, such as the header band of a check: the track and the outline follow the band.
 		 */
-		tone?: 'accent' | 'practice' | 'check' | 'course' | 'check-ink';
+		tone?: 'accent' | 'practice' | 'check' | 'course' | 'check-ink' | 'practice-ink';
 		/** A CSS colour for the inside of an unfilled segment, when the bar sits on a colour of its own. */
 		track?: string;
 		/** A CSS colour for the outline of the segments, for the same case. */

@@ -67,7 +67,9 @@ describe('VerdictPanel', () => {
 		await expect.element(pending.getByText(/Von KI geschrieben|Written by AI/)).toBeVisible();
 		await pending.unmount();
 		const ready = await render(VerdictPanel, {
-			verdict: verdict({ explanation: { state: 'ready', html: html('why it is wrong') } }),
+			verdict: verdict({
+				explanation: { state: 'ready', html: html('why it is wrong'), citations: [] }
+			}),
 			onnext: vi.fn()
 		});
 		await expect.element(ready.getByText('why it is wrong')).toBeVisible();

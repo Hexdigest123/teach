@@ -4,7 +4,7 @@
 	import { onDestroy, tick } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { watchAttempt } from '#lib/study/watch.ts';
-	import type { AttemptState, CurrentTask } from '#lib/study/types.ts';
+	import type { AttemptState, CurrentTask, HintState, StudyMode } from '#lib/study/types.ts';
 	import Alert from '../Alert.svelte';
 	import Button from '../Button.svelte';
 	import Icon from '../Icon.svelte';
@@ -12,12 +12,16 @@
 
 	import AnswerArea from './AnswerArea.svelte';
 	import ConfidenceInput from './ConfidenceInput.svelte';
+	import HintLadder from './HintLadder.svelte';
+	import TutorPanel from './TutorPanel.svelte';
 	import VerdictPanel from './VerdictPanel.svelte';
 
 	interface Props {
 		task: CurrentTask;
 		courseId: string;
 		sessionId: string;
+		/** Check has no help at all; practice has the hint ladder and the tutor. */
+		mode?: StudyMode;
 		/** The language of the course, for the rendered task text. */
 		lang?: string;
 		last?: boolean;
@@ -27,7 +31,16 @@
 		onanswered?: () => void;
 	}
 
-	let { task, courseId, sessionId, lang, last = false, onnext, onanswered }: Props = $props();
+	let {
+		task,
+		courseId,
+		sessionId,
+		mode = 'check',
+		lang,
+		last = false,
+		onnext,
+		onanswered
+	}: Props = $props();
 
 	const uid = $props.id();
 	const startedAt = Date.now();
@@ -43,6 +56,12 @@
 	let answerError = $state<string | null>(null);
 	let confidenceError = $state<string | null>(null);
 	let stopWatching: (() => void) | undefined;
+	// svelte-ignore state_referenced_locally
+	let hints = $state<HintState | null>(task.hints);
+	let hintBusy = $state(false);
+	let hintFailed = $state(false);
+	let tutor: { requestHint(): Promise<void> } | undefined = $state();
+	const practice = $derived(mode === 'practice');
 	let confidenceInput: { focus(): void } | undefined = $state();
 
 	const locked = $derived(attempt !== null);
@@ -96,7 +115,7 @@
 			answerError = m.study_answer_unreadable();
 			return;
 		}
-		if (!skipped && confidence === null) {
+		if (!skipped && !practice && confidence === null) {
 			confidenceError = m.study_confidence_error();
 			confidenceInput?.focus();
 			return;
@@ -110,7 +129,7 @@
 				body: JSON.stringify({
 					sessionId,
 					itemId: task.item.id,
-					confidence: confidence ?? 1,
+					...(practice ? {} : { confidence: confidence ?? 1 }),
 					skipped,
 					answer: skipped ? undefined : answer,
 					durationMs: Date.now() - startedAt
@@ -145,6 +164,30 @@
 		if (event.shiftKey) return;
 		event.preventDefault();
 		void send(false);
+	}
+
+	/** Takes the next rung. Where the author wrote no hint for it, the tutor writes it. */
+	async function takeHint() {
+		hintBusy = true;
+		hintFailed = false;
+		try {
+			const response = await fetch(`/courses/${courseId}/study/hint`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				body: JSON.stringify({ sessionId, itemId: task.item.id })
+			});
+			if (!response.ok) {
+				hintFailed = true;
+				return;
+			}
+			hints = ((await response.json()) as { hints: HintState }).hints;
+			const newest = hints.given.at(-1);
+			if (newest && newest.html === null && newest.rung < 4) await tutor?.requestHint();
+		} catch {
+			hintFailed = true;
+		} finally {
+			hintBusy = false;
+		}
 	}
 
 	async function next() {
@@ -183,12 +226,19 @@
 	{/if}
 
 	{#if !locked}
-		<ConfidenceInput
-			bind:this={confidenceInput}
-			bind:value={confidence}
-			error={confidenceError}
-			disabled={sending}
-		/>
+		{#if practice && hints}
+			<div class="help">
+				<HintLadder {hints} busy={hintBusy} failed={hintFailed} {lang} ontake={takeHint} />
+				<TutorPanel bind:this={tutor} {courseId} {sessionId} itemId={task.item.id} {lang} />
+			</div>
+		{:else if !practice}
+			<ConfidenceInput
+				bind:this={confidenceInput}
+				bind:value={confidence}
+				error={confidenceError}
+				disabled={sending}
+			/>
+		{/if}
 
 		{#if problem === 'failed'}
 			<Alert tone="error">{m.study_submit_failed()}</Alert>
@@ -211,7 +261,15 @@
 			</div>
 		</div>
 	{:else if attempt?.status === 'resolved'}
-		<VerdictPanel verdict={attempt.verdict} {lang} {last} busy={advancing} onnext={next} />
+		<VerdictPanel
+			verdict={attempt.verdict}
+			{lang}
+			{last}
+			{courseId}
+			{practice}
+			busy={advancing}
+			onnext={next}
+		/>
 	{/if}
 </div>
 
@@ -232,6 +290,12 @@
 		color: var(--ink-muted);
 	}
 
+	.help {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
 	.actions {
 		display: flex;
 		justify-content: space-between;
@@ -243,7 +307,7 @@
 		align-items: center;
 		gap: 0.75rem;
 		padding: 1rem 1.25rem;
-		border: 2px solid var(--check-deep);
+		border: 2px solid var(--mode-deep, var(--check-deep));
 		border-radius: var(--radius-card);
 		background-color: var(--surface-raised);
 		color: var(--ink);

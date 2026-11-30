@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
@@ -11,7 +10,9 @@
 	import Illustration from '../mascot/Illustration.svelte';
 	import Mascot from '../mascot/Mascot.svelte';
 	import Skeleton from '../Skeleton.svelte';
+	import { modeViews } from './mode-views.ts';
 	import SessionProgress from './SessionProgress.svelte';
+	import StartScreen from './StartScreen.svelte';
 	import TaskView from './TaskView.svelte';
 
 	interface Props {
@@ -21,7 +22,6 @@
 	let { data }: Props = $props();
 
 	let leaving = $state(false);
-	let starting = $state(false);
 	/** The task in front has an answer that the page data does not count yet. */
 	let answeredHere = $state<string | null>(null);
 	const done = $derived(
@@ -50,45 +50,27 @@
 	the header band is that colour; nothing but the task is on it. The mascot is on the start and
 	the end of a session and never while a task is open.
 -->
-<div class="screen">
+<div class="screen" data-mode={data.state === 'session' ? data.mode : 'check'}>
 	{#if data.state === 'start'}
-		<main id="main" tabindex="-1" class="content">
-			{#if data.taskCount === 0}
-				<EmptyState title={m.study_empty_title()} text={m.study_empty_text()}>
+		<StartScreen {data} />
+	{:else if data.state === 'mode'}
+		{@const View = modeViews[data.mode]}
+		{#if View}
+			<View {data} />
+		{:else}
+			<main id="main" tabindex="-1" class="content">
+				<EmptyState title={m.practice_mode_unavailable()}>
 					{#snippet illustration()}
 						<Illustration kind="empty" />
 					{/snippet}
-				</EmptyState>
-			{:else}
-				<EmptyState
-					title={m.study_start_title()}
-					text={m.study_start_count({ count: data.taskCount })}
-				>
-					{#snippet illustration()}
-						<Mascot expression="happy" size="xl" />
-					{/snippet}
 					{#snippet action()}
-						<form
-							method="POST"
-							action="?/start"
-							use:enhance={() => {
-								starting = true;
-								return async ({ update }) => {
-									await update();
-									starting = false;
-								};
-							}}
-						>
-							<Button type="submit" loading={starting} icon="today">
-								{m.study_start_action()}
-							</Button>
-						</form>
+						<Button href={resolve('/')}>{m.study_finished_done()}</Button>
 					{/snippet}
 				</EmptyState>
-			{/if}
-		</main>
+			</main>
+		{/if}
 	{:else}
-		<SessionProgress total={data.total} {done} onleave={() => (leaving = true)} />
+		<SessionProgress total={data.total} {done} mode={data.mode} onleave={() => (leaving = true)} />
 		<main id="main" tabindex="-1" class="content">
 			{#if data.current}
 				{#if loadingNext}
@@ -103,6 +85,7 @@
 							task={data.current}
 							courseId={data.course.id}
 							sessionId={data.sessionId}
+							mode={data.mode}
 							lang={data.course.locale}
 							last={data.current.position === data.total}
 							onanswered={() => (answeredHere = data.current?.item.id ?? null)}
@@ -141,9 +124,16 @@
 
 <style>
 	.screen {
+		--mode-tint: var(--check-tint);
+		--mode-deep: var(--check-deep);
 		min-height: 100dvh;
-		background-color: var(--check-tint);
+		background-color: var(--mode-tint);
 		color: var(--ink);
+	}
+
+	.screen[data-mode='practice'] {
+		--mode-tint: var(--practice-tint);
+		--mode-deep: var(--practice-deep);
 	}
 
 	.content {

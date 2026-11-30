@@ -5,6 +5,7 @@
 	import Button from '../Button.svelte';
 	import Icon from '../Icon.svelte';
 	import RenderedContent from '../RenderedContent.svelte';
+	import Citations from './Citations.svelte';
 	import OutcomeStrip from './OutcomeStrip.svelte';
 	import ReferenceSolution from './ReferenceSolution.svelte';
 	import VerdictIcon from './VerdictIcon.svelte';
@@ -16,10 +17,22 @@
 		/** The last task: the action finishes the session. */
 		last?: boolean;
 		busy?: boolean;
+		/** The course, to open the passages an explanation cites. Without it the citations are not shown. */
+		courseId?: string;
+		/** Practice: the verdict says what practice does with the task, not what a check does. */
+		practice?: boolean;
 		onnext: () => void;
 	}
 
-	let { verdict, lang, last = false, busy = false, onnext }: Props = $props();
+	let {
+		verdict,
+		lang,
+		last = false,
+		busy = false,
+		courseId,
+		practice = false,
+		onnext
+	}: Props = $props();
 
 	const uid = $props.id();
 	const headingId = `${uid}-verdict`;
@@ -111,11 +124,13 @@
 	});
 
 	const nextText = $derived(
-		verdict.outcome === 'correct'
-			? m.study_next_correct()
-			: verdict.outcome === 'inconclusive'
-				? m.study_next_inconclusive()
-				: m.study_next_incorrect()
+		practice
+			? m.practice_verdict_no_count()
+			: verdict.outcome === 'correct'
+				? m.study_next_correct()
+				: verdict.outcome === 'inconclusive'
+					? m.study_next_inconclusive()
+					: m.study_next_incorrect()
 	);
 
 	const cases = $derived(
@@ -213,6 +228,9 @@
 						<span class="ai">{m.study_explanation_ai()}</span>
 					</h3>
 					<RenderedContent html={verdict.explanation.html} {lang} />
+					{#if courseId}
+						<Citations {courseId} citations={verdict.explanation.citations} {lang} />
+					{/if}
 				</section>
 			{/if}
 
