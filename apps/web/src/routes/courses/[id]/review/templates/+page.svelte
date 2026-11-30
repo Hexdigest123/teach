@@ -75,7 +75,7 @@
 	<title>{pageTitle(m.review_templates_title())}</title>
 </svelte:head>
 
-<PageHeader size="heading" title={m.review_templates_title()} />
+<PageHeader level={2} size="heading" title={m.review_templates_title()} />
 <ReviewNav courseId={data.courseId} current="templates" />
 
 <div class="mt-6 grid gap-6">

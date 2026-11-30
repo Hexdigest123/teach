@@ -34,4 +34,4 @@
 	The sections of the review workspace that hold the item factory: the template queue, the
 	flags of learners and the coverage report.
 -->
-<SubNav label={m.review_nav_label()} {items} size="dense" />
+<SubNav label={m.review_items_nav_label()} {items} size="dense" />

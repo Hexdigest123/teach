@@ -2289,5 +2289,6 @@
 	"flag_sent": "Sent to the people who run the course.",
 	"flag_failed": "The report could not be sent. Try again.",
 	"flag_too_many": "You have sent many reports today. Try again tomorrow.",
-	"flag_no_verdict": "Wait for the verdict first."
+	"flag_no_verdict": "Wait for the verdict first.",
+	"review_items_nav_label": "Items"
 }

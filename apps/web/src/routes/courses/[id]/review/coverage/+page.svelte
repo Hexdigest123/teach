@@ -95,7 +95,7 @@
 	<title>{pageTitle(m.review_coverage_title())}</title>
 </svelte:head>
 
-<PageHeader size="heading" title={m.review_coverage_title()} />
+<PageHeader level={2} size="heading" title={m.review_coverage_title()} />
 <ReviewNav courseId={data.courseId} current="coverage" />
 
 <div class="mt-6 grid gap-6">

@@ -65,7 +65,7 @@
 	<title>{pageTitle(m.review_flags_title())}</title>
 </svelte:head>
 
-<PageHeader size="heading" title={m.review_flags_title()} />
+<PageHeader level={2} size="heading" title={m.review_flags_title()} />
 <ReviewNav courseId={data.courseId} current="flags" />
 
 <div class="mt-6">

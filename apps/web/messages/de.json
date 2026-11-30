@@ -2289,5 +2289,6 @@
 	"flag_sent": "An die Leitung des Kurses gesendet.",
 	"flag_failed": "Die Meldung konnte nicht gesendet werden. Versuche es noch einmal.",
 	"flag_too_many": "Du hast heute viele Meldungen gesendet. Versuche es morgen wieder.",
-	"flag_no_verdict": "Warte zuerst auf das Urteil."
+	"flag_no_verdict": "Warte zuerst auf das Urteil.",
+	"review_items_nav_label": "Aufgaben"
 }
