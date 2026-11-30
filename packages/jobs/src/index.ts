@@ -25,7 +25,8 @@ export {
 	ingestExtractTasks,
 	ingestMapTasks,
 	ingestParse,
-	ingestSegment
+	ingestSegment,
+	mailCourseProcessed
 } from './ingest-definitions';
 export type { JobKind } from './definitions';
 export { canonicalJson, inputHash } from './hash';

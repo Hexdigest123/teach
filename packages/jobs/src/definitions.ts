@@ -11,7 +11,8 @@ import {
 	ingestExtractTasks,
 	ingestMapTasks,
 	ingestParse,
-	ingestSegment
+	ingestSegment,
+	mailCourseProcessed
 } from './ingest-definitions';
 
 /**
@@ -193,6 +194,7 @@ export const jobDefinitions = defineJobs(
 	factoryCourse,
 	factoryGenerateSkill,
 	factoryValidateTemplate,
-	factoryVariants
+	factoryVariants,
+	mailCourseProcessed
 );
 export type JobKind = keyof typeof jobDefinitions;

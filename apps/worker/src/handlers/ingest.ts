@@ -15,7 +15,7 @@ import {
 	type PdfReader,
 	type StageContext
 } from '@teach/ingest';
-import { jobDefinitions, type InputOf } from '@teach/jobs';
+import { jobDefinitions, mailCourseProcessed, type InputOf } from '@teach/jobs';
 import { createJobSystem } from '@teach/jobs/queue';
 import { Keyring, createDbStore, createGateway, redisSpendCache } from '@teach/llm';
 import { createFilesystemDriver } from '@teach/storage';
@@ -49,10 +49,30 @@ function translate(error: unknown): unknown {
 	return error;
 }
 
+/** Queues the mail of the course; a failure to queue it never changes how the step ended. */
+async function tellOwner(
+	enqueue: Enqueue,
+	courseId: string,
+	userId: string | null,
+	reason: 'drafted' | 'failed',
+	token: string
+): Promise<void> {
+	try {
+		await enqueue(
+			mailCourseProcessed.kind,
+			{ courseId, reason, token },
+			{ entityId: courseId, courseId, userId }
+		);
+	} catch {
+		// The mail is a courtesy; the processing view says the same.
+	}
+}
+
 export function createIngestHandlers(
 	runtime: IngestRuntime
 ): Pick<JobHandlers<typeof jobDefinitions>, IngestKind> {
 	function handler<Kind extends IngestKind>(
+		kind: Kind,
 		run: (ctx: StageContext, input: InputOf<(typeof jobDefinitions)[Kind]>) => Promise<unknown>
 	) {
 		return async (context: JobContext<InputOf<(typeof jobDefinitions)[Kind]>>): Promise<void> => {
@@ -71,18 +91,33 @@ export function createIngestHandlers(
 				commit: (effect) => context.commit(effect)
 			};
 			try {
-				await run(stage, context.input);
+				const result = await run(stage, context.input);
+				// A draft that added something is the end of a run: the owner is told, once the
+				// other steps are done (NTF-1). Nothing new drafted, nothing to tell.
+				if (kind === 'ingest.draft-graph' && result !== undefined)
+					await tellOwner(
+						enqueue,
+						courseId,
+						context.run.userId,
+						'drafted',
+						(context.input as { chunkSetHash: string }).chunkSetHash
+					);
 			} catch (error) {
-				throw translate(error);
+				const failure = translate(error);
+				const last =
+					failure instanceof UnrecoverableError ||
+					context.attempt >= jobDefinitions[kind].retry.attempts;
+				if (last) await tellOwner(enqueue, courseId, context.run.userId, 'failed', context.run.id);
+				throw failure;
 			}
 		};
 	}
 	return {
-		'ingest.parse': handler<'ingest.parse'>(runParse),
-		'ingest.segment': handler<'ingest.segment'>(runSegment),
-		'ingest.extract-tasks': handler<'ingest.extract-tasks'>(runExtractTasks),
-		'ingest.draft-graph': handler<'ingest.draft-graph'>(runDraftGraph),
-		'ingest.map-tasks': handler<'ingest.map-tasks'>(runMapTasks)
+		'ingest.parse': handler('ingest.parse', runParse),
+		'ingest.segment': handler('ingest.segment', runSegment),
+		'ingest.extract-tasks': handler('ingest.extract-tasks', runExtractTasks),
+		'ingest.draft-graph': handler('ingest.draft-graph', runDraftGraph),
+		'ingest.map-tasks': handler('ingest.map-tasks', runMapTasks)
 	};
 }
 

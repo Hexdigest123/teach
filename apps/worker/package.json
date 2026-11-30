@@ -20,6 +20,7 @@
 		"@teach/mail": "workspace:*",
 		"@teach/lean": "workspace:*",
 		"@teach/llm": "workspace:*",
+		"@teach/mail": "workspace:*",
 		"@teach/prompts": "workspace:*",
 		"@teach/proofs": "workspace:*",
 		"@teach/storage": "workspace:*",

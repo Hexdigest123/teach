@@ -554,3 +554,81 @@ export async function savePairing(
 			.set({ solutionMd: pair.solutionMd, paired: pair.paired })
 			.where(eq(sourceTask.id, pair.taskId));
 }
+
+// ---------------------------------------------------------------- review additions
+
+export interface ReviewMappingRow {
+	sourceTaskId: string;
+	skillId: string;
+	role: (typeof mappingRoles)[number];
+	share: number;
+}
+
+/**
+ * Which skills the tasks that a person in `role` may see are mapped to. A task of the mock exam
+ * is not among them, and neither is the skill it was mapped to on its account.
+ */
+export async function reviewMapping(
+	db: Executor,
+	courseId: string,
+	role: CourseMemberRole
+): Promise<ReviewMappingRow[]> {
+	const readable = await readableDocumentIds(db, courseId, role);
+	if (readable.length === 0) return [];
+	const rows = await db
+		.select({
+			sourceTaskId: sourceTaskSkill.sourceTaskId,
+			skillId: sourceTaskSkill.skillId,
+			role: sourceTaskSkill.role,
+			share: sourceTaskSkill.share
+		})
+		.from(sourceTaskSkill)
+		.innerJoin(sourceTask, eq(sourceTask.id, sourceTaskSkill.sourceTaskId))
+		.where(and(eq(sourceTask.courseId, courseId), inArray(sourceTask.documentId, readable)));
+	return rows as ReviewMappingRow[];
+}
+
+/** Chunks by id, of the documents the role may read: the passages a skill points back to. */
+export async function reviewChunksByIds(
+	db: Executor,
+	courseId: string,
+	role: CourseMemberRole,
+	ids: readonly string[]
+): Promise<SourceChunk[]> {
+	if (ids.length === 0) return [];
+	const readable = await readableDocumentIds(db, courseId, role);
+	if (readable.length === 0) return [];
+	return db
+		.select(withoutEmbedding)
+		.from(sourceChunk)
+		.where(
+			and(
+				eq(sourceChunk.courseId, courseId),
+				inArray(sourceChunk.documentId, readable),
+				inArray(sourceChunk.id, [...ids])
+			)
+		)
+		.orderBy(asc(sourceChunk.documentId), asc(sourceChunk.ordinal));
+}
+
+/** How many pages the parse was unsure of and nobody has corrected, in the documents the role may read. */
+export async function countPagesToCheck(
+	db: Executor,
+	courseId: string,
+	role: CourseMemberRole
+): Promise<number> {
+	const readable = await readableDocumentIds(db, courseId, role);
+	if (readable.length === 0) return 0;
+	const [row] = await db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(sourcePage)
+		.where(
+			and(
+				eq(sourcePage.courseId, courseId),
+				inArray(sourcePage.documentId, readable),
+				eq(sourcePage.needsReview, true),
+				eq(sourcePage.corrected, false)
+			)
+		);
+	return row?.count ?? 0;
+}

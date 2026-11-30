@@ -53,3 +53,21 @@ export const ingestMapTasks = defineJob({
 	input: z.object({ courseId: uuid, skillSetHash: sha256, taskSetHash: sha256 }),
 	retry: { attempts: 3, delayMs: 5_000 }
 });
+
+/**
+ * The mail that says a course has been through the pipeline (NTF-1). `reason` is why it is
+ * sent, `token` what makes one occasion: the chunk set of a draft, or the run that gave up. One
+ * occasion is one mail, however often it is enqueued. The mail waits, by retrying, until no step
+ * of the course is queued or running, so that it reports the end and not the middle.
+ */
+export const mailCourseProcessed = defineJob({
+	kind: 'mail.course-processed',
+	queue: 'mail',
+	entityType: 'course',
+	input: z.object({
+		courseId: uuid,
+		reason: z.enum(['drafted', 'failed']),
+		token: z.string().min(1).max(128)
+	}),
+	retry: { attempts: 9, delayMs: 2_000 }
+});

@@ -1,13 +1,16 @@
+import { parseEnv } from '@teach/config';
 import type { jobDefinitions } from '@teach/jobs';
 import type { JobHandlers } from '../handler';
 import { explainHandler } from './explain';
 import { createFactoryHandlers, defaultFactoryRuntime } from './factory';
+import { createCourseProcessedHandler } from './course-mail';
 import { createIngestHandlers, defaultIngestRuntime } from './ingest';
 import { recomputeHandler } from './recompute';
 import { retentionHandler, transcribeHandler } from './handwriting';
 import { reminderSweepHandler } from './reminder';
 import { proofAssessHandler } from './proof-assess';
 import { leanAttemptHandler, leanStatementHandler } from './lean';
+import { workerMailer } from './mailer';
 import { selftestHandler } from './selftest';
 import { studyCheckHandler } from './study-check';
 
@@ -25,6 +28,10 @@ export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'study.check': studyCheckHandler,
 	'course.recompute': recomputeHandler,
 	'system.selftest': selftestHandler,
+	'mail.course-processed': createCourseProcessedHandler({
+		mailer: () => workerMailer(),
+		origin: () => parseEnv(process.env, ['ORIGIN']).ORIGIN
+	}),
 	...createIngestHandlers(ingestRuntime),
 	...createFactoryHandlers(defaultFactoryRuntime(ingestRuntime))
 };

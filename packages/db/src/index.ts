@@ -390,6 +390,7 @@ export {
 	chunksForPipeline,
 	chunksWithoutEmbedding,
 	correctPage,
+	countPagesToCheck,
 	draftableDocumentIds,
 	markParseFailed,
 	markParsed,
@@ -400,6 +401,8 @@ export {
 	primaryTaskCounts,
 	readableDocumentIds,
 	reviewChunks,
+	reviewChunksByIds,
+	reviewMapping,
 	reviewPages,
 	reviewTasks,
 	rowsForPairing,
@@ -418,6 +421,7 @@ export type {
 	NewTask,
 	PairingRow,
 	PipelineTask,
+	ReviewMappingRow,
 	SourceChunk,
 	SourcePage,
 	SourceTask,
@@ -567,3 +571,12 @@ export type {
 	NewGoldenRun,
 	RecompilableStatement
 } from './queries/formal-statement';
+export {
+	countFailedIngestJobs,
+	countOpenIngestJobs,
+	courseJobRuns,
+	courseMailSentSince,
+	courseSpend,
+	latestIngestJobAt
+} from './queries/processing';
+export type { CourseJobRow, CourseSpend } from './queries/processing';
