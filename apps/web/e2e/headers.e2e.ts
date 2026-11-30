@@ -22,7 +22,13 @@ function expectSecurityHeaders(
 	expect(headers['referrer-policy'], where).toBe(referrer);
 }
 
+/** Nothing for a signed-in person, and nothing of the sign-in, is kept by a browser or a proxy. */
+function expectPrivate(response: APIResponse) {
+	expect(response.headers()['cache-control'], response.url()).toBe('private, no-store');
+}
+
 /** A page also carries the content security policy, with the nonce of its own script. */
+
 function expectPolicy(response: APIResponse) {
 	const policy = response.headers()['content-security-policy'] ?? '';
 	expect(policy, response.url()).toContain("default-src 'self'");
@@ -47,6 +53,9 @@ test.describe('the security headers', () => {
 			expect(response.status(), path).toBe(200);
 			expectSecurityHeaders(response);
 			expectPolicy(response);
+			// The sign-in page is private. What is public stays as it is.
+			if (path === '/sign-in') expectPrivate(response);
+			else expect(response.headers()['cache-control'] ?? '').not.toContain('no-store');
 		}
 		const invitation = await newInvitation();
 		const page = await request.get(invitation.path, {
@@ -55,6 +64,8 @@ test.describe('the security headers', () => {
 		expect(page.status()).toBe(200);
 		expectSecurityHeaders(page, 'same-origin');
 		expectPolicy(page);
+		// The invitation page and the health check say it for themselves, and keep it.
+		expect(page.headers()['cache-control']).toBe('no-store');
 	});
 
 	test('are on the pages of a signed-in person and of an admin', async ({
@@ -68,6 +79,7 @@ test.describe('the security headers', () => {
 			expect(response.status(), path).toBe(200);
 			expectSecurityHeaders(response);
 			expectPolicy(response);
+			expectPrivate(response);
 		}
 
 		const context = await browser.newContext({
@@ -81,6 +93,7 @@ test.describe('the security headers', () => {
 			expect(response.status(), path).toBe(200);
 			expectSecurityHeaders(response);
 			expectPolicy(response);
+			expectPrivate(response);
 		}
 		await context.close();
 	});
@@ -99,6 +112,7 @@ test.describe('the security headers', () => {
 		expect(refused.status()).toBe(400);
 		expectSecurityHeaders(refused);
 		expectPolicy(refused);
+		expectPrivate(refused);
 		// The same form sent by the script of the page, which gets JSON.
 		const enhanced = await page.request.post('/settings/profile', {
 			headers: { ...headers, 'x-sveltekit-action': 'true', accept: 'application/json' },
@@ -107,6 +121,7 @@ test.describe('the security headers', () => {
 		expect(enhanced.status()).toBe(200);
 		expect(enhanced.headers()['content-type']).toContain('application/json');
 		expectSecurityHeaders(enhanced);
+		expectPrivate(enhanced);
 	});
 
 	test('are on the endpoints: the health check, the language switch, the confirmation of a code and Better Auth', async ({
@@ -117,6 +132,7 @@ test.describe('the security headers', () => {
 		const health = await request.get('/health');
 		expect(health.status()).toBe(200);
 		expectSecurityHeaders(health);
+		expect(health.headers()['cache-control']).toBe('no-store');
 
 		await signedIn(page, baseURL);
 		const headers = { origin: baseURL ?? '' };
@@ -126,9 +142,11 @@ test.describe('the security headers', () => {
 		});
 		expect(language.status()).toBe(200);
 		expectSecurityHeaders(language);
+		expectPrivate(language);
 		const confirmation = await page.request.post('/step-up/code', { headers, data: { code: 'x' } });
 		expect(confirmation.status()).toBe(400);
 		expectSecurityHeaders(confirmation);
+		expectPrivate(confirmation);
 
 		for (const path of [
 			'/api/auth/passkey/generate-authenticate-options',
@@ -137,6 +155,7 @@ test.describe('the security headers', () => {
 		]) {
 			const response = await request.get(path, { headers: { 'x-forwarded-for': ownAddress() } });
 			expectSecurityHeaders(response);
+			expectPrivate(response);
 		}
 	});
 
@@ -146,9 +165,16 @@ test.describe('the security headers', () => {
 		expect(missing.headers()['content-type']).toContain('text/html');
 		expectSecurityHeaders(missing);
 		expectPolicy(missing);
+		// A visitor's error page is nobody's secret. For a path that no route has, nobody is looked
+		// up, and the page is the same for everyone. An error of a route is private for a person.
+		expect(missing.headers()['cache-control'] ?? '').not.toContain('no-store');
+		await signedIn(page, baseURL);
+		const theirs = await page.request.get('/settings/language');
+		expect(theirs.status()).toBe(405);
+		expectSecurityHeaders(theirs);
+		expectPrivate(theirs);
 
 		// An endpoint that refuses a request answers with JSON when the caller asks for it.
-		await signedIn(page, baseURL);
 		const refused = await page.request.post('/settings/language', {
 			headers: { origin: baseURL ?? '', accept: 'application/json' },
 			data: { locale: 'xx' }
@@ -156,6 +182,7 @@ test.describe('the security headers', () => {
 		expect(refused.status()).toBe(400);
 		expect(refused.headers()['content-type']).toContain('application/json');
 		expectSecurityHeaders(refused);
+		expectPrivate(refused);
 	});
 
 	test('are not on the files of the build, which the adapter serves, but those are what they say they are', async ({
@@ -176,6 +203,7 @@ test.describe('the security headers', () => {
 				asset.endsWith('.css') ? /^text\/css/ : /^(text|application)\/javascript/
 			);
 			expect(response.headers()['cache-control'], asset).toContain('immutable');
+			expect(response.headers()['cache-control'], asset).not.toContain('no-store');
 		}
 	});
 });

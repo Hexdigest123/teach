@@ -58,3 +58,28 @@ export function withHeaders(
  */
 export const securityHeaders: Handle = async ({ event, resolve }) =>
 	withHeaders(await resolve(event), fixed, { 'referrer-policy': defaultReferrerPolicy });
+
+/** What a browser and a proxy may keep of an answer that is for one person. */
+export const privateCaching = 'private, no-store';
+
+/** The places that are for one person whoever asks: where people sign in, and Better Auth. */
+const alwaysPrivate = (path: string, routeId: string | null) =>
+	routeId === '/sign-in' || path.startsWith('/api/auth/');
+
+/**
+ * Nothing that a signed-in person is shown or sends is kept by the browser or by a proxy, so
+ * that the Back button after signing out does not bring a page back from the cache. It holds
+ * for the pages, the answers of forms and endpoints, and the pages of errors, and it is also
+ * the rule for the sign-in page and for Better Auth, whose answers carry challenges and
+ * cookies. What a page says for itself stays when it says `no-store`, as the invitation
+ * page and the health check do, and anything weaker is replaced. The files of the build,
+ * which the adapter serves, keep their own immutable caching.
+ */
+export const cacheControl: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	// Read after the hooks that follow have run: they are what finds out who it is.
+	const signedIn = event.locals.user != null;
+	if (!signedIn && !alwaysPrivate(event.url.pathname, event.route.id)) return response;
+	if (response.headers.get('cache-control')?.includes('no-store')) return response;
+	return withHeaders(response, { 'cache-control': privateCaching });
+};
