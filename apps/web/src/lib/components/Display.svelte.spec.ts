@@ -1,5 +1,5 @@
 import { createRawSnippet } from 'svelte';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { describe, expect, it } from 'vitest';
 import Card from './Card.svelte';
@@ -116,6 +116,40 @@ describe('Link', () => {
 		const screen = await render(Link, { href: '/x', children: raw('Reset filters') });
 		const box = screen.getByRole('link').element().getBoundingClientRect();
 		expect(box.height).toBeGreaterThanOrEqual(32);
+	});
+
+	it.each([
+		['dense', 32, 40],
+		['regular', 44, 52]
+	] as const)(
+		'has a target of the %s size on a phone: between %d and %d px high',
+		async (size, least, most) => {
+			await page.viewport(360, 740);
+			const screen = await render(Link, {
+				href: '/sign-in',
+				variant: 'standalone',
+				size,
+				children: raw('Go to sign-in')
+			});
+			const box = screen.getByRole('link').element().getBoundingClientRect();
+			expect(box.height).toBeGreaterThanOrEqual(least);
+			expect(box.height).toBeLessThan(most);
+		}
+	);
+
+	it('is dense unless it is told otherwise, so that admin screens keep their rows', async () => {
+		const screen = await render(Link, { href: '/x', children: raw('Reset filters') });
+		expect(screen.getByRole('link').element().getBoundingClientRect().height).toBeLessThan(40);
+	});
+
+	it('does not change the height of a link in running text', async () => {
+		const screen = await render(Link, {
+			href: '/x',
+			variant: 'inline',
+			size: 'regular',
+			children: raw('a link')
+		});
+		expect(screen.getByRole('link').element().getBoundingClientRect().height).toBeLessThan(32);
 	});
 });
 

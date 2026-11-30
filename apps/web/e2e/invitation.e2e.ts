@@ -232,6 +232,23 @@ test.describe('a link', () => {
 		expect(account?.name).toBe('Anna Beispiel');
 	});
 
+	test('has a link to sign in that is 44 pixels high on a phone, for a link that cannot be used', async ({
+		browser,
+		baseURL
+	}) => {
+		const expired = await newInvitation({ expired: true });
+		const withdrawn = await newInvitation({ revoked: true });
+		await withVisitor(browser, baseURL ?? '', {}, async (visitor) => {
+			await visitor.setViewportSize({ width: 360, height: 740 });
+			for (const invitation of [expired, withdrawn]) {
+				await visitor.goto(invitation.path);
+				const link = visitor.getByRole('link', { name: 'Zur Anmeldung' });
+				await expect(link).toBeVisible();
+				expect((await link.boundingBox())?.height ?? 0, invitation.path).toBeGreaterThanOrEqual(44);
+			}
+		});
+	});
+
 	test('that expired says so, and tells who can send a new one', async ({ browser, baseURL }) => {
 		const origin = baseURL ?? '';
 		const expired = await newInvitation({ expired: true });

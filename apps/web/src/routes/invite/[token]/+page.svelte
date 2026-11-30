@@ -157,14 +157,14 @@
 			text={m.invite_expired_text({ days: INVITATION_VALID_DAYS })}
 		/>
 		<p class="mt-6 text-ink-muted">{m.invite_have_account()}</p>
-		<Link href={signInHref}>{m.invite_to_sign_in()}</Link>
+		<Link href={signInHref} size="regular">{m.invite_to_sign_in()}</Link>
 	{:else if view === 'invalid'}
 		<PageHeader title={m.invite_invalid_title()} text={m.invite_invalid_text()} />
 		<p class="mt-6 text-ink-muted">{m.invite_have_account()}</p>
-		<Link href={signInHref}>{m.invite_to_sign_in()}</Link>
+		<Link href={signInHref} size="regular">{m.invite_to_sign_in()}</Link>
 	{:else if view === 'account_exists'}
 		<PageHeader title={m.invite_exists_title()} text={m.invite_exists_text()} />
-		<Link href={signInHref} class="mt-4">{m.invite_to_sign_in()}</Link>
+		<Link href={signInHref} size="regular" class="mt-4">{m.invite_to_sign_in()}</Link>
 	{:else if view === 'rate-limited'}
 		<PageHeader title={m.invite_limited_title()} text={m.invite_limited_text()} />
 	{:else if view === 'signed-in'}

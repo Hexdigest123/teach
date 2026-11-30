@@ -133,7 +133,7 @@
 								{busy ? m.welcome_adding() : m.welcome_add()}
 							</Button>
 							{#if needsSignIn}
-								<Link href={resolve('/sign-in')}>{m.welcome_sign_in()}</Link>
+								<Link href={resolve('/sign-in')} size="regular">{m.welcome_sign_in()}</Link>
 							{/if}
 						</div>
 					</form>

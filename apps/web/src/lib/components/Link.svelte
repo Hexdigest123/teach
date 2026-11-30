@@ -12,6 +12,11 @@
 		 * as the header, without an underline.
 		 */
 		variant?: 'inline' | 'standalone' | 'quiet';
+		/**
+		 * Regular has a target of 44 px, for screens of a member that are used on a phone. Dense
+		 * has 32 px, for review and admin screens. It does not change a link in running text.
+		 */
+		size?: 'regular' | 'dense';
 		/** Leads away from the app: opens in a new tab and says so. */
 		external?: boolean;
 		/** What assistive technology hears after the text of an external link, such as "opens in a new tab". */
@@ -22,6 +27,7 @@
 	let {
 		href,
 		variant = 'standalone',
+		size = 'dense',
 		external = false,
 		externalLabel,
 		class: className,
@@ -41,6 +47,7 @@
 	{href}
 	class={['link', className]}
 	data-variant={variant}
+	data-size={size}
 	target={external ? '_blank' : undefined}
 	rel={external ? 'noopener noreferrer' : undefined}
 	{...rest}
@@ -86,6 +93,10 @@
 
 	.link[data-variant='quiet']:hover {
 		background-color: var(--accent-tint);
+	}
+
+	.link[data-size='regular']:is([data-variant='standalone'], [data-variant='quiet']) {
+		min-height: 2.75rem;
 	}
 
 	.link[data-variant='inline'] :global(.ui-icon) {
