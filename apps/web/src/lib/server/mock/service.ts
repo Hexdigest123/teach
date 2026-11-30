@@ -414,7 +414,8 @@ async function settleSitting(
 		if (part.grading !== 'checker') continue;
 		let attempt: Attempt | undefined = existing.get(part.itemId);
 		const item = await findServerItem(db, part.itemId);
-		if (!item) continue;
+		// A task that was suspended after the exam was built is not answered or checked any more.
+		if (!item || item.status === 'suspended') continue;
 		if (!attempt) {
 			attempt = await createPartAttempt(deps, user.id, course.id, sitting, item, answers, part);
 		}
@@ -557,6 +558,11 @@ async function partStates(
 		let score: number | null = null;
 		let source: string | null = null;
 		const attempt = part.grading === 'checker' ? attempts.get(part.itemId) : undefined;
+		if (part.grading === 'checker' && !attempt) {
+			// A task that was suspended has no checker verdict to wait for: the person may give points.
+			const suspended = (await findServerItem(db, part.itemId))?.status === 'suspended';
+			if (suspended) outcome = 'inconclusive';
+		}
 		if (attempt) {
 			outcome = attempt.outcome;
 			source = attempt.outcomeSource;
@@ -692,7 +698,7 @@ export async function loadMockExam(
 		const sittingParts: SittingPart[] = [];
 		for (const part of parts) {
 			const item = await findServerItem(db, part.itemId);
-			if (!item) continue;
+			if (!item || item.status === 'suspended') continue;
 			sittingParts.push({
 				id: part.id,
 				ordinal: part.ordinal,

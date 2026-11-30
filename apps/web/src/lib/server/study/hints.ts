@@ -57,7 +57,7 @@ export async function takeHint(
 		error(409, 'The task is answered');
 	}
 	const item = await findServerItem(db, parsed.data.itemId);
-	if (!item || item.courseId !== course.id) error(404, 'Not found');
+	if (!item || item.courseId !== course.id || item.status !== 'active') error(404, 'Not found');
 	const rung = await climbHint(db, session.id, item.id);
 	if (rung === undefined) error(409, 'The session is over');
 	return { hints: hintStateOf(item, rung, contentLanguage(course)) };

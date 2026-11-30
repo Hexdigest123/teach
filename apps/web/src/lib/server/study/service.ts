@@ -424,7 +424,20 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 	}
 	const byItem = new Map(attempts.map((attempt) => [attempt.itemId, attempt]));
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
-	const nextId = pending?.itemId ?? plan.itemIds.find((id) => !byItem.has(id));
+	// An item that was suspended after the session was planned is not served; the session goes on.
+	let nextId = pending?.itemId;
+	let nextItem: ServerItem | undefined;
+	if (nextId === undefined) {
+		for (const id of plan.itemIds) {
+			if (byItem.has(id)) continue;
+			const candidate = await findServerItem(db, id);
+			if (candidate && candidate.courseId === course.id && candidate.status === 'active') {
+				nextId = id;
+				nextItem = candidate;
+				break;
+			}
+		}
+	}
 	const progress = plan.itemIds.flatMap((id) => {
 		const attempt = byItem.get(id);
 		return attempt ? [attempt.outcome] : [];
@@ -432,7 +445,7 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 
 	let current: CurrentTask | null = null;
 	if (nextId !== undefined) {
-		const item = await findServerItem(db, nextId);
+		const item = nextItem ?? (await findServerItem(db, nextId));
 		if (item && item.courseId === course.id) {
 			const attempt = byItem.get(nextId);
 			current = taskOf(
@@ -560,6 +573,8 @@ export async function submitAnswer(
 
 	const existing = await findSessionItemAttempt(db, session.id, item.id);
 	if (existing) return finish(deps, user!, course, item, existing, language);
+	// A task that was suspended after the session was planned cannot be answered any more.
+	if (item.status !== 'active') error(409, 'The task is not available');
 
 	const skipped = body.skipped === true;
 	let stored: StoredAnswer = { schema_version: 1, skipped: true };
