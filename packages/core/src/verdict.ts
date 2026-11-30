@@ -37,6 +37,9 @@ export interface Resolution {
 	conflict: boolean;
 }
 
+/** The order in which the sources of an `ai+self` outcome are listed, whatever the order of the verdicts. */
+const aiAndSelfOrder: readonly VerdictSource[] = ['ai', 'lean', 'self'];
+
 const inconclusive = (conflict = false): Resolution => ({
 	outcome: 'inconclusive',
 	source: null,
@@ -115,7 +118,9 @@ export function resolveOutcome(
 		return {
 			outcome: selfOutcome,
 			source: AI_AND_SELF,
-			sources: contributing.map((verdict) => verdict.source),
+			sources: aiAndSelfOrder.filter((source) =>
+				contributing.some((verdict) => verdict.source === source)
+			),
 			score: smallestScore(contributing),
 			conflict: false
 		};

@@ -112,6 +112,13 @@ describe('resolveOutcome', () => {
 		);
 	});
 
+	it('lists the sources of ai+self in a fixed order, whatever the order of the verdicts', () => {
+		const verdicts = [v('self', 'correct'), v('ai', 'correct'), v('lean', 'correct')];
+		const expected = ['ai', 'lean', 'self'];
+		expect(resolveOutcome(verdicts, rules).sources).toEqual(expected);
+		expect(resolveOutcome([...verdicts].reverse(), rules).sources).toEqual(expected);
+	});
+
 	it('counts lean like ai until its gate is passed', () => {
 		expect(resolveOutcome([v('lean', 'correct')], rules).outcome).toBe('inconclusive');
 		expect(resolveOutcome([v('lean', 'correct'), v('self', 'correct')], rules)).toMatchObject({
