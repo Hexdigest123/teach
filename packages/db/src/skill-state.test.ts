@@ -1,4 +1,4 @@
-import { POLICY_V1, dayStart, type PolicyParams } from '@teach/core';
+import { POLICY_V1, badgeKinds, dayStart, type PolicyParams } from '@teach/core';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addVerdict } from './queries/attempt';
@@ -293,17 +293,61 @@ describe('skill state against the real database', () => {
 		expect(await listDueSkillStates(db, w.learner.id, w.course.id, new Date(START))).toEqual([]);
 	});
 
-	it('is not touched by the game: the rebuild reads attempts and policy only', async () => {
+	it('rebuilds the same skill_state with xp_event, game_state and badge_award empty or filled', async () => {
 		const w = await world();
-		const id = await answer(w, { skill: 0, mode: 'practice', day: 0, ok: true }, 0);
-		await resolveAttemptAndUpdateState(db, id, { settings: w.settings });
-		const before = await plain(w);
-		await rebuildSkillStates(db, {
+		const ids: string[] = [];
+		for (const [index, step] of script.slice(0, 9).entries())
+			ids.push(await answer(w, step, index % 8));
+		for (const id of ids) await resolveAttemptAndUpdateState(db, id, { settings: w.settings });
+		const rebuild = () =>
+			rebuildSkillStates(db, {
+				userId: w.learner.id,
+				courseId: w.course.id,
+				settings: w.settings
+			});
+
+		await rebuild();
+		const empty = await plain(w);
+		const emptyReviews = await reviews(w);
+
+		await db.insert(schema.xpEvent).values(
+			ids.map((attemptId, index) => ({
+				userId: w.learner.id,
+				courseId: w.course.id,
+				attemptId,
+				kind: 'task' as const,
+				xp: 10 + index,
+				localDay: '2026-03-02',
+				sourceKey: `attempt:${attemptId}`,
+				policyVersion: 1
+			}))
+		);
+		await db.insert(schema.gameState).values({
+			userId: w.learner.id,
+			xpTotal: 500,
+			xpWeek: 500,
+			streakDays: 3,
+			streakBest: 3,
+			freezesHeld: 1,
+			policyVersion: 1
+		});
+		await db.insert(schema.badgeAward).values({
+			userId: w.learner.id,
+			badge: badgeKinds[0],
+			courseId: w.course.id,
+			evidence: { schema_version: 1, attempts: ids.slice(0, 2) }
+		});
+
+		await rebuild();
+		expect(await plain(w)).toEqual(empty);
+		expect(await reviews(w)).toEqual(emptyReviews);
+		// And the check, which compares the stored rows with a rebuild, finds nothing to report.
+		const report = await checkSkillStates(db, {
 			userId: w.learner.id,
 			courseId: w.course.id,
 			settings: w.settings
 		});
-		expect(await plain(w)).toEqual(before);
+		expect(report.differences).toEqual([]);
 	});
 
 	// Last: it adds policy version 2, under which every later test of this file would run.
