@@ -135,7 +135,7 @@ describe('the page of an invitation link', () => {
 			);
 			expect(setHeaders).toHaveBeenCalledWith({
 				'cache-control': 'no-store',
-				'referrer-policy': 'no-referrer'
+				'referrer-policy': 'same-origin'
 			});
 		});
 

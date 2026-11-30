@@ -42,12 +42,15 @@ const logFailure = (event: string, cause: unknown) =>
 
 /**
  * The page of an invitation link. The link is the secret, so the page is never
- * cached and the browser does not pass its address on as a referrer. Someone
+ * cached and the browser does not pass its address on to another site as a
+ * referrer. (`no-referrer` would do more, and would make the browser send
+ * `Origin: null` with a form that is posted, which the origin check of
+ * SvelteKit refuses.) Someone
  * who is signed in is not shown the invitation at all: it would create another
  * account, and it is not used up for the one they have.
  */
 export async function loadInvitation(deps: InviteDeps, event: InviteEvent): Promise<InviteView> {
-	event.setHeaders({ 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+	event.setHeaders({ 'cache-control': 'no-store', 'referrer-policy': 'same-origin' });
 	if (event.locals.user !== null) return { state: 'signed-in' };
 
 	try {
