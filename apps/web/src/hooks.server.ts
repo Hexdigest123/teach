@@ -7,6 +7,7 @@ import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
 import { followLanguage, withLanguage } from '#lib/server/language.ts';
+import { securityHeaders } from '#lib/server/response-headers.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
 export const init: ServerInit = () => {
@@ -48,6 +49,7 @@ const appearance: Handle = ({ event, resolve }) => {
 	);
 };
 
-// Authentication first: it answers /api/auth, loads the person and closes the routes
-// that are not public, before anything else touches the request.
-export const handle: Handle = sequence(authentication, appearance);
+// The security headers are set on whatever the rest answers, and so come first. Then
+// authentication: it answers /api/auth, loads the person and closes the routes that are not
+// public, before anything else touches the request.
+export const handle: Handle = sequence(securityHeaders, authentication, appearance);

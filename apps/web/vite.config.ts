@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { playwright } from '@vitest/browser-playwright';
@@ -12,7 +13,25 @@ import { sveltekit } from '@sveltejs/kit/vite';
 const rootEnv = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+// The page for an answer that the app cannot render (src/error.html) has its style inline, because
+// nothing else is loaded when it is made. The policy allows exactly that style, by its hash, which is
+// taken from the file here so that a change of the page cannot leave an old hash behind.
+const errorPageStyles = [
+	...readFileSync(new URL('./src/error.html', import.meta.url), 'utf8').matchAll(
+		/<style[^>]*>([\s\S]*?)<\/style>/g
+	)
+].map(([, css]): `sha256-${string}` => {
+	const digest = createHash('sha256')
+		.update(css ?? '')
+		.digest('base64');
+	return `sha256-${digest}`;
+});
+
 export default defineConfig({
+	build: {
+		// A font is a file of its own, so that `font-src` does not have to allow `data:`.
+		assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined)
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({
@@ -24,7 +43,28 @@ export default defineConfig({
 			adapter: adapter(),
 			// One .env at the repository root serves every workspace. This is where
 			// the dev server and the build look; the built server gets it from Bun.
-			env: { dir: '../..' }
+			env: { dir: '../..' },
+			// What a page may load and do. SvelteKit adds a nonce to the scripts it writes into a
+			// page, so the one that starts the app runs and no other inline script does.
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self'],
+					// Style sheets are files. Inline `style` attributes are allowed and nothing else inline:
+					// KaTeX writes them into every formula, and Svelte writes them for `style:` on the
+					// server. An attribute cannot run a script, nor add a rule that selects other elements.
+					'style-src': ['self', ...errorPageStyles],
+					'style-src-attr': ['unsafe-inline'],
+					'img-src': ['self', 'data:'],
+					'font-src': ['self'],
+					'connect-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self'],
+					'frame-ancestors': ['none']
+				}
+			}
 		}),
 
 		// Compiler options live in project.inlang/paraglide.config.js.
