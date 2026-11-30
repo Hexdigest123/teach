@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signOutByMenu } from './menu-support.ts';
 import { createAccount, ownAddress, signInWithCode } from './admin-support.ts';
 import { createAcceptedPerson, isolate, signInWithoutPage } from './support.ts';
 
@@ -20,8 +21,6 @@ async function watchBackForwardCache(page: Page): Promise<string[]> {
 	return reasons;
 }
 
-const signOutButton = { name: 'Abmelden' };
-
 test.describe('the Back button', () => {
 	test('does not bring back a page of a person who has signed out', async ({ page, baseURL }) => {
 		await isolate(page);
@@ -31,7 +30,7 @@ test.describe('the Back button', () => {
 		await page.goto('/settings/sessions');
 		await expect(page.getByRole('list', { name: 'Deine Sitzungen' })).toBeVisible();
 		const reasons = await watchBackForwardCache(page);
-		await accountNav.getByRole('button', signOutButton).click();
+		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
 
 		await page.goBack();
@@ -54,10 +53,7 @@ test.describe('the Back button', () => {
 		await page.goto('/admin/invitations');
 		await expect(page.locator('form[action="?/create"]')).toBeVisible();
 		const reasons = await watchBackForwardCache(page);
-		await page
-			.getByRole('navigation', { name: 'Konto' })
-			.getByRole('button', signOutButton)
-			.click();
+		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
 
 		await page.goBack();

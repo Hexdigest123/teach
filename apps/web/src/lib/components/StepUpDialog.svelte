@@ -219,25 +219,19 @@
 	to the session, for ten minutes. The dialog itself, its messages and its field are
 	the components of the same names; what is left here is the way through the steps.
 -->
-<Dialog
-	bind:open
-	size="regular"
-	initialFocus="content"
-	title={m.stepup_title()}
-	description={m.stepup_intro({ minutes: STEP_UP_MINUTES })}
-	onclose={closed}
->
+<Dialog bind:open size="regular" initialFocus="content" title={m.stepup_title()} onclose={closed}>
 	<Notices {notice} class="mb-4" />
 
 	{#if step === 'choose'}
 		<div bind:this={choices} class="grid gap-4">
 			{#if offerPasskey}
-				<Button disabled={busy !== null} onclick={withPasskey}>
+				<Button icon="passkey" disabled={busy !== null} onclick={withPasskey}>
 					{busy === 'passkey' ? m.stepup_passkey_waiting() : m.stepup_passkey()}
 				</Button>
 			{/if}
 			<Button
 				variant={offerPasskey ? 'secondary' : 'primary'}
+				icon="mail"
 				disabled={!hydrated.current || busy !== null}
 				onclick={sendCode}
 			>
@@ -264,10 +258,10 @@
 					disabled={spent}
 				/>
 			</Field>
-			<Button type="submit" disabled={busy !== null || spent}>
+			<Button type="submit" icon="check" disabled={busy !== null || spent}>
 				{busy === 'checking' ? m.stepup_code_checking() : m.stepup_code_submit()}
 			</Button>
-			<Button variant="secondary" disabled={busy !== null} onclick={resend}>
+			<Button variant="secondary" icon="refresh" disabled={busy !== null} onclick={resend}>
 				{m.stepup_code_resend()}
 			</Button>
 			<div class="flex flex-wrap gap-3">

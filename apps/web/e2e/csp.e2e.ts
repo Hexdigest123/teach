@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { signOutByMenu } from './menu-support.ts';
 import { createAccount, ownAddress, signInWithCode } from './admin-support.ts';
 import { newInvitation } from './invitation-support.ts';
 import { addAuthenticator, de, suppressAutofill } from './support.ts';
@@ -194,7 +195,7 @@ test.describe('the content security policy', () => {
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 
-			await accountNav(page).getByRole('button', { name: de.signOut }).click();
+			await signOutByMenu(page);
 			await expect(page).toHaveURL('/sign-in');
 			await page.getByRole('button', { name: de.passkeyButton }).click();
 			await expect(page).toHaveURL('/');

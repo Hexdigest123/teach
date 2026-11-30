@@ -91,7 +91,7 @@
 
 {#snippet continueButton()}
 	<form method="GET" action={resolve('/')} class="grid">
-		<Button type="submit">{m.welcome_continue()}</Button>
+		<Button type="submit" iconEnd="chevron-right">{m.welcome_continue()}</Button>
 	</form>
 {/snippet}
 
@@ -109,7 +109,6 @@
 	{:else}
 		<PageHeader title={m.welcome_title({ name: data.name })} focusable bind:ref={heading}>
 			<p class="text-ink">{m.welcome_ready()}</p>
-			<p>{m.welcome_passkey()}</p>
 		</PageHeader>
 		<div class="mt-6">
 			<Card>
@@ -129,7 +128,7 @@
 						</Field>
 						<Notices {notice} class="mt-4" />
 						<div class="mt-4 grid gap-2">
-							<Button type="submit" disabled={wait}>
+							<Button type="submit" icon="passkey" disabled={wait}>
 								{busy ? m.welcome_adding() : m.welcome_add()}
 							</Button>
 							{#if needsSignIn}
@@ -140,7 +139,6 @@
 					<form method="GET" action={resolve('/')} class="mt-4 grid">
 						<Button type="submit" variant="quiet" disabled={busy}>{m.welcome_later()}</Button>
 					</form>
-					<p class="mt-2 text-caption text-ink-muted">{m.welcome_later_hint()}</p>
 				{:else}
 					<p>{m.welcome_unsupported()}</p>
 					<div class="mt-4">

@@ -10,15 +10,16 @@
 	let { children }: LayoutProps = $props();
 
 	const sections = [
-		{ route: '/settings/profile', label: () => m.settings_nav_profile() },
-		{ route: '/settings/passkeys', label: () => m.settings_nav_passkeys() },
-		{ route: '/settings/sessions', label: () => m.settings_nav_sessions() }
+		{ route: '/settings/profile', label: () => m.settings_nav_profile(), icon: 'user' },
+		{ route: '/settings/passkeys', label: () => m.settings_nav_passkeys(), icon: 'passkey' },
+		{ route: '/settings/sessions', label: () => m.settings_nav_sessions(), icon: 'session' }
 	] as const;
 
 	const items = $derived(
 		sections.map((section) => ({
 			href: resolve(section.route),
 			label: section.label(),
+			icon: section.icon,
 			current: page.route.id === section.route
 		}))
 	);

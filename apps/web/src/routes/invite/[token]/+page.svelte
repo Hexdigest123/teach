@@ -140,13 +140,12 @@
 						<Alert tone="error" class="mt-4">{m.invite_failed_form()}</Alert>
 					{/if}
 					<div class="mt-4">
-						<Button type="submit" fullWidth disabled={submitting}>
+						<Button type="submit" fullWidth icon="check" disabled={submitting}>
 							{submitting ? m.invite_submitting() : m.invite_submit()}
 						</Button>
 					</div>
 					<p class="mt-4 text-caption text-ink-muted">
 						{m.invite_expires({ moment: expires })}
-						{m.invite_next()}
 					</p>
 				</form>
 			</Card>

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { accountButton, openAccountMenu, pickFromMenu, signOutByMenu } from './menu-support.ts';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
 import {
 	addAuthenticator,
@@ -61,7 +62,10 @@ test.describe('the sign-in page', () => {
 		const field = /<input\b[^>]*\bname="email"[^>]*>/.exec(html)?.[0] ?? '';
 		expect(field).toContain('autocomplete="username webauthn"');
 		expect(field).toContain('disabled');
-		const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+		// The entries of a closed menu are no controls of the page yet: the buttons that open them are.
+		const buttons = (html.match(/<button\b[^>]*>/g) ?? []).filter(
+			(button) => !/role="menuitem/.test(button)
+		);
 		expect(buttons.length).toBeGreaterThanOrEqual(2);
 		for (const button of buttons) expect(button, button).toContain('disabled');
 
@@ -147,10 +151,7 @@ test.describe('the sign-in page', () => {
 		expect(await countAudit('auth.sign_in.code', person.id)).toBe(1);
 
 		// Sign out ends the session: the start page asks for a sign-in again.
-		await page
-			.getByRole('navigation', { name: 'Konto' })
-			.getByRole('button', { name: de.signOut })
-			.click();
+		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
 		await expect(page.getByRole('navigation', { name: 'Konto' })).toHaveCount(0);
 		await page.goto('/');
@@ -178,7 +179,7 @@ test.describe('the sign-in page', () => {
 		await page.getByRole('button', { name: 'Passkey hinzufügen' }).click();
 		await page.getByRole('button', { name: 'Weiter' }).click();
 		expect(await authenticator.credentials()).toHaveLength(1);
-		await page.getByRole('button', { name: de.signOut }).click();
+		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
 
 		// Now the browser may offer the passkey in the field. The virtual authenticator picks it
@@ -201,7 +202,7 @@ test.describe('the sign-in page', () => {
 		await page.getByRole('button', { name: 'Nicht jetzt' }).click();
 		await expect(page).toHaveURL('/');
 
-		await page.getByRole('button', { name: de.signOut }).click();
+		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
 		await expect(page.getByLabel(de.email)).toBeEnabled();
 		await signInByCode(page, person.email);
@@ -223,7 +224,7 @@ test.describe('the sign-in page', () => {
 
 		// Another sign-in by code in a new session of the browser offers it again.
 		await page.getByRole('button', { name: 'Weiter' }).click();
-		await page.getByRole('button', { name: de.signOut }).click();
+		await signOutByMenu(page);
 		await page.evaluate(() => sessionStorage.clear());
 		await openSignIn(page);
 		await signInByCode(page, person.email);
@@ -426,8 +427,8 @@ test.describe('the sign-in page', () => {
 test.describe('the header', () => {
 	test('has only the switches for someone who is not signed in', async ({ page }) => {
 		await openSignIn(page);
-		await expect(page.getByLabel('Sprache')).toBeVisible();
-		await expect(page.getByLabel('Farbschema')).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Sprache/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Farbschema/ })).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Konto' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: de.signOut })).toHaveCount(0);
 	});
@@ -439,35 +440,42 @@ test.describe('the header', () => {
 		const person = await createAcceptedPerson({ name: 'Mia Member' });
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		await page.goto('/');
-		const nav = page.getByRole('navigation', { name: 'Konto' });
-		await expect(nav).toContainText('Mia Member');
-		await expect(nav.getByRole('link', { name: 'Einstellungen' })).toHaveAttribute(
+		await expect(accountButton(page)).toContainText('Mia Member');
+		const menu = await openAccountMenu(page);
+		await expect(menu.getByRole('menuitem', { name: 'Profil' })).toHaveAttribute(
+			'href',
+			'/settings/profile'
+		);
+		await expect(menu.getByRole('menuitem', { name: 'Einstellungen' })).toHaveAttribute(
 			'href',
 			'/settings'
 		);
-		await expect(nav.getByRole('link', { name: 'Verwaltung' })).toHaveCount(0);
-		await expect(nav.getByRole('button', { name: de.signOut })).toBeVisible();
+		await expect(menu.getByRole('menuitem', { name: 'Verwaltung' })).toHaveCount(0);
+		await expect(menu.getByRole('menuitem', { name: de.signOut })).toBeVisible();
 		// The switches are there as well.
-		await expect(page.getByLabel('Sprache')).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Sprache/ })).toBeVisible();
 	});
 
 	test('shows an admin the way to the admin area', async ({ page, baseURL }) => {
 		const person = await createAcceptedPerson({ role: 'admin' });
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		await page.goto('/');
-		const nav = page.getByRole('navigation', { name: 'Konto' });
 		// Without a name the address stands in for it.
-		await expect(nav).toContainText(person.email);
-		await expect(nav.getByRole('link', { name: 'Verwaltung' })).toHaveAttribute('href', '/admin');
+		await expect(accountButton(page)).toContainText(person.email);
+		const menu = await openAccountMenu(page);
+		await expect(menu.getByRole('menuitem', { name: 'Verwaltung' })).toHaveAttribute(
+			'href',
+			'/admin'
+		);
 	});
 
 	test('keeps the language and the theme on the sign-in page, before anyone is signed in', async ({
 		page
 	}) => {
 		await openSignIn(page);
-		await page.getByLabel('Sprache').selectOption('en');
+		await pickFromMenu(page, 'Sprache', 'English');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-		await page.getByLabel('Colour scheme').selectOption('dark');
+		await pickFromMenu(page, 'Colour scheme', 'Dark');
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	});
 });
@@ -484,6 +492,7 @@ test.describe('signing out', () => {
 		const person = await createAcceptedPerson();
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		await page.goto('/');
+		// The menu needs JavaScript; without it the way out is a button of the header.
 		await page.getByRole('button', { name: de.signOut }).click();
 		await expect(page).toHaveURL('/sign-in');
 		await page.goto('/');
@@ -597,6 +606,6 @@ test.describe('in English', () => {
 		await page.getByRole('button', { name: 'Not now' }).click();
 		await expect(page).toHaveURL('/');
 		await expect(page.getByRole('navigation', { name: 'Account' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+		await expect(accountButton(page)).toBeVisible();
 	});
 });

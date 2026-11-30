@@ -242,7 +242,7 @@
 		<div class="mb-6">
 			<Logo size="lg" />
 		</div>
-		<PageHeader title={m.auth_sign_in_title()} text={m.auth_sign_in_intro()} />
+		<PageHeader title={m.auth_sign_in_title()} />
 		<div class="mt-6">
 			<Card>
 				<form novalidate onsubmit={sendCode}>
@@ -266,14 +266,20 @@
 					<Notices {notice} class="mt-4" />
 					<div class="mt-4 grid gap-4">
 						{#if passkeysAvailable}
-							<Button type="button" fullWidth disabled={wait} onclick={signInWithPasskey}>
+							<Button
+								type="button"
+								icon="passkey"
+								fullWidth
+								disabled={wait}
+								onclick={signInWithPasskey}
+							>
 								{busy === 'passkey' ? m.auth_passkey_waiting() : m.auth_passkey_button()}
 							</Button>
 						{:else}
 							<p class="text-caption text-ink-muted">{m.auth_passkey_unsupported()}</p>
 						{/if}
 						<p class="text-center text-caption text-ink-muted" aria-hidden="true">{m.auth_or()}</p>
-						<Button type="submit" variant="secondary" fullWidth disabled={wait}>
+						<Button type="submit" variant="secondary" icon="mail" fullWidth disabled={wait}>
 							{busy === 'sending' ? m.auth_code_sending() : m.auth_code_request()}
 						</Button>
 					</div>
@@ -308,11 +314,11 @@
 					<Notices {notice} class="mt-4" />
 					<div class="mt-4">
 						{#if spent}
-							<Button fullWidth disabled={wait} onclick={resend}>
+							<Button fullWidth icon="refresh" disabled={wait} onclick={resend}>
 								{busy === 'sending' ? m.auth_code_sending() : m.auth_code_resend()}
 							</Button>
 						{:else}
-							<Button type="submit" fullWidth disabled={wait}>
+							<Button type="submit" fullWidth icon="sign-in" disabled={wait}>
 								{busy === 'checking' ? m.auth_code_checking() : m.auth_code_submit()}
 							</Button>
 						{/if}
@@ -320,28 +326,23 @@
 				</form>
 				<div class="mt-4 flex flex-wrap gap-x-2">
 					{#if !spent}
-						<Button variant="quiet" disabled={wait} onclick={resend}>
+						<Button variant="quiet" icon="refresh" disabled={wait} onclick={resend}>
 							{busy === 'sending' ? m.auth_code_sending() : m.auth_code_resend()}
 						</Button>
 					{/if}
-					<Button variant="quiet" disabled={wait} onclick={otherAddress}>
+					<Button variant="quiet" icon="edit" disabled={wait} onclick={otherAddress}>
 						{m.auth_code_other_address()}
 					</Button>
 				</div>
 			</Card>
 		</div>
 	{:else if step === 'prompt'}
-		<PageHeader
-			title={m.auth_prompt_title()}
-			text={m.auth_prompt_text()}
-			focusable
-			bind:ref={promptHeading}
-		/>
+		<PageHeader title={m.auth_prompt_title()} focusable bind:ref={promptHeading} />
 		<div class="mt-6">
 			<Card>
 				<Notices {notice} class="mt-4" />
 				<div class="mt-4 grid gap-4">
-					<Button fullWidth disabled={wait} onclick={addPasskey}>
+					<Button fullWidth icon="passkey" disabled={wait} onclick={addPasskey}>
 						{busy === 'adding' ? m.auth_prompt_adding() : m.auth_prompt_add()}
 					</Button>
 					<Button variant="quiet" fullWidth disabled={busy === 'adding'} onclick={leave}>
@@ -356,7 +357,9 @@
 			<Card>
 				<Notices {notice} class="mt-4" />
 				<div class="mt-4">
-					<Button fullWidth onclick={leave}>{m.auth_prompt_continue()}</Button>
+					<Button fullWidth iconEnd="chevron-right" onclick={leave}>
+						{m.auth_prompt_continue()}
+					</Button>
 				</div>
 			</Card>
 		</div>

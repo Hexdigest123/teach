@@ -6,6 +6,14 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
+import {
+	accountButton,
+	chooseOption,
+	languageIs,
+	openAccountMenu,
+	pickFromMenu,
+	signOutByMenu
+} from './menu-support.ts';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
 import { ageSession, insertPasskeys, passkeyIdsOf, smallTargets } from './settings-support.ts';
 import {
@@ -29,10 +37,8 @@ test.beforeEach(async ({ page }) => {
 async function openSettings(page: Page, baseURL: string | undefined, email: string) {
 	await signInWithoutPage(page, baseURL ?? '', email);
 	await page.goto('/');
-	await page
-		.getByRole('navigation', { name: 'Konto' })
-		.getByRole('link', { name: 'Einstellungen' })
-		.click();
+	const menu = await openAccountMenu(page);
+	await menu.getByRole('menuitem', { name: 'Einstellungen' }).click();
 	await expect(page).toHaveURL('/settings/profile');
 	await expect(page.getByLabel('Anzeigename')).toBeEnabled();
 }
@@ -183,19 +189,16 @@ test.describe('the language of a signed-in person', () => {
 		const person = await createAcceptedPerson({ name: 'Mia Member' });
 		await openSettings(page, baseURL, person.email);
 
-		await page.getByLabel('Sprache des Kontos').selectOption('en');
+		await chooseOption(page, 'Sprache des Kontos', 'English');
 		await page.getByRole('button', { name: 'Speichern' }).click();
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 		await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
-		await expect(page.getByLabel('Account language')).toHaveValue('en');
-		await expect(header(page).getByLabel('Language')).toHaveValue('en');
+		await expect(page.getByRole('combobox', { name: 'Account language' })).toHaveText('English');
+		await expect(languageIs(header(page), 'English')).toBeVisible();
 
 		// Signed out, the page keeps the language that was chosen last.
-		await page
-			.getByRole('navigation', { name: 'Account' })
-			.getByRole('button', { name: 'Sign out' })
-			.click();
+		await signOutByMenu(page);
 		await expect(page).toHaveURL('/sign-in');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
 
@@ -203,7 +206,7 @@ test.describe('the language of a signed-in person', () => {
 		// English once the person is signed in: the language is the account's.
 		await page.context().clearCookies();
 		await page.goto('/sign-in');
-		await page.getByLabel('Sprache').selectOption('de');
+		await pickFromMenu(page, 'Sprache', 'Deutsch');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden');
 		const since = new Date();
 		await page.getByLabel(de.email).fill(person.email);
@@ -215,10 +218,10 @@ test.describe('the language of a signed-in person', () => {
 		await page.getByLabel(de.code).fill(code);
 		await page.getByRole('button', { name: de.submitCode }).click();
 		await page.getByRole('button', { name: 'Nicht jetzt' }).click();
-		await expect(page.getByRole('navigation', { name: 'Account' })).toBeVisible();
+		await expect(accountButton(page)).toBeVisible();
 		await page.goto('/settings/profile');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
-		await expect(page.getByLabel('Account language')).toHaveValue('en');
+		await expect(page.getByRole('combobox', { name: 'Account language' })).toHaveText('English');
 	});
 
 	test('is changed by the switch in the header, which stores it on the account', async ({
@@ -227,11 +230,11 @@ test.describe('the language of a signed-in person', () => {
 	}) => {
 		const person = await createAcceptedPerson({ name: 'Mia Member' });
 		await openSettings(page, baseURL, person.email);
-		await expect(page.getByLabel('Sprache des Kontos')).toHaveValue('de');
+		await expect(page.getByRole('combobox', { name: 'Sprache des Kontos' })).toHaveText('Deutsch');
 
-		await header(page).getByLabel('Sprache').selectOption('en');
+		await pickFromMenu(header(page), 'Sprache', 'English');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
-		await expect(page.getByLabel('Account language')).toHaveValue('en');
+		await expect(page.getByRole('combobox', { name: 'Account language' })).toHaveText('English');
 
 		// A page that is opened later is in the language of the account, whatever the cookie says.
 		await page.context().clearCookies();
@@ -240,9 +243,9 @@ test.describe('the language of a signed-in person', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
 		expect(await countAudit('profile.update', person.id)).toBe(1);
 
-		await header(page).getByLabel('Language').selectOption('de');
+		await pickFromMenu(header(page), 'Language', 'Deutsch');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen');
-		await expect(page.getByLabel('Sprache des Kontos')).toHaveValue('de');
+		await expect(page.getByRole('combobox', { name: 'Sprache des Kontos' })).toHaveText('Deutsch');
 	});
 
 	test('cannot be set for the page by a cookie: the account wins', async ({ page, baseURL }) => {
@@ -259,9 +262,9 @@ test.describe('the language of a signed-in person', () => {
 	test('leaves the language of someone who is not signed in to the cookie', async ({ page }) => {
 		await page.goto('/sign-in');
 		await expect(page.getByLabel(de.email)).toBeEnabled();
-		await page.getByLabel('Sprache').selectOption('en');
+		await pickFromMenu(page, 'Sprache', 'English');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-		await page.getByLabel('Language').selectOption('de');
+		await pickFromMenu(page, 'Language', 'Deutsch');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden');
 	});
 });
@@ -313,7 +316,7 @@ test.describe('who may reach the settings', () => {
 		});
 		expect(wrong.status()).toBe(400);
 		await page.goto('/settings/profile');
-		await expect(page.getByLabel('Sprache des Kontos')).toHaveValue('de');
+		await expect(page.getByRole('combobox', { name: 'Sprache des Kontos' })).toHaveText('Deutsch');
 	});
 
 	test('changes only the account of the person who is signed in', async ({ browser, baseURL }) => {
@@ -479,7 +482,6 @@ test.describe('the passkeys', () => {
 		await dialog.getByRole('button', { name: 'Passkey entfernen', exact: true }).click();
 		const confirmation = page.getByRole('dialog', stepUpTitle);
 		await expect(confirmation).toBeVisible();
-		await expect(confirmation).toContainText('10 Minuten');
 		await confirmation.getByRole('button', { name: 'Abbrechen' }).click();
 		await expect(confirmation).toHaveCount(0);
 		expect(await passkeyIdsOf(person.id)).toHaveLength(1);
@@ -1129,10 +1131,8 @@ test.describe('in English', () => {
 		const person = await createAcceptedPerson({ locale: 'en', name: 'Mia Member' });
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		await page.goto('/');
-		await page
-			.getByRole('navigation', { name: 'Account' })
-			.getByRole('link', { name: 'Settings' })
-			.click();
+		const menu = await openAccountMenu(page);
+		await menu.getByRole('menuitem', { name: 'Settings' }).click();
 		await expect(page).toHaveURL('/settings/profile');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
 		await expect(page.getByLabel('Display name')).toHaveValue('Mia Member');

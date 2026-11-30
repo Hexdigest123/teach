@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { languageIs, pickFromMenu, themeIs } from './menu-support.ts';
 
 // These tests open the sign-in page: the shell around it is the same on every page, and
 // it is the one page that works for someone who is not signed in.
@@ -9,14 +10,14 @@ test.describe('language', () => {
 		await expect(page.locator('html')).toHaveAttribute('lang', 'de');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden');
 
-		await page.getByLabel('Sprache').selectOption('en');
+		await pickFromMenu(page, 'Sprache', 'English');
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
 
 		// The choice is kept, although the browser still asks for German.
 		await page.reload();
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
-		await expect(page.getByLabel('Language')).toHaveValue('en');
+		await expect(languageIs(page, 'English')).toBeVisible();
 	});
 
 	test.describe('an English browser', () => {
@@ -56,7 +57,7 @@ test.describe('theme', () => {
 		await page.emulateMedia({ colorScheme: 'light' });
 		await expect(body).toHaveCSS('background-color', light);
 
-		await page.getByLabel('Farbschema').selectOption('dark');
+		await pickFromMenu(page, 'Farbschema', 'Dunkel');
 		await expect(html).toHaveAttribute('data-theme', 'dark');
 		await expect(body).toHaveCSS('background-color', dark);
 
@@ -64,7 +65,7 @@ test.describe('theme', () => {
 		await page.reload();
 		await expect(html).toHaveAttribute('data-theme', 'dark');
 		await expect(body).toHaveCSS('background-color', dark);
-		await expect(page.getByLabel('Farbschema')).toHaveValue('dark');
+		await expect(themeIs(page, 'Dunkel')).toBeVisible();
 	});
 
 	test('the server renders the theme from the cookie', async ({ request }) => {
@@ -87,9 +88,9 @@ test.describe('theme', () => {
 test.describe('before the page is interactive', () => {
 	test('controls that need JavaScript are disabled', async ({ request }) => {
 		const response = await request.get('/sign-in');
-		const selects = (await response.text()).match(/<select[^>]*>/g) ?? [];
-		expect(selects).toHaveLength(2);
-		for (const select of selects) expect(select).toContain('disabled');
+		const triggers = (await response.text()).match(/<button[^>]*aria-haspopup="menu"[^>]*>/g) ?? [];
+		expect(triggers).toHaveLength(2);
+		for (const trigger of triggers) expect(trigger).toContain('disabled');
 	});
 });
 

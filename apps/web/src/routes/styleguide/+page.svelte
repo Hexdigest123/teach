@@ -27,6 +27,9 @@
 	import Select from '#lib/components/Select.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import SubNav from '#lib/components/SubNav.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Menu from '#lib/components/Menu.svelte';
+	import MenuItem from '#lib/components/MenuItem.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Textarea from '#lib/components/Textarea.svelte';
@@ -790,13 +793,7 @@
 	>
 		<p>{m.ui_sg_dialog_text_destructive()}</p>
 	</Dialog>
-	<Dialog
-		bind:open={ownOpen}
-		size="regular"
-		initialFocus="content"
-		title={m.stepup_title()}
-		description={m.stepup_intro({ minutes: 10 })}
-	>
+	<Dialog bind:open={ownOpen} size="regular" initialFocus="content" title={m.stepup_title()}>
 		<div class="grid gap-4">
 			<Button onclick={() => (ownOpen = false)} fullWidth>{m.stepup_code_request()}</Button>
 			<Button variant="quiet" onclick={() => (ownOpen = false)}>{m.stepup_cancel()}</Button>
@@ -831,6 +828,36 @@
 		<Logo variant="lockup" size="sm" />
 		<Logo variant="mark" size="md" />
 		<Logo variant="wordmark" size="md" />
+	</div>
+</section>
+
+<section aria-labelledby="menu-heading" class="mt-12">
+	<h2 id="menu-heading" class="text-heading">{m.ui_sg_menu_heading()}</h2>
+	<div class="mt-4 grid gap-6 sm:grid-cols-2">
+		<div class="flex flex-wrap items-center gap-4">
+			<Avatar name="Ada Lovelace" size="sm" />
+			<Avatar name="Ada Lovelace" size="md" />
+			<Avatar name="Ada Lovelace" size="xl" />
+			<Avatar size="md" />
+		</div>
+		<div class="flex flex-wrap items-start gap-3">
+			<Menu label={m.shell_account()} value="Ada Lovelace" align="start">
+				{#snippet trigger()}
+					<Avatar name="Ada Lovelace" size="sm" />
+					<span>Ada Lovelace</span>
+					<Icon name="chevron-down" size="sm" />
+				{/snippet}
+				<MenuItem href={resolve('/settings/profile')} icon="user">{m.shell_profile()}</MenuItem>
+				<MenuItem href={resolve('/settings')} icon="settings">{m.shell_settings()}</MenuItem>
+				<MenuItem icon="trash" disabled>{m.ui_sg_menu_disabled()}</MenuItem>
+				<MenuItem icon="sign-out">{m.shell_sign_out()}</MenuItem>
+			</Menu>
+			<Menu label={m.theme_label()} value={m.theme_light()} icon="theme-light" align="start">
+				<MenuItem icon="theme-system" checked={false}>{m.theme_system()}</MenuItem>
+				<MenuItem icon="theme-light" checked>{m.theme_light()}</MenuItem>
+				<MenuItem icon="theme-dark" checked={false}>{m.theme_dark()}</MenuItem>
+			</Menu>
+		</div>
 	</div>
 </section>
 

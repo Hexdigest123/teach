@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { chooseOption, signOutByMenu } from './menu-support.ts';
 import { extractLink, waitForMessage } from '@teach/mail/testing';
 import { createAccount, ownAddress, signInWithCode, uniqueEmail } from './admin-support.ts';
 import {
@@ -81,8 +82,8 @@ test.describe('the invitation from the admin to a signed-in person', () => {
 			await page.goto('/admin/invitations');
 			const form = page.locator('form[action="?/create"]');
 			await form.getByLabel('E-Mail-Adresse').fill(invitee);
-			await form.getByLabel('Rolle').selectOption('member');
-			await form.getByLabel('Sprache der E-Mail').selectOption('de');
+			await chooseOption(form, 'Rolle', 'Mitglied');
+			await chooseOption(form, 'Sprache der E-Mail', 'Deutsch');
 			const since = new Date(Date.now() - 2_000);
 			await form.getByRole('button', { name: 'Einladung senden' }).click();
 			await expect(page.getByRole('status')).toHaveText(
@@ -158,7 +159,7 @@ test.describe('the invitation from the admin to a signed-in person', () => {
 			});
 
 			await test.step('signing out ends the session, and the passkey signs in again by the button', async () => {
-				await accountNav(visitor).getByRole('button', { name: de.signOut }).click();
+				await signOutByMenu(visitor);
 				await expect(visitor).toHaveURL('/sign-in');
 				await expect(accountNav(visitor)).toHaveCount(0);
 				await expect(visitor.getByLabel(de.email)).toBeEnabled();
@@ -168,7 +169,7 @@ test.describe('the invitation from the admin to a signed-in person', () => {
 			});
 
 			await test.step('and by the autofill of the email field', async () => {
-				await accountNav(visitor).getByRole('button', { name: de.signOut }).click();
+				await signOutByMenu(visitor);
 				await expect(visitor).toHaveURL('/sign-in');
 				await allowAutofill(visitor);
 				await visitor.goto('/sign-in');
@@ -447,7 +448,7 @@ test.describe('putting the passkey off', () => {
 			await expect(heading(visitor)).toHaveText('Willkommen, Bea Beispiel');
 
 			await visitor.goto('/');
-			await accountNav(visitor).getByRole('button', { name: de.signOut }).click();
+			await signOutByMenu(visitor);
 			await expect(visitor).toHaveURL('/sign-in');
 			await expect(visitor.getByLabel(de.email)).toBeEnabled();
 			const code = await requestCodeOnPage(visitor, email);

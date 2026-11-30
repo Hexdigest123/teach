@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { pageTitle } from '#lib/brand.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -90,7 +91,17 @@
 <section aria-labelledby="profile-heading">
 	<Card>
 		<h2 id="profile-heading" class="text-heading">{m.settings_profile_title()}</h2>
-		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_profile_intro()}</p>
+		<div class="mt-4 flex items-center gap-4">
+			<Avatar name={data.profile.name} email={data.profile.email} size="xl" />
+			<div class="min-w-0">
+				<p class="font-bold [overflow-wrap:anywhere]">
+					{data.profile.name === '' ? data.profile.email : data.profile.name}
+				</p>
+				{#if data.profile.name !== ''}
+					<p class="text-caption [overflow-wrap:anywhere] text-ink-muted">{data.profile.email}</p>
+				{/if}
+			</div>
+		</div>
 
 		<Notices {notice} reveal class="mt-4" />
 
@@ -138,7 +149,12 @@
 					/>
 				</Field>
 				<div>
-					<Button variant="secondary" disabled={!hydrated.current} onclick={useDeviceZone}>
+					<Button
+						variant="secondary"
+						icon="device"
+						disabled={!hydrated.current}
+						onclick={useDeviceZone}
+					>
 						{m.settings_time_zone_device()}
 					</Button>
 				</div>
@@ -150,7 +166,7 @@
 			</div>
 
 			<div>
-				<Button type="submit" disabled={saving}>
+				<Button type="submit" icon="check" loading={saving}>
 					{saving ? m.settings_saving() : m.settings_save()}
 				</Button>
 			</div>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseOption } from './menu-support.ts';
 import { findInvitationByToken } from '@teach/db';
 import { extractLink, waitForMessage } from '@teach/mail/testing';
 import { formatMoment } from '../src/lib/format.ts';
@@ -72,8 +73,8 @@ test.describe('the admin area for an admin', () => {
 		await test.step('creating an invitation mails the link, in the language chosen', async () => {
 			const form = page.locator('form[action="?/create"]');
 			await form.getByLabel('E-Mail-Adresse').fill(invitee);
-			await form.getByLabel('Rolle').selectOption('member');
-			await form.getByLabel('Sprache der E-Mail').selectOption('en');
+			await chooseOption(form, 'Rolle', 'Mitglied');
+			await chooseOption(form, 'Sprache der E-Mail', 'English');
 			const since = new Date(Date.now() - 2_000);
 			await form.getByRole('button', { name: 'Einladung senden' }).click();
 
@@ -205,7 +206,7 @@ test.describe('the admin area for an admin', () => {
 		});
 
 		await test.step('the log filters by action and by day', async () => {
-			await page.getByLabel('Aktion').selectOption('invitation.revoke');
+			await chooseOption(page, 'Aktion', 'invitation.revoke');
 			await page.getByRole('button', { name: 'Filtern' }).click();
 			const actions = page
 				.getByRole('table')

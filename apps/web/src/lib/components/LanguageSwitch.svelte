@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale, isLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
-	import Field from './Field.svelte';
-	import Select from './Select.svelte';
+	import { getLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
+	import Menu from './Menu.svelte';
+	import MenuItem from './MenuItem.svelte';
 
 	interface Props {
 		/**
@@ -16,11 +15,8 @@
 
 	let { signedIn = false }: Props = $props();
 
-	const hydrated = useHydrated();
-
 	// Each language is named in itself, whichever one is active.
 	const names: Record<Locale, string> = { de: 'Deutsch', en: 'English' };
-	const options = locales.map((locale) => ({ value: locale, label: names[locale], lang: locale }));
 
 	async function saveForAccount(chosen: Locale): Promise<boolean> {
 		try {
@@ -35,15 +31,12 @@
 		}
 	}
 
-	async function choose(event: Event & { currentTarget: HTMLSelectElement }) {
-		const select = event.currentTarget;
-		const chosen = select.value;
-		if (!isLocale(chosen)) return;
+	async function choose(chosen: Locale) {
+		if (chosen === getLocale()) return;
 		if (signedIn) {
 			// The server writes the cookie with the account, so the page only has to be loaded again.
-			// Without the account's yes the page stays as it is, and so does the select.
+			// Without the account's yes the page stays as it is, and so does the choice shown.
 			if (await saveForAccount(chosen)) location.reload();
-			else select.value = getLocale();
 			return;
 		}
 		// Stores the choice in a cookie and reloads the page in that language.
@@ -51,14 +44,10 @@
 	}
 </script>
 
-<Field label={m.language_label()} labelHidden>
-	<Select
-		{options}
-		value={getLocale()}
-		onchange={choose}
-		disabled={!hydrated.current}
-		size="dense"
-		inline
-		class="text-sm font-medium"
-	/>
-</Field>
+<Menu label={m.language_label()} value={names[getLocale()]} icon="language">
+	{#each locales as locale (locale)}
+		<MenuItem lang={locale} checked={locale === getLocale()} onclick={() => choose(locale)}>
+			{names[locale]}
+		</MenuItem>
+	{/each}
+</Menu>

@@ -232,7 +232,6 @@
 <section aria-labelledby="passkeys-heading">
 	<Card>
 		<h2 id="passkeys-heading" class="text-heading">{m.settings_passkeys_title()}</h2>
-		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_passkeys_intro()}</p>
 
 		<!-- What happened is announced here and takes the focus, because its row may be gone. -->
 		<Notices bind:this={notices} {notice} focusable class="mt-4" />
@@ -270,6 +269,7 @@
 				{#snippet actions(passkey: Passkey)}
 					<Button
 						variant="secondary"
+						icon="edit"
 						disabled={!hydrated.current}
 						aria-label={m.settings_passkeys_rename_for({ name: nameOf(passkey) })}
 						onclick={() => askRename(passkey)}
@@ -278,6 +278,7 @@
 					</Button>
 					<Button
 						variant="secondary"
+						icon="trash"
 						disabled={!hydrated.current}
 						aria-label={m.settings_passkeys_remove_for({ name: nameOf(passkey) })}
 						onclick={() => askRemove(passkey)}
@@ -306,7 +307,7 @@
 				/>
 			</Field>
 			<div>
-				<Button type="submit" disabled={!supported || adding}>
+				<Button type="submit" icon="plus" disabled={!supported || adding}>
 					{adding ? m.settings_passkeys_adding() : m.settings_passkeys_add()}
 				</Button>
 			</div>
@@ -320,7 +321,7 @@
 				<div class="grid gap-3">
 					<p>{m.settings_passkeys_fresh_text()}</p>
 					<form method="POST" action={resolve('/sign-out')} use:enhance={signInAgain}>
-						<Button type="submit" variant="secondary" disabled={signingOut}>
+						<Button type="submit" variant="secondary" icon="sign-in" disabled={signingOut}>
 							{signingOut ? m.settings_passkeys_signing_out() : m.settings_passkeys_sign_in_again()}
 						</Button>
 					</form>
