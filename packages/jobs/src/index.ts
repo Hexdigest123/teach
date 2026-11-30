@@ -8,6 +8,13 @@ export type {
 	RetryPolicy
 } from './definition';
 export { explainAttempt, jobDefinitions, selftest, studyCheck } from './definitions';
+export {
+	ingestDraftGraph,
+	ingestExtractTasks,
+	ingestMapTasks,
+	ingestParse,
+	ingestSegment
+} from './ingest-definitions';
 export type { JobKind } from './definitions';
 export { canonicalJson, inputHash } from './hash';
 export { queueNames } from './queues';

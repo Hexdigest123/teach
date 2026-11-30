@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import { defineJob, defineJobs } from './definition';
+import {
+	ingestDraftGraph,
+	ingestExtractTasks,
+	ingestMapTasks,
+	ingestParse,
+	ingestSegment
+} from './ingest-definitions';
 
 /**
  * A job that does nothing useful and takes `steps` steps of `stepMs` each, reporting progress
@@ -52,5 +59,14 @@ export const studyCheck = defineJob({
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
-export const jobDefinitions = defineJobs(selftest, explainAttempt, studyCheck);
+export const jobDefinitions = defineJobs(
+	selftest,
+	explainAttempt,
+	studyCheck,
+	ingestParse,
+	ingestSegment,
+	ingestExtractTasks,
+	ingestDraftGraph,
+	ingestMapTasks
+);
 export type JobKind = keyof typeof jobDefinitions;
