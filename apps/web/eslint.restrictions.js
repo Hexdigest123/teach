@@ -167,7 +167,7 @@ export const restrictions = [
 		// The link of these components is an address that the caller has resolved, or an
 		// external one that is not resolved at all.
 		name: 'restrictions/links',
-		files: ['src/lib/components/{Button,Link,SubNav}.svelte'],
+		files: ['src/lib/components/{Button,Link,MenuItem,SubNav}.svelte'],
 		rules: { 'svelte/no-navigation-without-resolve': 'off' }
 	},
 	{ name: 'restrictions/imports', rules: noImports(gsap, icons) },

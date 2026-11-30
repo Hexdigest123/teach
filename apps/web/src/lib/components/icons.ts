@@ -3,6 +3,7 @@ import type { LucideProps } from '@lucide/svelte';
 import ArrowDown from '@lucide/svelte/icons/arrow-down';
 import ArrowUp from '@lucide/svelte/icons/arrow-up';
 import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
+import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 import Check from '@lucide/svelte/icons/check';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -22,6 +23,7 @@ import LogIn from '@lucide/svelte/icons/log-in';
 import LogOut from '@lucide/svelte/icons/log-out';
 import Mail from '@lucide/svelte/icons/mail';
 import Monitor from '@lucide/svelte/icons/monitor';
+import Moon from '@lucide/svelte/icons/moon';
 import OctagonExclamationPoint from '@lucide/svelte/icons/octagon-exclamation-point';
 import Pencil from '@lucide/svelte/icons/pencil';
 import Plus from '@lucide/svelte/icons/plus';
@@ -32,6 +34,7 @@ import Send from '@lucide/svelte/icons/send';
 import Settings from '@lucide/svelte/icons/settings';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Smartphone from '@lucide/svelte/icons/smartphone';
+import Sun from '@lucide/svelte/icons/sun';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Trash from '@lucide/svelte/icons/trash';
 import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
@@ -64,6 +67,10 @@ export const icons = {
 	shield: ShieldCheck,
 	language: Languages,
 	theme: SunMoon,
+	'theme-system': Monitor,
+	'theme-light': Sun,
+	'theme-dark': Moon,
+	today: CalendarCheck,
 
 	// Messages. The four kinds of Alert.
 	info: Info,

@@ -12,7 +12,8 @@ describe('Field', () => {
 		async (control) => {
 			const screen = await render(FieldHost, { control, label: 'The control' });
 			const element = screen.getByLabelText('The control').element();
-			expect(element.tagName.toLowerCase()).toBe(control);
+			// The select is our own listbox: a button with the role of a combobox.
+			expect(element.tagName.toLowerCase()).toBe(control === 'select' ? 'button' : control);
 			const label = screen.container.querySelector('label');
 			expect(label?.getAttribute('for')).toBe(element.id);
 			expect(element.id).not.toBe('');
