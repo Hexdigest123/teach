@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { daysText, examDateText, roleLabel, statusLabel } from '#lib/courses/labels.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -12,9 +13,11 @@
 		course: CourseSummary;
 		/** The level of the heading of the card: 2 under a page title. */
 		headingLevel?: 2 | 3;
+		/** What waits in the course and the way to start: the Today screen puts them under the facts. */
+		footer?: Snippet;
 	}
 
-	let { course, headingLevel = 2 }: Props = $props();
+	let { course, headingLevel = 2, footer }: Props = $props();
 
 	const locale = getLocale();
 	const exam = $derived(
@@ -53,4 +56,5 @@
 			<Chip icon="file">{m.courses_sources_count({ count: course.sourceCount })}</Chip>
 		{/if}
 	</div>
+	{@render footer?.()}
 </Card>

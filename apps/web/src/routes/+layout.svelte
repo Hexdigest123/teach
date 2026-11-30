@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppHeader from '#lib/components/AppHeader.svelte';
+	import { provideGameSetting } from '#lib/game-elements.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import './layout.css';
 	import type { LayoutProps } from './$types';
@@ -13,6 +14,9 @@
 
 	// During a check nothing but the task is on screen: the session player brings its own header and main.
 	const session = $derived(page.route.id === '/courses/[id]/study');
+
+	// The mascot, the game components and the sound switch follow the setting of the person.
+	provideGameSetting(() => data.game);
 </script>
 
 <svelte:head>
@@ -27,11 +31,14 @@
 </a>
 
 {#if session}
-	{@render children()}
+	<!-- The player has its own main; the setting reaches it through this wrapper. -->
+	<div class="contents" data-game={data.game.mode}>
+		{@render children()}
+	</div>
 {:else}
 	<AppHeader user={data.user} theme={data.theme} />
 
-	<main id="main" tabindex="-1" class="mx-auto max-w-5xl px-4 py-8">
+	<main id="main" tabindex="-1" class="mx-auto max-w-5xl px-4 py-8" data-game={data.game.mode}>
 		{@render children()}
 	</main>
 {/if}

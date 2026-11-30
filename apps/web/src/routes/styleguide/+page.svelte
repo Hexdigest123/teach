@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GameStyleguide from '#lib/components/game/GameStyleguide.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { pageTitle } from '#lib/brand.ts';
@@ -963,6 +964,8 @@
 		</div>
 	</div>
 </section>
+
+<GameStyleguide />
 
 <section aria-labelledby="content-heading" class="mt-12">
 	<h2 id="content-heading" class="text-heading">{m.styleguide_content_heading()}</h2>
