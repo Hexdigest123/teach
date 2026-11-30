@@ -8,7 +8,6 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import ReviewNav from '#lib/components/review/ReviewNav.svelte';
 	import type { DataColumn, DataFilter } from '#lib/components/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -96,8 +95,6 @@
 </svelte:head>
 
 <PageHeader level={2} size="heading" title={m.review_coverage_title()} />
-<ReviewNav courseId={data.courseId} current="coverage" />
-
 <div class="mt-6 grid gap-6">
 	<ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={m.review_coverage_summary()}>
 		<li>

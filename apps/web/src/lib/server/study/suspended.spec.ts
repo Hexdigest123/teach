@@ -54,7 +54,7 @@ describe('an item that is suspended after a session was planned', () => {
 
 	it('is not served, cannot be answered, and the session goes on with the next task', async () => {
 		const session = await startCheckSession(deps, learner, courseId);
-		const planned = (session.plan as { itemIds: string[] }).itemIds;
+		const planned = (session.plan as unknown as { itemIds: string[] }).itemIds;
 		expect(planned.length).toBeGreaterThan(1);
 		const first = await loadStudyPage(deps, learner, courseId, session.id);
 		if (first.state !== 'session' || first.current === null) throw new Error('expected a task');

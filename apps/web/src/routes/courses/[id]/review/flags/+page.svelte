@@ -8,7 +8,6 @@
 	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { flagKindLabel, flagStatusLabel } from '#lib/components/review/labels.ts';
-	import ReviewNav from '#lib/components/review/ReviewNav.svelte';
 	import type { DataColumn, DataFilter } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -66,8 +65,6 @@
 </svelte:head>
 
 <PageHeader level={2} size="heading" title={m.review_flags_title()} />
-<ReviewNav courseId={data.courseId} current="flags" />
-
 <div class="mt-6">
 	<DataTable
 		caption={m.review_flags_caption()}

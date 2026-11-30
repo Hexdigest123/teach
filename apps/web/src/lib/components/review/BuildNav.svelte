@@ -39,6 +39,24 @@
 				href: resolve('/courses/[id]/review/weights', { id: courseId }),
 				label: m.review_nav_weights(),
 				current: path.startsWith(`${base}/review/weights`)
+			},
+			{
+				href: resolve('/courses/[id]/review/templates', { id: courseId }),
+				label: m.review_nav_templates(),
+				icon: 'file' as const,
+				current: path.startsWith(`${base}/review/templates`)
+			},
+			{
+				href: resolve('/courses/[id]/review/flags', { id: courseId }),
+				label: m.review_nav_flags(),
+				icon: 'flag' as const,
+				current: path.startsWith(`${base}/review/flags`)
+			},
+			{
+				href: resolve('/courses/[id]/review/coverage', { id: courseId }),
+				label: m.review_nav_coverage(),
+				icon: 'forecast' as const,
+				current: path.startsWith(`${base}/review/coverage`)
 			}
 		];
 	});
@@ -46,7 +64,7 @@
 
 <!--
 	@component
-	The steps of building a course, side by side: the files, the processing, and the three
-	reviews that follow it. Every page of that work carries it.
+	The steps of building a course, side by side: the files, the processing, the three
+	reviews that follow it, and the item factory: templates, flags and coverage. Every page of that work carries it.
 -->
 <SubNav label={m.review_nav_label()} {items} size="dense" class={className} />

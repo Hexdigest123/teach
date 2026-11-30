@@ -12,7 +12,6 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import ReviewNav from '#lib/components/review/ReviewNav.svelte';
 	import { reviewProblemText } from '#lib/components/review/labels.ts';
 	import type { DataColumn, DataFilter } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
@@ -76,8 +75,6 @@
 </svelte:head>
 
 <PageHeader level={2} size="heading" title={m.review_templates_title()} />
-<ReviewNav courseId={data.courseId} current="templates" />
-
 <div class="mt-6 grid gap-6">
 	<div class="flex flex-wrap items-center gap-2">
 		{#each reviewStatuses as status (status)}
