@@ -63,5 +63,14 @@
 	"styleguide_chip_xp": "120 XP",
 	"styleguide_chip_streak": "7 Tage",
 	"styleguide_chip_mastered": "sitzt",
-	"styleguide_content_heading": "Aufgabe mit Formeln"
+	"styleguide_content_heading": "Aufgabe mit Formeln",
+	"admin_nav_label": "Verwaltung",
+	"admin_nav_invitations": "Einladungen",
+	"admin_loading": "Wird geladen …",
+	"admin_error_title": "Das hat nicht geklappt",
+	"admin_error_text": "Die Seite konnte nicht geladen werden. Lade sie neu. Falls es weiter fehlschlägt, prüfe, ob die Datenbank läuft.",
+	"admin_error_retry": "Neu laden",
+	"admin_error_details": "Technische Details",
+	"admin_error_status": "Status {status}: {message}",
+	"admin_invitations_title": "Einladungen"
 }

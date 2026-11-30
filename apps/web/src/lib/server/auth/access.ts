@@ -20,7 +20,10 @@ export const routeAccess = {
 	// Where a person signs in, and where an invitation link leads. Everyone must
 	// be able to open both.
 	'/sign-in': 'public',
-	'/invite/[token]': 'public'
+	'/invite/[token]': 'public',
+	// The admin area. Each load, action and endpoint under it asks for an admin as well.
+	'/admin': 'admin',
+	'/admin/invitations': 'admin'
 } as const satisfies Record<string, Access>;
 
 /**

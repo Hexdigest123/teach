@@ -63,5 +63,14 @@
 	"styleguide_chip_xp": "120 XP",
 	"styleguide_chip_streak": "7 days",
 	"styleguide_chip_mastered": "mastered",
-	"styleguide_content_heading": "Task with formulas"
+	"styleguide_content_heading": "Task with formulas",
+	"admin_nav_label": "Administration",
+	"admin_nav_invitations": "Invitations",
+	"admin_loading": "Loading …",
+	"admin_error_title": "That did not work",
+	"admin_error_text": "The page could not be loaded. Reload it. If it keeps failing, check that the database is running.",
+	"admin_error_retry": "Reload",
+	"admin_error_details": "Technical details",
+	"admin_error_status": "Status {status}: {message}",
+	"admin_invitations_title": "Invitations"
 }
