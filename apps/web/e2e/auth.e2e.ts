@@ -29,11 +29,12 @@ test.describe('the authentication endpoints of the running server', () => {
 	});
 
 	test('answer a request for a code the same way for an address with no account, and send nothing', async ({
-		request
+		request,
+		baseURL
 	}) => {
 		const address = `${randomUUID()}@example.test`;
 		const response = await request.post('/api/auth/email-otp/send-verification-otp', {
-			headers: { ...ownAddress(), origin: 'http://localhost:4173' },
+			headers: { ...ownAddress(), origin: baseURL ?? '' },
 			data: { email: address, type: 'sign-in' }
 		});
 		expect(response.status()).toBe(200);
