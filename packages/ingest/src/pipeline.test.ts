@@ -107,6 +107,49 @@ describe('drafting the skill graph', () => {
 		expect(evaluation).toMatchObject({ found: 6, invented: 0, edgePrecision: 1, recall: 1 });
 	});
 
+	it('adds a document to an existing graph without touching what is there', async () => {
+		const { gateway } = setup();
+		const all = chunksOf();
+		const lecture = all.filter((c) => c.documentId === 'lecture');
+		const rest = all.filter((c) => c.documentId !== 'lecture');
+		const first = await draftGraph({
+			gateway,
+			embed: fakeEmbedder,
+			context: { courseId: 'c1' },
+			chunks: lecture,
+			newId
+		});
+		const approved = {
+			...first.graph,
+			skills: first.graph.skills.map((s, i) =>
+				i === 0 ? { ...s, status: 'approved' as const } : s
+			)
+		};
+		const second = await draftGraph({
+			gateway,
+			embed: fakeEmbedder,
+			context: { courseId: 'c1' },
+			chunks: rest,
+			newId,
+			existing: approved,
+			totalChunkCount: all.length
+		});
+		// Every skill that was there is still there, with its id, name and status.
+		for (const skill of approved.skills) {
+			const kept = second.graph.skills.find((s) => s.id === skill.id);
+			expect(kept).toMatchObject({ name: skill.name, status: skill.status });
+			expect(kept!.chunkIds).toEqual(expect.arrayContaining(skill.chunkIds));
+		}
+		expect(second.graph.skills).toHaveLength(approved.skills.length);
+		// The sheet's spelling of a skill was merged into the existing one and points to its tasks too.
+		const compute = second.graph.skills.find(
+			(s) => s.name === skillNames['compute-eigenvalues'][0]
+		)!;
+		expect(compute.chunkIds.some((id) => id.startsWith('1-'))).toBe(true);
+		expect(second.newSkillIds).toEqual([]);
+		expect(findCycle(second.graph)).toBeUndefined();
+	});
+
 	it('keeps the held-out exam out of the sections it is given, by what the caller passes', () => {
 		const exam = textOf('exam-mock.md');
 		const chunks = chunksOf();

@@ -30,6 +30,8 @@ export interface DraftMisconception {
 
 export interface DraftResult {
 	graph: Graph;
+	/** The skills that this run added to `existing`. */
+	newSkillIds: string[];
 	misconceptions: DraftMisconception[];
 	report: CheckReport;
 	/** Edges the model proposed that the cycle check or the other rules refused. */
@@ -48,6 +50,14 @@ export interface DraftOptions {
 	/** Reports how far the passes are, for the progress of the job. */
 	onStep?(done: number, total: number): Promise<void> | void;
 	maxSectionCharacters?: number;
+	/**
+	 * The graph the course has already: skills of earlier documents, approved ones included. They
+	 * are never dropped or renamed here; new skills may be merged into them, and edges are only
+	 * proposed where at least one end is a new skill.
+	 */
+	existing?: Graph;
+	/** The number of chunks of the whole course, for the sane range of skills. */
+	totalChunkCount?: number;
 }
 
 export const SECTION_CHARACTERS = 7000;
@@ -133,18 +143,31 @@ function slugOf(name: string, taken: Set<string>): string {
 	return slug;
 }
 
-/** Candidates become draft skills; two with the same name are one before the model sees them. */
-function toGraph(candidates: readonly Candidate[], newId: () => string): Graph {
-	const taken = new Set<string>();
+/**
+ * Candidates become draft skills added to `existing`. A candidate with the name of a skill that
+ * exists points that skill to its passages too; two candidates with one name are one skill.
+ */
+function toGraph(
+	candidates: readonly Candidate[],
+	existing: Graph,
+	newId: () => string
+): { graph: Graph; newIds: Set<string> } {
+	const taken = new Set(existing.skills.map((skill) => skill.slug));
 	const byName = new Map<string, GraphSkill>();
+	for (const skill of existing.skills)
+		if (skill.status !== 'retired') byName.set(skill.name.toLocaleLowerCase('de'), skill);
+	const skills = existing.skills.map((skill) => ({ ...skill }));
+	const known = new Map(skills.map((skill) => [skill.id, skill]));
+	const newIds = new Set<string>();
 	for (const candidate of candidates) {
 		const key = candidate.name.toLocaleLowerCase('de');
-		const existing = byName.get(key);
-		if (existing) {
-			existing.chunkIds = [...new Set([...existing.chunkIds, ...candidate.chunkIds])];
+		const same = byName.get(key);
+		if (same) {
+			const target = known.get(same.id)!;
+			target.chunkIds = [...new Set([...target.chunkIds, ...candidate.chunkIds])];
 			continue;
 		}
-		byName.set(key, {
+		const made: GraphSkill = {
 			id: newId(),
 			slug: slugOf(candidate.name, taken),
 			name: candidate.name,
@@ -153,14 +176,19 @@ function toGraph(candidates: readonly Candidate[], newId: () => string): Graph {
 			targetLevel: candidate.targetLevel,
 			status: 'draft',
 			chunkIds: [...candidate.chunkIds]
-		});
+		};
+		skills.push(made);
+		known.set(made.id, made);
+		byName.set(key, made);
+		newIds.add(made.id);
 	}
-	return { skills: [...byName.values()], edges: [] };
+	return { graph: { skills, edges: existing.edges.map((edge) => ({ ...edge })) }, newIds };
 }
 
 async function consolidate(
 	options: DraftOptions,
 	graph: Graph,
+	newIds: ReadonlySet<string>,
 	granularity: 'coarser' | 'finer' | null
 ): Promise<Graph> {
 	if (graph.skills.length < 2) return graph;
@@ -198,11 +226,17 @@ async function consolidate(
 	});
 	let merged = graph;
 	for (const group of value.groups) {
-		const result = mergeSkills(merged, group.keep_id, group.merge_ids, group.name);
+		const ids = [...new Set([group.keep_id, ...group.merge_ids])];
+		const old = ids.filter((id) => !newIds.has(id));
+		// A skill that existed before is never dropped; two of them are never merged here.
+		if (old.length > 1) continue;
+		const keep = old[0] ?? group.keep_id;
+		const rest = ids.filter((id) => id !== keep);
+		const result = mergeSkills(merged, keep, rest, old.length === 0 ? group.name : undefined);
 		// A group that names a skill that does not exist, or a name that is taken, is dropped.
 		if (result.ok) merged = result.graph;
 		else {
-			const withoutName = mergeSkills(merged, group.keep_id, group.merge_ids);
+			const withoutName = mergeSkills(merged, keep, rest);
 			if (withoutName.ok) merged = withoutName.graph;
 		}
 	}
@@ -223,22 +257,24 @@ function describeSkills(graph: Graph): string {
  * through `addEdge`, so a model that proposes a circle gets that edge refused, not stored.
  */
 export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
+	const existing: Graph = options.existing ?? { skills: [], edges: [] };
 	const candidates = await draftCandidates(options);
-	const base = toGraph(candidates, options.newId);
+	const { graph: base, newIds } = toGraph(candidates, existing, options.newId);
 	const steps = sections(options.chunks, options.maxSectionCharacters).length + 3;
-	const range = skillRangeFor(options.chunks.length);
+	const range = skillRangeFor(options.totalChunkCount ?? options.chunks.length);
 
-	let graph = await consolidate(options, base, null);
+	let graph = await consolidate(options, base, newIds, null);
 	await options.onStep?.(steps - 2, steps);
 	let reruns = 0;
 	const first = checkGraph(graph, { skillRange: range });
-	if (first.granularity !== null) {
-		graph = await consolidate(options, base, first.granularity);
+	if (first.granularity !== null && newIds.size > 0) {
+		graph = await consolidate(options, base, newIds, first.granularity);
 		reruns = 1;
 	}
+	const survivors = new Set(graph.skills.filter((skill) => newIds.has(skill.id)).map((s) => s.id));
 
 	const refusedEdges: DraftResult['refusedEdges'] = [];
-	if (graph.skills.length >= 2) {
+	if (graph.skills.length >= 2 && survivors.size > 0) {
 		const value = await askObject(options.gateway, {
 			role: 'author',
 			prompt: ingestSkillEdges,
@@ -246,6 +282,7 @@ export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 			messages: [{ role: 'user', content: untrusted('skills', describeSkills(graph)) }]
 		});
 		for (const edge of value.edges) {
+			if (!survivors.has(edge.from_id) && !survivors.has(edge.to_id)) continue;
 			const result = addEdge(graph, {
 				from: edge.from_id,
 				to: edge.to_id,
@@ -253,24 +290,25 @@ export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 				rationale: edge.rationale
 			});
 			if (result.ok) graph = result.graph;
-			else refusedEdges.push({ from: edge.from_id, to: edge.to_id, code: result.error.code });
+			else if (result.error.code !== 'duplicate_edge')
+				refusedEdges.push({ from: edge.from_id, to: edge.to_id, code: result.error.code });
 		}
 	}
 	await options.onStep?.(steps - 1, steps);
 
 	const misconceptions: DraftMisconception[] = [];
-	if (graph.skills.length > 0) {
+	if (survivors.size > 0) {
+		const added = { skills: graph.skills.filter((skill) => survivors.has(skill.id)), edges: [] };
 		const value = await askObject(options.gateway, {
 			role: 'author',
 			prompt: ingestSkillMisconceptions,
 			context: { ...options.context, entityKind: 'course' },
-			messages: [{ role: 'user', content: untrusted('skills', describeSkills(graph)) }]
+			messages: [{ role: 'user', content: untrusted('skills', describeSkills(added)) }]
 		});
-		const known = new Set(graph.skills.map((skill) => skill.id));
 		const perSkill = new Map<string, number>();
 		for (const item of value.items) {
 			const count = perSkill.get(item.skill_id) ?? 0;
-			if (!known.has(item.skill_id) || count >= MAX_MISCONCEPTIONS || item.label.trim() === '')
+			if (!survivors.has(item.skill_id) || count >= MAX_MISCONCEPTIONS || item.label.trim() === '')
 				continue;
 			perSkill.set(item.skill_id, count + 1);
 			misconceptions.push({
@@ -284,6 +322,7 @@ export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 
 	return {
 		graph,
+		newSkillIds: [...survivors],
 		misconceptions,
 		report: checkGraph(graph, { skillRange: range }),
 		refusedEdges,

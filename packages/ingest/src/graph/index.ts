@@ -26,3 +26,13 @@ export type {
 } from './types';
 export { draftGraph, sections } from './draft';
 export type { DraftChunk, DraftMisconception, DraftOptions, DraftResult } from './draft';
+export {
+	applyGraphEdit,
+	idSource,
+	loadGraph,
+	lockGraph,
+	moveSkillDataOnMerge,
+	newUuids,
+	saveGraph,
+	saveMisconceptions
+} from './store';

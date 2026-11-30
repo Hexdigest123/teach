@@ -370,9 +370,12 @@ export {
 	EMBEDDING_DIMENSIONS,
 	documentDraft,
 	misconception,
+	skill,
 	skillEdge,
 	sourceChunk,
+	sourceDocument,
 	sourcePage,
 	sourceTask,
-	sourceTaskSkill
+	sourceTaskSkill,
+	user
 } from './schema';
