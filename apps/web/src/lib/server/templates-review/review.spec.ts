@@ -418,6 +418,7 @@ describe('the review of a course', () => {
 		it('queues the first variants and publishes the course once the threshold is reached', async () => {
 			const course = await createCourseWithOwner(db, { ownerId: owner.id, title: 'Statistics' });
 			await addCourseMember(db, course.id, editor.id, 'editor');
+			await addCourseMember(db, course.id, learner.id, 'learner');
 			await setCourseStatus(db, course.id, 'review');
 			const heavy = await createSkill(db, { courseId: course.id, slug: 'h', name: 'Heavy' });
 			const light = await createSkill(db, { courseId: course.id, slug: 'l', name: 'Light' });
