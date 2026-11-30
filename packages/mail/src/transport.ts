@@ -1,10 +1,13 @@
 import { createTransport } from 'nodemailer';
 import type { MailConfig, MailLocale, RenderedMessage } from './types';
+import { safeLink } from './format';
 import { MailError, assertHeaderValue, hasControlCharacter, parseAddress } from './validate';
 
 export interface OutgoingMail extends RenderedMessage {
 	to: string;
 	locale: MailLocale;
+	/** A link that ends the mails of this kind: sent as the List-Unsubscribe header. No one-click post: it comes without an Origin header, which the web app refuses. */
+	unsubscribeUrl?: string;
 }
 
 export interface SmtpTransport {
@@ -70,7 +73,14 @@ export function createSmtpTransport(config: MailConfig): SmtpTransport {
 				subject: mail.subject,
 				text: mail.text,
 				html: mail.html,
-				headers: { 'Content-Language': mail.locale },
+				headers: {
+					'Content-Language': mail.locale,
+					...(mail.unsubscribeUrl === undefined
+						? {}
+						: {
+								'List-Unsubscribe': `<${safeLink('unsubscribeUrl', mail.unsubscribeUrl)}>`
+							})
+				},
 				envelope: { from, to }
 			});
 		},

@@ -42,6 +42,20 @@ const samples = {
 		newAddress: 'anna@neu.example.org',
 		at,
 		timeZone: 'Europe/Berlin'
+	},
+	'course-invitation': {
+		inviterName: 'Anna Beispiel',
+		courseTitle: 'Analysis I',
+		role: 'editor',
+		link: 'https://teach.example.org/courses/join/Xk3j9Zq2',
+		expiresAt: at,
+		timeZone: 'Europe/Berlin'
+	},
+	'daily-reminder': {
+		dueCount: 1,
+		minutes: 2,
+		link: 'https://teach.example.org/',
+		unsubscribeLink: 'https://teach.example.org/unsubscribe/3f1c9d2e.abcdef'
 	}
 } satisfies MessageData;
 

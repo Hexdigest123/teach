@@ -153,5 +153,67 @@ export const de: Copy = {
 			],
 			footer
 		};
+	},
+
+	'course-invitation'(data) {
+		const inviter = cleanName(data.inviterName);
+		const course = cleanName(data.courseTitle) ?? 'einen Kurs';
+		const link = safeLink('link', data.link);
+		const expires = formatInstant('expiresAt', data.expiresAt, 'de', data.timeZone);
+		const role = data.role === 'editor' ? 'Bearbeitung' : 'Lernende oder Lernender';
+		return {
+			subject:
+				inviter === null
+					? `Einladung in den Kurs „${course}“`
+					: `${inviter} hat dich in den Kurs „${course}“ eingeladen`,
+			heading: `Einladung in „${course}“`,
+			blocks: [
+				{
+					type: 'paragraph',
+					text:
+						inviter === null
+							? `Du wurdest in den Kurs „${course}“ eingeladen, als ${role}.`
+							: `${inviter} hat dich in den Kurs „${course}“ eingeladen, als ${role}.`
+				},
+				{
+					type: 'paragraph',
+					text: 'Melde dich mit dieser E-Mail-Adresse an und öffne den Link, um beizutreten. Deine Antworten bleiben allein deine: Andere Mitglieder des Kurses sehen sie nie.'
+				},
+				{ type: 'action', label: 'Dem Kurs beitreten', url: link, fallback: linkFallback },
+				{
+					type: 'paragraph',
+					text: `Der Link ist bis ${expires} gültig und kann einmal verwendet werden.`
+				},
+				{
+					type: 'paragraph',
+					text: 'Kennst du die einladende Person nicht oder hast du nicht damit gerechnet, ignoriere diese E-Mail. Es passiert nichts, solange du den Link nicht öffnest.'
+				}
+			],
+			footer
+		};
+	},
+
+	'daily-reminder'(data) {
+		const count = positiveInteger('dueCount', data.dueCount);
+		const minutes = positiveInteger('minutes', data.minutes);
+		const link = safeLink('link', data.link);
+		const unsubscribe = safeLink('unsubscribeLink', data.unsubscribeLink);
+		const unit = minutes === 1 ? 'Minute' : 'Minuten';
+		const what = count === 1 ? '1 Check ist fällig' : `${count} Checks sind fällig`;
+		return {
+			subject: `${what}, etwa ${minutes} ${unit}.`,
+			heading: 'Checks sind fällig',
+			blocks: [
+				{ type: 'paragraph', text: `${what}, etwa ${minutes} ${unit}.` },
+				{ type: 'action', label: 'Checks öffnen', url: link, fallback: linkFallback },
+				{
+					type: 'action',
+					label: 'Erinnerungen beenden',
+					url: unsubscribe,
+					fallback: 'Um diese E-Mails zu beenden, öffne diesen Link:'
+				}
+			],
+			footer
+		};
 	}
 };

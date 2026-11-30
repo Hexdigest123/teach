@@ -1,7 +1,13 @@
 export type MailLocale = 'de' | 'en';
 
 export type MessageKind =
-	'invitation' | 'sign-in-code' | 'new-passkey' | 'code-sign-in' | 'email-changed';
+	| 'invitation'
+	| 'sign-in-code'
+	| 'new-passkey'
+	| 'code-sign-in'
+	| 'email-changed'
+	| 'course-invitation'
+	| 'daily-reminder';
 
 /** What each message needs. `timeZone` is an IANA name and defaults to UTC. */
 export interface MessageData {
@@ -11,6 +17,20 @@ export interface MessageData {
 	'code-sign-in': { at: Date; timeZone?: string; settingsLink: string };
 	/** Goes to the old address and to the new one; `at` is the moment of the change. */
 	'email-changed': { oldAddress: string; newAddress: string; at: Date; timeZone?: string };
+	/** An owner invites a person who has an account into a course. `role` is what they become. */
+	'course-invitation': {
+		inviterName: string | null;
+		courseTitle: string;
+		role: 'editor' | 'learner';
+		link: string;
+		expiresAt: Date;
+		timeZone?: string;
+	};
+	/**
+	 * What is due and how long it takes, nothing else: no streak, no loss. `unsubscribeLink` is
+	 * also sent as the List-Unsubscribe header.
+	 */
+	'daily-reminder': { dueCount: number; minutes: number; link: string; unsubscribeLink: string };
 }
 
 export interface RenderedMessage {

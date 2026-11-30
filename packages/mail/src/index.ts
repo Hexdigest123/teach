@@ -11,3 +11,4 @@ export type {
 	MessageKind,
 	RenderedMessage
 } from './types';
+export { signUnsubscribeToken, unsubscribeKey, verifyUnsubscribeToken } from './unsubscribe';

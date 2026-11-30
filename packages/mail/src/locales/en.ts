@@ -149,5 +149,67 @@ export const en: Copy = {
 			],
 			footer
 		};
+	},
+
+	'course-invitation'(data) {
+		const inviter = cleanName(data.inviterName);
+		const course = cleanName(data.courseTitle) ?? 'a course';
+		const link = safeLink('link', data.link);
+		const expires = formatInstant('expiresAt', data.expiresAt, 'en', data.timeZone);
+		const role = data.role === 'editor' ? 'editor' : 'learner';
+		return {
+			subject:
+				inviter === null
+					? `Invitation to the course “${course}”`
+					: `${inviter} invited you to the course “${course}”`,
+			heading: `Invitation to “${course}”`,
+			blocks: [
+				{
+					type: 'paragraph',
+					text:
+						inviter === null
+							? `You have been invited to the course “${course}” as ${role}.`
+							: `${inviter} invited you to the course “${course}” as ${role}.`
+				},
+				{
+					type: 'paragraph',
+					text: 'Sign in with this email address and open the link to join. Your answers stay yours alone: other members of the course never see them.'
+				},
+				{ type: 'action', label: 'Join the course', url: link, fallback: linkFallback },
+				{
+					type: 'paragraph',
+					text: `The link is valid until ${expires} and can be used once.`
+				},
+				{
+					type: 'paragraph',
+					text: 'If you do not know who invited you or did not expect this, ignore this email. Nothing happens unless you open the link.'
+				}
+			],
+			footer
+		};
+	},
+
+	'daily-reminder'(data) {
+		const count = positiveInteger('dueCount', data.dueCount);
+		const minutes = positiveInteger('minutes', data.minutes);
+		const link = safeLink('link', data.link);
+		const unsubscribe = safeLink('unsubscribeLink', data.unsubscribeLink);
+		const unit = minutes === 1 ? 'minute' : 'minutes';
+		const what = count === 1 ? '1 check is due' : `${count} checks are due`;
+		return {
+			subject: `${what}, about ${minutes} ${unit}.`,
+			heading: 'Checks are due',
+			blocks: [
+				{ type: 'paragraph', text: `${what}, about ${minutes} ${unit}.` },
+				{ type: 'action', label: 'Open the checks', url: link, fallback: linkFallback },
+				{
+					type: 'action',
+					label: 'Stop these reminders',
+					url: unsubscribe,
+					fallback: 'To stop these emails, open this link:'
+				}
+			],
+			footer
+		};
 	}
 };

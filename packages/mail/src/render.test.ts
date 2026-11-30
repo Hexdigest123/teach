@@ -5,6 +5,9 @@ import type { MailLocale, MessageData, MessageKind } from './index';
 const at = new Date('2026-12-07T13:05:00Z');
 const inviteLink = 'https://teach.example.org/invitation/Xk3j9Zq2?ref=mail&lang=de';
 const settingsLink = 'https://teach.example.org/settings';
+const courseLink = 'https://teach.example.org/courses/join/Xk3j9Zq2';
+const appLink = 'https://teach.example.org/study';
+const unsubscribeLink = 'https://teach.example.org/unsubscribe/3f1c9d2e.abcdef';
 
 const samples = {
 	invitation: { inviterName: 'Anna Beispiel', link: inviteLink, expiresAt: at },
@@ -15,7 +18,15 @@ const samples = {
 		oldAddress: 'anna.beispiel@alt.example.org',
 		newAddress: 'anna@neu.example.org',
 		at
-	}
+	},
+	'course-invitation': {
+		inviterName: 'Anna Beispiel',
+		courseTitle: 'Analysis I',
+		role: 'learner',
+		link: courseLink,
+		expiresAt: at
+	},
+	'daily-reminder': { dueCount: 4, minutes: 9, link: appLink, unsubscribeLink: unsubscribeLink }
 } satisfies MessageData;
 
 const links: Record<MessageKind, string[]> = {
@@ -23,7 +34,9 @@ const links: Record<MessageKind, string[]> = {
 	'sign-in-code': [],
 	'new-passkey': [settingsLink],
 	'code-sign-in': [settingsLink],
-	'email-changed': []
+	'email-changed': [],
+	'course-invitation': [courseLink],
+	'daily-reminder': [appLink, unsubscribeLink]
 };
 
 const kinds = Object.keys(samples) as MessageKind[];
@@ -585,5 +598,40 @@ describe('data that cannot be used is refused', () => {
 			catchMailError(() => renderMessage('toString' as 'invitation', 'de', samples.invitation))
 				.reason
 		).toBe('invalid-data');
+	});
+});
+
+describe('the reminder', () => {
+	for (const locale of locales) {
+		it(`says what is due and how long in ${locale}, and never a streak or a loss`, () => {
+			const message = render('daily-reminder', locale);
+			const all = `${message.subject}\n${message.text}\n${message.html}`.toLowerCase();
+			for (const word of [
+				'streak',
+				'serie',
+				'verlier',
+				'lose',
+				'lost',
+				'danger',
+				'gefahr',
+				'risk'
+			]) {
+				expect(all).not.toContain(word);
+			}
+			expect(message.subject).toMatch(/4/);
+			expect(message.subject).toMatch(/9/);
+			expect(message.text).toContain(unsubscribeLink);
+		});
+	}
+
+	it('uses the singular for one check and one minute', () => {
+		expect(
+			render('daily-reminder', 'en', { dueCount: 1, minutes: 1, link: appLink, unsubscribeLink })
+				.subject
+		).toBe('1 check is due, about 1 minute.');
+		expect(
+			render('daily-reminder', 'de', { dueCount: 1, minutes: 1, link: appLink, unsubscribeLink })
+				.subject
+		).toBe('1 Check ist fällig, etwa 1 Minute.');
 	});
 });
