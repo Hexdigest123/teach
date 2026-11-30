@@ -15,6 +15,7 @@
 		{ route: '/settings/sessions', label: () => m.settings_nav_sessions(), icon: 'session' },
 		{ route: '/settings/game', label: () => m.game_nav_game(), icon: 'game' },
 		{ route: '/settings/notifications', label: () => m.settings_nav_notifications(), icon: 'mail' },
+		{ route: '/settings/data', label: () => m.account_data_nav(), icon: 'archive' },
 		{ route: '/transparency', label: () => m.settings_nav_providers(), icon: 'shield' }
 	] as const;
 

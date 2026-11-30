@@ -8,6 +8,7 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
+import { closeAccountDataDeps } from '#lib/server/account-data/services.ts';
 import { closeIngestQueue, startIngestQueue } from '#lib/server/courses/ingest-queue.ts';
 import { closeHandwritingDeps } from '#lib/server/handwriting/deps.ts';
 import { closeStudyDeps } from '#lib/server/study/deps.ts';
@@ -31,9 +32,12 @@ export const init: ServerInit = () => {
 	process.once(
 		'sveltekit:shutdown',
 		() =>
-			void Promise.all([closeIngestQueue(), closeStudyDeps(), closeHandwritingDeps()]).then(
-				closeConnections
-			)
+			void Promise.all([
+				closeIngestQueue(),
+				closeStudyDeps(),
+				closeHandwritingDeps(),
+				closeAccountDataDeps()
+			]).then(closeConnections)
 	);
 };
 

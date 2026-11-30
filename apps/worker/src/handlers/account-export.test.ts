@@ -52,7 +52,7 @@ describe('the export of account data', () => {
 			attempt,
 			run: {},
 			progress: async () => {},
-			commit: async () => true
+			commit: () => Promise.resolve(true)
 		}) as unknown as JobContext<never>;
 
 	it('packs the rows and the files of the person and nobody else, and expires', async () => {
@@ -94,7 +94,7 @@ describe('the export of account data', () => {
 
 		const { export: request } = await requestAccountExport(db, person!.id);
 		const handler = createExportHandler({ storage: () => storage, now: () => now });
-		await handler(context(db, { exportId: request.id }) as never);
+		await handler(context(db, { exportId: request.id }));
 
 		const [done] = await db
 			.select()
@@ -110,7 +110,7 @@ describe('the export of account data', () => {
 		expect([...archive.keys()]).toEqual(
 			expect.arrayContaining(['manifest.json', 'data/user.json', 'data/course.json'])
 		);
-		const text = (name: string) => new TextDecoder().decode(archive.get(name)!);
+		const text = (name: string) => new TextDecoder().decode(archive.get(name));
 		expect(JSON.parse(text('data/user.json'))).toHaveLength(1);
 		expect(text('data/user.json')).toContain('ada@example.org');
 		const everything = [...archive.keys()].map(text).join('\n');
@@ -118,18 +118,18 @@ describe('the export of account data', () => {
 		const uploads = [...archive.keys()].filter((name) => name.startsWith('files/uploads/'));
 		expect(uploads).toHaveLength(1);
 		expect(text(uploads[0]!)).toBe('%PDF own');
-		const manifest = JSON.parse(text('manifest.json'));
+		const manifest = JSON.parse(text('manifest.json')) as { not_included: unknown[] };
 		expect(manifest.not_included).toEqual([expect.objectContaining({ reason: 'missing' })]);
 
 		// A second run of the same job changes nothing.
-		await handler(context(db, { exportId: request.id }) as never);
+		await handler(context(db, { exportId: request.id }));
 
 		// The sweep removes it after the week, file and row.
 		const sweep = createExportSweepHandler({
 			storage: () => storage,
 			now: () => new Date(now.getTime() + 8 * 86_400_000)
 		});
-		await sweep(context(db, { day: '2026-12-09' }) as never);
+		await sweep(context(db, { day: '2026-12-09' }));
 		expect(await storage.size(done!.storageKey!)).toBeNull();
 		expect(await db.select().from(schema.accountExport)).toEqual([]);
 	});
@@ -143,9 +143,7 @@ describe('the export of account data', () => {
 		const { export: request } = await requestAccountExport(db, person!.id);
 		const broken = {
 			...storage,
-			put: async () => {
-				throw new Error('disk full at /secret/path');
-			}
+			put: () => Promise.reject(new Error('disk full at /secret/path'))
 		} as StorageDriver;
 		const handler = createExportHandler({ storage: () => broken, now: () => now });
 		await expect(handler(context(db, { exportId: request.id }, 1) as never)).rejects.toThrow();

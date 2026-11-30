@@ -126,31 +126,39 @@ export async function collectAccountData(db: Executor, userId: string): Promise<
 export interface BlockingCourse {
 	id: string;
 	title: string;
-	/** Members other than the owner. */
-	others: number;
+	/** Members other than the owner, who can take the course over. */
+	members: { id: string; name: string; role: string }[];
 }
 
 /**
  * The courses that stop the deletion of an account: courses the person owns that are not deleted
- * and that other people are members of. The owner hands the course over or deletes it first. A
- * course nobody else is in goes with the account.
+ * and that other people are members of. The owner hands the course over first. A course nobody
+ * else is in goes with the account.
  */
 export async function listBlockingCourses(db: Executor, userId: string): Promise<BlockingCourse[]> {
 	const rows = await db
 		.select({
-			id: course.id,
+			courseId: course.id,
 			title: course.title,
-			others: sql<number>`count(${courseMember.userId})::int`
+			memberId: user.id,
+			name: user.name,
+			role: courseMember.role
 		})
 		.from(course)
 		.innerJoin(
 			courseMember,
 			and(eq(courseMember.courseId, course.id), ne(courseMember.userId, userId))
 		)
+		.innerJoin(user, eq(user.id, courseMember.userId))
 		.where(and(eq(course.ownerId, userId), isNull(course.deletedAt)))
-		.groupBy(course.id, course.title, course.createdAt)
-		.orderBy(asc(course.createdAt), asc(course.id));
-	return rows;
+		.orderBy(asc(course.createdAt), asc(course.id), asc(user.name), asc(user.id));
+	const courses = new Map<string, BlockingCourse>();
+	for (const row of rows) {
+		const entry = courses.get(row.courseId) ?? { id: row.courseId, title: row.title, members: [] };
+		entry.members.push({ id: row.memberId, name: row.name, role: row.role });
+		courses.set(row.courseId, entry);
+	}
+	return [...courses.values()];
 }
 
 /** Hands a course to another member, who becomes its owner; the old owner stays an editor. */

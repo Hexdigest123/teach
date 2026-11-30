@@ -99,6 +99,39 @@ const progressGuard: Proof[] = [
 	},
 	{ spec: '../progress/progress.spec.ts', test: 'a learner, an editor and the owner may open it' }
 ];
+const accountSpec = '../account-data/account-data.spec.ts';
+const accountLoad: Proof[] = [
+	{
+		spec: accountSpec,
+		test: 'lists the exports and the blocking courses of the signed-in person only'
+	},
+	{ spec: accountSpec, test: 'is closed to someone who is not signed in' }
+];
+const accountExport: Proof[] = [
+	{
+		spec: accountSpec,
+		test: 'asks for the step-up check and builds nothing until the person confirmed'
+	}
+];
+const accountDownload: Proof[] = [
+	{
+		spec: accountSpec,
+		test: 'gives an export to its owner alone, and refuses another person, one that is not ready and one past its time alike'
+	}
+];
+const accountHandOver: Proof[] = [
+	{
+		spec: accountSpec,
+		test: 'works only for the owner, only to a member of the course, and after the step-up check'
+	}
+];
+const accountDelete: Proof[] = [
+	{
+		spec: accountSpec,
+		test: 'needs the typed address, stops while a shared course is owned, needs the step-up check, and takes only the person who asks'
+	},
+	{ spec: accountSpec, test: 'removes the files of the courses the person owned alone' }
+];
 const sharingSpec = '../sharing/sharing.spec.ts';
 const sharingMembers: Proof[] = [
 	{
@@ -1119,6 +1152,19 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			]
 		}
 	},
+	'settings/data/+page.server.ts': {
+		load: { access: 'own', identifier: null, proof: accountLoad },
+		'actions.export': { access: 'own', identifier: null, proof: accountExport },
+		'actions.handover': {
+			access: 'own',
+			identifier: 'the ids of a course and of a member',
+			proof: accountHandOver
+		},
+		'actions.delete': { access: 'own', identifier: null, proof: accountDelete }
+	},
+	'settings/data/export/[id]/+server.ts': {
+		GET: { access: 'own', identifier: 'the id of an export', proof: accountDownload }
+	},
 	'settings/passkeys/+page.server.ts': {
 		load: {
 			access: 'own',
@@ -1544,6 +1590,8 @@ describe('the data routes of the app', () => {
 			'courses/join/[token]/+page.server.ts: actions.default',
 			'courses/join/[token]/+page.server.ts: load',
 			'events/+server.ts: GET',
+			'settings/data/+page.server.ts: actions.handover',
+			'settings/data/export/[id]/+server.ts: GET',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',
 			'settings/sessions/+page.server.ts: actions.end',

@@ -136,7 +136,7 @@ describe('the plan of account data', () => {
 			expect(
 				['person', 'dependent', 'course'],
 				`${table} hangs on ${parent}, a table of a person's rows`
-			).toContain(plan[table]!.kind);
+			).toContain(plan[table].kind);
 		}
 	});
 
@@ -525,9 +525,7 @@ describe('account data of a person: export and deletion', () => {
 			JSON.stringify(left)
 		).toEqual([]);
 		expect(await mentions(subject.email)).toEqual({});
-		expect(await mentions(auditPseudonym(subject.id))).toMatchObject({
-			audit_log: expect.any(Number)
-		});
+		expect(Object.keys(await mentions(auditPseudonym(subject.id)))).toEqual(['audit_log']);
 
 		// The other person's rows are as they were, and their course lost nothing but the member.
 		// Only two tables change for them: the course they were handed, and the invitation that was

@@ -71,6 +71,9 @@ export const routeAccess = {
 	'/settings/profile': 'user',
 	'/settings/passkeys': 'user',
 	'/settings/sessions': 'user',
+	// The export of a person's data and the deletion of their account: each asks for the signed-in person.
+	'/settings/data': 'user',
+	'/settings/data/export/[id]': 'user',
 	'/settings/game': 'user',
 	// The language switch of the header, for someone who is signed in.
 	'/settings/language': 'user',
