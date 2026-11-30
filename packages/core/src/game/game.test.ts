@@ -201,7 +201,7 @@ const logArb: fc.Arbitrary<GameLog> = fc
 				})),
 				milestones: milestones.map((m) => ({
 					...m,
-					kind: m.kind as 'introduction' | 'diagnosis' | 'mock',
+					kind: m.kind,
 					courseId: 'course-1',
 					policyVersion: 1
 				})),
