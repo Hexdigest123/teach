@@ -44,6 +44,10 @@
 
 	let chosen = $state<Record<string, boolean>>({});
 	let creating = $state(false);
+
+	function choose(id: string, event: Event) {
+		chosen[id] = (event.currentTarget as HTMLInputElement).checked;
+	}
 </script>
 
 <svelte:head>
@@ -148,7 +152,8 @@
 										name="item"
 										value={candidate.id}
 										label={candidate.label}
-										bind:checked={chosen[candidate.id]}
+										checked={chosen[candidate.id] ?? false}
+										onchange={(event: Event) => choose(candidate.id, event)}
 									/>
 									{#if chosen[candidate.id]}
 										<div class="w-32">
