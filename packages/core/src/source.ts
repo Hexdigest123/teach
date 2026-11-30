@@ -4,6 +4,8 @@
  * course is shown.
  */
 
+import { canDoInCourse } from './course-policy';
+
 export const courseMemberRoles = ['owner', 'editor', 'learner'] as const;
 export type CourseMemberRole = (typeof courseMemberRoles)[number];
 
@@ -71,7 +73,7 @@ export interface SourceAccess {
 
 /** Who may add, classify and remove sources. */
 export function canManageSources(role: CourseMemberRole): boolean {
-	return role === 'owner' || role === 'editor';
+	return canDoInCourse(role, 'manage_sources');
 }
 
 /**

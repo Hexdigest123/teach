@@ -113,3 +113,8 @@ export type { CourseMemberRole, ExamRole, ParseStatus, SourceAccess, SourceKind 
 export { authoringRoles, canAuthor } from './authoring';
 export type { AuthoringRole } from './authoring';
 export * from './gates';
+export { assignableRoles, canDoInCourse, courseActions, courseAllowedRoles } from './course-policy';
+export type { CourseAction } from './course-policy';
+export { BOARD_TOP, buildBoard, weeklyXp } from './board';
+export type { Board, BoardDay, BoardMember, BoardRow } from './board';
+export * from './reminder';
