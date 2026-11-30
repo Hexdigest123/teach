@@ -26,14 +26,6 @@
 		examRoles.map((value) => ({ value, label: examRoleLabel[value]() }))
 	);
 
-	function pickKind(event: Event & { currentTarget: HTMLSelectElement }) {
-		chosenKind = event.currentTarget.value;
-	}
-
-	function pickRole(event: Event & { currentTarget: HTMLSelectElement }) {
-		chosenRole = event.currentTarget.value;
-	}
-
 	let saving = $state(false);
 	const submit: SubmitFunction = () => {
 		saving = true;
@@ -49,7 +41,13 @@
 <form method="POST" action="?/classify" use:enhance={submit} class="flex flex-wrap items-end gap-2">
 	<Input type="hidden" name="documentId" value={documentId} />
 	<Field label={m.courses_col_kind()} labelHidden>
-		<Select name="kind" size="dense" options={kindOptions} value={shownKind} onchange={pickKind} />
+		<Select
+			name="kind"
+			size="dense"
+			options={kindOptions}
+			value={shownKind}
+			onchange={(value) => (chosenKind = value)}
+		/>
 	</Field>
 	{#if shownKind === 'exam'}
 		<Field label={m.courses_col_role()} labelHidden>
@@ -58,7 +56,7 @@
 				size="dense"
 				options={roleOptions}
 				value={shownRole}
-				onchange={pickRole}
+				onchange={(value) => (chosenRole = value)}
 			/>
 		</Field>
 	{/if}
