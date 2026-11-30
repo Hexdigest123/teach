@@ -261,6 +261,7 @@
 				name={entries.length === 0 ? 'file' : undefined}
 				multiple
 				accept={accept.join(',')}
+				prompt={m.courses_drop_prompt()}
 				onchange={pick}
 			/>
 		</Field>

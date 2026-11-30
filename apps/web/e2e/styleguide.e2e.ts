@@ -80,17 +80,22 @@ test.describe('controls', () => {
 
 		await expect(primary).toHaveCSS('border-top-width', '2px');
 		await expect(primary).toHaveCSS('border-radius', '16px');
-		// The lower edge: four pixels in the deep shade of the accent.
-		await expect(primary).toHaveCSS('box-shadow', 'rgb(13, 106, 187) 0px 4px 0px 0px');
-		expect((await primary.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+		// The body is the deep shade of the accent with a white label; the lower edge is a
+		// border of four pixels inside the button, which is as high as a field: 48 px.
+		await expect(primary).toHaveCSS('background-color', 'rgb(13, 106, 187)');
+		await expect(primary).toHaveCSS('color', 'rgb(255, 255, 255)');
+		await expect(primary).toHaveCSS('border-bottom-width', '4px');
+		expect((await primary.boundingBox())?.height).toBe(48);
 
+		// Pressed, the edge thins to the width of the border and the height stays.
 		await primary.hover();
 		await page.mouse.down();
-		await expect(primary).toHaveCSS('box-shadow', 'rgb(13, 106, 187) 0px 1px 0px 0px');
+		await expect(primary).toHaveCSS('border-bottom-width', '2px');
+		expect((await primary.boundingBox())?.height).toBe(48);
 		await page.mouse.up();
 
 		await expect(disabled).toBeDisabled();
-		await expect(disabled).toHaveCSS('box-shadow', 'none');
+		await expect(disabled).toHaveCSS('border-bottom-width', '2px');
 	});
 
 	test('the progress bar has one segment per task and says where it is', async ({ page }) => {

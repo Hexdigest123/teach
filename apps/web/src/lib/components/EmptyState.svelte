@@ -53,25 +53,55 @@
 </div>
 
 <style>
+	/*
+	 * A slot that waits to be filled: a dashed outline on a raised surface. Inside a card or a
+	 * table, whose frame is already drawn, it is only its content.
+	 */
 	.empty {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 2.5rem 1.25rem;
-		border: 2px solid var(--line);
+		padding: 3rem 1.5rem;
+		border: 2px dashed var(--line-strong);
 		border-radius: var(--radius-card);
 		background-color: var(--surface-raised);
 		text-align: center;
 	}
 
 	.empty[data-compact] {
-		padding: 1.25rem 1rem;
+		padding: 1.75rem 1rem;
+	}
+
+	:global(:is(.card, .frame)) .empty {
+		border: 0;
+		background-color: transparent;
 	}
 
 	.glyph {
-		display: flex;
+		--icon-size-xl: 2.25rem;
+
+		display: grid;
+		place-items: center;
+		width: 4.5rem;
+		height: 4.5rem;
+		margin-block-end: 0.5rem;
+		border-radius: 50%;
+		background-color: var(--accent-tint);
 		color: var(--accent-text);
+	}
+
+	.empty[data-compact] .glyph {
+		--icon-size-xl: 1.75rem;
+
+		width: 3.5rem;
+		height: 3.5rem;
+	}
+
+	.picture {
+		display: flex;
+		justify-content: center;
+		width: 100%;
 	}
 
 	.title {
@@ -81,7 +111,7 @@
 	}
 
 	.text {
-		max-width: 65ch;
+		max-width: 52ch;
 		color: var(--ink-muted);
 	}
 

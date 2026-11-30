@@ -59,9 +59,10 @@
 		align-items: flex-start;
 		list-style: none;
 		border: 2px solid var(--line);
-		border-radius: var(--radius-control, 0.75rem);
+		border-block-end-width: 4px;
+		border-radius: var(--radius-card);
 		background: var(--surface-raised, transparent);
-		padding: 0.75rem;
+		padding: 1rem;
 	}
 
 	.quest[data-done] {
@@ -73,10 +74,11 @@
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: 2.5rem;
-		height: 2.5rem;
+		width: 3rem;
+		height: 3rem;
 		border-radius: 999px;
 		border: 2px solid var(--xp-deep);
+		border-block-end-width: 4px;
 		background: var(--xp-tint);
 		font-size: 1.25rem;
 	}

@@ -9,19 +9,20 @@
 	let { children }: LayoutProps = $props();
 
 	const sections = [
-		{ route: '/admin/invitations', label: () => m.admin_nav_invitations() },
-		{ route: '/admin/audit', label: () => m.admin_nav_audit() },
-		{ route: '/admin/providers', label: () => m.admin_nav_providers() },
-		{ route: '/admin/slots', label: () => m.admin_nav_slots() },
-		{ route: '/admin/budgets', label: () => m.admin_nav_budgets() },
-		{ route: '/admin/usage', label: () => m.admin_nav_usage() },
-		{ route: '/admin/jobs', label: () => m.admin_nav_jobs() }
+		{ route: '/admin/invitations', label: () => m.admin_nav_invitations(), icon: 'invitation' },
+		{ route: '/admin/audit', label: () => m.admin_nav_audit(), icon: 'audit' },
+		{ route: '/admin/providers', label: () => m.admin_nav_providers(), icon: 'provider' },
+		{ route: '/admin/slots', label: () => m.admin_nav_slots(), icon: 'slots' },
+		{ route: '/admin/budgets', label: () => m.admin_nav_budgets(), icon: 'budget' },
+		{ route: '/admin/usage', label: () => m.admin_nav_usage(), icon: 'usage' },
+		{ route: '/admin/jobs', label: () => m.admin_nav_jobs(), icon: 'jobs' }
 	] as const;
 
 	const items = $derived(
 		sections.map((section) => ({
 			href: resolve(section.route),
 			label: section.label(),
+			icon: section.icon,
 			current: page.route.id === section.route
 		}))
 	);

@@ -33,6 +33,7 @@
 -->
 <span
 	class={['chip', className]}
+	data-solid={solid || undefined}
 	style:--chip-fill={coloured ? (solid ? `var(--${tone})` : `var(--${tone}-tint)`) : undefined}
 	style:--chip-edge={coloured ? `var(--${tone}-deep)` : undefined}
 	style:--chip-label={coloured ? (solid ? `var(--${tone}-ink)` : `var(--${tone}-text)`) : undefined}
@@ -43,20 +44,29 @@
 </span>
 
 <style>
+	/*
+	 * A label, not a control: a soft fill and a hairline of its edge colour, so that a row of
+	 * them reads as quiet facts and not as a row of buttons. Solid ones keep a full edge.
+	 */
 	.chip {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.375rem;
-		min-height: 1.75rem;
-		padding: 0 0.75rem;
-		border: 2px solid var(--chip-edge, var(--line-strong));
+		gap: 0.3125rem;
+		min-height: 1.5rem;
+		padding: 0 0.625rem;
 		border-radius: 9999px;
-		background-color: var(--chip-fill, var(--surface-raised));
+		background-color: var(--chip-fill, var(--surface-sunken));
+		box-shadow: inset 0 0 0 1px
+			color-mix(in oklab, var(--chip-edge, var(--line-strong)) 30%, transparent);
 		color: var(--chip-label, var(--ink));
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.2;
 		white-space: nowrap;
+	}
+
+	.chip[data-solid] {
+		box-shadow: inset 0 0 0 2px var(--chip-edge, var(--line-strong));
 	}
 </style>

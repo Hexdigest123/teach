@@ -124,14 +124,21 @@ describe('Button', () => {
 			}
 		);
 
-		it('is 48 px high, or 32 px when dense', async () => {
+		// A button stands beside a field in forms, toolbars and table rows: it is exactly as high,
+		// its lower edge included, and all of that height can be pressed.
+		it('is 48 px high, or 40 px when dense: as high as a field of the same size', async () => {
 			const regular = await render(Button, { children: label('Regular') });
 			const dense = await render(Button, { size: 'dense', children: label('Dense') });
+			const quiet = await render(Button, {
+				size: 'dense',
+				variant: 'quiet',
+				children: label('Quiet')
+			});
 			const height = (screen: typeof regular, name: string) =>
 				screen.getByRole('button', { name }).element().getBoundingClientRect().height;
-			expect(height(regular, 'Regular')).toBeGreaterThanOrEqual(48);
-			expect(height(dense, 'Dense')).toBeGreaterThanOrEqual(32);
-			expect(height(dense, 'Dense')).toBeLessThan(40);
+			expect(height(regular, 'Regular')).toBe(48);
+			expect(height(dense, 'Dense')).toBe(40);
+			expect(height(quiet, 'Quiet')).toBe(40);
 		});
 
 		it('keeps the class it is given next to its own', async () => {

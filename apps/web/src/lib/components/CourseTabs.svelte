@@ -25,24 +25,13 @@
 			current: key === current
 		}))
 	);
-
-	let bar = $state<HTMLElement | null>(null);
-
-	// On a phone the open tab can lie outside the visible part of the row.
-	$effect(() => {
-		void current;
-		const row = bar?.querySelector('nav');
-		const open = row?.querySelector<HTMLElement>('[aria-current="page"]');
-		if (row && open) row.scrollLeft = open.offsetLeft - (row.clientWidth - open.clientWidth) / 2;
-	});
 </script>
 
 <!--
 	@component
 	The pages of one course, side by side, for the pages the role of the person may open. One bar
 	for every page of the course, so that nothing is reached only from another page. The tabs come
-	filtered from the central guard table (`visibleCourseTabs`).
+	filtered from the central guard table (`visibleCourseTabs`). On a phone the row scrolls and
+	SubNav brings the open tab into view.
 -->
-<div bind:this={bar} class={className}>
-	<SubNav label={m.progress_nav_label()} {items} size="dense" scroll />
-</div>
+<SubNav label={m.progress_nav_label()} {items} size="dense" scroll class={className} />

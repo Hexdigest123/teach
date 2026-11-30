@@ -24,7 +24,8 @@
 
 <!--
 	@component
-	A flat surface with a two-pixel border and no shadow.
+	A surface with a two-pixel border and the chunky lower edge of the controls, so that it
+	stands on the page. No blurred shadow: only sheets and menus cast one.
 -->
 <svelte:element
 	this={as}
@@ -38,8 +39,9 @@
 
 <style>
 	.card {
-		padding: 1.25rem;
+		padding: 1.5rem;
 		border: 2px solid var(--line);
+		border-block-end-width: 4px;
 		border-radius: var(--radius-card);
 		background-color: var(--surface-raised);
 	}
@@ -50,5 +52,12 @@
 
 	.card[data-tone='course'] {
 		border-color: var(--course);
+		border-block-end-color: var(--course-deep);
+	}
+
+	@media (max-width: 40rem) {
+		.card:not([data-padding='none']) {
+			padding: 1.25rem;
+		}
 	}
 </style>

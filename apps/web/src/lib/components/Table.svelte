@@ -337,6 +337,15 @@
 
 	thead {
 		background-color: var(--surface-sunken);
+		font-size: var(--text-caption);
+	}
+
+	tbody tr {
+		transition: background-color var(--motion-duration-press) var(--motion-ease-out);
+	}
+
+	tbody tr:not(.panel):hover {
+		background-color: color-mix(in oklab, var(--surface-sunken) 45%, transparent);
 	}
 
 	th,
@@ -389,9 +398,15 @@
 		margin: calc(var(--pad-block) * -0.5) 0;
 		padding: calc(var(--pad-block) * 0.5) 0;
 		border-radius: var(--radius-control);
+		color: inherit;
 		font: inherit;
 		font-weight: 700;
+		text-decoration: none;
 		cursor: pointer;
+	}
+
+	.frame :global(.sort:hover) {
+		color: var(--accent-text);
 	}
 
 	th[aria-sort='ascending'] :global(.sort),

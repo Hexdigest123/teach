@@ -55,7 +55,7 @@ describe('theme tokens', () => {
 	const schemes: Scheme[] = ['light', 'dark'];
 
 	const surfaces = ['surface', 'surface-raised', 'surface-sunken'];
-	const neutrals = [...surfaces, 'ink', 'ink-muted', 'line', 'line-strong'];
+	const neutrals = [...surfaces, 'ink', 'ink-muted', 'line', 'line-strong', 'on-deep'];
 	const colours = [...roleColours, ...courseColours.map((name) => `course-${name}`)];
 	const tints = colours.map((colour) => `${colour}-tint`);
 	// Text and controls sit on a neutral surface or on the tint of some colour.
@@ -87,6 +87,12 @@ describe('theme tokens', () => {
 		describe.each(colours)('%s', (colour) => {
 			it('carries its ink on the fill', () => {
 				expect(pair(`${colour}-ink`, colour, scheme)).toBeGreaterThanOrEqual(4.5);
+			});
+
+			// White on the deep shade: large text everywhere (1.4.3, 3 to 1); text of any size
+			// only where a pair below says so.
+			it('carries white large text on the deep shade', () => {
+				expect(pair('on-deep', `${colour}-deep`, scheme)).toBeGreaterThanOrEqual(3);
 			});
 
 			it.each([...surfaces, `${colour}-tint`])('has text that is readable on %s', (background) => {
@@ -192,11 +198,28 @@ describe('theme tokens', () => {
 		// EmptyState, Dialog, Disclosure
 		['empty state title', 'ink', 'surface-raised', 4.5],
 		['empty state text', 'ink-muted', 'surface-raised', 4.5],
-		['empty state icon', 'accent-text', 'surface-raised', 3],
+		['empty state icon, in its disc', 'accent-text', 'accent-tint', 3],
+		// Chip: a neutral one is ink on the sunken surface; a coloured one is its text on its tint (above)
+		['chip, neutral', 'ink', 'surface-sunken', 4.5],
+		// The header of the app: the place that is open
+		['header place, current', 'accent-text', 'accent-tint', 4.5],
+		['header place', 'ink', 'surface-raised', 4.5],
+		// FileInput as a drop zone: the prompt on the tint, the disc in the accent
+		['drop zone prompt', 'ink', 'accent-tint', 4.5],
+		['drop zone disc', 'on-deep', 'accent-deep', 3],
+		// Today: the mascot's speech bubble
+		['speech bubble', 'ink', 'accent-tint', 4.5],
+		// CourseBanner and CourseCard draw the course's ink on its fill and its text on raised
+		// surfaces, which every course colour is checked for above; the tags on a cover are ink
+		['tag on a course cover', 'ink', 'surface-raised', 4.5],
 		['dialog text', 'ink', 'surface-raised', 4.5],
 		['disclosure', 'ink', 'surface', 4.5],
 		['disclosure', 'ink', 'surface-raised', 4.5],
-		// Button
+		// Button: primary and danger are white on the deep shade
+		['button label, primary', 'on-deep', 'accent-deep', 4.5],
+		['button label, danger', 'on-deep', 'danger-deep', 4.5],
+		['button body, primary', 'accent-deep', 'surface', 3],
+		['button body, danger', 'danger-deep', 'surface', 3],
 		['button label, quiet', 'accent-text', 'surface', 4.5],
 		['button label, quiet, pointed at', 'accent-text', 'accent-tint', 4.5],
 		['button label, disabled', 'ink-muted', 'surface-sunken', 4.5],

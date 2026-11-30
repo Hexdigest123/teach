@@ -1,8 +1,18 @@
 import type { Component } from 'svelte';
 import type { LucideProps } from '@lucide/svelte';
+import Activity from '@lucide/svelte/icons/activity';
 import Archive from '@lucide/svelte/icons/archive';
 import ArrowDown from '@lucide/svelte/icons/arrow-down';
+import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+import ArrowRight from '@lucide/svelte/icons/arrow-right';
 import ArrowUp from '@lucide/svelte/icons/arrow-up';
+import Bot from '@lucide/svelte/icons/bot';
+import ChartPie from '@lucide/svelte/icons/chart-pie';
+import Coins from '@lucide/svelte/icons/coins';
+import Files from '@lucide/svelte/icons/files';
+import Layers from '@lucide/svelte/icons/layers';
+import LayoutTemplate from '@lucide/svelte/icons/layout-template';
+import Wallet from '@lucide/svelte/icons/wallet';
 import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 import BookOpen from '@lucide/svelte/icons/book-open';
@@ -111,6 +121,13 @@ export const icons = {
 	quote: Quote,
 	send: Send,
 
+	// The admin area
+	provider: Bot,
+	slots: Layers,
+	budget: Wallet,
+	usage: Coins,
+	jobs: ListChecks,
+
 	// Progress: the three numbers, the forecast and the views of the skills
 	delayed: CalendarClock,
 	variants: Shuffle,
@@ -124,10 +141,13 @@ export const icons = {
 	review: ClipboardCheck,
 	exam: GraduationCap,
 	board: Trophy,
-	statistics: ChartColumn,
+	statistics: Activity,
+	files: Files,
 	processing: Cog,
 	tasks: ListChecks,
 	weights: Scale,
+	templates: LayoutTemplate,
+	coverage: ChartPie,
 	statements: Sigma,
 
 	// Messages. The four kinds of Alert.
@@ -159,6 +179,8 @@ export const icons = {
 	'chevron-down': ChevronDown,
 	'chevron-left': ChevronLeft,
 	'chevron-right': ChevronRight,
+	'arrow-left': ArrowLeft,
+	'arrow-right': ArrowRight,
 	sort: ArrowUpDown,
 	'sort-ascending': ArrowUp,
 	'sort-descending': ArrowDown,

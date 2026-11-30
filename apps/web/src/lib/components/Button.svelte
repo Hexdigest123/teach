@@ -46,8 +46,10 @@
 
 <!--
 	@component
-	A native button with the chunky look: a border and a lower edge in the deep
-	shade of its colour. It sinks when pressed and is flat when disabled. While
+	A native button with the chunky look: a border and a thicker lower edge.
+	Primary and danger are the deep shade of their colour with a white label and
+	a darker edge; secondary is raised white with a grey edge. It is exactly as
+	high as a field of its size. It sinks when pressed and is flat when disabled. While
 	it loads it is disabled and says so. With an href it is a link that looks
 	like a button, for an action that leads to another page.
 -->
@@ -96,24 +98,30 @@
 {/if}
 
 <style>
+	/*
+	 * --height is the whole button and the height of a field of the same size (controls.css),
+	 * so that a button beside an input or a select lines up with it at the top and at the
+	 * bottom. The lower edge is the lower border, drawn inside that height: the whole of what
+	 * is seen can be pressed. Pressed, the edge thins and the body sinks onto it; the height
+	 * stays, so nothing around it moves.
+	 */
 	.button {
-		--fill: var(--accent);
-		--edge: var(--accent-deep);
-		--label: var(--accent-ink);
+		--fill: var(--accent-deep);
+		--edge: color-mix(in oklab, var(--accent-deep), black 35%);
+		--label: var(--on-deep);
 		--depth: 4px;
+		--height: 3rem;
 
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		gap: 0.5rem;
-		min-height: 3rem;
-		/* The lower edge is drawn outside the box, so the box leaves room for it. */
-		margin-block-end: var(--depth);
+		min-height: var(--height);
 		padding: 0 1.25rem;
 		border: 2px solid var(--edge);
+		border-block-end-width: var(--depth);
 		border-radius: var(--radius-card);
 		background-color: var(--fill);
-		box-shadow: 0 var(--depth) 0 var(--edge);
 		color: var(--label);
 		font-weight: 700;
 		line-height: 1.2;
@@ -121,7 +129,12 @@
 		cursor: pointer;
 		transition:
 			transform var(--motion-duration-press) var(--motion-ease-out),
-			box-shadow var(--motion-duration-press) var(--motion-ease-out);
+			border-width var(--motion-duration-press) var(--motion-ease-out),
+			filter var(--motion-duration-press) var(--motion-ease-out);
+	}
+
+	.button:hover:not(:disabled):not([aria-disabled='true']):not([data-variant='quiet']) {
+		filter: brightness(1.06);
 	}
 
 	.button[data-full] {
@@ -129,9 +142,9 @@
 		width: 100%;
 	}
 
-	/* An icon alone is as wide as it is high. */
+	/* An icon alone is as wide as the whole button is high. */
 	.button[data-icon-only] {
-		min-width: 3rem;
+		min-width: var(--height);
 		padding: 0;
 	}
 
@@ -142,56 +155,52 @@
 	}
 
 	.button[data-variant='danger'] {
-		--fill: var(--danger);
-		--edge: var(--danger-deep);
-		--label: var(--danger-ink);
+		--fill: var(--danger-deep);
+		--edge: color-mix(in oklab, var(--danger-deep), black 35%);
+		--label: var(--on-deep);
 	}
 
-	/* Quiet has no body: only its label, and a tint when pointed at. */
+	/* Quiet has no body: only its label, and a tint when pointed at. Its border stays even, so the label sits in the middle. */
 	.button[data-variant='quiet'] {
 		--fill: transparent;
 		--edge: transparent;
 		--label: var(--accent-text);
-		--depth: 0px;
+		--depth: 2px;
 	}
 
 	.button[data-variant='quiet']:hover:not(:disabled):not([aria-disabled='true']) {
 		--fill: var(--accent-tint);
 	}
 
+	/* Dense is as high as a dense field, 40 px, in tables and toolbars alike. */
 	.button[data-size='dense'] {
-		--depth: 2px;
-		min-height: 2rem;
-		padding: 0 0.75rem;
+		--depth: 3px;
+		--height: 2.5rem;
+		padding: 0 0.875rem;
 		border-radius: var(--radius-control);
 		font-size: 0.875rem;
 	}
 
 	.button[data-size='dense'][data-icon-only] {
-		min-width: 2rem;
 		padding: 0;
 	}
 
 	.button[data-variant='quiet'][data-size='dense'] {
-		--depth: 0px;
+		--depth: 2px;
 	}
 
-	.button:active:not(:disabled):not([aria-disabled='true']) {
-		transform: translateY(calc(var(--depth) - 1px));
-		box-shadow: 0 1px 0 var(--edge);
+	.button:active:not(:disabled):not([aria-disabled='true']):not([data-variant='quiet']) {
+		border-block-end-width: 2px;
+		transform: translateY(calc(var(--depth) - 2px));
 	}
 
-	.button[data-variant='quiet']:active:not(:disabled):not([aria-disabled='true']) {
-		transform: none;
-		box-shadow: none;
-	}
-
+	/* Flat: the edge is as thin as the rest of the border. */
 	.button:disabled,
 	.button[aria-disabled='true'] {
 		--fill: var(--surface-sunken);
 		--edge: var(--line);
 		--label: var(--ink-muted);
-		box-shadow: none;
+		border-block-end-width: 2px;
 		cursor: not-allowed;
 	}
 

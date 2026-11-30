@@ -18,7 +18,7 @@
 			{
 				href: resolve('/courses/[id]/sources', { id: courseId }),
 				label: m.review_nav_sources(),
-				icon: 'file' as const,
+				icon: 'files' as const,
 				current: path.startsWith(`${base}/sources`)
 			},
 			{
@@ -48,7 +48,7 @@
 			{
 				href: resolve('/courses/[id]/review/templates', { id: courseId }),
 				label: m.review_nav_templates(),
-				icon: 'file' as const,
+				icon: 'templates' as const,
 				current: path.startsWith(`${base}/review/templates`)
 			},
 			{
@@ -60,7 +60,7 @@
 			{
 				href: resolve('/courses/[id]/review/coverage', { id: courseId }),
 				label: m.review_nav_coverage(),
-				icon: 'forecast' as const,
+				icon: 'coverage' as const,
 				current: path.startsWith(`${base}/review/coverage`)
 			},
 			{
@@ -78,4 +78,4 @@
 	The steps of building a course, side by side: the files, the processing, the
 	reviews that follow it, the item factory (templates, flags, coverage) and the formal statements. Every page of that work carries it.
 -->
-<SubNav label={m.review_nav_label()} {items} size="dense" scroll class={className} />
+<SubNav label={m.review_nav_label()} {items} size="dense" tone="quiet" scroll class={className} />

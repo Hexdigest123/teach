@@ -26,6 +26,14 @@
 	--line: light-dark(#dedad3, #373656);
 	--line-strong: light-dark(#8d847e, #757596);
 
+	/*
+	 * White, in both themes: text and icons on the deep shade of a colour, such as the label of
+	 * the primary button and the title on the band of a course. The deep shades carry it at
+	 * 4.5 to 1 in the light theme and at 3 to 1 (large text) in the dark one; the pairs that are
+	 * drawn are in theme.spec.ts.
+	 */
+	--on-deep: light-dark(#ffffff, #ffffff);
+
 	/* Accent, blue: primary buttons, links, focus ring, selected state */
 	--accent-tint: light-dark(#e6f2ff, #132c48);
 	--accent: light-dark(#65afff, #86bfff);

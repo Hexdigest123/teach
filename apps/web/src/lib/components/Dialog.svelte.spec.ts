@@ -141,7 +141,7 @@ describe('Dialog', () => {
 
 	describe('the size of its buttons', () => {
 		it.each([
-			['dense', 32, 40],
+			['dense', 40, 41],
 			['regular', 48, 60]
 		] as const)('is %s: between %d and %d px high', async (size, least, most) => {
 			const { screen } = await open({ size });
