@@ -1,11 +1,25 @@
 import type { Prompt } from './define';
+import { ingestTranscribePage } from './prompts/ingest-transcribe-page';
+import { ingestExtractTasks } from './prompts/ingest-extract-tasks';
+import { ingestSkillCandidates } from './prompts/ingest-skill-candidates';
+import { ingestSkillConsolidate } from './prompts/ingest-skill-consolidate';
+import { ingestSkillEdges } from './prompts/ingest-skill-edges';
+import { ingestSkillMisconceptions } from './prompts/ingest-skill-misconceptions';
+import { ingestMapTasks } from './prompts/ingest-map-tasks';
 import { adminSlotTest } from './prompts/admin-slot-test';
 import { explainAttempt } from './prompts/explain-attempt';
 
 /** Every prompt, by id. A prompt that is not listed here has no version lock and is not shipped. */
 export const prompts = {
 	[adminSlotTest.id]: adminSlotTest,
-	[explainAttempt.id]: explainAttempt
+	[explainAttempt.id]: explainAttempt,
+	[ingestTranscribePage.id]: ingestTranscribePage,
+	[ingestExtractTasks.id]: ingestExtractTasks,
+	[ingestSkillCandidates.id]: ingestSkillCandidates,
+	[ingestSkillConsolidate.id]: ingestSkillConsolidate,
+	[ingestSkillEdges.id]: ingestSkillEdges,
+	[ingestSkillMisconceptions.id]: ingestSkillMisconceptions,
+	[ingestMapTasks.id]: ingestMapTasks
 } as const satisfies Record<string, Prompt>;
 
 export type PromptId = keyof typeof prompts;

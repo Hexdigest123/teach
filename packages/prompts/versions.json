@@ -6,5 +6,33 @@
 	"explain.attempt": {
 		"version": 1,
 		"hash": "8b57cd8371f518c9"
+	},
+	"ingest.transcribe-page": {
+		"version": 1,
+		"hash": "65bb304a82b601ab"
+	},
+	"ingest.extract-tasks": {
+		"version": 1,
+		"hash": "b416bdffc99c0422"
+	},
+	"ingest.skill-candidates": {
+		"version": 1,
+		"hash": "c5675f505eef2b21"
+	},
+	"ingest.skill-consolidate": {
+		"version": 1,
+		"hash": "d79876f4dcf48100"
+	},
+	"ingest.skill-edges": {
+		"version": 1,
+		"hash": "54433719d59a0664"
+	},
+	"ingest.skill-misconceptions": {
+		"version": 1,
+		"hash": "1fff6c2741416b06"
+	},
+	"ingest.map-tasks": {
+		"version": 1,
+		"hash": "bbb77d45b50af0e8"
 	}
 }

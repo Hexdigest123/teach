@@ -1,0 +1,1 @@
+export default 'For each task give "primary_skill_id", the one skill that the task mainly tests, and "secondary_skill_ids", other skills that a solution also needs; use none when there is no other. Use only ids from the skill list and only task ids from the task list. Every task gets a primary skill; pick the closest one even if none fits well.';

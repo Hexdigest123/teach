@@ -1,0 +1,1 @@
+export default 'For each listed skill give up to five misconceptions: a wrong belief or a wrong step that a learner typically has, as a short "label" and a "description_md" that says what is wrong and why it is tempting. Prefer mistakes that the solutions in the material show or warn about. Give none for a skill when you know of none. "skill_id" is an id from the list.';

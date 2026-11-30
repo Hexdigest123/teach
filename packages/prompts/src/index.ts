@@ -7,5 +7,12 @@ export {
 	MAX_MISCONCEPTION_CANDIDATES
 } from './prompts/explain-attempt';
 export type { ExplainMessageInput, MisconceptionCandidate } from './prompts/explain-attempt';
+export { ingestTranscribePage } from './prompts/ingest-transcribe-page';
+export { ingestExtractTasks } from './prompts/ingest-extract-tasks';
+export { ingestSkillCandidates } from './prompts/ingest-skill-candidates';
+export { ingestSkillConsolidate } from './prompts/ingest-skill-consolidate';
+export { ingestSkillEdges } from './prompts/ingest-skill-edges';
+export { ingestSkillMisconceptions } from './prompts/ingest-skill-misconceptions';
+export { ingestMapTasks } from './prompts/ingest-map-tasks';
 export { prompts } from './registry';
 export type { PromptId } from './registry';
