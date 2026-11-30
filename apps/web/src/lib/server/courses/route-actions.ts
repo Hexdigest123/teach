@@ -45,6 +45,8 @@ export const courseRouteActions: Readonly<Record<string, CourseAction>> = {
 	'/courses/[id]/mock': 'study',
 	'/courses/[id]/mock/[examId]': 'study',
 	'/courses/[id]/mock/[examId]/answer': 'study',
+	// A learner reports a problem with a task or a verdict.
+	'/courses/[id]/flag': 'study',
 	// The calibration exam is for the people who build the course.
 	'/courses/[id]/mock/calibration': 'manage_sources',
 	'/courses/[id]/sources': 'manage_sources',
