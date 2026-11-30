@@ -123,7 +123,7 @@ describe('runSoak', () => {
 		const { url } = await start({ rssAfter: (n) => 200 + n * 10 });
 		const result = await runSoak(options(url));
 		expect(result.ok).toBe(false);
-		expect(result.problems.join(' ')).toContain('memory grew');
+		expect(result.problems.join(' ')).toContain('memory at rest grew');
 		expect(result.finalMb).toBeGreaterThan((result.baselineMb ?? 0) + 50);
 	});
 

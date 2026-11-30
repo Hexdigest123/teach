@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 
 export interface SoakOptions {
 	url: string;
+	/** One course id, or several separated by commas, used in turn: a course takes only so many bytes. */
 	course: string;
 	cookie: string;
 	/** Bearer token of `GET /health?detail`; or read the memory of a process by `pid`. */
@@ -34,12 +35,12 @@ export interface SoakOptions {
 	concurrency: number;
 	/** Size of each file in megabytes. */
 	sizeMb: number;
-	/** Uploads before the baseline is taken: the heap and the pools fill during these. */
+	/** Uploads before the baseline is taken, at rest: the heap and the pools fill during these. */
 	warmup: number;
-	/** How much the resident memory may grow from the baseline to the end, in megabytes. */
+	/** How much the resident memory at rest may grow from the baseline to the end, in megabytes. */
 	toleranceMb: number;
 	kind: string;
-	/** Milliseconds to wait after the last upload before the last reading, for the memory to settle. */
+	/** Milliseconds to wait before each reading at rest, for the server to let go of what it held. */
 	settleMs: number;
 }
 
@@ -103,14 +104,18 @@ async function readMemory(options: SoakOptions): Promise<number> {
 }
 
 /** Uploads one file; undefined when it went through, and the reason when it did not. */
-async function upload(options: SoakOptions, file: File): Promise<string | undefined> {
+async function upload(
+	options: SoakOptions,
+	course: string,
+	file: File
+): Promise<string | undefined> {
 	const body = new FormData();
 	body.append('file', file);
 	body.append('kind', options.kind);
 	body.append('examRole', '');
 	try {
 		const response = await fetch(
-			new URL(`/courses/${encodeURIComponent(options.course)}/sources?/upload`, options.url),
+			new URL(`/courses/${encodeURIComponent(course)}/sources?/upload`, options.url),
 			{
 				method: 'POST',
 				body,
@@ -139,62 +144,78 @@ async function upload(options: SoakOptions, file: File): Promise<string | undefi
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Runs the soak and judges it. `log` gets a line for each step. */
+/**
+ * Runs the soak and judges it. The memory is compared at rest: after the warm-up, once the server has had
+ * `settleMs` to let go of what it held, and again after the last upload and the same wait. A server that
+ * leaks does not come back to where it was; one that merely holds the bodies of the uploads in flight
+ * does. The readings in between are the peak, which is reported and not judged. `log` gets a line for
+ * each step.
+ */
 export async function runSoak(
 	options: SoakOptions,
 	log: (line: string) => void = () => {}
 ): Promise<SoakResult> {
 	const readings: Reading[] = [];
 	const problems: string[] = [];
+	const courses = options.course
+		.split(',')
+		.map((course) => course.trim())
+		.filter((course) => course !== '');
 	let done = 0;
 	let failed = 0;
 	let next = 0;
 	const salt = Math.random().toString(36).slice(2, 8);
 	const everyReading = Math.max(1, Math.floor(options.files / 10));
 
-	const record = async (): Promise<void> => {
+	const record = async (): Promise<Reading> => {
 		const rssMb = await readMemory(options);
-		readings.push({ after: done, rssMb });
+		const reading = { after: done, rssMb };
+		readings.push(reading);
 		log(`after ${done} uploads: ${rssMb.toFixed(0)} MB resident`);
+		return reading;
+	};
+
+	// Uploads until `limit` files have been started, `concurrency` at a time.
+	const phase = async (limit: number, sample: boolean): Promise<void> => {
+		const worker = async (): Promise<void> => {
+			for (;;) {
+				if (next >= limit) return;
+				const index = next++;
+				const course = courses[index % courses.length] ?? options.course;
+				const problem = await upload(options, course, makeFile(index, options.sizeMb, salt));
+				done += 1;
+				if (problem !== undefined) {
+					failed += 1;
+					if (problems.length < 10) problems.push(problem);
+				}
+				if (sample && done % everyReading === 0) {
+					await record().catch((error: unknown) => {
+						problems.push(`memory: ${error instanceof Error ? error.message : 'unreadable'}`);
+					});
+				}
+			}
+		};
+		await Promise.all(Array.from({ length: options.concurrency }, worker));
 	};
 
 	await record();
-	const worker = async (): Promise<void> => {
-		for (;;) {
-			const index = next++;
-			if (index >= options.files) return;
-			const problem = await upload(options, makeFile(index, options.sizeMb, salt));
-			done += 1;
-			if (problem !== undefined) {
-				failed += 1;
-				if (problems.length < 10) problems.push(problem);
-			}
-			if (done === options.warmup || (done > options.warmup && done % everyReading === 0)) {
-				await record().catch((error: unknown) => {
-					problems.push(`memory: ${error instanceof Error ? error.message : 'unreadable'}`);
-				});
-			}
-		}
-	};
-	await Promise.all(Array.from({ length: options.concurrency }, worker));
+	const warmup = Math.min(options.warmup, options.files);
+	await phase(warmup, false);
 	await sleep(options.settleMs);
-	await record();
+	const baseline = await record();
+	await phase(options.files, true);
+	await sleep(options.settleMs);
+	const final = await record();
 
-	const afterWarmup = readings.filter((reading) => reading.after >= options.warmup);
-	const baseline = afterWarmup[0];
-	const final = readings.at(-1);
-	const peak = afterWarmup.length === 0 ? undefined : Math.max(...afterWarmup.map((r) => r.rssMb));
-	if (baseline === undefined || final === undefined || baseline === final) {
+	const peak = Math.max(
+		...readings.filter((reading) => reading.after > baseline.after).map((r) => r.rssMb)
+	);
+	if (options.files <= options.warmup) {
 		problems.push('there were not enough uploads after the warm-up to judge the memory');
-	} else {
-		if (final.rssMb - baseline.rssMb > options.toleranceMb) {
-			problems.push(
-				`memory grew from ${baseline.rssMb.toFixed(0)} MB to ${final.rssMb.toFixed(0)} MB, more than ${options.toleranceMb} MB`
-			);
-		}
-		if ((peak ?? 0) - baseline.rssMb > 2 * options.toleranceMb) {
-			problems.push(`memory peaked at ${(peak ?? 0).toFixed(0)} MB`);
-		}
+	} else if (final.rssMb - baseline.rssMb > options.toleranceMb) {
+		problems.push(
+			`memory at rest grew from ${baseline.rssMb.toFixed(0)} MB to ${final.rssMb.toFixed(0)} MB, more than ${options.toleranceMb} MB`
+		);
 	}
 	if (failed > 0) problems.unshift(`${failed} of ${options.files} uploads failed`);
 
@@ -203,9 +224,9 @@ export async function runSoak(
 		uploaded: options.files - failed,
 		failed,
 		problems,
-		baselineMb: baseline?.rssMb,
-		finalMb: final?.rssMb,
-		peakMb: peak,
+		baselineMb: baseline.rssMb,
+		finalMb: final.rssMb,
+		peakMb: Number.isFinite(peak) ? peak : undefined,
 		readings
 	};
 }

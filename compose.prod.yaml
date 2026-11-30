@@ -104,7 +104,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-    mem_limit: 1536m
+    # Large uploads are held in memory several times over while they are processed (docs/13, "Soak test").
+    mem_limit: 3g
     healthcheck:
       test:
         - CMD
