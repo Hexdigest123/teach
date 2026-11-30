@@ -94,7 +94,9 @@ const rankOrder = (a: Ranked, b: Ranked): number => {
  * 1. Collect the due skills, ranked as above.
  * 2. Fill the session with checks until the budget is used or the due list is empty.
  * 3. Add introductions only if the whole due list fits within `introduce_only_if_due_within` of
- *    the budget; they take at most `new_skills_max_share` of it. The frontier is the skills
+ *    the budget; they take at most `new_skills_max_share` of it, except that a session with
+ *    nothing due and no block within the share takes one block that fits the budget, so that a
+ *    short daily budget still learns something. The frontier is the skills
  *    already started, then unseen skills whose prerequisites are at least provisional (or that
  *    the learner overrode), by exam weight and then by depth in the graph.
  * 4. Order the checks: confusable skills side by side, no two equal neighbours. Checks come
@@ -161,8 +163,7 @@ export function composeSession(input: ComposeInput): SessionPlan {
 				if (a.depth !== b.depth) return a.depth - b.depth;
 				return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 			});
-		let allowance = Math.min(policy.session.new_skills_max_share * budget, budget - used);
-		for (const skill of frontier) {
+		const blockOf = (skill: ComposerSkill): PlanTask[] => {
 			const practice = Array.from(
 				{ length: Math.max(1, Math.min(3, times.practiceTasks)) },
 				(): PlanTask => ({
@@ -173,26 +174,42 @@ export function composeSession(input: ComposeInput): SessionPlan {
 					hideTopic: false
 				})
 			);
-			const block: PlanTask[] =
-				skill.status === 'learning'
-					? practice
-					: [
-							{
-								kind: 'introduce',
-								skillId: skill.id,
-								minutes: times.introduceMinutes[skill.expertise],
-								reason: 'new',
-								expertise: skill.expertise,
-								hideTopic: false
-							},
-							...practice
-						];
-			const minutes = block.reduce((sum, task) => sum + task.minutes, 0);
-			if (minutes > allowance + 1e-9) continue;
-			allowance -= minutes;
-			used += minutes;
+			return skill.status === 'learning'
+				? practice
+				: [
+						{
+							kind: 'introduce',
+							skillId: skill.id,
+							minutes: times.introduceMinutes[skill.expertise],
+							reason: 'new',
+							expertise: skill.expertise,
+							hideTopic: false
+						},
+						...practice
+					];
+		};
+		const minutesOf = (block: PlanTask[]) => block.reduce((sum, task) => sum + task.minutes, 0);
+		const take = (skill: ComposerSkill, block: PlanTask[]) => {
+			used += minutesOf(block);
 			blocks.push(block);
 			(skill.status === 'learning' ? continued : introduced).push(skill.id);
+		};
+		let allowance = Math.min(policy.session.new_skills_max_share * budget, budget - used);
+		for (const skill of frontier) {
+			const block = blockOf(skill);
+			if (minutesOf(block) > allowance + 1e-9) continue;
+			allowance -= minutesOf(block);
+			take(skill, block);
+		}
+		// A budget so small that no block fits within the share would never teach anything new.
+		// When nothing is due either, the session takes the first block that fits the whole budget.
+		if (checks.length === 0 && blocks.length === 0) {
+			for (const skill of frontier) {
+				const block = blockOf(skill);
+				if (minutesOf(block) > budget + 1e-9) continue;
+				take(skill, block);
+				break;
+			}
 		}
 	}
 
