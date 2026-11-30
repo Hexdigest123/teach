@@ -47,8 +47,8 @@ export interface Tool {
 /** The client program to run: the one in the variable, if it is set, and else the one on the path. */
 export function toolFor(
 	env: Record<string, string | undefined>,
-	name: 'pg_dump' | 'psql',
-	variable: 'PG_DUMP' | 'PSQL'
+	name: 'pg_dump' | 'psql' | 'pg_restore',
+	variable: 'PG_DUMP' | 'PSQL' | 'PG_RESTORE'
 ): Tool {
 	const override = env[variable];
 	const words = override === undefined || override.trim() === '' ? [name] : splitCommand(override);
@@ -59,10 +59,7 @@ export function toolFor(
 
 /** The hint that goes with every failure to find or use a client program. */
 export function toolHint(tool: Tool): string {
-	const example =
-		tool.name === 'pg_dump'
-			? 'PG_DUMP="docker compose exec -T -e PGPASSWORD postgres pg_dump"'
-			: 'PSQL="docker compose exec -T -e PGPASSWORD postgres psql"';
+	const example = `${tool.variable}="docker compose exec -T -e PGPASSWORD postgres ${tool.name}"`;
 	return `Install the PostgreSQL 18 client (the package postgresql-client-18), or set ${tool.variable} to a command that runs ${tool.name} where it can reach the database, for example ${example}.`;
 }
 

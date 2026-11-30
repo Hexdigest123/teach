@@ -72,7 +72,7 @@ export const dbMigrate: Command = {
 };
 
 /** The last lines that a client program wrote, for the message of a failure. */
-function tail(output: string, lines = 6): string {
+export function tail(output: string, lines = 6): string {
 	return output
 		.split('\n')
 		.map((line) => line.trim())
@@ -89,7 +89,7 @@ interface Run {
 }
 
 /** Runs a client program with its output going where the caller says, and its errors collected. */
-function runTo(
+export function runTo(
 	tool: Tool,
 	args: readonly string[],
 	env: Record<string, string>,

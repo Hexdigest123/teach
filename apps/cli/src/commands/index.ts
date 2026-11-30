@@ -1,6 +1,7 @@
 import type { Command } from '../command';
 import { adminDemote, adminInvite, adminPromote } from './admin';
 import { auditTail } from './audit';
+import { backupCreate, backupDrill, backupList, backupPrune, backupRestore } from './backup';
 import { dbExport, dbMigrate, dbRestore } from './database';
 import { invitationsList, invitationsRevoke } from './invitations';
 import { status } from './status';
@@ -21,5 +22,10 @@ export const commands: readonly Command[] = [
 	auditTail,
 	dbMigrate,
 	dbExport,
-	dbRestore
+	dbRestore,
+	backupCreate,
+	backupList,
+	backupPrune,
+	backupDrill,
+	backupRestore
 ];
