@@ -50,6 +50,7 @@ describe('migrations', () => {
 		await runMigrations(empty.db);
 		expect(await publicTables()).toEqual([
 			'account',
+			'account_export',
 			'attempt',
 			'attempt_asset',
 			'audit_log',
