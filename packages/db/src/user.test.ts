@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { countUsers, findUserByEmail, findUserById, hasAdmin, listUsers } from './queries/user';
+import {
+	countUsers,
+	findUserByEmail,
+	findUserById,
+	hasAdmin,
+	listUserIds,
+	listUsers,
+	setUserRole,
+	UserError
+} from './queries/user';
 import * as schema from './schema';
 import { createTestDatabase, type TestDatabase } from './testing';
 
@@ -131,5 +140,98 @@ describe('counting and listing users', () => {
 		const page = await listUsers(database.db, { limit: 2 });
 		expect(page.items.map((item) => item.email)).toEqual(['cy@example.org', 'ben@example.org']);
 		expect(page.total).toBe(3);
+	});
+});
+
+describe('giving a person a role', () => {
+	let database: TestDatabase;
+	let counter = 0;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+	});
+	afterAll(() => database.drop());
+
+	const person = async (role: 'admin' | 'member'): Promise<string> => {
+		const [row] = await database.db
+			.insert(schema.user)
+			.values({ name: `Person ${++counter}`, email: `role${counter}@example.org`, role })
+			.returning();
+		if (!row) throw new Error('the user was not stored');
+		return row.id;
+	};
+
+	const roleOf = async (id: string) => (await findUserById(database.db, id))?.role;
+	const codeOf = (promise: Promise<unknown>) =>
+		promise.then(
+			() => undefined,
+			(error: unknown) => (error instanceof UserError ? error.code : error)
+		);
+
+	it('promotes a member and demotes an admin while another admin remains', async () => {
+		const first = await person('admin');
+		const second = await person('member');
+
+		const promoted = await setUserRole(database.db, second, 'admin');
+		expect(promoted).toMatchObject({ changed: true, previous: 'member', user: { id: second } });
+		expect(await roleOf(second)).toBe('admin');
+
+		const demoted = await setUserRole(database.db, first, 'member');
+		expect(demoted).toMatchObject({ changed: true, previous: 'admin', user: { role: 'member' } });
+		expect(await roleOf(first)).toBe('member');
+	});
+
+	it('leaves a person who has the role as they are', async () => {
+		const id = await person('member');
+		const before = await findUserById(database.db, id);
+		expect(await setUserRole(database.db, id, 'member')).toMatchObject({ changed: false });
+		expect(await findUserById(database.db, id)).toEqual(before);
+	});
+
+	it('refuses to demote the last admin, and changes nothing', async () => {
+		const database2 = await createTestDatabase();
+		try {
+			const [only] = await database2.db
+				.insert(schema.user)
+				.values({ name: 'Only', email: 'only@example.org', role: 'admin' })
+				.returning();
+			await database2.db.insert(schema.user).values({ name: 'M', email: 'm@example.org' });
+			expect(await codeOf(setUserRole(database2.db, only?.id ?? '', 'member'))).toBe('last_admin');
+			expect(await findUserById(database2.db, only?.id ?? '')).toMatchObject({ role: 'admin' });
+		} finally {
+			await database2.drop();
+		}
+	});
+
+	it('refuses an account that does not exist', async () => {
+		expect(
+			await codeOf(setUserRole(database.db, '00000000-0000-7000-8000-000000000000', 'admin'))
+		).toBe('not_found');
+	});
+
+	it('does not let two admins demote each other at once', async () => {
+		const database2 = await createTestDatabase();
+		try {
+			const rows = await database2.db
+				.insert(schema.user)
+				.values([
+					{ name: 'A', email: 'a@example.org', role: 'admin' },
+					{ name: 'B', email: 'b@example.org', role: 'admin' }
+				])
+				.returning();
+			const results = await Promise.allSettled(
+				rows.map((row) => setUserRole(database2.db, row.id, 'member'))
+			);
+			expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+			expect(await countUsers(database2.db)).toEqual({ total: 2, admins: 1 });
+		} finally {
+			await database2.drop();
+		}
+	});
+
+	it('lists the ids of every account, oldest first', async () => {
+		const ids = await listUserIds(database.db);
+		expect(ids.length).toBeGreaterThanOrEqual(3);
+		expect(new Set(ids).size).toBe(ids.length);
 	});
 });

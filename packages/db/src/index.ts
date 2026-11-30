@@ -38,7 +38,22 @@ export {
 export type { PasskeyCredential, PasskeyErrorCode, PasskeySummary } from './queries/passkey';
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
-export { countUsers, findUserByEmail, findUserById, hasAdmin, listUsers } from './queries/user';
-export type { UserCounts, UserListFilter, UserListItem, UserSummary } from './queries/user';
+export {
+	countUsers,
+	findUserByEmail,
+	findUserById,
+	hasAdmin,
+	listUserIds,
+	listUsers,
+	setUserRole,
+	UserError
+} from './queries/user';
+export type {
+	UserCounts,
+	UserErrorCode,
+	UserListFilter,
+	UserListItem,
+	UserSummary
+} from './queries/user';
 export * as schema from './schema';
 export type { Versioned } from './schema';

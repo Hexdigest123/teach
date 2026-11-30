@@ -2,7 +2,8 @@ import { parseArgs } from 'node:util';
 import { EnvError, parseEnv } from '@teach/config';
 import type { Command, OptionValues, Parsed } from './command';
 import type { Context } from './context';
-import { Failure, UsageError } from './errors';
+import { describeError, Failure, UsageError } from './errors';
+import { printable } from './format';
 import { commands } from './commands';
 import { createRedactor, secretsOf } from './redact';
 
@@ -127,16 +128,6 @@ function firstLine(text: string): string {
 	return text.split('\n')[0] ?? text;
 }
 
-/** What can be said about an error that nobody expected, without a stack and without values. */
-function describe(error: unknown): string {
-	if (error instanceof Error) {
-		const code = (error as { code?: unknown }).code;
-		const name = typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : error.name;
-		return `${name}: ${firstLine(error.message)}`;
-	}
-	return 'unknown error';
-}
-
 /**
  * Runs the command line `argv` (without `bun` and the script) and resolves with the exit
  * status: 0 done, 1 failed or refused, 2 the command line is not valid.
@@ -199,7 +190,10 @@ export async function run(argv: string[], io: RunIo, makeContext: ContextFactory
 
 		let env: Context['env'];
 		try {
-			env = parseEnv(io.env, command.env);
+			env = parseEnv(
+				io.env,
+				typeof command.env === 'function' ? command.env(parsed.values) : command.env
+			);
 		} catch (error) {
 			if (error instanceof EnvError) throw new Failure(error.message);
 			throw error;
@@ -221,7 +215,7 @@ export async function run(argv: string[], io: RunIo, makeContext: ContextFactory
 			err(`teach: ${error.message}`);
 			return 1;
 		}
-		err(`teach: unexpected error: ${describe(error)}`);
+		err(`teach: unexpected error: ${printable(describeError(error))}`);
 		return 1;
 	}
 }

@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { createInvitation, acceptInvitation, schema } from '@teach/db';
+import { acceptInvitation, createInvitation } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
-import { drizzleAdapter } from '@better-auth/drizzle-adapter';
-import { betterAuth } from 'better-auth';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { authKeyPrefix, createAuthStorage, createSessionEnder, sessionSettings } from './index';
+import { authKeyPrefix, createSessionEnder } from './index';
+import { createSessionProbe } from './testing';
 
 // Redis database 11 is the one of these tests; nothing else uses it, and only the keys under
 // the prefix of each test file are ever removed.
@@ -30,18 +29,7 @@ describe('ending the sessions of a person', () => {
 		await database.drop();
 	});
 
-	// Better Auth as the web app starts it, as far as sessions go: the sessions are made by
-	// its own code, the way the sign-in endpoints make them.
-	const auth = () =>
-		betterAuth({
-			baseURL: origin,
-			secret,
-			database: drizzleAdapter(database.db, { provider: 'pg', schema }),
-			secondaryStorage: createAuthStorage(redis, keyPrefix),
-			telemetry: { enabled: false },
-			session: sessionSettings,
-			advanced: { database: { generateId: false } }
-		});
+	const probe = () => createSessionProbe({ db: database.db, redis, origin, secret, keyPrefix });
 
 	async function person(): Promise<string> {
 		const email = `person.${randomBytes(4).toString('hex')}@example.test`;
@@ -56,16 +44,8 @@ describe('ending the sessions of a person', () => {
 		return user.id;
 	}
 
-	async function signIn(userId: string): Promise<string> {
-		const { internalAdapter } = await auth().$context;
-		const session = await internalAdapter.createSession(userId);
-		return session.token;
-	}
-
-	async function authenticates(token: string): Promise<boolean> {
-		const { internalAdapter } = await auth().$context;
-		return (await internalAdapter.findSession(token)) !== null;
-	}
+	const signIn = (userId: string) => probe().signIn(userId);
+	const authenticates = (token: string) => probe().authenticates(token);
 
 	const ender = () => createSessionEnder({ db: database.db, redis, origin, secret, keyPrefix });
 

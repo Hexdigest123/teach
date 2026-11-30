@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createSessionEnder, type SessionEnder } from '@teach/auth';
+import { createSessionProbe, type SessionProbe } from '@teach/auth/testing';
 import { acceptInvitation, createInvitation, type Db } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { createMailer, type Mailer } from '@teach/mail';
@@ -38,6 +39,8 @@ export interface Harness {
 	redis: Redis;
 	mailer: Mailer;
 	sessions: SessionEnder;
+	/** Sessions made and checked by Better Auth's own code, on the storage that `sessions` ends them on. */
+	probe: SessionProbe;
 	keyPrefix: string;
 	secret: string;
 	env: Record<string, string>;
@@ -79,6 +82,13 @@ export async function createHarness(options: { migrate?: boolean } = {}): Promis
 		secret,
 		keyPrefix
 	});
+	const probe = createSessionProbe({
+		db: database.db,
+		redis,
+		origin: testOrigin,
+		secret,
+		keyPrefix
+	});
 	const env: Record<string, string> = {
 		ORIGIN: testOrigin,
 		DATABASE_URL: database.url,
@@ -96,6 +106,7 @@ export async function createHarness(options: { migrate?: boolean } = {}): Promis
 		redis,
 		mailer,
 		sessions,
+		probe,
 		keyPrefix,
 		secret,
 		env,

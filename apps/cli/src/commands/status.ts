@@ -3,6 +3,7 @@ import { countPendingInvitations, countUsers, ping } from '@teach/db';
 import { migrationStatus } from '@teach/db/migrate';
 import type { Command } from '../command';
 import type { Context } from '../context';
+import { describeError } from '../errors';
 import { printable } from '../format';
 
 interface Check {
@@ -28,20 +29,11 @@ async function within<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
-/** What is known of a failure, in one line and without the values of the environment. */
-function reason(error: unknown): string {
-	if (!(error instanceof Error)) return 'failed';
-	const code = (error as { code?: unknown }).code;
-	const name = typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : error.name;
-	const message = (error.message.split('\n')[0] ?? '').slice(0, 160);
-	return printable(message === '' ? name : `${name}: ${message}`);
-}
-
 async function check(name: string, work: () => Promise<string>): Promise<Check> {
 	try {
 		return { name, ok: true, detail: await within(work) };
 	} catch (error) {
-		return { name, ok: false, detail: reason(error) };
+		return { name, ok: false, detail: printable(describeError(error)) };
 	}
 }
 

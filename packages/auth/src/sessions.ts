@@ -28,17 +28,13 @@ export interface SessionEnder {
 }
 
 /**
- * Ends sessions for a process that is not the web server, such as the command line. It runs
- * Better Auth's own mechanics on the same storage the web app uses: an instance configured
- * with the same storage, key prefix and session settings and nothing else, whose internal
- * adapter does what its own endpoints do when they revoke sessions. The layout of the keys
- * is Better Auth's and is not repeated here.
+ * Better Auth with the session storage of the web app and nothing else: the same storage, key
+ * prefix and session settings, no endpoints of the app and no plugins.
  */
-export function createSessionEnder(deps: SessionEnderDeps): SessionEnder {
+export function createSessionAuth(deps: SessionEnderDeps) {
 	const { db, redis, origin, secret, keyPrefix = authKeyPrefix } = deps;
 	assertSecretIsOwn(origin, secret);
-
-	const auth = betterAuth({
+	return betterAuth({
 		appName: 'teach',
 		baseURL: origin,
 		secret,
@@ -49,6 +45,17 @@ export function createSessionEnder(deps: SessionEnderDeps): SessionEnder {
 		session: sessionSettings,
 		advanced: { database: { generateId: false } }
 	});
+}
+
+/**
+ * Ends sessions for a process that is not the web server, such as the command line. It runs
+ * Better Auth's own mechanics on the same storage the web app uses: an instance configured
+ * with the same storage, key prefix and session settings and nothing else, whose internal
+ * adapter does what its own endpoints do when they revoke sessions. The layout of the keys
+ * is Better Auth's and is not repeated here.
+ */
+export function createSessionEnder(deps: SessionEnderDeps): SessionEnder {
+	const auth = createSessionAuth(deps);
 
 	return {
 		async liveSessions(userId) {

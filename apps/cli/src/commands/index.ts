@@ -1,6 +1,13 @@
 import type { Command } from '../command';
+import { adminDemote, adminInvite, adminPromote } from './admin';
 import { status } from './status';
 import { usersList } from './users';
 
 /** Every command, in the order that `teach --help` lists them. */
-export const commands: readonly Command[] = [status, usersList];
+export const commands: readonly Command[] = [
+	status,
+	usersList,
+	adminInvite,
+	adminPromote,
+	adminDemote
+];

@@ -30,10 +30,20 @@ export interface Command {
 	positionals: readonly string[];
 	/** How many positional arguments are not optional. */
 	requiredPositionals?: number;
-	/** The environment variables the command reads; the others are never looked at. */
-	env: readonly EnvKey[];
+	/**
+	 * The environment variables the command reads; the others are never looked at. A function
+	 * says it for the options that were given, for a command that needs less with some of them.
+	 */
+	env: readonly EnvKey[] | ((values: OptionValues) => readonly EnvKey[]);
 	run(ctx: Context, args: Parsed): Promise<number>;
 }
+
+/** The option every command has that changes something. */
+export const yesOption: OptionSpec = {
+	type: 'boolean',
+	short: 'y',
+	description: 'Do not ask for confirmation; for scripts.'
+};
 
 export const flag = (values: OptionValues, name: string): boolean => values[name] === true;
 
