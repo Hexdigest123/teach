@@ -5,3 +5,6 @@ apps/web/
 packages/db/migrations/
 
 bun.lock
+
+# Written by `bun run --filter @teach/ingest report`
+packages/ingest/fixtures/linear-algebra/REPORT.md
