@@ -176,8 +176,7 @@
 				aria-label={caption}
 				class="search-form"
 				onformdata={tidy}
-				data-sveltekit-keepfocus
-				data-sveltekit-noscroll
+				data-sveltekit-reset="false"
 			>
 				<div class="primary">
 					<Field label={searchLabel}>
