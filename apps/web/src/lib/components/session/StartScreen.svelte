@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { StudyPage } from '#lib/study/types.ts';
@@ -58,6 +59,22 @@
 	What can be started in a course: today's session, practice of one skill, exam mode, or a
 	check over every task. Each is its own form, so that each works without script.
 -->
+{#snippet proofs()}
+	{#if data.proofs > 0}
+		<Card as="section" aria-labelledby="start-proofs">
+			<h2 id="start-proofs" class="heading">{m.study_start_proofs()}</h2>
+			<p class="count">{m.study_start_proofs_count({ count: data.proofs })}</p>
+			<Button
+				variant="secondary"
+				icon="file"
+				href={resolve('/courses/[id]/study/proof', { id: data.course.id })}
+			>
+				{m.study_start_proofs_action()}
+			</Button>
+		</Card>
+	{/if}
+{/snippet}
+
 <main id="main" tabindex="-1" class="content">
 	{#if data.taskCount === 0}
 		<EmptyState title={m.study_empty_title()} text={m.study_empty_text()}>
@@ -65,6 +82,7 @@
 				<Illustration kind="empty" />
 			{/snippet}
 		</EmptyState>
+		<div class="options">{@render proofs()}</div>
 	{:else}
 		<header class="top">
 			<Mascot expression="happy" size="lg" />
@@ -178,6 +196,8 @@
 					</Button>
 				</form>
 			</Card>
+
+			{@render proofs()}
 		</div>
 	{/if}
 </main>

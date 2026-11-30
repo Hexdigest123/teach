@@ -192,6 +192,21 @@ export async function listActiveItemsWithSkill(
 		.orderBy(asc(item.createdAt), asc(item.id));
 }
 
+/** The active proofs of the course with their primary skill: answered on the screen of the proof, never in a session. */
+export async function listActiveProofItems(
+	db: Executor,
+	courseId: string
+): Promise<{ itemId: string; skillId: string }[]> {
+	return db
+		.select({ itemId: item.id, skillId: itemSkill.skillId })
+		.from(item)
+		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.where(
+			and(eq(item.courseId, courseId), eq(item.status, 'active'), eq(item.answerType, 'proof'))
+		)
+		.orderBy(asc(item.createdAt), asc(item.id));
+}
+
 /** When the learner last attempted each item, in milliseconds. */
 export async function lastAttemptTimes(
 	db: Executor,

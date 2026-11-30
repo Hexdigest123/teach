@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { VerdictView } from '#lib/study/types.ts';
+	import type { StepStatus, VerdictView } from '#lib/study/types.ts';
 	import Button from '../Button.svelte';
 	import Icon from '../Icon.svelte';
 	import RenderedContent from '../RenderedContent.svelte';
@@ -134,6 +134,17 @@
 					: m.study_next_incorrect()
 	);
 
+	const stepWord = (status: StepStatus): string =>
+		status === 'verified'
+			? m.study_lean_step_verified()
+			: status === 'false'
+				? m.study_lean_step_false()
+				: status === 'proved_unjustified'
+					? m.study_lean_step_unjustified()
+					: status === 'gap'
+						? m.study_lean_step_gap()
+						: m.study_lean_step_not_checkable();
+
 	const cases = $derived(
 		verdict.cases && verdict.cases.length > 0
 			? m.study_cases({
@@ -205,6 +216,24 @@
 								{:else}
 									<span>{line.text}</span>
 								{/if}
+							</li>
+						{/each}
+					</ol>
+				</section>
+			{/if}
+
+			{#if verdict.steps && verdict.steps.length > 0}
+				<section class="answer" aria-label={m.study_lean_steps()}>
+					<h3 class="label">{m.study_lean_steps()}</h3>
+					<ol class="lines">
+						{#each verdict.steps as step (step.index)}
+							{@const sound = step.status === 'verified'}
+							<li class="line" class:wrong={step.status === 'false'}>
+								<span class="marker">
+									<VerdictIcon name={sound ? 'correct' : 'incorrect'} size={16} />
+									<span>{m.study_lean_step({ line: step.index })}: {stepWord(step.status)}</span>
+								</span>
+								<span>{step.quote}</span>
 							</li>
 						{/each}
 					</ol>

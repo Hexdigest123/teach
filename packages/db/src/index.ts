@@ -203,6 +203,7 @@ export {
 	findPassage,
 	lastAttemptTimes,
 	listActiveItemsWithSkill,
+	listActiveProofItems,
 	listSkillPassages,
 	listSkillPracticeItems,
 	loadComposerState,

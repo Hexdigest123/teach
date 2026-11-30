@@ -10,6 +10,24 @@ export type DisplayView =
 	| { kind: 'code'; text: string };
 
 /** What the browser is told of a verdict, once one exists. The key of the item is not in it. */
+/** The statuses of a step of a proof that Lean checked, as the checker names them. */
+export const stepStatuses = [
+	'verified',
+	'false',
+	'proved_unjustified',
+	'gap',
+	'not_checkable'
+] as const;
+export type StepStatus = (typeof stepStatuses)[number];
+
+/** What Lean said about one step of a learner's proof: the sentence they wrote and its status. */
+export interface StepFeedback {
+	/** From 1. */
+	index: number;
+	quote: string;
+	status: StepStatus;
+}
+
 export interface VerdictView {
 	attemptId: string;
 	outcome: 'correct' | 'incorrect' | 'partial' | 'inconclusive';
@@ -23,6 +41,8 @@ export interface VerdictView {
 	/** The cases of a code check that passed and failed, without their inputs or outputs. */
 	cases: boolean[] | null;
 	confidence: number | null;
+	/** A proof that Lean checked: the verdict on each step. Absent for every other verdict. */
+	steps?: StepFeedback[] | null;
 	/** What the person entered, to show it again beside the verdict. */
 	display: DisplayView[] | null;
 	referenceHtml: SafeHtml | null;
@@ -98,6 +118,8 @@ export type StudyPage =
 			state: 'start';
 			course: { id: string; title: string };
 			taskCount: number;
+			/** How many proofs the course has: they are answered on the screen of the proofs. */
+			proofs: number;
 			skills: StartSkill[];
 			/** The exam date is near, or none is known: whether exam mode is offered, and why first. */
 			exam: { available: boolean; near: boolean };

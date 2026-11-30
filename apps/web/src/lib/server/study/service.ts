@@ -18,6 +18,7 @@ import {
 	listSkills,
 	listVerdicts,
 	listActiveItemsWithSkill,
+	listActiveProofItems,
 	loadStudySettings,
 	startStudySession,
 	type Attempt,
@@ -41,10 +42,13 @@ import type {
 	HintState,
 	StartSkill,
 	StudyMode,
+	StepFeedback,
+	StepStatus,
 	StudyPage,
 	SubmitResult,
 	VerdictView
 } from '#lib/study/types.ts';
+import { stepStatuses } from '#lib/study/types.ts';
 import { renderMarkdown, type ContentLanguage } from '../markdown.ts';
 import { contentLanguage, ownedSession, studiedCourse } from './access.ts';
 export { contentLanguage, ownedSession };
@@ -168,6 +172,25 @@ export function taskOf(
 	};
 }
 
+/** The step feedback of a Lean verdict (`detail.steps`); anything that is not a step of the known shape is left out. */
+export function stepsOf(detail: unknown): StepFeedback[] | null {
+	const steps = (detail as { steps?: unknown } | null)?.steps;
+	if (!Array.isArray(steps) || steps.length === 0) return null;
+	const found: StepFeedback[] = [];
+	for (const step of steps) {
+		const { index, quote, status } = (step ?? {}) as Record<string, unknown>;
+		if (
+			typeof index === 'number' &&
+			Number.isInteger(index) &&
+			typeof quote === 'string' &&
+			(stepStatuses as readonly unknown[]).includes(status)
+		) {
+			found.push({ index, quote: quote.slice(0, 500), status: status as StepStatus });
+		}
+	}
+	return found.length > 0 ? found : null;
+}
+
 const reasonFrom = (detail: unknown): string | null => {
 	const reason = (detail as { reason?: unknown } | null)?.reason;
 	return typeof reason === 'string' ? reason : null;
@@ -229,6 +252,7 @@ export async function verdictViewOf(
 		cases:
 			Array.isArray(cases) && cases.every((value) => typeof value === 'boolean') ? cases : null,
 		confidence: attempt.confidence,
+		steps: stepsOf(detail),
 		display: displayViewOf(stored.display),
 		referenceHtml: item.key.referenceSolutionMd
 			? renderMarkdown(item.key.referenceSolutionMd, language)
@@ -337,8 +361,9 @@ async function loadStartPage(
 	intent: StudyIntent | undefined
 ): Promise<StudyPage> {
 	const { db } = deps;
-	const [items, skills, settings] = await Promise.all([
+	const [items, proofs, skills, settings] = await Promise.all([
 		listActiveItemsWithSkill(db, course.id),
+		listActiveProofItems(db, course.id),
 		listSkills(db, course.id),
 		loadStudySettings(db, user.id, course.id)
 	]);
@@ -355,6 +380,7 @@ async function loadStartPage(
 		state: 'start',
 		course: { id: course.id, title: course.title },
 		taskCount: items.length,
+		proofs: proofs.length,
 		skills: startSkills,
 		exam: { available: items.length > 0, near: examIsNear(settings.examDate, Date.now()) },
 		intent: intentOf(intent, startSkills)

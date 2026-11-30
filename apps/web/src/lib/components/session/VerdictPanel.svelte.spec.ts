@@ -46,6 +46,23 @@ describe('VerdictPanel', () => {
 		expect(screen.getByText(/Erste falsche Zeile|First wrong line/).elements()).toHaveLength(1);
 	});
 
+	it('shows what Lean said about each step of a proof, and nothing when there are no steps', async () => {
+		const screen = await render(VerdictPanel, {
+			verdict: verdict({
+				steps: [
+					{ index: 1, quote: 'x is positive', status: 'verified' },
+					{ index: 2, quote: 'so x is 3', status: 'gap' }
+				]
+			}),
+			onnext: vi.fn()
+		});
+		await expect.element(screen.getByText('so x is 3')).toBeVisible();
+		await expect.element(screen.getByText(/Schritt 2|Step 2/)).toBeVisible();
+		await screen.unmount();
+		const plain = await render(VerdictPanel, { verdict: verdict(), onnext: vi.fn() });
+		expect(plain.getByText(/von Lean geprüfte|checked by Lean/i).elements()).toHaveLength(0);
+	});
+
 	it('keeps the reference solution collapsed until it is opened', async () => {
 		const screen = await render(VerdictPanel, { verdict: verdict(), onnext: vi.fn() });
 		await expect.element(screen.getByText('the reference text')).not.toBeVisible();

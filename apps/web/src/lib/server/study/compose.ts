@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import {
 	chooseVariant,
 	composeSession,
@@ -13,6 +13,7 @@ import {
 	lastAttemptTimes,
 	listSkillPracticeItems,
 	listActiveItemsWithSkill,
+	listActiveProofItems,
 	listSkills,
 	listSkillEdges,
 	loadComposerState,
@@ -21,7 +22,14 @@ import {
 	type StudySession
 } from '@teach/db';
 import { studiedCourse } from './access.ts';
-import { planJson, planOfSegment, segmentsOf, type Segment } from './plan.ts';
+import {
+	planJson,
+	planOfSegment,
+	proofChecksOf,
+	proofPath,
+	segmentsOf,
+	type Segment
+} from './plan.ts';
 import type { StudyDeps } from './service.ts';
 
 /** The exam is near when it is within this many days: exam mode is then offered first. */
@@ -96,7 +104,17 @@ export async function startTodaySession(
 			seed
 		);
 	const [first, ...rest] = segmentsOf(plan.tasks, checkItemFor);
-	if (!first) error(409, 'Nothing to study today');
+	if (!first) {
+		// A day of checks whose tasks are proofs has no session: the proof is answered on its own screen.
+		const proofs = await listActiveProofItems(db, course.id);
+		const [proof] = proofChecksOf(
+			plan.tasks,
+			checkItemFor,
+			(skillId) => proofs.find((entry) => entry.skillId === skillId)?.itemId ?? null
+		);
+		if (proof !== undefined) redirect(303, proofPath(course.id, proof));
+		error(409, 'Nothing to study today');
+	}
 	return startStudySession(db, {
 		userId: user!.id,
 		courseId: course.id,

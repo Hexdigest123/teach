@@ -160,5 +160,30 @@ export function segmentsOf(
 	return segments;
 }
 
+/**
+ * The proofs of a composed day: the check tasks whose skill has no task for the player but has a
+ * proof, which is answered on its own screen (`/courses/[id]/study/proof`). One proof per skill,
+ * in the order of the plan.
+ */
+export function proofChecksOf(
+	tasks: readonly PlanTask[],
+	checkItemFor: (skillId: string) => string | null,
+	proofItemFor: (skillId: string) => string | null
+): string[] {
+	const proofs: string[] = [];
+	for (const task of tasks) {
+		if (task.kind !== 'check' || checkItemFor(task.skillId) !== null) continue;
+		const itemId = proofItemFor(task.skillId);
+		if (itemId !== null && !proofs.includes(itemId)) proofs.push(itemId);
+	}
+	return proofs;
+}
+
+/** The path of the proof screen: the list of the proofs, or one proof. */
+export const proofPath = (courseId: string, itemId?: string): string =>
+	itemId === undefined
+		? `/courses/${courseId}/study/proof`
+		: `/courses/${courseId}/study/proof/${itemId}`;
+
 /** The rung reached for an item, 0 when none. */
 export const hintRungIn = (plan: StudyPlan, itemId: string): number => plan.hints[itemId] ?? 0;

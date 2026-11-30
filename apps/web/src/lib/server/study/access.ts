@@ -1,10 +1,5 @@
 import { error } from '@sveltejs/kit';
-import {
-	findStudySession,
-	type Course,
-	type Db,
-	type StudySession
-} from '@teach/db';
+import { findStudySession, type Course, type Db, type StudySession } from '@teach/db';
 import { memberMayDo } from '../courses/access.ts';
 import type { ContentLanguage } from '../markdown.ts';
 
