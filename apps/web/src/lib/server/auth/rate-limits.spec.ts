@@ -189,7 +189,7 @@ describe('rate limits', () => {
 					run: () => requestCode(uniqueEmail(), uniqueIp()),
 					expected: [
 						{ name: /^code-address:[0-9a-f]{64}$/, window: 900 },
-						{ name: /\|\/email-otp\/send-verification-otp$/, window: 3600 }
+						{ name: /^ip:[0-9a-f]{64}\|\/email-otp\/send-verification-otp$/, window: 3600 }
 					]
 				},
 				{
@@ -199,7 +199,7 @@ describe('rate limits', () => {
 							body: { email: uniqueEmail(), otp: '000000' },
 							ip: uniqueIp()
 						}),
-					expected: [{ name: /\|\/sign-in\/email-otp$/, window: 900 }]
+					expected: [{ name: /^ip:[0-9a-f]{64}\|\/sign-in\/email-otp$/, window: 900 }]
 				},
 				{
 					what: 'a visit to an invitation link',
@@ -225,6 +225,76 @@ describe('rate limits', () => {
 					expect(ttl, what).toBeLessThanOrEqual(window);
 				}
 			}
+		});
+	});
+
+	describe('the addresses in the counters', () => {
+		/** What every exposed path of Better Auth does with an address, as a client would call it. */
+		async function useAllPaths(ip: string, email: string) {
+			await call(t, '/email-otp/send-verification-otp', {
+				body: { email, type: 'sign-in' },
+				ip
+			});
+			await call(t, '/sign-in/email-otp', { body: { email, otp: '000000' }, ip });
+			await call(t, '/passkey/generate-authenticate-options', { ip });
+			await call(t, '/passkey/generate-register-options', { ip });
+			await call(t, '/passkey/verify-authentication', { body: { response: {} }, ip });
+			await call(t, '/passkey/verify-registration', { body: { response: {} }, ip });
+		}
+		const paths = [
+			'/email-otp/send-verification-otp',
+			'/sign-in/email-otp',
+			'/passkey/generate-authenticate-options',
+			'/passkey/generate-register-options',
+			'/passkey/verify-authentication',
+			'/passkey/verify-registration'
+		];
+		const names = async () => [...(await keysOf())].map(nameOf);
+
+		it('are the keyed hash that the audit log carries, and never the address', async () => {
+			const v4 = uniqueIp();
+			const v6 = '2001:db8:aa:bb::7';
+			const email = uniqueEmail('hidden');
+			await useAllPaths(v4, email);
+			await useAllPaths(v6, email);
+
+			const keys = await names();
+			for (const key of keys) {
+				// Not the address as the client has it, nor as Better Auth writes it, nor the address of mail.
+				for (const forbidden of [v4, v6, '2001:0db8:00aa:00bb', email, email.split('@')[0] ?? '']) {
+					expect(key, forbidden).not.toContain(forbidden);
+				}
+			}
+			// The hash is the one of the entries of the audit log, for the address as Better Auth
+			// reads it: an IPv4 address as it is, an IPv6 address as its /64 network.
+			for (const [ip, hash] of [
+				[v4, t.auditor.hashAddress(v4)],
+				[v6, t.auditor.hashAddress(v6)]
+			] as const) {
+				expect(hash, ip).toMatch(/^[0-9a-f]{64}$/);
+				for (const path of paths) expect(keys, `${ip} ${path}`).toContain(`ip:${hash}|${path}`);
+			}
+		});
+
+		it('are one counter for the addresses of a /64 network, and another for each other network', async () => {
+			const before = new Set(await names());
+			const sameNetwork = [
+				'2001:db8:cc:dd::1',
+				'2001:db8:cc:dd:0:0:0:ff',
+				'2001:db8:cc:dd:ffff::2'
+			];
+			for (const ip of sameNetwork) {
+				await call(t, '/passkey/generate-authenticate-options', { ip });
+			}
+			const added = (await names()).filter(
+				(name) => !before.has(name) && name.includes('|/passkey')
+			);
+			expect(added).toEqual([
+				`ip:${t.auditor.hashAddress('2001:db8:cc:dd::1')}|/passkey/generate-authenticate-options`
+			]);
+			expect(t.auditor.hashAddress('2001:db8:cc:ee::1')).not.toBe(
+				t.auditor.hashAddress('2001:db8:cc:dd::1')
+			);
 		});
 	});
 

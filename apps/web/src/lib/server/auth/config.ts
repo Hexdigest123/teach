@@ -236,16 +236,23 @@ export function createAuthServices(deps: AuthDeps) {
 				'/sign-in/email-otp': rateLimits.codeVerificationPerIp
 			},
 			// The count that Better Auth keeps itself in secondary storage, kept here so that the
-			// audit log hears when it refuses a request. The key is `<address>|<path>`.
+			// audit log hears when it refuses a request, and so that no address is in Redis in clear.
+			// Better Auth names the counter `<address>|<path>`, with the address as it reads it from
+			// the header that the server writes: an IPv4 address as it is, an IPv6 address as its /64
+			// network. The counter is named by the keyed hash of that, which is the hash that the
+			// entries of the audit log carry, so the networks are counted as before.
 			customStorage: {
 				async consume(key, rule) {
-					if (await limiter.allow(key, rule)) return { allowed: true, retryAfter: null };
 					const at = key.indexOf('|');
+					const address = key.slice(0, at);
+					const path = key.slice(at + 1);
+					const counter = `ip:${hashIp(address)}|${path}`;
+					if (await limiter.allow(counter, rule)) return { allowed: true, retryAfter: null };
 					await events.rateLimited({
-						limiter: limitedBy(key.slice(at + 1)),
-						counter: key,
+						limiter: limitedBy(path),
+						counter,
 						...rule,
-						address: key.slice(0, at)
+						address
 					});
 					return { allowed: false, retryAfter: rule.window };
 				}
