@@ -74,6 +74,7 @@
         "@teach/mail": "workspace:*",
         "@teach/prompts": "workspace:*",
         "@teach/storage": "workspace:*",
+        "@teach/verify": "workspace:*",
         "@types/hast": "^3.0.5",
         "@types/node": "catalog:",
         "@vitest/browser-playwright": "^5.1.2",
@@ -116,6 +117,7 @@
         "@teach/jobs": "workspace:*",
         "@teach/llm": "workspace:*",
         "@teach/prompts": "workspace:*",
+        "@teach/verify": "workspace:*",
         "bullmq": "^6.7.10",
         "drizzle-orm": "^0.45.4",
         "ioredis": "^6.1.0",
@@ -256,6 +258,7 @@
       "name": "@teach/verify",
       "version": "0.0.0",
       "dependencies": {
+        "@teach/db": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
