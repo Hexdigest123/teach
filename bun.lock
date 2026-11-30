@@ -185,6 +185,24 @@
         "vitest": "catalog:",
       },
     },
+    "packages/ingest": {
+      "name": "@teach/ingest",
+      "version": "0.0.0",
+      "dependencies": {
+        "@teach/core": "workspace:*",
+        "@teach/db": "workspace:*",
+        "@teach/llm": "workspace:*",
+        "@teach/prompts": "workspace:*",
+        "drizzle-orm": "^0.45.4",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "fast-check": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/jobs": {
       "name": "@teach/jobs",
       "version": "0.0.0",
@@ -671,6 +689,8 @@
     "@teach/core": ["@teach/core@workspace:packages/core"],
 
     "@teach/db": ["@teach/db@workspace:packages/db"],
+
+    "@teach/ingest": ["@teach/ingest@workspace:packages/ingest"],
 
     "@teach/jobs": ["@teach/jobs@workspace:packages/jobs"],
 

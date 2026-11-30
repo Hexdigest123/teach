@@ -1,0 +1,45 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=2.5cm]{geometry}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.8em}
+\begin{document}
+
+\section*{Eigenvalues of small matrices}
+
+\textbf{Definition 1 (Eigenvalue).} Let $A$ be a real $n \times n$ matrix. A number $\lambda$ is an eigenvalue of $A$ if there is a vector $v \neq 0$ with $A v = \lambda v$. The vector $v$ is called an eigenvector for $\lambda$.
+
+\textbf{Definition 2 (Characteristic polynomial).} The characteristic polynomial of $A$ is $p_A(\lambda) = \det(A - \lambda I)$.
+
+\textbf{Theorem 1.} A number $\lambda$ is an eigenvalue of $A$ if and only if $p_A(\lambda) = 0$.
+
+\textbf{Example 1.} For $A = \begin{pmatrix} 2 & 1 \\ 0 & 3 \end{pmatrix}$ we get $p_A(\lambda) = (2 - \lambda)(3 - \lambda)$. The eigenvalues are $\lambda_1 = 2$ and $\lambda_2 = 3$. For a triangular matrix the eigenvalues are the diagonal entries; this is not true for a general matrix.
+
+\newpage
+
+\section*{Eigenspaces}
+
+\textbf{Definition 3 (Eigenspace).} For an eigenvalue $\lambda$ of $A$ the eigenspace is $E_\lambda = \ker(A - \lambda I)$. Its dimension is the geometric multiplicity of $\lambda$.
+
+To find the eigenvectors for $\lambda$ we solve the linear system $(A - \lambda I) v = 0$ by Gaussian elimination.
+
+\textbf{Example 2.} For $A$ as in Example 1 and $\lambda = 3$ we solve $\begin{pmatrix} -1 & 1 \\ 0 & 0 \end{pmatrix} v = 0$. This gives $E_3 = \operatorname{span}\{(1, 1)^T\}$.
+
+\textbf{Theorem 2.} Eigenvectors for different eigenvalues are linearly independent.
+
+\newpage
+
+\section*{Diagonalisation}
+
+\textbf{Definition 4 (Diagonalisable).} A matrix $A$ is diagonalisable if there is an invertible matrix $P$ and a diagonal matrix $D$ with $A = P D P^{-1}$.
+
+\textbf{Theorem 3.} An $n \times n$ matrix is diagonalisable if and only if it has $n$ linearly independent eigenvectors. The columns of $P$ are then eigenvectors and the diagonal of $D$ holds the eigenvalues.
+
+\textbf{Example 3.} The matrix $A = \begin{pmatrix} 2 & 1 \\ 0 & 3 \end{pmatrix}$ has two different eigenvalues, so it is diagonalisable. The matrix $\begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$ has only the eigenvalue $1$ with $E_1 = \operatorname{span}\{(1,0)^T\}$ and is not diagonalisable.
+
+\textbf{Theorem 4.} If $A = P D P^{-1}$ then $A^k = P D^k P^{-1}$ for every $k \geq 1$.
+
+\end{document}

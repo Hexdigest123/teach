@@ -46,7 +46,7 @@ def read_pdf(source: Path, out_dir: Path, *, scale: float = RENDER_SCALE) -> dic
                 page.close()
         return {
             "parser": "pdfium",
-            "parser_version": f"pypdfium2-{pdfium.version.PYPDFIUM_INFO.version}+pdfium-{pdfium.version.PDFIUM_INFO.build}",
+            "parser_version": version(),
             "page_count": count,
             "pages": pages,
         }
@@ -54,7 +54,14 @@ def read_pdf(source: Path, out_dir: Path, *, scale: float = RENDER_SCALE) -> dic
         document.close()
 
 
+def version() -> str:
+    return f"pypdfium2-{pdfium.version.PYPDFIUM_INFO.version}+pdfium-{pdfium.version.PDFIUM_INFO.build}"
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] == "--version":
+        print(version())
+        return 0
     if len(argv) != 3:
         print("usage: python -m teach_parser <file.pdf> <out-dir>", file=sys.stderr)
         return 2
