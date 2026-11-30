@@ -10,6 +10,8 @@ import { defineJob } from './definition';
 
 const uuid = z.uuid();
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+/** A hash of the pages of a document after a person corrected one: the steps after the parse run again for it. */
+const pagesHash = sha256.optional();
 
 export const ingestParse = defineJob({
 	kind: 'ingest.parse',
@@ -23,7 +25,7 @@ export const ingestSegment = defineJob({
 	kind: 'ingest.segment',
 	queue: 'ingest',
 	entityType: 'source_document',
-	input: z.object({ courseId: uuid, documentId: uuid, sha256 }),
+	input: z.object({ courseId: uuid, documentId: uuid, sha256, pagesHash }),
 	retry: { attempts: 3, delayMs: 5_000 }
 });
 
@@ -31,7 +33,7 @@ export const ingestExtractTasks = defineJob({
 	kind: 'ingest.extract-tasks',
 	queue: 'ingest',
 	entityType: 'source_document',
-	input: z.object({ courseId: uuid, documentId: uuid, sha256 }),
+	input: z.object({ courseId: uuid, documentId: uuid, sha256, pagesHash }),
 	retry: { attempts: 3, delayMs: 5_000 }
 });
 

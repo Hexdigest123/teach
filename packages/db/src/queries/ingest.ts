@@ -632,3 +632,24 @@ export async function countPagesToCheck(
 		);
 	return row?.count ?? 0;
 }
+
+/**
+ * Every mapping of the course, the held-out exam's included, for recomputing exam weights after
+ * a person has changed one. Internal to the pipeline: never pass the result to a screen.
+ */
+export async function mappingsForPipeline(
+	db: Executor,
+	courseId: string
+): Promise<ReviewMappingRow[]> {
+	const rows = await db
+		.select({
+			sourceTaskId: sourceTaskSkill.sourceTaskId,
+			skillId: sourceTaskSkill.skillId,
+			role: sourceTaskSkill.role,
+			share: sourceTaskSkill.share
+		})
+		.from(sourceTaskSkill)
+		.innerJoin(sourceTask, eq(sourceTask.id, sourceTaskSkill.sourceTaskId))
+		.where(eq(sourceTask.courseId, courseId));
+	return rows as ReviewMappingRow[];
+}

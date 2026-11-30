@@ -392,6 +392,7 @@ export {
 	correctPage,
 	countPagesToCheck,
 	draftableDocumentIds,
+	mappingsForPipeline,
 	markParseFailed,
 	markParsed,
 	markParsing,
@@ -576,6 +577,7 @@ export {
 	countOpenIngestJobs,
 	courseJobRuns,
 	courseMailSentSince,
+	courseSpendByJobKind,
 	courseSpend,
 	latestIngestJobAt
 } from './queries/processing';

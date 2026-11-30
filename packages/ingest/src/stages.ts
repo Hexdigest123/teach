@@ -161,6 +161,8 @@ export async function enqueueMapping(
 export interface DocumentInput {
 	documentId: string;
 	sha256: string;
+	/** Set when a person corrected a page: it makes the steps after the parse run again. */
+	pagesHash?: string | undefined;
 }
 
 export async function runParse(ctx: StageContext, input: DocumentInput): Promise<void> {

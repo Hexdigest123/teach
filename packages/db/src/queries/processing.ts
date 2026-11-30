@@ -15,6 +15,8 @@ export interface CourseJobRow {
 	startedAt: Date | null;
 	finishedAt: Date | null;
 	createdAt: Date;
+	/** What the job works on, as stored: the retry enqueues it again. */
+	input: Record<string, unknown>;
 }
 
 /** The jobs of the ingestion queue for a course, oldest first. At most a thousand. */
@@ -31,7 +33,8 @@ export async function courseJobRuns(db: Executor, courseId: string): Promise<Cou
 			costMicroUsd: jobRun.costMicroUsd,
 			startedAt: jobRun.startedAt,
 			finishedAt: jobRun.finishedAt,
-			createdAt: jobRun.createdAt
+			createdAt: jobRun.createdAt,
+			input: jobRun.input
 		})
 		.from(jobRun)
 		.where(and(eq(jobRun.courseId, courseId), eq(jobRun.queue, 'ingest')))
@@ -126,4 +129,26 @@ export async function courseMailSentSince(
 			)
 		);
 	return (row?.count ?? 0) > 0;
+}
+
+/** What the model calls of each kind of job have cost for a course, so far. */
+export async function courseSpendByJobKind(
+	db: Executor,
+	courseId: string
+): Promise<{ kind: string; calls: number; costMicroUsd: number }[]> {
+	const rows = await db
+		.select({
+			kind: jobRun.kind,
+			calls: sql<string>`count(*)`,
+			cost: sql<string>`coalesce(sum(${llmCall.costMicroUsd}), 0)`
+		})
+		.from(llmCall)
+		.innerJoin(jobRun, eq(jobRun.id, llmCall.jobRunId))
+		.where(eq(llmCall.courseId, courseId))
+		.groupBy(jobRun.kind);
+	return rows.map((row) => ({
+		kind: row.kind,
+		calls: Number(row.calls),
+		costMicroUsd: Number(row.cost)
+	}));
 }
