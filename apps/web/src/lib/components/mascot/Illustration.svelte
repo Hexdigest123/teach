@@ -32,16 +32,17 @@
 	data-kind={kind}
 	data-mascot={mascot || undefined}
 >
+	<!-- Every drawing is centred in the box: the character on the middle line, standing in its slot. -->
 	{#if kind === 'empty'}
-		<rect class="slot" x="40" y={mascot ? 144 : 100} width="160" height="28" rx="14" />
-		<circle class="dot" cx="72" cy={mascot ? 158 : 114} r="5" />
-		<circle class="dot" cx="96" cy={mascot ? 158 : 114} r="5" />
-		<circle class="dot" cx="120" cy={mascot ? 158 : 114} r="5" />
+		<rect class="slot" x="40" y={mascot ? 126 : 118} width="160" height="28" rx="14" />
+		<circle class="dot" cx="96" cy={mascot ? 140 : 132} r="5" />
+		<circle class="dot" cx="120" cy={mascot ? 140 : 132} r="5" />
+		<circle class="dot" cx="144" cy={mascot ? 140 : 132} r="5" />
 		{#if mascot}
-			<g transform="translate(60 4) scale(0.85)"><MascotArt expression="happy" /></g>
+			<g transform="translate(52 11) scale(0.85)"><MascotArt expression="happy" /></g>
 		{:else}
-			<circle class="ring" cx="120" cy="52" r="34" />
-			<path class="stroke" d="M120 38 V66 M106 52 H134" />
+			<circle class="ring" cx="120" cy="70" r="34" />
+			<path class="stroke" d="M120 56 V84 M106 70 H134" />
 		{/if}
 	{:else}
 		<rect
@@ -63,7 +64,7 @@
 			transform="rotate(14 196 132)"
 		/>
 		{#if mascot}
-			<g transform="translate(60 4) scale(0.85)"><MascotArt expression="thinking" /></g>
+			<g transform="translate(52 20) scale(0.85)"><MascotArt expression="thinking" /></g>
 		{:else}
 			<circle class="ring" cx="120" cy="82" r="38" />
 			<path class="stroke" d="M106 64 V100 M134 64 V100" />

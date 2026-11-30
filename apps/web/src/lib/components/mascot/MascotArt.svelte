@@ -8,9 +8,11 @@
 	@component
 	The drawing of the character, in a 160 by 160 box, as a group of shapes to
 	put inside an svg. Round body in the course colour, a thick edge in its deep
-	shade, the face in its ink. There is no sad or angry face.
+	shade, the face in its ink. There is no sad or angry face. The character, from
+	the top of its ears to the bottom of its feet, is centred in the box, so that it
+	lines up with what stands beside it.
 -->
-<g class="art" data-expression={expression}>
+<g class="art" data-expression={expression} transform="translate(0 -6)">
 	{#if expression === 'encouraging'}
 		<path class="arm" d="M126 98 L144 72" />
 	{/if}
