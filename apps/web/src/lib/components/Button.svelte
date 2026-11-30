@@ -63,7 +63,6 @@
 
 {#if href !== undefined}
 	<!-- A link that cannot be followed has no address: it is announced as unavailable. -->
-	<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the address -->
 	<a
 		class={['button', className]}
 		data-variant={variant}
@@ -79,7 +78,6 @@
 	>
 		{@render content()}
 	</a>
-	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<button
 		class={['button', className]}

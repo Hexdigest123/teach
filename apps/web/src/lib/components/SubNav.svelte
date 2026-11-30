@@ -24,7 +24,6 @@
 -->
 <nav aria-label={label} class={['subnav', className]} data-size={size}>
 	{#each items as item (item.href)}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the address -->
 		<a href={item.href} aria-current={item.current ? 'page' : undefined} class="item">
 			{#if item.icon}<Icon name={item.icon} />{/if}
 			{item.label}

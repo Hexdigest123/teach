@@ -18,7 +18,7 @@
 	markup. It takes only what the sanitising renderer on the server produced.
 -->
 <div class="rendered-content prose max-w-none" {lang}>
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -- SafeHtml comes only from renderMarkdown, which sanitises -->
+	<!-- The one {@html} of the app: SafeHtml comes only from renderMarkdown, which sanitises. -->
 	{@html html}
 </div>
 

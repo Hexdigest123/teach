@@ -42,7 +42,6 @@
 	resolve() from $app/paths, so that the base path is respected; an external
 	link opens in a new tab, carries an icon and says so in words.
 -->
-<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves; an external address is not resolved at all -->
 <a
 	{href}
 	class={['link', className]}
@@ -58,8 +57,6 @@
 		{#if externalLabel}<span class="sr-only">{externalLabel}</span>{/if}
 	{/if}
 </a>
-
-<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style>
 	.link {
