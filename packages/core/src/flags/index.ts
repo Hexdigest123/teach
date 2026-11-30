@@ -18,20 +18,14 @@ export type {
 	SuspensionReason,
 	TemplateFlagCount
 } from './flags';
-export {
-	coverageReport,
-	coverageSources,
-	PUBLICATION_THRESHOLD,
-	SUPPLIED_VARIANTS,
-	verdictSourceOfPrimitive
-} from './coverage';
+export { coverageReport, coverageSources, verdictSourceOfPrimitive } from './coverage';
 export type {
 	CoverageItem,
 	CoverageReport,
-	CoverageSkill,
 	CoverageSource,
 	CoverageTemplate,
-	SkillCoverage
+	SkillCoverage,
+	SourceCoverageSkill
 } from './coverage';
 export { BULK_MAX, bulkProblem, drawSample, reviewStatuses, sampleSize } from './bulk';
 export type { BulkProblem, BulkState } from './bulk';

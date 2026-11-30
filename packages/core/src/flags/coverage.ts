@@ -1,9 +1,9 @@
 import type { VerdictSource } from '../learning';
-
-/** A skill is supplied when it has at least this many active check variants (docs/06). */
-export const SUPPLIED_VARIANTS = 6;
-/** The course is usable when approved templates cover this share of the exam weight (docs/06). */
-export const PUBLICATION_THRESHOLD = 0.6;
+import {
+	DEFAULT_PUBLICATION_THRESHOLD,
+	SUPPLIED_VARIANTS,
+	publicationCoverage
+} from '../publication';
 
 export type CoverageSource = Extract<VerdictSource, 'cas' | 'tests' | 'key' | 'ai'>;
 export const coverageSources: readonly CoverageSource[] = ['cas', 'key', 'tests', 'ai'];
@@ -18,7 +18,7 @@ export function verdictSourceOfPrimitive(primitive: string | null | undefined): 
 	return 'cas';
 }
 
-export interface CoverageSkill {
+export interface SourceCoverageSkill {
 	id: string;
 	name: string;
 	examWeight: number;
@@ -72,12 +72,12 @@ const emptySources = (): Record<CoverageSource, number> => ({ cas: 0, key: 0, te
  * no weight at all still shows its row. Sorted by exam weight, heaviest first.
  */
 export function coverageReport(
-	skills: readonly CoverageSkill[],
+	skills: readonly SourceCoverageSkill[],
 	templates: readonly CoverageTemplate[],
 	items: readonly CoverageItem[],
 	options: { threshold?: number; supplied?: number } = {}
 ): CoverageReport {
-	const threshold = options.threshold ?? PUBLICATION_THRESHOLD;
+	const threshold = options.threshold ?? DEFAULT_PUBLICATION_THRESHOLD;
 	const supplied = options.supplied ?? SUPPLIED_VARIANTS;
 	const rows = skills.map((skill): SkillCoverage => {
 		const own = items.filter((item) => item.skillId === skill.id && item.purpose === 'check');
@@ -106,11 +106,19 @@ export function coverageReport(
 	rows.sort((a, b) => b.examWeight - a.examWeight || a.name.localeCompare(b.name));
 
 	const totalWeight = rows.reduce((sum, row) => sum + row.examWeight, 0);
-	const share = (pick: (row: SkillCoverage) => boolean) =>
-		totalWeight === 0
-			? 0
-			: rows.filter(pick).reduce((sum, row) => sum + row.examWeight, 0) / totalWeight;
-	const coveredShare = share((row) => row.covered);
+	// The share is the one the publication of the course decides on, with its rules for a course
+	// that has no exam weight at all.
+	const shareOf = (pick: (row: SkillCoverage) => boolean) =>
+		publicationCoverage(
+			rows.map((row) => ({
+				skillId: row.skillId,
+				examWeight: row.examWeight,
+				approvedTemplates: pick(row) ? 1 : 0
+			})),
+			threshold
+		);
+	const covered = shareOf((row) => row.covered);
+	const coveredShare = covered.coverage;
 	const bySource = emptySources();
 	for (const row of rows)
 		for (const source of coverageSources) bySource[source] += row.bySource[source];
@@ -118,9 +126,9 @@ export function coverageReport(
 		skills: rows,
 		totalWeight,
 		coveredShare,
-		suppliedShare: share((row) => row.supplied),
+		suppliedShare: shareOf((row) => row.supplied).coverage,
 		threshold,
-		thresholdReached: coveredShare >= threshold,
+		thresholdReached: covered.reached,
 		bySource
 	};
 }
