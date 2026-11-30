@@ -70,22 +70,36 @@ export async function saveEnrollmentAccent(
 		});
 }
 
+export interface SkillEdgeRow {
+	from: string;
+	to: string;
+	type: 'requires' | 'confusable';
+}
+
 /**
- * The `requires` edges of the course's skill graph that count for learners. The graph tables
- * come with the ingestion pipeline; until `skill_edge` exists in the database there are no
- * edges, and every skill stands alone. Draft edges are not shown to learners.
+ * The approved edges of the course's skill graph, which are the ones learners see. The graph
+ * tables come with the ingestion pipeline; until `skill_edge` exists in the database there are
+ * no edges, and every skill stands alone.
  */
-export async function listRequiresEdges(db: Executor, courseId: string): Promise<RequiresEdge[]> {
+export async function listSkillEdges(db: Executor, courseId: string): Promise<SkillEdgeRow[]> {
 	const present = await db.execute<{ present: string | null }>(
 		sql`select to_regclass('public.skill_edge')::text as present`
 	);
 	if (present.rows[0]?.present == null) return [];
-	const rows = await db.execute<{ from: string; to: string }>(
-		sql`select from_skill_id as "from", to_skill_id as "to" from skill_edge
-			where course_id = ${courseId} and type = 'requires' and status = 'approved'
-			order by from_skill_id, to_skill_id`
+	const rows = await db.execute<{ from: string; to: string; type: SkillEdgeRow['type'] }>(
+		sql`select from_skill_id as "from", to_skill_id as "to", type from skill_edge
+			where course_id = ${courseId} and status = 'approved'
+			order by type, from_skill_id, to_skill_id`
 	);
-	return rows.rows.map((row) => ({ from: row.from, to: row.to }));
+	return rows.rows.map((row) => ({ from: row.from, to: row.to, type: row.type }));
+}
+
+/** The `requires` edges only: what status derivation and the prerequisite gate read. */
+export async function listRequiresEdges(db: Executor, courseId: string): Promise<RequiresEdge[]> {
+	const edges = await listSkillEdges(db, courseId);
+	return edges
+		.filter((edge) => edge.type === 'requires')
+		.map((edge) => ({ from: edge.from, to: edge.to }));
 }
 
 /**
