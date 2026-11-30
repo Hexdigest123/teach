@@ -15,9 +15,10 @@
 		"@teach/jobs": "workspace:*",
 		"@teach/prompts": "workspace:*",
 		"@teach/llm": "workspace:*",
+		"@teach/verify": "workspace:*",
 		"bullmq": "^6.7.10",
-		"ioredis": "^6.1.0",
 		"drizzle-orm": "^0.45.4",
+		"ioredis": "^6.1.0",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

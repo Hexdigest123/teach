@@ -35,8 +35,22 @@ export const explainAttempt = defineJob({
 });
 
 /**
+ * The check of an answer that could not be decided within the request: the verifier or the
+ * runner was busy or not reachable. The job runs the check again with more time, writes the
+ * verdict and resolves the attempt; the learner hears of it on the event stream of their own
+ * channel. The last try writes an inconclusive verdict rather than leaving the attempt open.
+ */
+export const studyCheck = defineJob({
+	kind: 'study.check',
+	queue: 'verdict',
+	entityType: 'attempt',
+	input: z.object({ attemptId: z.uuid() }),
+	retry: { attempts: 4, delayMs: 1_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
-export const jobDefinitions = defineJobs(selftest, explainAttempt);
+export const jobDefinitions = defineJobs(selftest, explainAttempt, studyCheck);
 export type JobKind = keyof typeof jobDefinitions;
