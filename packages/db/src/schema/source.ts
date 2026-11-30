@@ -50,9 +50,23 @@ export const courseMember = pgTable(
 	]
 );
 
+/** The eight colours a course can take, in the order of the swatches. Identity only. */
+export const enrollmentAccents = [
+	'red',
+	'orange',
+	'yellow',
+	'green',
+	'teal',
+	'blue',
+	'violet',
+	'pink'
+] as const;
+export type EnrollmentAccent = (typeof enrollmentAccents)[number];
+
 /**
- * One person's study settings for one course. Colour and diagnosis state come with the
- * milestones that use them.
+ * One person's study settings for one course: exam date, target retention, daily minutes and
+ * the colour of the course for this person. Diagnosis state comes with the milestone that
+ * needs it.
  */
 export const enrollment = pgTable(
 	'enrollment',
@@ -67,6 +81,7 @@ export const enrollment = pgTable(
 		targetRetention: doublePrecision('target_retention').notNull().default(0.9),
 		dailyMinutes: integer('daily_minutes').notNull().default(20),
 		reminders: boolean('reminders').notNull().default(true),
+		accent: text('accent').$type<EnrollmentAccent>().notNull().default('blue'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt()
 	},
@@ -77,6 +92,7 @@ export const enrollment = pgTable(
 			sql`${table.targetRetention} >= 0.8 and ${table.targetRetention} <= 0.95`
 		),
 		check('enrollment_daily_minutes', sql`${table.dailyMinutes} between 5 and 480`),
+		check('enrollment_accent', isOneOf(table.accent, enrollmentAccents)),
 		index('enrollment_course_idx').on(table.courseId)
 	]
 );

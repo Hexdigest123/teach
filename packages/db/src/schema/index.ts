@@ -30,7 +30,8 @@ export type { JobStatus } from './job-run';
 export { policy } from './policy';
 export { reviewLog, skillState } from './skill-state';
 export type { StoredCard } from './skill-state';
-export { courseMember, enrollment, sourceDocument } from './source';
+export { courseMember, enrollment, enrollmentAccents, sourceDocument } from './source';
+export type { EnrollmentAccent } from './source';
 export { user } from './user';
 export {
 	budget,

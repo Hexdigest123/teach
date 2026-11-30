@@ -383,3 +383,14 @@ export {
 	sourceTaskSkill,
 	user
 } from './schema';
+export {
+	courseSettingsFor,
+	enrollmentDefaults,
+	getEnrollmentSettings,
+	listRequiresEdges,
+	saveEnrollmentAccent,
+	saveEnrollmentSettings
+} from './queries/enrollment';
+export type { EnrollmentSettings } from './queries/enrollment';
+export { enrollmentAccents } from './schema';
+export type { EnrollmentAccent } from './schema';
