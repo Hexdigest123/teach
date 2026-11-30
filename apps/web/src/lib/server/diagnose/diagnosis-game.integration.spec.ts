@@ -114,8 +114,8 @@ describe('a finished diagnosis in the game tables and the recompute job', () => 
 		const milestone = live.events.find((event) => event.kind === 'diagnosis');
 		expect(milestone).toMatchObject({ sourceKey: `diagnosis:${courseId}`, attemptId: null });
 		expect(milestone!.xp).toBeGreaterThan(0);
-		expect(live.state!.xpTotal).toBe(live.events.reduce((sum, event) => sum + event.xp, 0));
-		expect(live.state!.streakDays).toBe(1);
+		expect(live.state.xpTotal).toBe(live.events.reduce((sum, event) => sum + event.xp, 0));
+		expect(live.state.streakDays).toBe(1);
 		expect(live.skills.length).toBeGreaterThan(0);
 
 		// Wipe both derived tables, then let the recompute job of the worker rebuild them.

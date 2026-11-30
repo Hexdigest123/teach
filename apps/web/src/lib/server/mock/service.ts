@@ -471,7 +471,7 @@ async function assessProofPart(
 				schema_version: 1,
 				value: text,
 				display: [{ kind: 'text', text }]
-			} as never
+			}
 		});
 	} catch (caught) {
 		if (caught instanceof LearningError && caught.code === 'already_answered') return;
