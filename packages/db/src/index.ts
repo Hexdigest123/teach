@@ -251,6 +251,16 @@ export {
 } from './queries/game';
 export type { BadgeAwardRow, GameOptions, GameStateRecord, XpEventRow } from './queries/game';
 export {
+	forecastCourse,
+	getGameSetting,
+	listDueDays,
+	listGoalDays,
+	listQuestKeys,
+	listSkillLast,
+	loadDayProgress
+} from './queries/game-view';
+export type { CourseForecast, DayProgress } from './queries/game-view';
+export {
 	addCourseMember,
 	createCourseWithOwner,
 	findMembership,
