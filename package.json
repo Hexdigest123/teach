@@ -27,7 +27,7 @@
 		"build": "bun run --filter @teach/web build",
 		"start": "bun run --filter @teach/web start",
 		"check": "bun run --filter '*' check",
-		"lint": "prettier --check . && eslint . && bun run --filter @teach/web lint",
+		"lint": "prettier --check . && NODE_OPTIONS=--max-old-space-size=8192 eslint . && bun run --filter @teach/web lint",
 		"format": "prettier --write . && bun run --filter @teach/web format",
 		"test": "bun run --filter '*' test",
 		"test:e2e": "bun run --filter @teach/web test:e2e",
