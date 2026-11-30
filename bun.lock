@@ -198,6 +198,18 @@
         "vitest": "catalog:",
       },
     },
+    "packages/prompts": {
+      "name": "@teach/prompts",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/verify": {
       "name": "@teach/verify",
       "version": "0.0.0",
@@ -590,6 +602,8 @@
     "@teach/jobs": ["@teach/jobs@workspace:packages/jobs"],
 
     "@teach/mail": ["@teach/mail@workspace:packages/mail"],
+
+    "@teach/prompts": ["@teach/prompts@workspace:packages/prompts"],
 
     "@teach/verify": ["@teach/verify@workspace:packages/verify"],
 
