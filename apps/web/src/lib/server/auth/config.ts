@@ -13,6 +13,7 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { createAuditor } from './audit.ts';
 import { clientIp, ipAddressSettings } from './client-ip.ts';
+import { cookieOnlySession } from './cookie-only-session.ts';
 import { invitationPlugin } from './invitation-plugin.ts';
 import { createInvitationAcceptor, createInvitationOpener } from './invitations.ts';
 import { createKeyedHasher } from './keyed-hash.ts';
@@ -482,6 +483,8 @@ export function createAuthServices(deps: AuthDeps) {
 				}
 			}),
 			invitationPlugin({ db, hashIp }),
+			// The cookie is the one carrier of a session: its token is not in the bodies of the answers.
+			cookieOnlySession(),
 			// Last, so that it sees the cookies every other plugin sets.
 			...(getRequestEvent === undefined ? [] : [sveltekitCookies(getRequestEvent)])
 		]
