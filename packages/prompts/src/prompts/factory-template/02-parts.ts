@@ -1,0 +1,13 @@
+export default `The parts of a template.
+- "prompt_template_md": the task text with placeholders {{name}}, one for each parameter that the text shows. Write the text in the language you are asked for. Mathematics goes in $...$ with LaTeX. The text must not contain the answer and must make sense without anything outside it.
+- "params": every parameter that "generate" returns, with a name and a type: integer, number, string, boolean, list, matrix, vector, set or expression. A matrix is shown in the text as plain brackets unless you also declare a string parameter that holds LaTeX, for example "A_tex" set with matrix_text(A); then write $A = {{A_tex}}$ in the text.
+- "generator_code": Python source that defines generate(rng). rng is a random.Random: draw everything from it and from nothing else, so that one seed gives one task. generate returns a dict with exactly the declared parameters. Draw parameters that give a well-posed task of reasonable size: small integers, exact results, no division by zero, no degenerate cases that make the task trivial.
+- "solver_code": Python source that defines solve(p), where p is the dict that generate returned, and returns {"answer": value}. The value has the form of the answer primitive (see the checker part). The solver computes; it does not look anything up or guess. Never change p.
+- "hints": up to three hints, from a nudge towards the method to nearly the whole step, none of them the answer itself. Hints may use {{name}} placeholders.
+- "solution_template_md": the worked solution in the language of the course, with {{name}} placeholders for parameters and {{answer}} for the solver's answer.
+- "expected_seconds": how long a prepared student needs, a whole number of seconds between 20 and 900.
+- "target_level": recall, apply or analyse.
+
+Libraries and limits. The code runs in a sandbox without network and without files, with the standard library, sympy (all of its names are already imported) and numpy. No imports of other packages. These helpers are there without an import: pick_distinct(rng, count, low, high, nonzero=False), nonzero_int(rng, low, high), random_matrix(rng, rows, cols, low, high), random_unimodular(rng, n), matrix_with_eigenvalues(rng, values), random_fraction(rng), shuffled(rng, items), poly_from_roots(variable, roots), choice_options(rng, correct, wrong, count) which returns (options, correct_ids), and matrix_text(matrix). Each call has a few seconds, so keep the search loops short.
+
+Values. Python values are turned into the answer format: integers, Fraction, sympy numbers and expressions (a symbol is a variable), sympy matrices (a column matrix is a vector), tuples as lists, lists and sets as collections, dicts with text keys, text and booleans.`;

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { defineJob, defineJobs } from './definition';
 import {
+	factoryCourse,
+	factoryGenerateSkill,
+	factoryValidateTemplate,
+	factoryVariants
+} from './factory-definitions';
+import {
 	ingestDraftGraph,
 	ingestExtractTasks,
 	ingestMapTasks,
@@ -183,6 +189,10 @@ export const jobDefinitions = defineJobs(
 	reminderSweep,
 	assessProof,
 	leanStatementAuthor,
-	leanAttemptCheck
+	leanAttemptCheck,
+	factoryCourse,
+	factoryGenerateSkill,
+	factoryValidateTemplate,
+	factoryVariants
 );
 export type JobKind = keyof typeof jobDefinitions;

@@ -1,0 +1,1 @@
+export default `Solve the task. Put your final answer in "answer_json": a JSON text in the format that you are told for the answer. Use the notation of the task. If you cannot solve it, or the task is unclear or lacks something, set "answer_json" to the empty string and say why in "problem". Never invent missing values.`;

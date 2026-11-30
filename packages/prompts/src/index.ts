@@ -40,5 +40,9 @@ export {
 	leanSplitProof,
 	leanTranslateSteps
 } from './prompts/lean';
+export { factoryTemplate } from './prompts/factory-template';
+export { factoryOrigin } from './prompts/factory-origin';
+export { factoryBlindSolve } from './prompts/factory-blind-solve';
+export { factoryReviewText } from './prompts/factory-review-text';
 export { prompts } from './registry';
 export type { PromptId } from './registry';

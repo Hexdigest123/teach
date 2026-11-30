@@ -1,0 +1,1 @@
+export default `Return only the JSON object with the keys named above. Do not wrap it in prose. Strings of code contain real line breaks as \\n in JSON. Do not use emoji. Do not add explanations of your choices.`;

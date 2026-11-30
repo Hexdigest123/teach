@@ -6,6 +6,10 @@ import { ingestSkillConsolidate } from './prompts/ingest-skill-consolidate';
 import { ingestSkillEdges } from './prompts/ingest-skill-edges';
 import { ingestSkillMisconceptions } from './prompts/ingest-skill-misconceptions';
 import { ingestMapTasks } from './prompts/ingest-map-tasks';
+import { factoryTemplate } from './prompts/factory-template';
+import { factoryOrigin } from './prompts/factory-origin';
+import { factoryBlindSolve } from './prompts/factory-blind-solve';
+import { factoryReviewText } from './prompts/factory-review-text';
 import { adminSlotTest } from './prompts/admin-slot-test';
 import { assessProof } from './prompts/assess-proof';
 import { explainAttempt } from './prompts/explain-attempt';
@@ -45,7 +49,11 @@ export const prompts = {
 	[leanFormaliseStatement.id]: leanFormaliseStatement,
 	[leanProveStatement.id]: leanProveStatement,
 	[leanBackTranslateStatement.id]: leanBackTranslateStatement,
-	[leanListDifferences.id]: leanListDifferences
+	[leanListDifferences.id]: leanListDifferences,
+	[factoryTemplate.id]: factoryTemplate,
+	[factoryOrigin.id]: factoryOrigin,
+	[factoryBlindSolve.id]: factoryBlindSolve,
+	[factoryReviewText.id]: factoryReviewText
 } as const satisfies Record<string, Prompt>;
 
 export type PromptId = keyof typeof prompts;
