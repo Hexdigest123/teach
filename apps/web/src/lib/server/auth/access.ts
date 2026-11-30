@@ -38,6 +38,12 @@ export const routeAccess = {
 	'/step-up/passkey/options': 'user',
 	'/step-up/passkey/verify': 'user',
 	'/step-up/code': 'user',
+	// Courses: each load, action and endpoint under them asks for a member of the course as well.
+	'/courses': 'user',
+	'/courses/new': 'user',
+	'/courses/[id]': 'user',
+	'/courses/[id]/sources': 'user',
+	'/courses/[id]/files/[docId]': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',

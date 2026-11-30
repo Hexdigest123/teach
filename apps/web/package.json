@@ -49,6 +49,7 @@
 		"@teach/db": "workspace:*",
 		"@teach/jobs": "workspace:*",
 		"@teach/mail": "workspace:*",
+		"@teach/storage": "workspace:*",
 		"@types/hast": "^3.0.5",
 		"@types/node": "catalog:",
 		"@vitest/browser-playwright": "^5.1.2",

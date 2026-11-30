@@ -4,6 +4,9 @@ node_modules/
 # planning documents, kept local
 docs/
 
+# uploaded files of the development server
+data/
+
 # environment
 .env
 .env.*

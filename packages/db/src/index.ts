@@ -247,6 +247,7 @@ export {
 export type { BadgeAwardRow, GameOptions, GameStateRecord, XpEventRow } from './queries/game';
 export type { Versioned } from './schema';
 export {
+	addCourseMember,
 	createCourseWithOwner,
 	findMembership,
 	listCoursesOf,

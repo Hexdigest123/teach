@@ -24,6 +24,8 @@ export const UPLOAD_LIMITS = {
 	maxFileBytes: 50 * 1024 * 1024,
 	/** The most files in one upload. */
 	maxFiles: 20,
+	/** The most bytes in one upload request. The server of the app must accept a body this large. */
+	maxRequestBytes: 200 * 1024 * 1024,
 	/** The most bytes of all sources of one course. */
 	maxCourseBytes: 500 * 1024 * 1024
 } as const;

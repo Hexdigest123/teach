@@ -33,7 +33,8 @@ const optional = [
 	'MASTER_KEY',
 	'MASTER_KEY_RETIRED',
 	'RUNNER_URL',
-	'VERIFIER_URL'
+	'VERIFIER_URL',
+	'STORAGE_DIR'
 ];
 const required = Object.fromEntries(
 	Object.entries(valid).filter(([key]) => !optional.includes(key))

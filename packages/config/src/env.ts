@@ -89,7 +89,10 @@ export const envSchema = {
 	// The code runner and the verifier. Unset means the development address that their clients
 	// default to (http://127.0.0.1:8002 and http://localhost:8001).
 	RUNNER_URL: z.url({ protocol: /^https?$/ }).optional(),
-	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional()
+	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional(),
+	// Where uploaded files are kept: a directory outside the code and the web root. Without it
+	// the server uses data/storage under its working directory.
+	STORAGE_DIR: z.string().min(1).optional()
 } as const;
 
 export type EnvKey = keyof typeof envSchema;

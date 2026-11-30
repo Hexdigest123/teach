@@ -41,5 +41,9 @@ export const variables = defineEnvVars({
 		description: 'Jobs one worker process runs at once; read by the worker only'
 	},
 	RUNNER_URL: { schema: shared('RUNNER_URL'), description: 'Address of the code runner' },
-	VERIFIER_URL: { schema: shared('VERIFIER_URL'), description: 'Address of the verifier' }
+	VERIFIER_URL: { schema: shared('VERIFIER_URL'), description: 'Address of the verifier' },
+	STORAGE_DIR: {
+		schema: shared('STORAGE_DIR'),
+		description: 'The directory where uploaded files are kept'
+	}
 });

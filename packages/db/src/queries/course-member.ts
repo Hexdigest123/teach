@@ -175,3 +175,16 @@ export async function sourceTotals(db: Executor, courseId: string): Promise<Sour
 		.where(eq(sourceDocument.courseId, courseId));
 	return { count: row?.count ?? 0, bytes: row?.bytes ?? 0 };
 }
+
+/** Adds a person to a course in a role, or changes their role when they already belong to it. */
+export async function addCourseMember(
+	db: Executor,
+	courseId: string,
+	userId: string,
+	role: CourseMemberRole
+): Promise<void> {
+	await db
+		.insert(courseMember)
+		.values({ courseId, userId, role })
+		.onConflictDoUpdate({ target: [courseMember.courseId, courseMember.userId], set: { role } });
+}
