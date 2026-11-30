@@ -15,6 +15,8 @@
  * which `bun run infra:up` and the CI workflow provide.
  */
 
+export { sampleData } from './samples';
+
 const defaultBaseUrl = 'http://localhost:8025';
 
 export interface MailpitOptions {

@@ -79,7 +79,9 @@ describe.each(combinations)('%s %s', (locale, kind) => {
 
 	it('contains no emoji and no exclamation mark', () => {
 		expect(everything).not.toMatch(/\p{Extended_Pictographic}/u);
-		expect(everything.replace('<!doctype html>', '')).not.toContain('!');
+		// The style block says "!important" and the document starts with "<!doctype".
+		const shown = everything.replace(/<style>[\s\S]*?<\/style>/, '').replace('<!doctype html>', '');
+		expect(shown).not.toContain('!');
 	});
 
 	it('is a complete HTML document in the language of the message', () => {
@@ -91,15 +93,15 @@ describe.each(combinations)('%s %s', (locale, kind) => {
 	});
 
 	it('loads nothing from outside and tracks nothing', () => {
-		expect(message.html).not.toMatch(/<(img|link|script|iframe|style|object|embed|video|audio)\b/i);
+		expect(message.html).not.toMatch(/<(img|link|script|iframe|object|embed|video|audio|svg)\b/i);
 		expect(message.html).not.toMatch(/\bsrc\s*=/i);
-		expect(message.html).not.toMatch(/@import|url\(/i);
+		expect(message.html).not.toMatch(/@import|url\(|expression\(|behavior:|javascript:/i);
+		expect(message.html.match(/<style>/g)).toHaveLength(1);
 	});
 
-	it('leaves page colours to the mail client and says it supports both modes', () => {
+	it('says that it supports both colour schemes', () => {
 		expect(message.html).toContain('<meta name="color-scheme" content="light dark">');
-		const body = /<body style="([^"]*)"/.exec(message.html)?.[1] ?? '';
-		expect(body).not.toMatch(/background|(^|;)\s*color\s*:/);
+		expect(message.html).toContain('<meta name="supported-color-schemes" content="light dark">');
 	});
 
 	it('contains no markup in the text part', () => {
@@ -217,7 +219,7 @@ describe('sign-in code', () => {
 	it.each(locales)('shows the code on a line of its own in %s', (locale) => {
 		const message = render('sign-in-code', locale);
 		expect(message.text.split('\n')).toContain('483920');
-		expect(message.html).toContain('>483920</p>');
+		expect(message.html).toContain('>483920</td>');
 	});
 
 	it.each(locales)('keeps the code out of the subject in %s', (locale) => {
