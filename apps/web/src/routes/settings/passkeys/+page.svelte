@@ -3,10 +3,19 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
+	import { pageTitle } from '#lib/brand.ts';
+	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import ItemList from '#lib/components/ItemList.svelte';
+	import Notices from '#lib/components/Notices.svelte';
 	import StepUpDialog from '#lib/components/StepUpDialog.svelte';
+	import type { Notice } from '#lib/components/types.ts';
 	import { deviceName } from '#lib/device-name.ts';
 	import { formatWait } from '#lib/format-wait.ts';
 	import { formatMoment } from '#lib/format.ts';
@@ -24,15 +33,6 @@
 	const hydrated = useHydrated();
 	const locale = getLocale();
 
-	const field =
-		'min-h-11 w-full rounded-control border-2 border-line-strong bg-surface-raised px-3 text-ink';
-	const dialogClass =
-		'm-auto w-[min(34rem,calc(100vw-2rem))] rounded-sheet border-2 border-line bg-surface-raised p-6 text-ink shadow-xl';
-	const infoClass =
-		'rounded-control border-2 border-accent-deep bg-accent-tint px-4 py-3 font-medium text-accent-text';
-	const errorClass =
-		'rounded-control border-2 border-danger-deep bg-danger-tint px-4 py-3 font-medium text-danger-text';
-
 	const kindLabel: Record<string, () => string> = {
 		singleDevice: () => m.settings_passkeys_kind_single(),
 		multiDevice: () => m.settings_passkeys_kind_multi()
@@ -46,15 +46,17 @@
 	const nameOf = (passkey: { name: string | null }) =>
 		passkey.name === null || passkey.name === '' ? m.settings_passkeys_unnamed() : passkey.name;
 
-	let notice = $state<{ kind: 'info' | 'error'; text: string } | null>(null);
-	let noticeBox = $state<HTMLDivElement>();
-	const problem = (text: string) => (notice = { kind: 'error', text });
+	type Passkey = PageProps['data']['passkeys'][number];
+
+	let notice = $state<Notice | null>(null);
+	let notices = $state<{ focus: () => void }>();
+	const problem = (text: string) => (notice = { tone: 'error', text });
 
 	/** Says what happened and puts the focus there, because the row it came from may be gone. */
-	async function say(next: { kind: 'info' | 'error'; text: string }) {
+	async function say(next: Notice) {
 		notice = next;
 		await tick();
-		noticeBox?.focus();
+		notices?.focus();
 	}
 
 	// Adding a passkey.
@@ -94,27 +96,27 @@
 		if (result.ok) {
 			newName = '';
 			await invalidateAll();
-			await say({ kind: 'info', text: m.settings_passkeys_add_done() });
+			await say({ tone: 'info', text: m.settings_passkeys_add_done() });
 			return;
 		}
 		switch (result.reason) {
 			case 'cancelled':
 				break;
 			case 'already_registered':
-				await say({ kind: 'info', text: m.settings_passkeys_add_already() });
+				await say({ tone: 'info', text: m.settings_passkeys_add_already() });
 				break;
 			case 'unsupported':
-				await say({ kind: 'error', text: m.settings_passkeys_add_unsupported() });
+				await say({ tone: 'error', text: m.settings_passkeys_add_unsupported() });
 				break;
 			case 'rate_limited':
-				await say({ kind: 'error', text: tooManyTries(result.retryAfterSeconds) });
+				await say({ tone: 'error', text: tooManyTries(result.retryAfterSeconds) });
 				break;
 			case 'no_session':
 				// Explained next to the button, with the way to sign in again.
 				freshNeeded = true;
 				break;
 			default:
-				await say({ kind: 'error', text: m.settings_passkeys_add_failed() });
+				await say({ tone: 'error', text: m.settings_passkeys_add_failed() });
 		}
 	}
 
@@ -136,16 +138,15 @@
 	let stepUp = $state<{ confirm: () => Promise<boolean> }>();
 
 	// Renaming.
-	let renameDialog = $state<HTMLDialogElement>();
+	let renameOpen = $state(false);
 	let renaming = $state<{ id: string; name: string } | null>(null);
 	let renameProblem = $state<string | null>(null);
 	let renameBusy = $state(false);
 
-	async function askRename(passkey: { id: string; name: string | null }) {
+	function askRename(passkey: { id: string; name: string | null }) {
 		renaming = { id: passkey.id, name: passkey.name ?? '' };
 		renameProblem = null;
-		await tick();
-		renameDialog?.showModal();
+		renameOpen = true;
 	}
 
 	const submitRename: SubmitFunction = () => {
@@ -153,18 +154,18 @@
 		return async ({ result, update }) => {
 			renameBusy = false;
 			if (result.type === 'success' && result.data?.done === true) {
-				renameDialog?.close();
+				renameOpen = false;
 				await update({ reset: false });
 				await say({
-					kind: 'info',
+					tone: 'info',
 					text: m.settings_passkeys_renamed({ name: String(result.data.name ?? '') })
 				});
 			} else if (result.type === 'failure') {
 				const found = result.data?.problem as PasskeyProblem | undefined;
 				if (found === 'not_found') {
-					renameDialog?.close();
+					renameOpen = false;
 					await update({ reset: false });
-					await say({ kind: 'error', text: problemText.not_found() });
+					await say({ tone: 'error', text: problemText.not_found() });
 				} else {
 					renameProblem = problemText[found ?? 'invalid_form']();
 				}
@@ -175,18 +176,17 @@
 	};
 
 	// Removing.
-	let removeDialog = $state<HTMLDialogElement>();
+	let removeOpen = $state(false);
 	let removing = $state<{ id: string; name: string; last: boolean } | null>(null);
 	let removeBusy = $state(false);
 
-	async function askRemove(passkey: { id: string; name: string | null }) {
+	function askRemove(passkey: { id: string; name: string | null }) {
 		removing = {
 			id: passkey.id,
 			name: nameOf(passkey),
 			last: data.passkeys.length === 1
 		};
-		await tick();
-		removeDialog?.showModal();
+		removeOpen = true;
 	}
 
 	const submitRemove: SubmitFunction = ({ formElement }) => {
@@ -201,30 +201,30 @@
 				return;
 			}
 			if (result.type === 'success' && result.data?.done === true) {
-				removeDialog?.close();
+				removeOpen = false;
 				await update({ reset: false });
 				const name = String(result.data.name ?? '') || m.settings_passkeys_unnamed();
 				await say({
-					kind: 'info',
+					tone: 'info',
 					text: wasLast
 						? m.settings_passkeys_removed_last({ name })
 						: m.settings_passkeys_removed({ name })
 				});
 			} else if (result.type === 'failure') {
-				removeDialog?.close();
+				removeOpen = false;
 				await update({ reset: false });
 				const found = result.data?.problem as PasskeyProblem | undefined;
-				await say({ kind: 'error', text: problemText[found ?? 'invalid_form']() });
+				await say({ tone: 'error', text: problemText[found ?? 'invalid_form']() });
 			} else {
-				removeDialog?.close();
-				await say({ kind: 'error', text: m.settings_passkeys_problem_failed() });
+				removeOpen = false;
+				await say({ tone: 'error', text: m.settings_passkeys_problem_failed() });
 			}
 		};
 	};
 </script>
 
 <svelte:head>
-	<title>{m.settings_passkeys_title()} · {m.settings_title()} · teach</title>
+	<title>{pageTitle(`${m.settings_passkeys_title()} · ${m.settings_title()}`)}</title>
 </svelte:head>
 
 <StepUpDialog bind:this={stepUp} email={data.email} hasPasskey={data.passkeys.length > 0} />
@@ -235,78 +235,55 @@
 		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_passkeys_intro()}</p>
 
 		<!-- What happened is announced here and takes the focus, because its row may be gone. -->
-		<div bind:this={noticeBox} tabindex="-1" class="my-4 scroll-mt-4 outline-offset-2">
-			<div role="status" aria-live="polite">
-				{#if notice?.kind === 'info'}
-					<p class={infoClass}>{notice.text}</p>
-				{/if}
-			</div>
-			{#if notice?.kind === 'error'}
-				<p role="alert" class={errorClass}>{notice.text}</p>
-			{/if}
-		</div>
+		<Notices bind:this={notices} {notice} focusable class="my-4" />
 
 		{#if data.passkeys.length === 0}
-			<div
-				class="flex flex-col items-center gap-2 rounded-card border-2 border-line px-4 py-6 text-center"
-			>
-				<svg
-					aria-hidden="true"
-					viewBox="0 0 48 48"
-					class="size-14 text-accent-text"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.5"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				>
-					<circle cx="17" cy="24" r="8" />
-					<path d="M25 24h17M36 24v7M42 24v5" />
-				</svg>
-				<h3 class="text-heading">{m.settings_passkeys_empty_title()}</h3>
-				<p class="max-w-prose text-ink-muted">{m.settings_passkeys_empty_text()}</p>
-			</div>
+			<EmptyState
+				compact
+				headingLevel={3}
+				icon="passkey"
+				title={m.settings_passkeys_empty_title()}
+				text={m.settings_passkeys_empty_text()}
+			/>
 		{:else}
-			<ul aria-label={m.settings_passkeys_list_label()} class="grid gap-3">
-				{#each data.passkeys as passkey (passkey.id)}
-					<li
-						class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-card border-2 border-line p-4"
+			<ItemList
+				label={m.settings_passkeys_list_label()}
+				items={data.passkeys}
+				itemKey={(passkey: Passkey) => passkey.id}
+			>
+				{#snippet details(passkey: Passkey)}
+					<p class="font-bold [overflow-wrap:anywhere]">{nameOf(passkey)}</p>
+					<div class="flex flex-wrap items-center gap-2">
+						<Chip>{(kindLabel[passkey.deviceType] ?? kindLabel.singleDevice)()}</Chip>
+						{#if passkey.backedUp}
+							<Chip>{m.settings_passkeys_backed_up()}</Chip>
+						{/if}
+					</div>
+					<p class="text-caption text-ink-muted">
+						{m.settings_passkeys_added({
+							when: formatMoment(passkey.createdAt, locale, data.timeZone)
+						})}
+					</p>
+				{/snippet}
+				{#snippet actions(passkey: Passkey)}
+					<Button
+						variant="secondary"
+						disabled={!hydrated.current}
+						aria-label={m.settings_passkeys_rename_for({ name: nameOf(passkey) })}
+						onclick={() => askRename(passkey)}
 					>
-						<div class="grid min-w-0 gap-1.5">
-							<p class="font-bold [overflow-wrap:anywhere]">{nameOf(passkey)}</p>
-							<div class="flex flex-wrap items-center gap-2">
-								<Chip>{(kindLabel[passkey.deviceType] ?? kindLabel.singleDevice)()}</Chip>
-								{#if passkey.backedUp}
-									<Chip>{m.settings_passkeys_backed_up()}</Chip>
-								{/if}
-							</div>
-							<p class="text-caption text-ink-muted">
-								{m.settings_passkeys_added({
-									when: formatMoment(passkey.createdAt, locale, data.timeZone)
-								})}
-							</p>
-						</div>
-						<div class="flex flex-wrap gap-3">
-							<Button
-								variant="secondary"
-								disabled={!hydrated.current}
-								aria-label={m.settings_passkeys_rename_for({ name: nameOf(passkey) })}
-								onclick={() => askRename(passkey)}
-							>
-								{m.settings_passkeys_rename()}
-							</Button>
-							<Button
-								variant="secondary"
-								disabled={!hydrated.current}
-								aria-label={m.settings_passkeys_remove_for({ name: nameOf(passkey) })}
-								onclick={() => askRemove(passkey)}
-							>
-								{m.settings_passkeys_remove()}
-							</Button>
-						</div>
-					</li>
-				{/each}
-			</ul>
+						{m.settings_passkeys_rename()}
+					</Button>
+					<Button
+						variant="secondary"
+						disabled={!hydrated.current}
+						aria-label={m.settings_passkeys_remove_for({ name: nameOf(passkey) })}
+						onclick={() => askRemove(passkey)}
+					>
+						{m.settings_passkeys_remove()}
+					</Button>
+				{/snippet}
+			</ItemList>
 		{/if}
 	</Card>
 </section>
@@ -315,21 +292,17 @@
 	<Card>
 		<h2 id="add-heading" class="text-heading">{m.settings_passkeys_add_title()}</h2>
 		<form novalidate onsubmit={addPasskey} class="mt-4 grid max-w-xl gap-4">
-			<div class="grid gap-1.5">
-				<label for="passkey-name" class="font-medium">{m.settings_passkeys_name_label()}</label>
-				<input
-					id="passkey-name"
+			<Field
+				label={m.settings_passkeys_name_label()}
+				hint={m.settings_passkeys_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}
+			>
+				<Input
 					type="text"
 					autocomplete="off"
 					maxlength={DISPLAY_NAME_MAX_LENGTH * 2}
-					aria-describedby="passkey-name-help"
 					bind:value={newName}
-					class={field}
 				/>
-				<p id="passkey-name-help" class="text-caption text-ink-muted">
-					{m.settings_passkeys_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}
-				</p>
-			</div>
+			</Field>
 			<div>
 				<Button type="submit" disabled={!supported || adding}>
 					{adding ? m.settings_passkeys_adding() : m.settings_passkeys_add()}
@@ -341,90 +314,82 @@
 		{/if}
 
 		{#if freshNeeded}
-			<div role="alert" class="mt-4 grid max-w-xl gap-3 {errorClass}">
-				<p class="font-bold">{m.settings_passkeys_fresh_title()}</p>
-				<p class="font-normal">{m.settings_passkeys_fresh_text()}</p>
-				<form method="POST" action={resolve('/sign-out')} use:enhance={signInAgain}>
-					<Button type="submit" variant="secondary" disabled={signingOut}>
-						{signingOut ? m.settings_passkeys_signing_out() : m.settings_passkeys_sign_in_again()}
-					</Button>
-				</form>
-			</div>
+			<Alert tone="error" title={m.settings_passkeys_fresh_title()} class="mt-4 max-w-xl">
+				<div class="grid gap-3">
+					<p>{m.settings_passkeys_fresh_text()}</p>
+					<form method="POST" action={resolve('/sign-out')} use:enhance={signInAgain}>
+						<Button type="submit" variant="secondary" disabled={signingOut}>
+							{signingOut ? m.settings_passkeys_signing_out() : m.settings_passkeys_sign_in_again()}
+						</Button>
+					</form>
+				</div>
+			</Alert>
 		{/if}
 	</Card>
 </section>
 
-<dialog
-	bind:this={renameDialog}
-	aria-labelledby="rename-title"
+<Dialog
+	bind:open={renameOpen}
+	size="regular"
+	initialFocus="content"
+	title={m.settings_passkeys_rename_title()}
+	confirmLabel={m.settings_passkeys_rename_save()}
+	cancelLabel={m.settings_cancel()}
+	confirmForm="rename-passkey"
+	busy={renameBusy}
 	onclose={() => (renaming = null)}
-	class={dialogClass}
 >
 	{#if renaming}
-		<form method="POST" action="?/rename" use:enhance={submitRename} class="grid gap-4">
-			<input type="hidden" name="id" value={renaming.id} />
-			<h2 id="rename-title" class="text-heading">{m.settings_passkeys_rename_title()}</h2>
-			<div class="grid gap-1.5">
-				<label for="rename-name" class="font-medium">{m.settings_name_label()}</label>
-				<input
-					id="rename-name"
+		<form
+			id="rename-passkey"
+			method="POST"
+			action="?/rename"
+			use:enhance={submitRename}
+			class="grid gap-4"
+		>
+			<Input type="hidden" name="id" value={renaming.id} />
+			<Field
+				label={m.settings_name_label()}
+				hint={m.settings_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}
+				error={renameProblem}
+			>
+				<Input
 					name="name"
 					type="text"
 					autocomplete="off"
 					maxlength={DISPLAY_NAME_MAX_LENGTH * 2}
-					aria-invalid={renameProblem !== null}
-					aria-describedby="rename-help"
 					value={renaming.name}
-					class={field}
 				/>
-				<p id="rename-help" class="text-caption text-ink-muted">
-					{m.settings_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}
-				</p>
-			</div>
-			<div role="alert">
-				{#if renameProblem}
-					<p class={errorClass}>{renameProblem}</p>
-				{/if}
-			</div>
-			<div class="flex flex-wrap justify-end gap-3">
-				<Button variant="secondary" onclick={() => renameDialog?.close()}>
-					{m.settings_cancel()}
-				</Button>
-				<Button type="submit" disabled={renameBusy}>{m.settings_passkeys_rename_save()}</Button>
-			</div>
+			</Field>
 		</form>
 	{/if}
-</dialog>
+</Dialog>
 
-<dialog
-	bind:this={removeDialog}
-	aria-labelledby="remove-title"
+<Dialog
+	bind:open={removeOpen}
+	tone="destructive"
+	size="regular"
+	title={m.settings_passkeys_remove_title()}
+	confirmLabel={m.settings_passkeys_remove_confirm()}
+	cancelLabel={m.settings_cancel()}
+	confirmForm="remove-passkey"
+	busy={removeBusy}
 	onclose={() => (removing = null)}
-	class={dialogClass}
 >
 	{#if removing}
-		<form method="POST" action="?/remove" use:enhance={submitRemove} class="grid gap-4">
-			<input type="hidden" name="id" value={removing.id} />
-			<h2 id="remove-title" class="text-heading">{m.settings_passkeys_remove_title()}</h2>
-			<p class="[overflow-wrap:anywhere]">
+		<form
+			id="remove-passkey"
+			method="POST"
+			action="?/remove"
+			use:enhance={submitRemove}
+			class="grid gap-4"
+		>
+			<Input type="hidden" name="id" value={removing.id} />
+			<p>
 				{removing.last
 					? m.settings_passkeys_remove_last_text({ name: removing.name })
 					: m.settings_passkeys_remove_text({ name: removing.name })}
 			</p>
-			<div class="flex flex-wrap justify-end gap-3">
-				<Button variant="secondary" autofocus onclick={() => removeDialog?.close()}>
-					{m.settings_cancel()}
-				</Button>
-				<Button type="submit" variant="danger" disabled={removeBusy}>
-					{m.settings_passkeys_remove_confirm()}
-				</Button>
-			</div>
 		</form>
 	{/if}
-</dialog>
-
-<style>
-	dialog::backdrop {
-		background-color: color-mix(in srgb, var(--ink) 45%, transparent);
-	}
-</style>
+</Dialog>

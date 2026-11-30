@@ -113,7 +113,7 @@ test.describe('the profile', () => {
 		const person = await createAcceptedPerson();
 		await openSettings(page, baseURL, person.email);
 		const zones = await page
-			.locator('datalist#time-zones option')
+			.locator('datalist option')
 			.evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
 		expect(zones).toContain('Europe/Berlin');
 		expect(zones).toContain('America/New_York');

@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Notices from '#lib/components/Notices.svelte';
+	import type { Notice } from '#lib/components/types.ts';
 	import { formatWait } from '#lib/format-wait.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -23,14 +28,14 @@
 
 	const hydrated = useHydrated();
 
-	let dialog = $state<HTMLDialogElement>();
-	let codeInput = $state<HTMLInputElement>();
+	let open = $state(false);
+	let codeInput = $state<HTMLInputElement | null>(null);
 	let choices = $state<HTMLDivElement>();
 
 	/** choose: the way to confirm. code: the six digits from the mail. */
 	let step = $state<'choose' | 'code'>('choose');
 	let busy = $state<'passkey' | 'sending' | 'checking' | null>(null);
-	let notice = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
+	let notice = $state<Notice | null>(null);
 	let code = $state('');
 	let wrongCodes = $state(0);
 	let passkeyGone = $state(false);
@@ -42,14 +47,7 @@
 	);
 	const spent = $derived(wrongCodes >= codeAttempts);
 
-	const noticeClass =
-		'flex items-start gap-3 rounded-control border-2 border-line-strong bg-surface-sunken px-3 py-2 text-ink';
-	const markerClass =
-		'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-ink text-sm leading-none font-black';
-	const fieldClass =
-		'min-h-12 w-full rounded-control border-2 border-line-strong bg-surface-raised px-3 text-ink';
-
-	const problem = (text: string) => (notice = { kind: 'error', text });
+	const problem = (text: string) => (notice = { tone: 'error', text });
 
 	function tooManyTries(retryAfterSeconds: number | undefined): string {
 		return retryAfterSeconds === undefined
@@ -61,7 +59,7 @@
 	 * Opens the dialog and resolves when it is over: true after the person confirmed it is
 	 * them, false when they gave up. The page that asked then sends its action again.
 	 */
-	export async function confirm(): Promise<boolean> {
+	export function confirm(): Promise<boolean> {
 		settle?.(false);
 		step = 'choose';
 		busy = null;
@@ -69,15 +67,14 @@
 		code = '';
 		wrongCodes = 0;
 		const confirmed = new Promise<boolean>((resolve) => (settle = resolve));
-		await tick();
-		dialog?.showModal();
+		open = true;
 		return confirmed;
 	}
 
 	function finish(confirmed: boolean) {
 		const resolve = settle;
 		settle = undefined;
-		if (dialog?.open) dialog.close();
+		open = false;
 		resolve?.(confirmed);
 	}
 
@@ -126,7 +123,7 @@
 			wrongCodes = 0;
 			code = '';
 			notice = {
-				kind: 'info',
+				tone: 'info',
 				text: resent
 					? m.stepup_code_resent({ email })
 					: m.stepup_code_sent({ email, minutes: STEP_UP_MINUTES })
@@ -219,43 +216,23 @@
 	that is mailed to their own address, and `confirm()` then resolves with true, so
 	that the page sends the action again. Without a passkey on the account, or in a
 	browser that has none, only the code is offered. The server keeps the proof, bound
-	to the session, for ten minutes.
+	to the session, for ten minutes. The dialog itself, its messages and its field are
+	the components of the same names; what is left here is the way through the steps.
 -->
-<dialog
-	bind:this={dialog}
-	aria-labelledby="stepup-title"
-	aria-describedby="stepup-intro"
+<Dialog
+	bind:open
+	size="regular"
+	initialFocus="content"
+	title={m.stepup_title()}
+	description={m.stepup_intro({ minutes: STEP_UP_MINUTES })}
 	onclose={closed}
-	class="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-sheet border-2 border-line bg-surface-raised p-6 text-ink shadow-xl"
 >
-	<h2 id="stepup-title" class="text-heading">{m.stepup_title()}</h2>
-	<p id="stepup-intro" class="mt-2 max-w-prose text-ink-muted">
-		{m.stepup_intro({ minutes: STEP_UP_MINUTES })}
-	</p>
-
-	<div class={notice === null ? '' : 'mt-4'}>
-		<div role="status">
-			{#if notice?.kind === 'info'}
-				<p class={noticeClass}>
-					<span class={markerClass} aria-hidden="true">i</span>
-					<span class="[overflow-wrap:anywhere]">{notice.text}</span>
-				</p>
-			{/if}
-		</div>
-		<div role="alert">
-			{#if notice?.kind === 'error'}
-				<p class={noticeClass}>
-					<span class={markerClass} aria-hidden="true">!</span>
-					<span>{notice.text}</span>
-				</p>
-			{/if}
-		</div>
-	</div>
+	<Notices {notice} class="mb-4" />
 
 	{#if step === 'choose'}
-		<div bind:this={choices} class="mt-4 grid gap-4">
+		<div bind:this={choices} class="grid gap-4">
 			{#if offerPasskey}
-				<Button disabled={busy !== null} onclick={withPasskey} autofocus>
+				<Button disabled={busy !== null} onclick={withPasskey}>
 					{busy === 'passkey' ? m.stepup_passkey_waiting() : m.stepup_passkey()}
 				</Button>
 			{/if}
@@ -263,7 +240,6 @@
 				variant={offerPasskey ? 'secondary' : 'primary'}
 				disabled={!hydrated.current || busy !== null}
 				onclick={sendCode}
-				autofocus={!offerPasskey}
 			>
 				{busy === 'sending' ? m.stepup_code_sending() : m.stepup_code_request()}
 			</Button>
@@ -272,24 +248,22 @@
 			</Button>
 		</div>
 	{:else}
-		<form novalidate onsubmit={checkCode} class="mt-4 grid gap-4">
-			<div class="grid gap-1.5">
-				<label for="stepup-code" class="font-medium">{m.stepup_code_label()}</label>
-				<input
-					id="stepup-code"
+		<form novalidate onsubmit={checkCode} class="grid gap-4">
+			<Field label={m.stepup_code_label()}>
+				<Input
+					variant="code"
 					name="code"
 					type="text"
 					inputmode="numeric"
 					autocomplete="one-time-code"
-					maxlength="6"
-					class={fieldClass}
-					bind:this={codeInput}
+					maxlength={6}
+					bind:ref={codeInput}
 					value={code}
 					oninput={keepDigits}
 					readonly={busy !== null}
 					disabled={spent}
 				/>
-			</div>
+			</Field>
 			<Button type="submit" disabled={busy !== null || spent}>
 				{busy === 'checking' ? m.stepup_code_checking() : m.stepup_code_submit()}
 			</Button>
@@ -302,10 +276,4 @@
 			</div>
 		</form>
 	{/if}
-</dialog>
-
-<style>
-	dialog::backdrop {
-		background-color: color-mix(in srgb, var(--ink) 45%, transparent);
-	}
-</style>
+</Dialog>
