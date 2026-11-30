@@ -7,12 +7,10 @@ import {
 	deadlineOf,
 	gradeSitting,
 	readinessBand,
-	scheduleParams,
 	sittingState,
 	toClientItem,
 	type PartInput,
 	type PartOutcome,
-	type PolicyParams,
 	type ServerItem
 } from '@teach/core';
 import {
@@ -25,7 +23,6 @@ import {
 	findMockExam,
 	findServerItem,
 	findSitting,
-	getLatestPolicy,
 	LearningError,
 	listCalibrationTaskIds,
 	listGradedSittings,
@@ -250,9 +247,6 @@ export async function predictBand(
 	at: Date
 ): Promise<PredictedBand & { schema_version: 1; uncalibrated: { expected: number } }> {
 	const { db } = deps;
-	const policy = await getLatestPolicy(db);
-	if (!policy) throw new Error('the policy is missing');
-	const params = scheduleParams(policy.params as unknown as PolicyParams);
 	const primary = await primarySkillsOf(
 		db,
 		parts.map((part) => part.itemId)
@@ -271,8 +265,7 @@ export async function predictBand(
 			card: states.get(skillId)?.counters.card ?? null,
 			reps: states.get(skillId)?.reps ?? 0
 		})),
-		at.getTime(),
-		params
+		at.getTime()
 	);
 	const history = (await listGradedSittings(db, userId, exam.courseId)).flatMap((sitting) => {
 		const stored = sitting.predictedBand as { uncalibrated?: { expected?: number } };

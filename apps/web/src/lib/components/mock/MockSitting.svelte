@@ -89,7 +89,17 @@
 		saving = dirty.size === 0 ? 'saved' : 'saving';
 	}
 
-	function change(partId: string, value: unknown) {
+	/** An ordering reports the order it was shown in when it appears: that is no answer yet. */
+	function untouchedOrder(part: Sitting['parts'][number], value: unknown): boolean {
+		const layout = part.task.item.layout;
+		if (layout.kind !== 'ordering' || answered(part.id) || !Array.isArray(value)) return false;
+		const shown: unknown[] = layout.pieces.map((piece) => piece.id);
+		return value.length === shown.length && value.every((id, index) => id === shown[index]);
+	}
+
+	function change(part: Sitting['parts'][number], value: unknown) {
+		if (untouchedOrder(part, value)) return;
+		const partId = part.id;
 		answers[partId] = value;
 		dirty.add(partId);
 		saving = 'saving';
@@ -205,7 +215,7 @@
 					<AnswerArea
 						task={part.task}
 						initial={part.saved}
-						onchange={(value) => change(part.id, value)}
+						onchange={(value) => change(part, value)}
 					/>
 				</div>
 			</Card>

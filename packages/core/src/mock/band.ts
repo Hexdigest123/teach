@@ -1,4 +1,4 @@
-import { predictedRecall, type ScheduleParams, type SerialCard } from '../schedule';
+import { predictedRecall, type SerialCard } from '../schedule';
 
 /** One skill of an exam with the weight it has there (points or exam weight) and what is known of the learner. */
 export interface BandSkill {
@@ -38,11 +38,7 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
  * the per-skill edges, so correlated errors are not assumed away. Equal weights are used when no
  * skill has a weight.
  */
-export function readinessBand(
-	skills: readonly BandSkill[],
-	at: number,
-	params: Pick<ScheduleParams, 'retention' | 'maxIntervalDays'>
-): ReadinessBand {
+export function readinessBand(skills: readonly BandSkill[], at: number): ReadinessBand {
 	if (skills.length === 0) return { low: 0, high: 100, expected: 0, thinSkills: 0, skills: 0 };
 	const weighted = skills.reduce((sum, skill) => sum + Math.max(skill.weight, 0), 0);
 	let low = 0;
@@ -52,7 +48,7 @@ export function readinessBand(
 	for (const skill of skills) {
 		const weight = weighted > 0 ? Math.max(skill.weight, 0) / weighted : 1 / skills.length;
 		const seen = skill.card !== null && skill.card.lastReview !== null;
-		const centre = seen ? predictedRecall(skill.card, at, params) : UNSEEN_RECALL;
+		const centre = seen ? predictedRecall(skill.card, at) : UNSEEN_RECALL;
 		const half = seen ? halfWidthOf(skill.reps) : UNSEEN_HALF_WIDTH;
 		if (!seen || skill.reps < THIN_EVIDENCE) thinSkills += 1;
 		low += weight * clamp01(centre - half);

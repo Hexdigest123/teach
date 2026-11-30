@@ -25,12 +25,8 @@ function cardAfter(reviews: number): SerialCard {
 
 describe('the readiness band', () => {
 	it('is wide when nothing is known and narrows with evidence', () => {
-		const unseen = readinessBand([{ weight: 1, card: null, reps: 0 }], T0, params);
-		const seen = readinessBand(
-			[{ weight: 1, card: cardAfter(8), reps: 8 }],
-			T0 + 8 * DAY_MS,
-			params
-		);
+		const unseen = readinessBand([{ weight: 1, card: null, reps: 0 }], T0);
+		const seen = readinessBand([{ weight: 1, card: cardAfter(8), reps: 8 }], T0 + 8 * DAY_MS);
 		expect(unseen.high - unseen.low).toBeGreaterThanOrEqual(50);
 		expect(unseen.thinSkills).toBe(1);
 		expect(seen.high - seen.low).toBeLessThan(unseen.high - unseen.low);
@@ -46,24 +42,22 @@ describe('the readiness band', () => {
 				{ weight: 9, ...strong },
 				{ weight: 1, ...unseen }
 			],
-			at,
-			params
+			at
 		);
 		const heavyOnUnseen = readinessBand(
 			[
 				{ weight: 1, ...strong },
 				{ weight: 9, ...unseen }
 			],
-			at,
-			params
+			at
 		);
 		expect(heavyOnStrong.expected).toBeGreaterThan(heavyOnUnseen.expected);
 	});
 
 	it('lets recall decay with the time until the sitting', () => {
 		const skills = [{ weight: 1, card: cardAfter(4), reps: 4 }];
-		const soon = readinessBand(skills, T0 + 4 * DAY_MS, params);
-		const later = readinessBand(skills, T0 + 120 * DAY_MS, params);
+		const soon = readinessBand(skills, T0 + 4 * DAY_MS);
+		const later = readinessBand(skills, T0 + 120 * DAY_MS);
 		expect(later.expected).toBeLessThan(soon.expected);
 	});
 
@@ -74,8 +68,7 @@ describe('the readiness band', () => {
 					{ weight: 2, card: n === 0 ? null : cardAfter(n), reps: n },
 					{ weight: 0, card: null, reps: 0 }
 				],
-				T0 + n * DAY_MS,
-				params
+				T0 + n * DAY_MS
 			);
 			expect(band.low).toBeGreaterThanOrEqual(0);
 			expect(band.high).toBeLessThanOrEqual(100);
@@ -90,11 +83,10 @@ describe('the readiness band', () => {
 				{ weight: 0, card: null, reps: 0 },
 				{ weight: 0, card: null, reps: 0 }
 			],
-			T0,
-			params
+			T0
 		);
 		expect(same.expected).toBe(25);
-		expect(readinessBand([], T0, params)).toMatchObject({ low: 0, high: 100 });
+		expect(readinessBand([], T0)).toMatchObject({ low: 0, high: 100 });
 	});
 });
 
