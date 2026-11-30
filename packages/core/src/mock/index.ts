@@ -10,5 +10,12 @@ export type {
 	SkillCalibration,
 	SkillCalibrationInput
 } from './calibration';
-export { deadlineOf, MINUTE_MS, remainingMs, sittingState } from './sitting';
-export type { SittingState } from './sitting';
+export {
+	deadlineOf,
+	MINUTE_MS,
+	mockExamStatuses,
+	mockGradings,
+	remainingMs,
+	sittingState
+} from './sitting';
+export type { MockExamStatus, MockGrading, SittingState } from './sitting';

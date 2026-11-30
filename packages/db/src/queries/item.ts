@@ -146,6 +146,8 @@ export async function findClientItem(db: Executor, id: string): Promise<ClientIt
 export interface ItemFilter {
 	status?: ItemStatus;
 	templateId?: string;
+	/** Held-out items (the tasks of mock exams) are left out unless asked for. */
+	includeHeldout?: boolean;
 }
 
 export async function listServerItems(
@@ -159,6 +161,7 @@ export async function listServerItems(
 		.where(
 			and(
 				eq(item.courseId, courseId),
+				filter.includeHeldout === true ? undefined : eq(item.heldout, false),
 				filter.status === undefined ? undefined : eq(item.status, filter.status),
 				filter.templateId === undefined ? undefined : eq(item.templateId, filter.templateId)
 			)

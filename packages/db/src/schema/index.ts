@@ -47,3 +47,4 @@ export {
 	providerKinds
 } from './llm';
 export type { BudgetScope, LlmCallStatus, ModelRole, ProviderKind } from './llm';
+export { mockExam, mockExamPart, mockSitting, mockSittingAnswer } from './mock';

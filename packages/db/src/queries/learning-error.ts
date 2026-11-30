@@ -6,7 +6,8 @@ export type LearningErrorCode =
 	| 'already_resolved'
 	| 'no_verdicts'
 	| 'policy_missing'
-	| 'has_attempts';
+	| 'has_attempts'
+	| 'invalid';
 
 /** A refusal of the query layer for a reason that the caller can name. */
 export class LearningError extends Error {

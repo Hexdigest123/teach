@@ -18,3 +18,10 @@ export function sittingState(
 /** Milliseconds left, never below zero. */
 export const remainingMs = (deadlineAt: number, now: number): number =>
 	Math.max(0, deadlineAt - now);
+
+export const mockExamStatuses = ['draft', 'ready', 'retired'] as const;
+export type MockExamStatus = (typeof mockExamStatuses)[number];
+
+/** Who decides a part: the checker of the task, or the learner against the reference solution. */
+export const mockGradings = ['checker', 'self'] as const;
+export type MockGrading = (typeof mockGradings)[number];

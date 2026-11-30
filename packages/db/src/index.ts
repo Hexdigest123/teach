@@ -454,3 +454,32 @@ export type {
 	ReminderCandidate,
 	SharingErrorCode
 } from './queries/sharing';
+export {
+	createMockExam,
+	createSitting,
+	finishSittingSession,
+	findMockExam,
+	findSitting,
+	findSittingById,
+	listCalibrationTaskIds,
+	listGradedSittings,
+	listMockExams,
+	listMockParts,
+	listSittingAnswers,
+	loadCalibrationCounts,
+	markSittingGraded,
+	markSittingSubmitted,
+	primarySkillsOf,
+	saveSittingAnswer,
+	setMockExamStatus
+} from './queries/mock';
+export type {
+	MockExam,
+	MockExamPart,
+	MockExamSummary,
+	MockSitting,
+	MockSittingAnswer,
+	NewMockExam,
+	NewMockPart,
+	NewSitting
+} from './queries/mock';
