@@ -8,10 +8,15 @@
  * lives in this folder and nowhere else. A lint rule forbids importing
  * 'gsap' or any of its subpaths outside src/lib/motion, so a screen or a
  * component asks this folder for an effect and never reaches for the library.
- * GSAP itself is not installed yet.
  *
- * What exists now is what every animation will need: the preference of the
- * person for less motion, and the tokens as numbers.
+ * This file holds what every animation needs: the preference of the person for
+ * less motion, and the tokens as numbers. The rest sits beside it:
+ *
+ * - level.ts: how much may move, from the game elements setting and reduced motion
+ * - effects.ts: the effects as an interface, and the ones that do nothing
+ * - gsap-effects.ts: the same effects built with GSAP, loaded only at the full level
+ * - play.ts: the effects for a level
+ * - xp-chip.ts: flyXpChip, the chip that flies to the counter after a final verdict
  */
 
 export const durations = ['press', 'panel', 'progress', 'count', 'burst'] as const;
