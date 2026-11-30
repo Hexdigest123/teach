@@ -1,0 +1,276 @@
+# Production: one server, one Compose project. See docs/13-operations.md, "Production".
+#
+#   cp deploy/production.env.example .env.production      # then edit DOMAIN and the mail settings
+#   deploy/init-secrets.sh                                 # makes ./secrets
+#   docker compose --env-file .env.production -f compose.prod.yaml up -d --build --wait
+#
+# Only Caddy publishes ports. Nothing here is a development default: every secret is a file under
+# ./secrets, read through <NAME>_FILE (deploy/entrypoint.sh), and every image has a version.
+name: teach-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+# What every application container gets: nothing it does not need.
+x-hardened: &hardened
+  init: true
+  restart: unless-stopped
+  logging: *logging
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+
+# The application. `web`, `worker` and the command line are one image.
+x-app-environment: &app-environment
+  NODE_ENV: production
+  ORIGIN: https://${DOMAIN:?set DOMAIN in .env.production}
+  REDIS_URL: redis://redis:6379
+  DATABASE_URL_FILE: /run/secrets/database_url
+  BETTER_AUTH_SECRET_FILE: /run/secrets/better_auth_secret
+  MASTER_KEY_FILE: /run/secrets/master_key
+  MASTER_KEY_RETIRED_FILE: /run/secrets/master_key_retired
+  SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env.production}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_USER_FILE: /run/secrets/smtp_user
+  SMTP_PASS_FILE: /run/secrets/smtp_pass
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env.production}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+  RUNNER_URL: http://runner:8002
+  VERIFIER_URL: http://verifier:8100
+  STORAGE_ROOT: /data/storage
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      SITE_ADDRESS: ${DOMAIN:?set DOMAIN in .env.production}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.production}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-64}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2019/config/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    image: teach-app:${TEACH_TAG:-local}
+    environment:
+      <<: *app-environment
+      HEALTH_TOKEN_FILE: /run/secrets/health_token
+      BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      # The largest request body the server takes. Caddy limits it as well (UPLOAD_MAX_MB).
+      BODY_SIZE_LIMIT: ${UPLOAD_MAX_MB:-64}M
+    secrets:
+      - database_url
+      - better_auth_secret
+      - master_key
+      - master_key_retired
+      - smtp_user
+      - smtp_pass
+      - health_token
+      - backup_passphrase
+    volumes:
+      - storage:/data/storage
+      - ${BACKUP_PATH:-/var/backups/teach}:/backups
+    # Docker's default is 10 seconds; the server cuts idle connections after SHUTDOWN_TIMEOUT (8).
+    stop_grace_period: 15s
+    networks: [edge, data, sandbox]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 1536m
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+
+  worker:
+    <<: *hardened
+    image: teach-app:${TEACH_TAG:-local}
+    command: ['bun', 'apps/worker/src/main.ts']
+    environment:
+      <<: *app-environment
+    secrets:
+      - database_url
+      - better_auth_secret
+      - master_key
+      - master_key_retired
+      - smtp_user
+      - smtp_pass
+    volumes:
+      - storage:/data/storage
+    # The worker finishes its current jobs for up to 25 seconds after a stop signal.
+    stop_grace_period: 35s
+    networks: [data, sandbox]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 1536m
+    healthcheck:
+      # The worker serves nothing: it is healthy while it can reach Redis, the queue it works from.
+      test:
+        - CMD
+        - bun
+        - -e
+        - "import('ioredis').then(async ({ default: Redis }) => { const r = new Redis(process.env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 }); r.on('error', () => {}); await r.connect(); await r.ping(); process.exit(0); }).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+
+  verifier:
+    <<: *hardened
+    build: ./services/verifier
+    environment:
+      VERIFIER_WORKERS: '4'
+    networks: [sandbox]
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=2).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+
+  # Untrusted code runs here, and only under gVisor: without the runsc runtime registered with
+  # Docker this service does not start (see docs/13, "Sandbox"), and with REQUIRE_SANDBOX the process
+  # refuses to serve unless it finds gVisor.
+  runner:
+    build: ./services/runner
+    runtime: runsc
+    init: true
+    restart: unless-stopped
+    logging: *logging
+    read_only: true
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
+    tmpfs:
+      - /work:size=128m,uid=10001,gid=10001,mode=0700
+    environment:
+      REQUIRE_SANDBOX: 'true'
+    networks: [sandbox]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: teach
+      POSTGRES_DB: teach
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      # The PostgreSQL 18 image keeps its data under /var/lib/postgresql/18.
+      - postgres-data:/var/lib/postgresql
+    shm_size: 256m
+    stop_grace_period: 60s
+    networks: [data]
+    mem_limit: 2g
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U teach -d teach']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    logging: *logging
+    # Append-only, so that sessions and queues survive a restart. Reachable on the data network only.
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    mem_limit: 512m
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+networks:
+  # Caddy and web. Caddy publishes the ports; web is reachable from here and from nowhere else.
+  edge: {}
+  # The application and its stores. Outbound access is needed for the model providers and for mail.
+  data: {}
+  # Web, worker, verifier and runner. No route out: containers on it cannot reach the internet.
+  sandbox:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:
+  storage:
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  database_url:
+    file: ./secrets/database_url
+  better_auth_secret:
+    file: ./secrets/better_auth_secret
+  master_key:
+    file: ./secrets/master_key
+  master_key_retired:
+    file: ./secrets/master_key_retired
+  backup_passphrase:
+    file: ./secrets/backup_passphrase
+  health_token:
+    file: ./secrets/health_token
+  smtp_user:
+    file: ./secrets/smtp_user
+  smtp_pass:
+    file: ./secrets/smtp_pass

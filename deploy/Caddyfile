@@ -1,0 +1,31 @@
+# The reverse proxy. The final domain comes from the environment (SITE_ADDRESS, set from DOMAIN by
+# compose.prod.yaml); it is never written in this file. Caddy gets and renews the certificate itself.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		# The application sets the other security headers itself, except on the static files of the
+		# build, which the Bun adapter serves without them.
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# The largest upload. The web app limits the body as well (BODY_SIZE_LIMIT).
+	request_body {
+		max_size {$UPLOAD_MAX_MB}MB
+	}
+
+	reverse_proxy web:3000 {
+		# The web app takes the address of the client from this header, for its rate limits. It must
+		# be the address Caddy saw, whatever the client sent, so the header is replaced and not extended.
+		header_up X-Forwarded-For {remote_host}
+		header_up -Forwarded
+		health_uri /health
+		health_interval 15s
+	}
+}

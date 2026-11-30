@@ -1,0 +1,15 @@
+# /etc/cron.d/teach, on the server. Edit the paths, then copy.
+# Cron mails what the scripts write to standard error to MAILTO.
+SHELL=/bin/sh
+MAILTO=admin@example.org
+BACKUP_PATH=/var/backups/teach
+# OFFSITE_COMMAND='rsync -a --delete-after -e "ssh -i /root/.ssh/backup" "$1"/ backup@other.example.org:teach/'
+# SITE_URL=https://teach.example.org
+# ALERT_COMMAND='mail -s "teach alert" admin@example.org'
+
+# Backup every night at 02:30, with the retention of `teach backup create` (14 days, 8 weeks).
+30 2 * * *  root  cd /opt/teach && deploy/backup.sh
+# The restore drill on the first of every month: loads the newest backup into a scratch database.
+15 4 1 * *  root  cd /opt/teach && docker compose --env-file .env.production -f compose.prod.yaml exec -T web teach backup drill
+# The monitoring check every five minutes.
+*/5 * * * *  root  cd /opt/teach && deploy/monitor.sh

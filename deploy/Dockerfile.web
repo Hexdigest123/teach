@@ -1,0 +1,59 @@
+# The image of `web`, `worker` and the `teach` command line: one workspace, three commands.
+# Build from the repository root:
+#   docker build -f deploy/Dockerfile.web -t teach-app:<commit> .
+#
+# web:    bun apps/web/build/index.js   (the default)
+# worker: bun apps/worker/src/main.ts
+# cli:    teach <command>               (docker compose exec web teach status)
+ARG BUN_VERSION=1.4.5
+
+# ---- Build: the whole workspace with its dev dependencies, and the web app built ----
+FROM oven/bun:${BUN_VERSION}-debian AS build
+WORKDIR /app
+COPY . .
+RUN bun install --frozen-lockfile
+# The build has no environment: the server validates it when it starts.
+RUN bun run build
+
+# ---- Runtime: the sources, production dependencies only, the built web app ----
+FROM oven/bun:${BUN_VERSION}-debian AS runtime
+ENV NODE_ENV=production
+
+# The PostgreSQL 18 client for `teach backup` and `teach db export`. The version of pg_dump must
+# not be older than the server's.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl gnupg tar; \
+    install -d /usr/share/postgresql-common/pgdg; \
+    curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
+    . /etc/os-release; \
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends postgresql-client-18; \
+    apt-get purge -y --auto-remove curl gnupg; \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --chown=bun:bun . .
+RUN bun install --frozen-lockfile --production \
+ && rm -rf apps/web/build docs .git
+COPY --from=build --chown=bun:bun /app/apps/web/build ./apps/web/build
+
+COPY deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/entrypoint.sh \
+ && ln -s /app/apps/cli/bin/teach /usr/local/bin/teach \
+ && mkdir -p /data/storage /backups \
+ && chown bun:bun /data/storage /backups
+
+USER bun
+ENV PORT=3000 \
+    HOST=0.0.0.0 \
+    ADDRESS_HEADER=X-Forwarded-For \
+    XFF_DEPTH=1 \
+    SHUTDOWN_TIMEOUT=8 \
+    STORAGE_ROOT=/data/storage \
+    BACKUP_DIR=/backups
+EXPOSE 3000
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["bun", "apps/web/build/index.js"]

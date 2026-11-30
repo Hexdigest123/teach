@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+**/node_modules
+**/.svelte-kit
+**/test-results
+**/playwright-report
+apps/web/build
+apps/web/e2e
+docs
+secrets
+backups
+deploy/*.env
