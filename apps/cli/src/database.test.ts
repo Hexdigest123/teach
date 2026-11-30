@@ -12,7 +12,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createInvitation, databaseContents, recordAudit, schema } from '@teach/db';
+import { migrationsFolder } from '@teach/db/migrate';
 import { createHarness, uniqueEmail, type Harness } from './testing';
+
+/** How many migrations the folder holds: the tests do not name a number that the next migration changes. */
+const migrationCount = (
+	JSON.parse(readFileSync(join(migrationsFolder, 'meta', '_journal.json'), 'utf8')) as {
+		entries: unknown[];
+	}
+).entries.length;
 
 const directory = mkdtempSync(join(tmpdir(), 'teach-db-'));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -73,18 +81,22 @@ describe('teach db migrate', () => {
 		try {
 			const refused = await fresh.run(['db', 'migrate']);
 			expect(refused.status).toBe(1);
-			expect(refused.err).toMatch(/apply 3 migrations to the database: 0000_/);
+			expect(refused.err).toMatch(
+				new RegExp(`apply ${migrationCount} migrations to the database: 0000_`)
+			);
 			expect(refused.err).toContain('no terminal to confirm on');
 			expect((await databaseContents(fresh.db)).relations).toEqual([]);
 
 			const { status, out } = await fresh.run(['db', 'migrate', '--yes']);
 			expect(status).toBe(0);
-			expect(out).toBe('Applied 3 migrations. All 3 are applied now.\n');
+			expect(out).toBe(
+				`Applied ${migrationCount} migrations. All ${migrationCount} are applied now.\n`
+			);
 			expect((await databaseContents(fresh.db)).relations).toContain('public.user');
 
 			const again = await fresh.run(['db', 'migrate']);
 			expect(again.status).toBe(0);
-			expect(again.out).toBe('Nothing to apply: all 3 migrations are applied.\n');
+			expect(again.out).toBe(`Nothing to apply: all ${migrationCount} migrations are applied.\n`);
 			expect(again.err).toBe('');
 		} finally {
 			await fresh.cleanup();
@@ -486,7 +498,9 @@ describe('teach db restore', () => {
 			expect(err).toContain('one transaction');
 			expect(status).toBe(0);
 			expect(out).toMatch(
-				/Loaded .*moved\.sql: \d+ tables \(\d+ with the views and sequences\); 3 migrations recorded\.\n$/
+				new RegExp(
+					String.raw`Loaded .*moved\.sql: \d+ tables \(\d+ with the views and sequences\); ${migrationCount} migrations recorded\.\n$`
+				)
 			);
 
 			// The same rows as the source had when it was dumped, and one more in the audit log: the
@@ -545,8 +559,10 @@ describe('teach db restore', () => {
 
 			// A database that restored is one the commands call migrated.
 			const status2 = await target.run(['db', 'migrate']);
-			expect(status2.out).toBe('Nothing to apply: all 3 migrations are applied.\n');
-			expect((await target.run(['status'])).out).toMatch(/Migrations\s+ok\s+3 applied, 3 on disk/);
+			expect(status2.out).toBe(`Nothing to apply: all ${migrationCount} migrations are applied.\n`);
+			expect((await target.run(['status'])).out).toMatch(
+				new RegExp(`Migrations\\s+ok\\s+${migrationCount} applied, ${migrationCount} on disk`)
+			);
 		} finally {
 			await target.cleanup();
 		}
