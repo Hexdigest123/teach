@@ -107,11 +107,17 @@ export async function retryJobAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 
 	const { schema_version: _version, ...input } = run.input;
 	void _version;
-	const result = await deps.jobs().enqueue(run.kind, input, {
-		entityId: run.entityId,
-		courseId: run.courseId,
-		userId: run.userId
-	});
+	let result;
+	try {
+		result = await deps.jobs().enqueue(run.kind, input, {
+			entityId: run.entityId,
+			courseId: run.courseId,
+			userId: run.userId
+		});
+	} catch {
+		// A kind that no definition knows any more, or an input that the definition refuses now.
+		return refuse('retry', 'failed', { id: run.id });
+	}
 	await audit(deps, event, admin, {
 		action: 'job.retry',
 		entityType: 'job_run',
