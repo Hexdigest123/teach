@@ -16,6 +16,8 @@ export const testOrigin = 'http://localhost:5173';
 
 export interface RunOptions {
 	interactive?: boolean;
+	/** Whether standard output is a terminal. */
+	stdoutIsTerminal?: boolean;
 	/** What a person types, one line for each question. */
 	answers?: string[];
 	/** Variables that replace those of the harness. */
@@ -121,7 +123,7 @@ export async function createHarness(options: { migrate?: boolean } = {}): Promis
 				stdout: (text) => out.push(text),
 				stderr: (text) => err.push(text),
 				interactive: runOptions.interactive ?? false,
-				stdoutIsTerminal: false,
+				stdoutIsTerminal: runOptions.stdoutIsTerminal ?? false,
 				ask: (question) => {
 					asked.push(question);
 					return Promise.resolve(answers.shift() ?? '');

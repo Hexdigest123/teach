@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createInvitation, databaseContents } from '@teach/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createHarness, type Harness } from './testing';
+import { createHarness, uniqueEmail, type Harness } from './testing';
 
 // The real entry point, as a process: exit statuses, what goes to which stream, and the
 // wrapper that the image installs. The environment is exactly what a test gives it.
@@ -91,6 +92,56 @@ describe('the teach process', () => {
 			expect(linked.out).toContain('NAME');
 		} finally {
 			rmSync(directory, { recursive: true, force: true });
+		}
+	});
+	it('refuses a change without --yes when nobody can be asked, and changes nothing', async () => {
+		const email = uniqueEmail('process');
+		await createInvitation(h.db, { email, role: 'member' }, { id: null }, new Date());
+		const { status, out, err } = teach(['invitations', 'revoke', email], h.env);
+		expect(status).toBe(1);
+		expect(out).toBe('');
+		expect(err).toContain('This will:');
+		expect(err).toContain('no terminal to confirm on');
+		const { rows } = await h.database.pool.query(
+			'select 1 from invitation where email = $1 and revoked_at is null',
+			[email]
+		);
+		expect(rows).toHaveLength(1);
+
+		const confirmed = teach(['invitations', 'revoke', email, '--yes'], h.env);
+		expect(confirmed.status).toBe(0);
+	});
+
+	it('exports to standard output when that is not a terminal, and a second process restores the dump', async () => {
+		const target = await createHarness({ migrate: false });
+		const directory = mkdtempSync(join(tmpdir(), 'teach-roundtrip-'));
+		try {
+			const exported = teach(['db', 'export'], h.env);
+			expect(exported.status).toBe(0);
+			expect(exported.out).toContain('CREATE TABLE public."user"');
+			expect(exported.err).toContain('keep it as private as the database itself');
+
+			const file = join(directory, 'dump.sql');
+			writeFileSync(file, exported.out, { mode: 0o600 });
+			const restored = teach(['db', 'restore', file, '--yes'], target.env);
+			expect(restored.err).toContain('This will:');
+			expect(restored.status).toBe(0);
+			expect((await databaseContents(target.db)).relations).toContain('public.user');
+			const copies = await target.database.pool.query<{ count: string }>(
+				'select count(*) from "user"'
+			);
+			const originals = await h.database.pool.query<{ count: string }>(
+				'select count(*) from "user"'
+			);
+			expect(copies.rows[0]?.count).toBe(originals.rows[0]?.count);
+
+			// The database that took the dump is not empty any more.
+			const again = teach(['db', 'restore', file, '--yes'], target.env);
+			expect(again.status).toBe(1);
+			expect(again.err).toContain('is not empty');
+		} finally {
+			rmSync(directory, { recursive: true, force: true });
+			await target.cleanup();
 		}
 	});
 });
