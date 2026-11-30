@@ -10,7 +10,12 @@
 
 	const sections = [
 		{ route: '/admin/invitations', label: () => m.admin_nav_invitations() },
-		{ route: '/admin/audit', label: () => m.admin_nav_audit() }
+		{ route: '/admin/audit', label: () => m.admin_nav_audit() },
+		{ route: '/admin/providers', label: () => m.admin_nav_providers() },
+		{ route: '/admin/slots', label: () => m.admin_nav_slots() },
+		{ route: '/admin/budgets', label: () => m.admin_nav_budgets() },
+		{ route: '/admin/usage', label: () => m.admin_nav_usage() },
+		{ route: '/admin/jobs', label: () => m.admin_nav_jobs() }
 	] as const;
 
 	const items = $derived(

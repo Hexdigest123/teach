@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAttemptFixture } from './fixtures';
 import { listBudgetRefusals, spendingByScope, usageByDay } from './queries/admin-usage';
 import { findExplanationInput, insertExplanationOnce } from './queries/explain';
-import { listJobKinds, listJobRuns } from './queries/job-list';
+import { listJobKinds, queryJobTable } from './queries/job-list';
 import { insertJobRun, markJobRunFailed } from './queries/job-run';
 import { insertLlmCall, type NewLlmCall } from './queries/llm';
 import { listFeedback } from './queries/attempt';
@@ -79,7 +79,7 @@ describe('queries of the admin screens', () => {
 		expect(spending).toContainEqual({ scope: 'user', scopeId: learner.id, costMicroUsd: 700 });
 	});
 
-	it('pages job runs newest first without their input', async () => {
+	it('pages, searches, filters and orders job runs without their input', async () => {
 		const { db } = database;
 		for (let index = 0; index < 5; index += 1) {
 			await insertJobRun(db, {
@@ -91,25 +91,26 @@ describe('queries of the admin screens', () => {
 				input: { schema_version: 1, token: 'do-not-list' }
 			});
 		}
-		const first = await listJobRuns(db, { limit: 2 });
+		const first = await queryJobTable(db, { pageSize: 2 });
+		expect(first).toMatchObject({ total: 5, page: 1, pageSize: 2 });
 		expect(first.items).toHaveLength(2);
-		expect(first.nextCursor).not.toBeNull();
 		expect(JSON.stringify(first)).not.toContain('do-not-list');
-		const second = await listJobRuns(db, { limit: 2, cursor: first.nextCursor ?? '' });
-		const third = await listJobRuns(db, { limit: 2, cursor: second.nextCursor ?? '' });
+		const second = await queryJobTable(db, { pageSize: 2, page: 2 });
+		const third = await queryJobTable(db, { pageSize: 2, page: 9 });
+		expect(third.page).toBe(3);
 		const ids = [...first.items, ...second.items, ...third.items].map((row) => row.id);
 		expect(new Set(ids).size).toBe(5);
-		expect(third.nextCursor).toBeNull();
 		expect(await listJobKinds(db)).toEqual(['explain.attempt', 'system.selftest']);
 
 		const some = first.items[0];
 		if (!some) throw new Error('no run');
-		await markJobRunFailed(db, some.id, 'boom');
-		const failed = await listJobRuns(db, { status: 'failed' });
+		await markJobRunFailed(db, some.id, 'boom happened');
+		const failed = await queryJobTable(db, { status: 'failed' });
 		expect(failed.items.map((row) => row.id)).toEqual([some.id]);
-		expect(await listJobRuns(db, { kind: 'explain.attempt' })).toMatchObject({
-			items: expect.any(Array) as unknown
-		});
+		expect((await queryJobTable(db, { search: 'BOOM' })).total).toBe(1);
+		expect((await queryJobTable(db, { kind: 'explain.attempt' })).total).toBe(2);
+		const byKind = await queryJobTable(db, { sort: 'kind', direction: 'asc' });
+		expect(byKind.items[0]?.kind).toBe('explain.attempt');
 	});
 
 	it('reads what the explainer needs and writes the explanation once', async () => {

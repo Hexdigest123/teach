@@ -1,6 +1,8 @@
-import { and, desc, eq, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, or, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { jobRun, type JobStatus } from '../schema';
+import { containsPattern } from './search';
+import { placePage, type TablePage, type TableRequest } from './table';
 
 /** A row of the admin's job list. The input is left out: it can hold what a learner wrote. */
 export interface JobListItem {
@@ -19,17 +21,12 @@ export interface JobListItem {
 	finishedAt: Date | null;
 }
 
-export interface JobListFilter {
+export const jobSorts = ['createdAt', 'kind', 'status', 'attemptCount', 'finishedAt'] as const;
+export type JobSort = (typeof jobSorts)[number];
+
+export interface JobTableFilter extends TableRequest<JobSort> {
 	status?: JobStatus;
 	kind?: string;
-	/** The `cursor` of the previous page. */
-	cursor?: string;
-	limit?: number;
-}
-
-export interface JobListPage {
-	items: JobListItem[];
-	nextCursor: string | null;
 }
 
 const columns = {
@@ -48,43 +45,59 @@ const columns = {
 	finishedAt: jobRun.finishedAt
 };
 
-function encodeCursor(row: { createdAt: Date; id: string }): string {
-	return `${row.createdAt.getTime()}_${row.id}`;
-}
+/**
+ * Job runs, searched (kind, entity, error), filtered by status and kind, ordered and paged as a
+ * table of the app asks. The newest come first unless the order says otherwise.
+ */
+export async function queryJobTable(
+	db: Executor,
+	filter: JobTableFilter = {}
+): Promise<TablePage<JobListItem>> {
+	const search = filter.search?.trim() ?? '';
+	const where = and(
+		filter.status === undefined ? undefined : eq(jobRun.status, filter.status),
+		filter.kind === undefined ? undefined : eq(jobRun.kind, filter.kind),
+		search === ''
+			? undefined
+			: or(
+					ilike(jobRun.kind, containsPattern(search)),
+					ilike(jobRun.entityId, containsPattern(search)),
+					ilike(jobRun.error, containsPattern(search))
+				)
+	);
+	const [counted] = await db.select({ total: count() }).from(jobRun).where(where);
+	const total = counted?.total ?? 0;
+	const { page, pageSize, offset } = placePage(filter, total);
 
-function decodeCursor(cursor: string): { at: Date; id: string } | undefined {
-	const [millis, id] = cursor.split('_');
-	const at = new Date(Number(millis));
-	if (!id || Number.isNaN(at.getTime())) return undefined;
-	return { at, id };
-}
+	const direction = filter.direction ?? (filter.sort === 'kind' || filter.sort === 'status' ? 'asc' : 'desc');
+	const order = direction === 'asc' ? asc : desc;
+	const orderBy: SQL[] = (() => {
+		switch (filter.sort) {
+			case 'kind':
+				return [order(jobRun.kind)];
+			case 'status':
+				return [order(jobRun.status)];
+			case 'attemptCount':
+				return [order(jobRun.attemptCount)];
+			case 'finishedAt':
+				return [order(jobRun.finishedAt)];
+			default:
+				return [order(jobRun.createdAt)];
+		}
+	})();
 
-/** Job runs, newest first, one page at a time. Failed ones can be filtered to retry them. */
-export async function listJobRuns(db: Executor, filter: JobListFilter = {}): Promise<JobListPage> {
-	const limit = Math.min(Math.max(filter.limit ?? 25, 1), 100);
-	const where: (SQL | undefined)[] = [];
-	if (filter.status) where.push(eq(jobRun.status, filter.status));
-	if (filter.kind) where.push(eq(jobRun.kind, filter.kind));
-	const cursor = filter.cursor === undefined ? undefined : decodeCursor(filter.cursor);
-	if (cursor) {
-		where.push(
-			or(
-				lt(jobRun.createdAt, cursor.at),
-				and(eq(jobRun.createdAt, cursor.at), lt(jobRun.id, cursor.id))
-			)
-		);
-	}
 	const rows = await db
 		.select(columns)
 		.from(jobRun)
-		.where(and(...where))
-		.orderBy(desc(jobRun.createdAt), desc(jobRun.id))
-		.limit(limit + 1);
-	const items = rows.slice(0, limit).map((row) => ({ ...row, status: row.status as JobStatus }));
-	const last = items.at(-1);
+		.where(where)
+		.orderBy(...orderBy, desc(jobRun.id))
+		.limit(pageSize)
+		.offset(offset);
 	return {
-		items,
-		nextCursor: rows.length > limit && last ? encodeCursor(last) : null
+		items: rows.map((row) => ({ ...row, status: row.status as JobStatus })),
+		total,
+		page,
+		pageSize
 	};
 }
 
@@ -94,6 +107,6 @@ export async function listJobKinds(db: Executor): Promise<string[]> {
 		.select({ kind: jobRun.kind })
 		.from(jobRun)
 		.groupBy(jobRun.kind)
-		.orderBy(sql`${jobRun.kind} asc`);
+		.orderBy(asc(jobRun.kind));
 	return rows.map((row) => row.kind);
 }

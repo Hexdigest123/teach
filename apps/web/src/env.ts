@@ -38,7 +38,8 @@ export const variables = defineEnvVars({
 	},
 	MASTER_KEY: {
 		schema: shared('MASTER_KEY'),
-		description: 'Current master key for provider keys, as <version>:<base64>; optional until a provider is added'
+		description:
+			'Current master key for provider keys, as <version>:<base64>; optional until a provider is added'
 	},
 	MASTER_KEY_RETIRED: {
 		schema: shared('MASTER_KEY_RETIRED'),

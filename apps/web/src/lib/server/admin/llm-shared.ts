@@ -1,5 +1,5 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
-import { recordAudit, type Actor, type Db } from '@teach/db';
+import { listPasskeys, recordAudit, type Actor, type Db } from '@teach/db';
 import type { Gateway, Keyring } from '@teach/llm';
 import type { JobSystem } from '@teach/jobs/queue';
 import type { SessionUser } from '../auth/types.ts';
@@ -88,4 +88,12 @@ export function text(data: FormData, name: string, max = 300): string {
 export function secret(data: FormData, name: string): string {
 	const value = data.get(name);
 	return typeof value === 'string' ? value.trim().slice(0, 600) : '';
+}
+
+/** What the confirmation dialog of a page needs: where the code goes, and whether a passkey can answer. */
+export async function stepUpInfo(deps: LlmAdminDeps, admin: SessionUser) {
+	return {
+		email: admin.email,
+		hasPasskey: (await listPasskeys(deps.db, admin.id)).length > 0
+	};
 }

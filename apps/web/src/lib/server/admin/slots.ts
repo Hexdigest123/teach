@@ -4,8 +4,7 @@ import {
 	listProviders,
 	LlmQueryError,
 	modelRoles,
-	setModelSlot,
-	type ModelRole
+	setModelSlot
 } from '@teach/db';
 import { priceFor, testSlot } from '@teach/llm';
 import { z } from 'zod';
@@ -148,7 +147,7 @@ export async function clearSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) 
 	if (!role.success) return refuse('clear', 'invalid_form');
 	const previous = (await listModelSlots(deps.db)).find((slot) => slot.role === role.data);
 	if (!previous) return refuse('clear', 'not_found', { role: role.data });
-	await clearModelSlot(deps.db, role.data as ModelRole);
+	await clearModelSlot(deps.db, role.data);
 	await audit(deps, event, admin, {
 		action: 'model_slot.clear',
 		entityType: 'model_slot',

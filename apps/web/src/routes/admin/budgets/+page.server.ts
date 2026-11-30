@@ -1,8 +1,4 @@
-import {
-	loadBudgets,
-	removeBudgetAction,
-	setBudgetAction
-} from '#lib/server/admin/budgets.ts';
+import { loadBudgets, removeBudgetAction, setBudgetAction } from '#lib/server/admin/budgets.ts';
 import { llmAdminDeps } from '#lib/server/admin/llm-services.ts';
 import type { Actions, PageServerLoad } from './$types';
 

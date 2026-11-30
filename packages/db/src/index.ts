@@ -276,5 +276,5 @@ export { listBudgetRefusals, spendingByScope, usageByDay } from './queries/admin
 export type { BudgetRefusal, UsageDayRow } from './queries/admin-usage';
 export { findExplanationInput, insertExplanationOnce } from './queries/explain';
 export type { ExplanationInput, NewExplanation } from './queries/explain';
-export { listJobKinds, listJobRuns } from './queries/job-list';
-export type { JobListFilter, JobListItem, JobListPage } from './queries/job-list';
+export { jobSorts, listJobKinds, queryJobTable } from './queries/job-list';
+export type { JobListItem, JobSort, JobTableFilter } from './queries/job-list';

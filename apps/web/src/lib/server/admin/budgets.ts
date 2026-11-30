@@ -15,7 +15,15 @@ import {
 } from '@teach/db';
 import { z } from 'zod';
 import { requireAdmin } from '../auth/guard.ts';
-import { audit, clock, refuse, text, type LlmAdminDeps, type LlmAdminEvent } from './llm-shared.ts';
+import {
+	audit,
+	clock,
+	refuse,
+	stepUpInfo,
+	text,
+	type LlmAdminDeps,
+	type LlmAdminEvent
+} from './llm-shared.ts';
 
 const scopeSchema = z.enum(budgetScopes);
 const idSchema = z.uuid();
@@ -38,7 +46,7 @@ async function nameOf(deps: LlmAdminDeps, budget: Budget): Promise<string | null
 }
 
 export async function loadBudgets(deps: LlmAdminDeps, event: LlmAdminEvent) {
-	requireAdmin(event);
+	const admin = requireAdmin(event);
 	const now = clock(deps);
 	const { start, end } = monthBounds(now);
 	const budgets = await listBudgets(deps.db);
@@ -70,6 +78,7 @@ export async function loadBudgets(deps: LlmAdminDeps, event: LlmAdminEvent) {
 		};
 	});
 	return {
+		stepUp: await stepUpInfo(deps, admin),
 		budgets: rows,
 		refusals,
 		month: { from: start.toISOString(), to: end.toISOString() },

@@ -15,6 +15,7 @@ import {
 	audit,
 	refuse,
 	secret,
+	stepUpInfo,
 	text,
 	type LlmAdminDeps,
 	type LlmAdminEvent,
@@ -35,7 +36,11 @@ export function lastCharacters(key: string): string {
 export function isPrivateHost(hostname: string): boolean {
 	const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
 	if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
-	if (host.endsWith('.internal') || host.endsWith('.lan') || !host.includes('.') && !host.includes(':')) {
+	if (
+		host.endsWith('.internal') ||
+		host.endsWith('.lan') ||
+		(!host.includes('.') && !host.includes(':'))
+	) {
 		return true;
 	}
 	const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
@@ -84,7 +89,8 @@ export function checkBaseUrl(
 	if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
 		return { ok: false, problem: 'invalid_form' };
 	}
-	if (isPrivateHost(url.hostname) && !allowPrivate) return { ok: false, problem: 'base_url_private' };
+	if (isPrivateHost(url.hostname) && !allowPrivate)
+		return { ok: false, problem: 'base_url_private' };
 	return { ok: true, url: url.href.replace(/\/+$/, '') };
 }
 
@@ -96,14 +102,15 @@ export type ProviderRow = ProviderSummary & {
 
 /** The providers with the end of their keys. The key itself never leaves this function. */
 export async function loadProviders(deps: LlmAdminDeps, event: LlmAdminEvent) {
-	requireAdmin(event);
+	const admin = requireAdmin(event);
 	const rows = await listProvidersWithKey(deps.db);
 	let keyring: ReturnType<LlmAdminDeps['keyring']> | undefined;
 	let masterKey: 'ok' | 'missing' | 'invalid' = 'ok';
 	try {
 		keyring = deps.keyring();
 	} catch (error) {
-		masterKey = error instanceof KeyringError && error.code === 'no_master_key' ? 'missing' : 'invalid';
+		masterKey =
+			error instanceof KeyringError && error.code === 'no_master_key' ? 'missing' : 'invalid';
 	}
 	const providers = rows.map(({ apiKeyCiphertext, ...summary }) => {
 		let keyEnd = '';
@@ -129,11 +136,14 @@ export async function loadProviders(deps: LlmAdminDeps, event: LlmAdminEvent) {
 		};
 	});
 	return {
+		stepUp: await stepUpInfo(deps, admin),
 		providers,
 		masterKey,
 		currentKeyVersion: keyring?.currentVersion ?? null,
 		// Rows that still use a retired key: the rotation has something to do.
-		outdatedKeys: keyring ? providers.filter((p) => p.keyVersion !== keyring.currentVersion).length : 0
+		outdatedKeys: keyring
+			? providers.filter((p) => p.keyVersion !== keyring.currentVersion).length
+			: 0
 	};
 }
 
@@ -158,7 +168,8 @@ export async function createProviderAction(deps: LlmAdminDeps, event: LlmAdminEv
 	const apiKey = secret(data, 'apiKey');
 	const rawUrl = text(data, 'baseUrl', 300);
 	const values = { kind: text(data, 'kind'), label, baseUrl: rawUrl };
-	if (!kind.success || label === '' || apiKey === '') return refuse('create', 'invalid_form', { values });
+	if (!kind.success || label === '' || apiKey === '')
+		return refuse('create', 'invalid_form', { values });
 
 	let baseUrl: string | null = null;
 	if (kind.data === 'openai_compatible' || rawUrl !== '') {
