@@ -202,7 +202,16 @@ describe('theme tokens', () => {
 		// Logo
 		['wordmark', 'accent-text', 'surface-raised', 4.5],
 		['mark edge', 'accent-deep', 'surface-raised', 3],
-		['mark bars', 'accent-ink', 'accent', 3]
+		['mark bars', 'accent-ink', 'accent', 3],
+		// PageHeader, ItemList, ErrorState: on the page and in a card
+		['page title', 'ink', 'surface', 4.5],
+		['page text', 'ink-muted', 'surface', 4.5],
+		['item list name', 'ink', 'surface-raised', 4.5],
+		['item list facts', 'ink-muted', 'surface-raised', 4.5],
+		['error state text', 'ink', 'surface-raised', 4.5],
+		['error state details', 'ink-muted', 'surface-raised', 4.5],
+		// Dialog: the description under the title
+		['dialog description', 'ink-muted', 'surface-raised', 4.5]
 	];
 
 	describe.each(schemes)('%s theme: the pairs that the components draw', (scheme) => {

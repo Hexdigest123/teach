@@ -15,6 +15,8 @@
 		/** The one action: a button or a link. */
 		action?: Snippet;
 		headingLevel?: 2 | 3 | 4;
+		/** Less room around it, for an empty state inside a card. */
+		compact?: boolean;
 		class?: string;
 	}
 
@@ -25,6 +27,7 @@
 		illustration,
 		action,
 		headingLevel = 2,
+		compact = false,
 		class: className
 	}: Props = $props();
 </script>
@@ -34,7 +37,7 @@
 	What a screen shows when it has nothing to list: a picture, a sentence about
 	what belongs here and one action (09, "States every screen defines").
 -->
-<div class={['empty', className]}>
+<div class={['empty', className]} data-compact={compact || undefined}>
 	{#if illustration}
 		<div class="picture" aria-hidden="true">{@render illustration()}</div>
 	{:else if icon}
@@ -60,6 +63,10 @@
 		border-radius: var(--radius-card);
 		background-color: var(--surface-raised);
 		text-align: center;
+	}
+
+	.empty[data-compact] {
+		padding: 1.25rem 1rem;
 	}
 
 	.glyph {

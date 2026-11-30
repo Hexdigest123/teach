@@ -53,3 +53,9 @@ export interface SubNavItem {
 	current?: boolean;
 	icon?: IconName;
 }
+
+/** One message about the screen: a kind, and a sentence that says it. */
+export interface Notice {
+	tone: 'info' | 'success' | 'warning' | 'error';
+	text: string;
+}

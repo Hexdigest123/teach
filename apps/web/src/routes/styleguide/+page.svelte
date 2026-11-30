@@ -9,12 +9,17 @@
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Disclosure from '#lib/components/Disclosure.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ErrorState from '#lib/components/ErrorState.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { iconNames } from '#lib/components/icons.ts';
 	import Input from '#lib/components/Input.svelte';
+	import ItemList from '#lib/components/ItemList.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import Notices from '#lib/components/Notices.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import RadioGroup from '#lib/components/RadioGroup.svelte';
@@ -25,9 +30,10 @@
 	import Switch from '#lib/components/Switch.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Textarea from '#lib/components/Textarea.svelte';
-	import type { TableColumn, TableSort } from '#lib/components/types.ts';
+	import type { Notice, TableColumn, TableSort } from '#lib/components/types.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { timeZoneNames } from '#lib/time-zones.ts';
 	import { courseColours, roleColours, type RoleColour } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
 
@@ -69,6 +75,24 @@
 	let tableSort = $state<TableSort>({ column: 'email', direction: 'ascending' });
 	let dialogOpen = $state(false);
 	let destructiveOpen = $state(false);
+	let ownOpen = $state(false);
+	let notice = $state<Notice | null>(null);
+	// The list of the browser needs the page to be interactive, as on the settings page.
+	const suggestions = $derived(hydrated.current ? timeZoneNames() : undefined);
+	const devices = $derived([m.ui_sg_itemlist_one(), m.ui_sg_itemlist_two()]);
+	const noticeTexts: Record<Notice['tone'], () => string> = {
+		info: () => m.ui_sg_alert_info(),
+		success: () => m.ui_sg_alert_success(),
+		warning: () => m.ui_sg_alert_warning(),
+		error: () => m.ui_sg_alert_error()
+	};
+	const noticeButtons: Record<Notice['tone'], () => string> = {
+		info: () => m.ui_sg_notices_info(),
+		success: () => m.ui_sg_notices_success(),
+		warning: () => m.ui_sg_notices_warning(),
+		error: () => m.ui_sg_notices_error()
+	};
+	const tones = ['info', 'success', 'warning', 'error'] as const;
 
 	interface Person {
 		email: string;
@@ -365,6 +389,19 @@
 			</Field>
 		</div>
 		<div>
+			<Field label={m.ui_sg_suggest_label()} hint={m.ui_sg_suggest_hint()}>
+				<Input
+					name="demo-suggest"
+					value="Europe/Berlin"
+					autocomplete="off"
+					autocapitalize="none"
+					spellcheck={false}
+					{suggestions}
+					suggestionsLabel={m.ui_sg_suggest_list()}
+				/>
+			</Field>
+		</div>
+		<div>
 			<Field label={m.ui_sg_select_label()}>
 				<Select name="demo-role" options={roleOptions} value="member" />
 			</Field>
@@ -482,18 +519,110 @@
 		</EmptyState>
 	</div>
 
-	<h3 class="mt-8 font-bold">{m.ui_sg_state_error()}</h3>
-	<div class="mt-3 max-w-2xl">
-		<Card role="alert">
-			<Alert tone="error" live="off">{m.ui_sg_alert_error()}</Alert>
-			<div class="mt-3">
-				<Disclosure summary={m.ui_sg_disclosure_summary()}>
-					<p class="font-mono text-caption break-words text-ink-muted">
-						{m.ui_sg_disclosure_text()}
-					</p>
-				</Disclosure>
-			</div>
+	<h3 class="mt-8 font-bold">{m.ui_sg_empty_compact()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="empty-compact">
+		<Card>
+			<EmptyState
+				compact
+				headingLevel={3}
+				icon="passkey"
+				title={m.ui_sg_empty_title()}
+				text={m.ui_sg_empty_text()}
+			/>
 		</Card>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_disclosure_summary()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="disclosure">
+		<Disclosure summary={m.ui_sg_disclosure_summary()}>
+			<p class="font-mono text-caption break-words text-ink-muted">
+				{m.ui_sg_disclosure_text()}
+			</p>
+		</Disclosure>
+	</div>
+</section>
+
+<section aria-labelledby="pages-heading" class="mt-12">
+	<h2 id="pages-heading" class="text-heading">{m.ui_sg_pages_heading()}</h2>
+
+	<h3 class="mt-5 font-bold">{m.ui_sg_header_display()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="page-header">
+		<PageHeader level={3} title={m.ui_sg_header_title()} text={m.ui_sg_header_text()} />
+	</div>
+	<h3 class="mt-6 font-bold">{m.ui_sg_header_admin()}</h3>
+	<div class="mt-3 max-w-2xl">
+		<PageHeader
+			level={3}
+			size="heading"
+			title={m.ui_sg_header_title()}
+			text={m.ui_sg_header_text()}
+		/>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_notices()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="notices">
+		<div class="flex flex-wrap items-start gap-3">
+			{#each tones as tone (tone)}
+				<Button
+					variant="secondary"
+					size="dense"
+					disabled={!hydrated.current}
+					onclick={() => (notice = { tone, text: noticeTexts[tone]() })}
+				>
+					{noticeButtons[tone]()}
+				</Button>
+			{/each}
+			<Button
+				variant="quiet"
+				size="dense"
+				disabled={!hydrated.current}
+				onclick={() => (notice = null)}
+			>
+				{m.ui_sg_notices_clear()}
+			</Button>
+		</div>
+		<Notices {notice} class="mt-3" />
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_itemlist()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="item-list">
+		<ItemList label={m.ui_sg_itemlist_label()} items={devices} itemKey={(device: string) => device}>
+			{#snippet details(device: string)}
+				<p class="font-bold">{device}</p>
+				<p class="text-caption text-ink-muted">{m.ui_sg_itemlist_meta()}</p>
+			{/snippet}
+			{#snippet actions(device: string)}
+				<Button variant="secondary" size="dense" disabled={!hydrated.current}>
+					{m.settings_passkeys_rename()}
+				</Button>
+				<Button
+					variant="secondary"
+					size="dense"
+					disabled={!hydrated.current}
+					aria-label={`${m.settings_passkeys_remove()}: ${device}`}
+				>
+					{m.settings_passkeys_remove()}
+				</Button>
+			{/snippet}
+		</ItemList>
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_page_skeleton()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="page-skeleton">
+		<PageSkeleton label={m.ui_sg_page_skeleton()} rows={3} />
+	</div>
+
+	<h3 class="mt-8 font-bold">{m.ui_sg_error_state()}</h3>
+	<div class="mt-3 max-w-2xl" data-states="error-state">
+		<ErrorState
+			level={3}
+			title={m.admin_error_title()}
+			text={m.admin_error_text()}
+			retryLabel={m.admin_error_retry()}
+			onretry={() => (notice = null)}
+			detailsLabel={m.admin_error_details()}
+			details={m.admin_error_status({ status: 500, message: 'Internal Error' })}
+		/>
 	</div>
 </section>
 
@@ -578,10 +707,18 @@
 	<h3 class="mt-8 font-bold">{m.ui_sg_links()}</h3>
 	<div class="mt-3 grid max-w-2xl gap-4">
 		<SubNav
+			size="dense"
 			label={m.ui_sg_subnav_label()}
 			items={[
 				{ href: resolve('/admin/invitations'), label: m.ui_sg_subnav_one(), current: true },
 				{ href: resolve('/admin/audit'), label: m.ui_sg_subnav_two(), icon: 'audit' }
+			]}
+		/>
+		<SubNav
+			label={m.settings_nav_label()}
+			items={[
+				{ href: resolve('/settings/profile'), label: m.settings_nav_profile(), current: true },
+				{ href: resolve('/settings/passkeys'), label: m.settings_nav_passkeys(), icon: 'passkey' }
 			]}
 		/>
 		<p class="max-w-prose">
@@ -620,6 +757,9 @@
 		>
 			{m.ui_sg_dialog_open_destructive()}
 		</Button>
+		<Button variant="secondary" disabled={!hydrated.current} onclick={() => (ownOpen = true)}>
+			{m.ui_sg_dialog_open_own()}
+		</Button>
 	</div>
 
 	<Dialog
@@ -640,6 +780,18 @@
 		onconfirm={() => (destructiveOpen = false)}
 	>
 		<p>{m.ui_sg_dialog_text_destructive()}</p>
+	</Dialog>
+	<Dialog
+		bind:open={ownOpen}
+		size="regular"
+		initialFocus="content"
+		title={m.stepup_title()}
+		description={m.stepup_intro({ minutes: 10 })}
+	>
+		<div class="grid gap-4">
+			<Button onclick={() => (ownOpen = false)} fullWidth>{m.stepup_code_request()}</Button>
+			<Button variant="quiet" onclick={() => (ownOpen = false)}>{m.stepup_cancel()}</Button>
+		</div>
 	</Dialog>
 </section>
 

@@ -5,11 +5,32 @@
 		tone?: 'default' | 'destructive';
 		busy?: boolean;
 		withForm?: boolean;
+		/** A text field in the body, for a dialog that asks for something to be typed. */
+		withField?: boolean;
+		description?: string;
+		size?: 'regular' | 'dense';
+		initialFocus?: 'cancel' | 'content';
+		/** The actions of the dialog itself, in place of the two buttons. */
+		ownActions?: boolean;
+		/** No buttons at all: the body holds everything. */
+		bare?: boolean;
 		onconfirm?: () => void;
 		onclose?: () => void;
 	}
 
-	let { tone = 'default', busy = false, withForm = false, onconfirm, onclose }: Props = $props();
+	let {
+		tone = 'default',
+		busy = false,
+		withForm = false,
+		withField = false,
+		description,
+		size,
+		initialFocus,
+		ownActions = false,
+		bare = false,
+		onconfirm,
+		onclose
+	}: Props = $props();
 
 	let open = $state(false);
 	let submitted = $state('');
@@ -24,15 +45,22 @@
 <Dialog
 	bind:open
 	title="Revoke this invitation?"
-	confirmLabel="Revoke"
-	cancelLabel="Cancel"
+	confirmLabel={bare || ownActions ? undefined : 'Revoke'}
+	cancelLabel={bare || ownActions ? undefined : 'Cancel'}
 	{tone}
 	{busy}
+	{description}
+	{size}
+	{initialFocus}
 	confirmForm={withForm ? 'host-form' : undefined}
 	{onconfirm}
 	{onclose}
+	actions={ownActions ? ownButtons : undefined}
 >
 	<p>The link stops working. No mail is sent.</p>
+	{#if withField}
+		<label>Name <input name="name" /></label>
+	{/if}
 	{#if withForm}
 		<form
 			id="host-form"
@@ -46,3 +74,8 @@
 		</form>
 	{/if}
 </Dialog>
+
+{#snippet ownButtons()}
+	<button type="button" onclick={() => (open = false)}>Not now</button>
+	<button type="button">Use a code</button>
+{/snippet}

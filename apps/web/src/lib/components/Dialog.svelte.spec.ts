@@ -124,4 +124,76 @@ describe('Dialog', () => {
 		await open();
 		expect(getComputedStyle(document.body).overflow).toBe('hidden');
 	});
+
+	describe('a description', () => {
+		it('is one more sentence under the title, which the dialog is described by', async () => {
+			const { screen } = await open({ description: 'You can change this later.' });
+			const dialog = screen.getByRole('dialog', { name: 'Revoke this invitation?' });
+			await expect.element(dialog).toHaveAccessibleDescription('You can change this later.');
+		});
+
+		it('has no description unless it is given one', async () => {
+			const { screen } = await open();
+			const dialog = screen.container.querySelector('dialog')!;
+			expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+		});
+	});
+
+	describe('the size of its buttons', () => {
+		it.each([
+			['dense', 32, 40],
+			['regular', 48, 60]
+		] as const)('is %s: between %d and %d px high', async (size, least, most) => {
+			const { screen } = await open({ size });
+			const height = screen
+				.getByRole('button', { name: 'Cancel' })
+				.element()
+				.getBoundingClientRect().height;
+			expect(height).toBeGreaterThanOrEqual(least);
+			expect(height).toBeLessThan(most);
+		});
+	});
+
+	describe('the first focus', () => {
+		it('goes to the first control of the body when it is asked to', async () => {
+			const { screen } = await open({ withField: true, initialFocus: 'content' });
+			await expect.element(screen.getByLabelText('Name')).toHaveFocus();
+		});
+
+		it('goes to the way out otherwise, even when there is a field', async () => {
+			const { screen } = await open({ withField: true });
+			await expect.element(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+		});
+	});
+
+	describe('its own actions', () => {
+		it('stand in place of the two buttons', async () => {
+			const { screen } = await open({ ownActions: true });
+			expect(screen.getByRole('button', { name: 'Cancel' }).elements()).toHaveLength(0);
+			expect(screen.getByRole('button', { name: 'Revoke' }).elements()).toHaveLength(0);
+			await expect.element(screen.getByRole('button', { name: 'Use a code' })).toBeVisible();
+		});
+
+		it('still close with Escape and give the focus back', async () => {
+			const { screen, trigger } = await open({ ownActions: true });
+			await userEvent.keyboard('{Escape}');
+			expect(screen.getByRole('dialog').elements()).toHaveLength(0);
+			await expect.element(trigger).toHaveFocus();
+		});
+
+		it('can close the dialog through its binding', async () => {
+			const { screen } = await open({ ownActions: true });
+			await screen.getByRole('button', { name: 'Not now' }).click();
+			expect(screen.getByRole('dialog').elements()).toHaveLength(0);
+			await expect.element(screen.getByTestId('open')).toHaveTextContent('closed');
+		});
+	});
+
+	it('has no footer at all when the body holds everything', async () => {
+		const { screen } = await open({ bare: true });
+		expect(screen.container.querySelectorAll('.actions')).toHaveLength(0);
+		await expect
+			.element(screen.getByRole('dialog', { name: 'Revoke this invitation?' }))
+			.toBeVisible();
+	});
 });

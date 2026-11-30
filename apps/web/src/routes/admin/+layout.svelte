@@ -26,7 +26,7 @@
 	const loading = $derived(navigating.to?.route.id?.startsWith('/admin') ?? false);
 </script>
 
-<SubNav label={m.admin_nav_label()} {items} />
+<SubNav label={m.admin_nav_label()} {items} size="dense" />
 
 <div class="mt-6" aria-busy={loading}>
 	{#if loading}

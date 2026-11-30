@@ -65,6 +65,46 @@ describe('Input', () => {
 	});
 });
 
+describe('Input with suggestions', () => {
+	const zones = ['Africa/Abidjan', 'Asia/Tokyo', 'Europe/Berlin'];
+
+	it('is the native combobox: free text with a datalist to pick from', async () => {
+		const screen = await render(Input, {
+			'aria-label': 'Time zone',
+			suggestions: zones,
+			suggestionsLabel: 'Time zone list'
+		});
+		const input = screen.getByLabelText('Time zone').element() as HTMLInputElement;
+		const list = input.list;
+		expect(list).not.toBeNull();
+		expect([...list!.options].map((option) => option.value)).toEqual(zones);
+		expect(list!.getAttribute('aria-label')).toBe('Time zone list');
+		// Anything can still be typed: the server checks it.
+		await screen.getByLabelText('Time zone').fill('Mars/Base');
+		expect(input.value).toBe('Mars/Base');
+	});
+
+	it('has no list when it has no suggestions', async () => {
+		const screen = await render(Input, { 'aria-label': 'Name' });
+		expect(screen.container.querySelector('datalist')).toBeNull();
+		expect(screen.getByLabelText('Name').element().hasAttribute('list')).toBe(false);
+	});
+
+	it('gives every list an id of its own', async () => {
+		const first = await render(Input, { 'aria-label': 'First', suggestions: zones });
+		const second = await render(Input, { 'aria-label': 'Second', suggestions: zones });
+		const ids = [first, second].map((screen) => screen.container.querySelector('datalist')!.id);
+		expect(new Set(ids).size).toBe(2);
+	});
+
+	it('takes a list that arrives later, as when the page becomes interactive', async () => {
+		const screen = await render(Input, { 'aria-label': 'Time zone' });
+		expect(screen.container.querySelector('datalist')).toBeNull();
+		await screen.rerender({ suggestions: zones });
+		expect(screen.container.querySelectorAll('datalist option')).toHaveLength(3);
+	});
+});
+
 describe('Textarea', () => {
 	it('is a native text area of the given height, tied to its Field', async () => {
 		const screen = await render(FieldHost, { control: 'textarea', label: 'Note' });

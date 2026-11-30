@@ -52,8 +52,8 @@
 	@component
 	A label, a control, a hint and an error, tied together: the label points at
 	the control, the control points at the hint and the error and says that it
-	is invalid. The Input, Select and Textarea inside it find all of this on
-	their own. A choice among several controls is a RadioGroup, which has a
+	is invalid. The error is an alert, read out when it appears. The Input,
+	Select and Textarea inside it find all of this on their own. A choice among several controls is a RadioGroup, which has a
 	legend of its own.
 -->
 <div class={['field', className]}>
@@ -63,7 +63,7 @@
 	{/if}
 	{@render children()}
 	{#if error}
-		<p id={errorId} class="error">
+		<p id={errorId} class="error" role="alert">
 			<Icon name="error" size="sm" />
 			<span>{error}</span>
 		</p>

@@ -55,6 +55,17 @@ describe('Field', () => {
 		expect(error?.textContent?.trim()).toBe('Enter an address with an at sign.');
 	});
 
+	it('announces the error as an alert, so that it is read out when it appears', async () => {
+		const screen = await render(FieldHost, { error: null });
+		expect(screen.getByRole('alert').elements()).toHaveLength(0);
+		await screen.rerender({ error: 'Enter your name.' });
+		await expect.element(screen.getByRole('alert')).toHaveTextContent('Enter your name.');
+		// The control points at the very element that is announced.
+		const input = screen.getByLabelText('Email address').element();
+		const alertId = screen.getByRole('alert').element().id;
+		expect(describedby(input)).toContain(alertId);
+	});
+
 	it('follows the error when it appears and goes away', async () => {
 		const screen = await render(FieldHost, { error: null });
 		const input = screen.getByLabelText('Email address').element();

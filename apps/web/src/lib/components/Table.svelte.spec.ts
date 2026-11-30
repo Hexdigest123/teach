@@ -178,12 +178,42 @@ describe('SubNav', () => {
 			.toHaveAttribute('href', '/admin/audit');
 	});
 
-	it('has targets of at least 40 px', async () => {
+	it('puts no list in the page: the list items of a page are its own', async () => {
 		const screen = await render(SubNav, {
-			label: 'Administration',
+			label: 'Settings',
+			items: [
+				{ href: '/a', label: 'A', current: true },
+				{ href: '/b', label: 'B' }
+			]
+		});
+		expect(screen.getByRole('listitem').elements()).toHaveLength(0);
+		expect(screen.getByRole('list').elements()).toHaveLength(0);
+		expect(screen.getByRole('link').elements()).toHaveLength(2);
+	});
+
+	it.each([
+		['dense', 40, 44],
+		['regular', 48, 56]
+	] as const)(
+		'has targets of the %s size: between %d and %d px high',
+		async (size, least, most) => {
+			const screen = await render(SubNav, {
+				label: 'Administration',
+				size,
+				items: [{ href: '/a', label: 'A', current: true }]
+			});
+			const box = screen.getByRole('link', { name: 'A' }).element().getBoundingClientRect();
+			expect(box.height).toBeGreaterThanOrEqual(least);
+			expect(box.height).toBeLessThan(most);
+		}
+	);
+
+	it('is regular unless it is told to be dense, so that a phone has targets of 44 px', async () => {
+		const screen = await render(SubNav, {
+			label: 'Settings',
 			items: [{ href: '/a', label: 'A', current: true }]
 		});
 		const box = screen.getByRole('link', { name: 'A' }).element().getBoundingClientRect();
-		expect(box.height).toBeGreaterThanOrEqual(40);
+		expect(box.height).toBeGreaterThanOrEqual(44);
 	});
 });

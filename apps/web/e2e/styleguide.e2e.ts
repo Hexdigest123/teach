@@ -22,6 +22,7 @@ for (const theme of themes) {
 				'Formularfelder',
 				'Rückmeldungen',
 				'Tabellen und Navigation',
+				'Seiten und Meldungen',
 				'Dialoge',
 				'Symbole und Logo',
 				'Aufgabe mit Formeln'
@@ -186,6 +187,36 @@ test.describe('the components on the style guide', () => {
 				.locator('[data-states="table"]')
 				.getByText('Seitlich wischen, um weitere Spalten zu sehen')
 		).toHaveCount(0);
+	});
+
+	test('a notice is announced in the region for its kind, and the next one replaces it', async ({
+		page
+	}) => {
+		await open(page, 'light');
+		const samples = page.locator('[data-states="notices"]');
+		await expect(samples.getByRole('button', { name: 'Fehler zeigen' })).toBeEnabled();
+
+		await samples.getByRole('button', { name: 'Fehler zeigen' }).click();
+		await expect(samples.getByRole('alert')).toHaveText(
+			'Der Code stimmt nicht oder ist abgelaufen.'
+		);
+		await expect(samples.getByRole('status')).toBeEmpty();
+
+		await samples.getByRole('button', { name: 'Erfolg zeigen' }).click();
+		await expect(samples.getByRole('status')).toHaveText('Die Einladung ist unterwegs.');
+		await expect(samples.getByRole('alert')).toBeEmpty();
+
+		await samples.getByRole('button', { name: 'Ausblenden' }).click();
+		await expect(samples.getByRole('status')).toBeEmpty();
+	});
+
+	test('the list of a person has its items, and the page has one h1', async ({ page }) => {
+		await open(page, 'light');
+		const list = page.getByRole('list', { name: 'Deine Geräte' });
+		await expect(list.getByRole('listitem')).toHaveCount(2);
+		await expect(list).toContainText('Arbeitslaptop');
+		// The samples of a page header and of an error are not headings of level 1.
+		await expect(page.locator('h1')).toHaveCount(1);
 	});
 
 	test('the loading table is announced once and the empty one has a heading', async ({ page }) => {

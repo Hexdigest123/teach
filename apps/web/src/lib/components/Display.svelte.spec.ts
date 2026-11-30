@@ -54,6 +54,16 @@ describe('EmptyState', () => {
 	});
 });
 
+describe('EmptyState, compact', () => {
+	it('has less room around it than the regular one, for use inside a card', async () => {
+		const regular = await render(EmptyState, { title: 'Nothing' });
+		const compact = await render(EmptyState, { title: 'Nothing', compact: true });
+		const padding = (screen: typeof regular) =>
+			parseFloat(getComputedStyle(screen.container.querySelector('.empty')!).paddingTop);
+		expect(padding(compact)).toBeLessThan(padding(regular));
+	});
+});
+
 describe('Skeleton', () => {
 	it('is an outline only: hidden from assistive technology', async () => {
 		const screen = await render(Skeleton, { width: '50%' });
