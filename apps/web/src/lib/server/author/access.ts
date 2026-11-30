@@ -60,12 +60,7 @@ export async function requireAuthor(
 	courseId: string | undefined
 ): Promise<AuthorAccess> {
 	const user = requireUser(event);
-	const { membership, role } = await memberMayDo(
-		deps.db,
-		user,
-		courseId ?? '',
-		'edit_content'
-	);
+	const { membership, role } = await memberMayDo(deps.db, user, courseId ?? '', 'edit_content');
 	if (!canAuthor(role)) error(403, 'Only the people who build the course may do this');
 	const course = membership.course;
 	return { user, role, course };

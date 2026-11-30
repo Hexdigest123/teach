@@ -8,6 +8,5 @@ export const GET: RequestHandler = (event) =>
 		redis: getRedis(),
 		subscriber: () => getRedis().duplicate(),
 		// A member of a course hears its channel: the owner, the editors and the learners alike.
-		isCourseMember: async (userId, courseId) =>
-			mayDoInCourse(getDb(), userId, courseId, 'view')
+		isCourseMember: async (userId, courseId) => mayDoInCourse(getDb(), userId, courseId, 'view')
 	});
