@@ -174,9 +174,10 @@ test.describe('a server whose Redis cannot be reached', () => {
 });
 
 // The logical database of Redis that the next test owns. Nothing else uses it: the development
-// stack, the other tests and the unit tests keep to database 0, and the unit test of an emptied
-// Redis to database 9. It is emptied with SCAN and UNLINK and never with FLUSHDB or FLUSHALL.
-const emptiedDatabase = 10;
+// stack keeps to database 0, the unit test of an emptied Redis to 9, the tests of the queues to 10,
+// of the sessions to 11 and the browser tests to 12; the queue tests leave keys behind, so this one
+// may not share their database. It is emptied with SCAN and UNLINK and never with FLUSHDB or FLUSHALL.
+const emptiedDatabase = 14;
 
 async function emptyOwnDatabase(redis: Redis): Promise<void> {
 	let cursor = '0';
