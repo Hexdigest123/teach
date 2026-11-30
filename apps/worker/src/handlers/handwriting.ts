@@ -1,3 +1,4 @@
+import { parseEnv } from '@teach/config';
 import { toClientItem } from '@teach/core';
 import {
 	failTranscription,
@@ -140,8 +141,6 @@ export function createRetentionHandler(
 export const retentionHandler = createRetentionHandler({
 	storage: () => workerStorage(),
 	now: () => new Date(),
-	retentionDays: () => {
-		const days = Number(process.env.HANDWRITING_RETENTION_DAYS);
-		return Number.isInteger(days) && days >= 1 ? days : undefined;
-	}
+	retentionDays: () =>
+		parseEnv(process.env, ['HANDWRITING_RETENTION_DAYS']).HANDWRITING_RETENTION_DAYS
 });

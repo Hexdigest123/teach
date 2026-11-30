@@ -35,6 +35,7 @@ const optional = [
 	'RUNNER_URL',
 	'VERIFIER_URL',
 	'STORAGE_DIR',
+	'HANDWRITING_RETENTION_DAYS',
 	'HEALTH_TOKEN'
 ];
 const required = Object.fromEntries(

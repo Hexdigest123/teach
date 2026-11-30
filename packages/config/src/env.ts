@@ -68,6 +68,14 @@ export const envSchema = {
 		.transform(Number)
 		.pipe(z.number().int().min(1).max(64))
 		.optional(),
+	// How many days a photo of handwriting is kept after the learner confirmed the reading. Unset
+	// means 90 (docs/08). Read by the worker, which runs the removal.
+	HANDWRITING_RETENTION_DAYS: z
+		.string()
+		.regex(/^\d+$/, 'must be a number')
+		.transform(Number)
+		.pipe(z.number().int().min(1).max(3650))
+		.optional(),
 	// The master key that encrypts provider keys at rest, as `version:base64`, where the
 	// base64 holds 32 random bytes. Optional here because only the processes that call a
 	// model read it; packages/llm refuses to decrypt or encrypt without it.
