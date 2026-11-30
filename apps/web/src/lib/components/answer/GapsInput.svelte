@@ -56,7 +56,8 @@
 	that each can be found with a screen reader and with the keyboard.
 -->
 <AnswerGroup {legend} {hint} {error} {legendHidden} {disabled} class={className}>
-	<p class="text">
+	<!-- Not a paragraph: the list of a gap holds a div, which ends a paragraph in the HTML that the server sends. -->
+	<div class="text">
 		{#each parts as part, index (index)}
 			{#if part.kind === 'text'}
 				<span>{part.text}</span>
@@ -94,7 +95,7 @@
 				</span>
 			{/if}
 		{/each}
-	</p>
+	</div>
 </AnswerGroup>
 
 <style>

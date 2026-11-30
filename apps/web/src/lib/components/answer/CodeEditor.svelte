@@ -52,6 +52,7 @@
 
 	onMount(() => {
 		let gone = false;
+		const styleNonce = document.querySelector<HTMLMetaElement>('meta[name="style-nonce"]')?.content;
 
 		void (async () => {
 			try {
@@ -146,6 +147,9 @@
 						syntaxHighlighting(highlight),
 						theme,
 						keys,
+						// The rules of the editor are written into a style element, which the policy of the
+						// page allows with the nonce of the response.
+						...(styleNonce === undefined ? [] : [EditorView.cspNonce.of(styleNonce)]),
 						EditorView.contentAttributes.of({
 							'aria-labelledby': labelId,
 							'aria-multiline': 'true'

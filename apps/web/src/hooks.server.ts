@@ -15,6 +15,7 @@ import { closeStudyDeps } from '#lib/server/study/deps.ts';
 import { followLanguage, withLanguage } from '#lib/server/language.ts';
 import { assertProductionOrigin } from '#lib/server/production-origin.ts';
 import { cacheControl, securityHeaders } from '#lib/server/response-headers.ts';
+import { createStyleNonce, withStyleNonce } from '#lib/server/style-nonce.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
 export const init: ServerInit = () => {
@@ -56,17 +57,24 @@ const appearance: Handle = ({ event, resolve }) => {
 		followLanguage(event.cookies, person.locale, event.url.protocol === 'https:');
 	const asked = person === null ? event.request : withLanguage(event.request, person.locale);
 
-	return paraglideMiddleware(asked, ({ request, locale }) =>
-		resolve(
-			{ ...event, request },
-			{
-				transformPageChunk: ({ html }) =>
-					html
-						.replace('%paraglide.lang%', locale)
-						.replace('%paraglide.dir%', getTextDirection(locale))
-						.replace('%app.theme%', theme)
-						.replace('%app.color-scheme%', colorScheme(theme))
-			}
+	// The nonce that lets a script make a style element, as the code editor does.
+	const styleNonce = createStyleNonce();
+
+	return paraglideMiddleware(asked, async ({ request, locale }) =>
+		withStyleNonce(
+			await resolve(
+				{ ...event, request },
+				{
+					transformPageChunk: ({ html }) =>
+						html
+							.replace('%paraglide.lang%', locale)
+							.replace('%paraglide.dir%', getTextDirection(locale))
+							.replace('%app.theme%', theme)
+							.replace('%app.color-scheme%', colorScheme(theme))
+							.replace('%app.style-nonce%', styleNonce)
+				}
+			),
+			styleNonce
 		)
 	);
 };
