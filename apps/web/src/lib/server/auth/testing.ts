@@ -68,11 +68,18 @@ export interface TestAuth extends AuthServices {
 }
 
 export async function createTestAuth(
-	options: { origin?: string; mailer?: RecordingMailer } = {}
+	options: {
+		origin?: string;
+		mailer?: RecordingMailer;
+		/** A logical database of Redis of its own, for a test that empties all of it. */
+		redisDatabase?: number;
+	} = {}
 ): Promise<TestAuth> {
 	const { REDIS_URL } = parseEnv(process.env, ['REDIS_URL']);
 	const database = await createTestDatabase();
-	const redis = createRedis(REDIS_URL);
+	const redisUrl = new URL(REDIS_URL);
+	if (options.redisDatabase !== undefined) redisUrl.pathname = `/${options.redisDatabase}`;
+	const redis = createRedis(redisUrl.href);
 	const mailer = options.mailer ?? recordingMailer();
 	// Unique, so that tests never touch the keys of anything else that uses Redis.
 	const keyPrefix = `auth:test-${randomBytes(6).toString('hex')}:`;

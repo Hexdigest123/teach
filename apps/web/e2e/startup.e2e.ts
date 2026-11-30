@@ -1,12 +1,18 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { expect, request as newClient, test } from '@playwright/test';
+import { Redis } from 'ioredis';
+import { accountOf } from './invitation-support.ts';
+import { createAcceptedPerson, isolate, signInWithoutPage } from './support.ts';
 
 const webDir = path.resolve(import.meta.dirname, '..');
 
-/** A port of its own for each worker, away from the one the main server uses. */
+/**
+ * A port of its own for each worker, away from the one the main server uses. A checkout that
+ * runs these tests at the same time sets its own E2E_PORT, and gets ports of its own with it.
+ */
 function ownPort(): number {
-	return 4200 + test.info().parallelIndex;
+	return Number(process.env.E2E_PORT ?? 4173) + 27 + test.info().parallelIndex;
 }
 
 function validEnv(port: number) {
@@ -33,7 +39,7 @@ interface Server {
 }
 
 /** Starts the built server with exactly these variables. No .env file is read. */
-function start(env: Record<string, string>): Server {
+function start(env: Record<string, string>, lifetimeMs = 15_000): Server {
 	const child = spawn('bun', ['./build'], {
 		cwd: webDir,
 		env: { PATH: process.env.PATH ?? '', ...env }
@@ -43,7 +49,7 @@ function start(env: Record<string, string>): Server {
 	child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
 
 	// A server that is still running after this long is killed, and then has no exit code.
-	const timer = setTimeout(() => child.kill('SIGKILL'), 15_000);
+	const timer = setTimeout(() => child.kill('SIGKILL'), lifetimeMs);
 	const exited = new Promise<number | null>((resolve, reject) => {
 		child.on('error', reject);
 		child.on('close', (code) => {
@@ -130,6 +136,85 @@ test.describe('a server whose Redis cannot be reached', () => {
 			await client.dispose();
 		}
 		// A client that keeps trying to reconnect must not keep the process alive.
+		await expectCleanStop(server);
+	});
+});
+
+// The logical database of Redis that the next test owns. Nothing else uses it: the development
+// stack, the other tests and the unit tests keep to database 0, and the unit test of an emptied
+// Redis to database 9. It is emptied with SCAN and UNLINK and never with FLUSHDB or FLUSHALL.
+const emptiedDatabase = 10;
+
+async function emptyOwnDatabase(redis: Redis): Promise<void> {
+	let cursor = '0';
+	do {
+		const [next, keys] = await redis.scan(cursor, 'COUNT', 500);
+		cursor = next;
+		// What a server of this app keeps is under `auth:`; anything else is not ours to remove.
+		expect(keys.filter((key) => !key.startsWith('auth:'))).toEqual([]);
+		if (keys.length > 0) await redis.unlink(...keys);
+	} while (cursor !== '0');
+}
+
+test.describe('a server whose Redis was emptied', () => {
+	test('starts and serves, signs people out, and keeps their accounts', async ({ browser }) => {
+		const port = ownPort();
+		const baseURL = `http://localhost:${port}`;
+		const redis = new Redis(`redis://localhost:6379/${emptiedDatabase}`);
+		await emptyOwnDatabase(redis);
+		const server = start(
+			{
+				...validEnv(port),
+				REDIS_URL: `redis://localhost:6379/${emptiedDatabase}`,
+				// The tests give each person an address of their own with X-Forwarded-For.
+				ADDRESS_HEADER: 'x-forwarded-for'
+			},
+			60_000
+		);
+		const context = await browser.newContext({ baseURL, locale: 'de-DE' });
+		const page = await context.newPage();
+		const profile = () => page.request.get('/settings/profile', { maxRedirects: 0 });
+		const servesAnonymous = async () => {
+			const health = await page.request.get('/health');
+			expect(health.status()).toBe(200);
+			expect(await health.json()).toEqual({
+				status: 'ok',
+				checks: { database: 'ok', redis: 'ok' }
+			});
+			const signIn = await page.request.get('/sign-in');
+			expect(signIn.status()).toBe(200);
+			expect(await signIn.text()).toContain('Anmelden');
+		};
+		try {
+			await expect.poll(server.output, { timeout: 10_000 }).toContain('Listening');
+			expect(await redis.dbsize()).toBe(0);
+			await servesAnonymous();
+
+			const person = await createAcceptedPerson();
+			await isolate(page);
+			await signInWithoutPage(page, baseURL, person.email);
+			expect((await profile()).status()).toBe(200);
+			expect(await redis.dbsize()).toBeGreaterThan(0);
+
+			// Redis is emptied while the server runs.
+			await emptyOwnDatabase(redis);
+			expect(await redis.dbsize()).toBe(0);
+
+			// The cookie is still in the browser, and the person is signed out: sent to sign in.
+			const signedOut = await profile();
+			expect(signedOut.status()).toBe(303);
+			expect(signedOut.headers().location).toMatch(/^\/sign-in\?redirectTo=/);
+			await servesAnonymous();
+			expect((await accountOf(person.email)).account?.id).toBe(person.id);
+
+			// And signing in again works.
+			await signInWithoutPage(page, baseURL, person.email);
+			expect((await profile()).status()).toBe(200);
+		} finally {
+			await context.close();
+			await emptyOwnDatabase(redis);
+			redis.disconnect();
+		}
 		await expectCleanStop(server);
 	});
 });
