@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { pageTitle } from '#lib/brand.ts';
-	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import Notices from '#lib/components/Notices.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import type { Notice } from '#lib/components/types.ts';
 	import { formatWait } from '#lib/format-wait.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -35,19 +37,19 @@
 	/** The address the code was asked for, as it was typed. */
 	let address = $state('');
 	let busy = $state<'passkey' | 'sending' | 'checking' | 'adding' | null>(null);
-	let notice = $state<{ kind: 'error' | 'info'; text: string } | null>(null);
+	let notice = $state<Notice | null>(null);
 	/** Wrong codes since the last one was sent. The server counts them, but does not say how many. */
 	let wrongCodes = $state(0);
 	let passkeysAvailable = $state(true);
 
 	let codeInput = $state<HTMLInputElement | null>(null);
-	let promptHeading = $state<HTMLHeadingElement>();
+	let promptHeading = $state<HTMLElement | null>(null);
 
 	const spent = $derived(wrongCodes >= data.codeAttempts);
 	const wait = $derived(!hydrated.current || busy !== null);
 
-	const problem = (text: string) => (notice = { kind: 'error', text });
-	const info = (text: string) => (notice = { kind: 'info', text });
+	const problem = (text: string) => (notice = { tone: 'error', text });
+	const info = (text: string) => (notice = { tone: 'info', text });
 
 	function tooManyTries(retryAfterSeconds: number | undefined): string {
 		return retryAfterSeconds === undefined
@@ -244,31 +246,12 @@
 	<title>{pageTitle(m.auth_sign_in_title())}</title>
 </svelte:head>
 
-<!--
-	Two standing regions, so that a message is announced when it arrives: errors
-	at once, information when the person is idle. The alerts inside them have no
-	role of their own, and say what kind they are by their icon.
--->
-{#snippet notices()}
-	<div role="status">
-		{#if notice?.kind === 'info'}
-			<Alert tone="info" live="off" class="mt-4">{notice.text}</Alert>
-		{/if}
-	</div>
-	<div role="alert">
-		{#if notice?.kind === 'error'}
-			<Alert tone="error" live="off" class="mt-4">{notice.text}</Alert>
-		{/if}
-	</div>
-{/snippet}
-
 <div class="mx-auto max-w-md">
 	{#if step === 'email'}
 		<div class="mb-6">
 			<Logo size="lg" />
 		</div>
-		<h1 class="text-display">{m.auth_sign_in_title()}</h1>
-		<p class="mt-3 text-ink-muted">{m.auth_sign_in_intro()}</p>
+		<PageHeader title={m.auth_sign_in_title()} text={m.auth_sign_in_intro()} />
 		<div class="mt-6">
 			<Card>
 				<form novalidate onsubmit={sendCode}>
@@ -289,7 +272,7 @@
 							}}
 						/>
 					</Field>
-					{@render notices()}
+					<Notices {notice} class="mt-4" />
 					<div class="mt-4 grid gap-4">
 						{#if passkeysAvailable}
 							<Button type="button" fullWidth disabled={wait} onclick={signInWithPasskey}>
@@ -307,10 +290,11 @@
 			</Card>
 		</div>
 	{:else if step === 'code'}
-		<h1 class="text-display">{m.auth_code_title()}</h1>
-		<p id="code-help" class="mt-3 [overflow-wrap:anywhere] text-ink-muted">
-			{m.auth_code_sent({ email: address, minutes: data.codeValidMinutes })}
-		</p>
+		<PageHeader title={m.auth_code_title()}>
+			<p id="code-help" class="[overflow-wrap:anywhere]">
+				{m.auth_code_sent({ email: address, minutes: data.codeValidMinutes })}
+			</p>
+		</PageHeader>
 		<div class="mt-6">
 			<Card>
 				<form novalidate onsubmit={checkCode}>
@@ -330,7 +314,7 @@
 							readonly={busy !== null || spent}
 						/>
 					</Field>
-					{@render notices()}
+					<Notices {notice} class="mt-4" />
 					<div class="mt-4">
 						<Button type="submit" fullWidth disabled={wait || spent}>
 							{busy === 'checking' ? m.auth_code_checking() : m.auth_code_submit()}
@@ -348,11 +332,15 @@
 			</Card>
 		</div>
 	{:else if step === 'prompt'}
-		<h1 class="text-display" tabindex="-1" bind:this={promptHeading}>{m.auth_prompt_title()}</h1>
-		<p class="mt-3 text-ink-muted">{m.auth_prompt_text()}</p>
+		<PageHeader
+			title={m.auth_prompt_title()}
+			text={m.auth_prompt_text()}
+			focusable
+			bind:ref={promptHeading}
+		/>
 		<div class="mt-6">
 			<Card>
-				{@render notices()}
+				<Notices {notice} class="mt-4" />
 				<div class="mt-4 grid gap-4">
 					<Button fullWidth disabled={wait} onclick={addPasskey}>
 						{busy === 'adding' ? m.auth_prompt_adding() : m.auth_prompt_add()}
@@ -364,16 +352,16 @@
 			</Card>
 		</div>
 	{:else if step === 'added'}
-		<h1 class="text-display">{m.auth_prompt_done_title()}</h1>
+		<PageHeader title={m.auth_prompt_done_title()} />
 		<div class="mt-6">
 			<Card>
-				{@render notices()}
+				<Notices {notice} class="mt-4" />
 				<div class="mt-4">
 					<Button fullWidth onclick={leave}>{m.auth_prompt_continue()}</Button>
 				</div>
 			</Card>
 		</div>
 	{:else}
-		<h1 class="text-display">{m.auth_leaving()}</h1>
+		<PageHeader title={m.auth_leaving()} />
 	{/if}
 </div>

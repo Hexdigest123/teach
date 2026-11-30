@@ -2,7 +2,6 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
-	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
@@ -11,10 +10,12 @@
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import Link from '#lib/components/Link.svelte';
+	import Notices from '#lib/components/Notices.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Table from '#lib/components/Table.svelte';
-	import type { TableColumn } from '#lib/components/types.ts';
+	import type { Notice, TableColumn } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -88,16 +89,18 @@
 
 	const done = $derived(form?.done ? form : null);
 	const problem = $derived(form?.problem ? form : null);
+	// The message sits above the table; the action may have been taken far below it.
+	const notice = $derived<Notice | null>(
+		done
+			? { tone: 'success', text: doneText[done.form](done.email) }
+			: problem
+				? { tone: 'error', text: problemText[problem.problem](problem.email ?? '') }
+				: null
+	);
 	const filtered = $derived(data.filters.q !== '' || data.filters.state !== '');
 
 	let creating = $state(false);
 	let emailInput = $state<HTMLInputElement | null>(null);
-	let banner = $state<HTMLDivElement>();
-
-	// The message sits above the table; the action may have been taken far below it.
-	$effect(() => {
-		if (form) banner?.scrollIntoView({ block: 'nearest' });
-	});
 
 	const submitCreate: SubmitFunction = () => {
 		creating = true;
@@ -142,19 +145,13 @@
 	<title>{pageTitle(m.admin_invitations_title())}</title>
 </svelte:head>
 
-<h1 class="text-heading">{m.admin_invitations_title()}</h1>
-<p class="mt-2 max-w-prose text-ink-muted">{m.admin_invitations_intro({ days })}</p>
+<PageHeader
+	size="heading"
+	title={m.admin_invitations_title()}
+	text={m.admin_invitations_intro({ days })}
+/>
 
-<div bind:this={banner} class="mt-4 scroll-mt-4">
-	<div role="status" aria-live="polite">
-		{#if done}
-			<Alert tone="success" live="off">{doneText[done.form](done.email)}</Alert>
-		{/if}
-	</div>
-	{#if problem}
-		<Alert tone="error">{problemText[problem.problem](problem.email ?? '')}</Alert>
-	{/if}
-</div>
+<Notices {notice} reveal class="mt-4" />
 
 <section aria-labelledby="invite-heading" class="mt-4">
 	<Card>

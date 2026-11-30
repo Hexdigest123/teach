@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { pageTitle } from '#lib/brand.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
 
@@ -7,5 +8,4 @@
 	<title>{pageTitle(m.today_title())}</title>
 </svelte:head>
 
-<h1 class="text-display">{m.today_title()}</h1>
-<p class="mt-3 max-w-prose text-ink-muted">{m.today_empty()}</p>
+<PageHeader title={m.today_title()} text={m.today_empty()} />

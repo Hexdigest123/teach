@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
-	import Card from '#lib/components/Card.svelte';
-	import Skeleton from '#lib/components/Skeleton.svelte';
+	import PageSkeleton from '#lib/components/PageSkeleton.svelte';
 	import SubNav from '#lib/components/SubNav.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
@@ -30,19 +29,7 @@
 
 <div class="mt-6" aria-busy={loading}>
 	{#if loading}
-		<div role="status">
-			<span class="sr-only">{m.admin_loading()}</span>
-			<Skeleton variant="block" width="12rem" height="2.5rem" />
-			<div class="mt-6">
-				<Card>
-					<div class="grid gap-3">
-						{#each [0, 1, 2, 3, 4] as row (row)}
-							<Skeleton variant="block" />
-						{/each}
-					</div>
-				</Card>
-			</div>
-		</div>
+		<PageSkeleton label={m.admin_loading()} />
 	{:else}
 		{@render children()}
 	{/if}

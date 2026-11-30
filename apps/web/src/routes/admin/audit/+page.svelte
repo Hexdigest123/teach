@@ -6,6 +6,7 @@
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import Link from '#lib/components/Link.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Pagination from '#lib/components/Pagination.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Table from '#lib/components/Table.svelte';
@@ -62,10 +63,11 @@
 	<title>{pageTitle(m.admin_audit_title())}</title>
 </svelte:head>
 
-<h1 class="text-heading">{m.admin_audit_title()}</h1>
-<p class="mt-2 max-w-prose text-ink-muted">
-	{m.admin_audit_intro({ timeZone: data.timeZone })}
-</p>
+<PageHeader
+	size="heading"
+	title={m.admin_audit_title()}
+	text={m.admin_audit_intro({ timeZone: data.timeZone })}
+/>
 
 <!-- The log is only read: a form that asks, and nothing that sends. -->
 <form

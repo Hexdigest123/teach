@@ -158,8 +158,7 @@
 	<title>{pageTitle(m.styleguide_title())}</title>
 </svelte:head>
 
-<h1 class="text-display">{m.styleguide_title()}</h1>
-<p class="mt-3 max-w-prose text-ink-muted">{m.styleguide_intro()}</p>
+<PageHeader title={m.styleguide_title()} text={m.styleguide_intro()} />
 
 <section aria-labelledby="type-heading" class="mt-10">
 	<h2 id="type-heading" class="text-heading">{m.styleguide_type_heading()}</h2>
