@@ -164,8 +164,8 @@ function candidates(request: ModelRequest) {
 
 function consolidate(request: ModelRequest) {
 	const skills = skillLines(text(request));
-	const keep = idOf(skills, 'compute-eigenvalues');
 	const names = skillNames['compute-eigenvalues'];
+	const keep = skills.find((skill) => skill.name === names[0])?.id;
 	const other = skills.find((skill) => skill.name === names[1]);
 	if (keep && other && other.id !== keep)
 		return { groups: [{ keep_id: keep, merge_ids: [other.id], name: names[0]! }] };

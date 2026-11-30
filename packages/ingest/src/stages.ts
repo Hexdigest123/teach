@@ -528,3 +528,20 @@ export async function runMapTasks(
 		weights: weights.weights
 	};
 }
+
+/**
+ * Queues the parse of a stored file. The upload calls it (through the hook of the web app); a
+ * retry of a file that stayed `uploaded` calls it again, and nothing repeats if the parse has
+ * succeeded already.
+ */
+export function enqueueParse(
+	enqueue: Enqueue,
+	document: { id: string; courseId: string; sha256: string },
+	userId: string | null
+): Promise<{ outcome: EnqueueOutcome }> {
+	return enqueue(
+		'ingest.parse',
+		{ courseId: document.courseId, documentId: document.id, sha256: document.sha256 },
+		{ entityId: document.id, courseId: document.courseId, userId }
+	);
+}

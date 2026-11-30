@@ -24,6 +24,7 @@ export {
 	DraftBusy,
 	courseChunkSetHash,
 	enqueueMapping,
+	enqueueParse,
 	mappingInput,
 	mergeDraft,
 	reviewReport,
