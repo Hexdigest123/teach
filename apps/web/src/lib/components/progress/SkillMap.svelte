@@ -177,6 +177,7 @@
 <style>
 	.map {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.75rem;
 		margin: 0;
 	}

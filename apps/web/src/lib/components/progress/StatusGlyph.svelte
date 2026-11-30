@@ -29,9 +29,9 @@
 	never the colour of the streak or of XP. Put it inside an svg with a 48 by 48 view box.
 -->
 {#if status === 'unseen'}
-	<circle class="dashed outline" cx="24" cy="24" r="19" />
+	<circle class="hollow dashed" cx="24" cy="24" r="19" />
 {:else if status === 'provisional'}
-	<circle class="outline" cx="24" cy="24" r="19" />
+	<circle class="hollow" cx="24" cy="24" r="19" />
 	<path class="disc" d="M24 8 A16 16 0 0 0 24 40 Z" />
 {:else if status === 'learning'}
 	<circle class="disc" cx="24" cy="24" r="20" />
@@ -57,7 +57,7 @@
 {/if}
 
 <style>
-	.outline {
+	.hollow {
 		fill: var(--surface-raised);
 		stroke: var(--ink-muted);
 		stroke-width: 3;

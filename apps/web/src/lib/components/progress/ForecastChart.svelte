@@ -32,17 +32,22 @@
 		month: 'short',
 		timeZone: 'UTC'
 	});
+	const monthFormat = new Intl.DateTimeFormat(tag, { month: 'short', timeZone: 'UTC' });
+	const monthOf = (day: string) => day.slice(0, 7);
 	const fullFormat = new Intl.DateTimeFormat(tag, { dateStyle: 'long', timeZone: 'UTC' });
 	const named = (day: string, format: Intl.DateTimeFormat) =>
 		format.format(new Date(`${day}T00:00:00Z`));
 
-	const SLOT = 40;
+	// The drawing is always 640 units wide, so that the text keeps its size however many days it shows.
+	const WIDTH = 640;
 	const TOP = 22;
 	const PLOT = 110;
-	const width = $derived(days.length * SLOT);
+	const slot = $derived(WIDTH / Math.max(1, days.length));
+	const barWidth = $derived(Math.min(slot - 8, 36));
 	const height = TOP + PLOT + 34;
 	const peak = $derived(Math.max(1, ...days.map((day) => day.count)));
-	const every = $derived(days.length > 21 ? 7 : days.length > 10 ? 2 : 1);
+	// A label for every day when it fits, else for every n-th.
+	const every = $derived(Math.max(1, Math.ceil(26 / slot)));
 	const today = $derived(days[0]);
 </script>
 
@@ -67,8 +72,8 @@
 	{/if}
 	<div class="scroll">
 		<svg
-			viewBox="0 0 {width} {height}"
-			style:min-width="{Math.min(width, 640)}px"
+			viewBox="0 0 {WIDTH} {height}"
+			style:min-width="{WIDTH}px"
 			role="img"
 			aria-label={m.progress_forecast_label({
 				from: named(days[0]?.day ?? '1970-01-01', fullFormat),
@@ -76,29 +81,34 @@
 			})}
 		>
 			<text class="axis" x="0" y="12">{peak}</text>
-			<line class="grid" x1="0" x2={width} y1={TOP} y2={TOP} />
-			<line class="base" x1="0" x2={width} y1={TOP + PLOT} y2={TOP + PLOT} />
+			<line class="gridline" x1="0" x2={WIDTH} y1={TOP} y2={TOP} />
+			<line class="base" x1="0" x2={WIDTH} y1={TOP + PLOT} y2={TOP + PLOT} />
 			{#each days as day, index (day.day)}
 				{@const bar = (day.count / peak) * PLOT}
-				{@const x = index * SLOT}
+				{@const x = index * slot}
 				{#if day.count > 0}
-					<rect class="bar" x={x + 8} y={TOP + PLOT - bar} width={SLOT - 16} height={bar} rx="5" />
-					{#if days.length <= 14}
-						<text class="count" x={x + SLOT / 2} y={TOP + PLOT - bar - 5} text-anchor="middle">
+					<rect
+						class="bar"
+						x={x + (slot - barWidth) / 2}
+						y={TOP + PLOT - bar}
+						width={barWidth}
+						height={bar}
+						rx="5"
+					/>
+					{#if slot >= 30}
+						<text class="count" x={x + slot / 2} y={TOP + PLOT - bar - 5} text-anchor="middle">
 							{day.count}
 						</text>
 					{/if}
 				{/if}
 				{#if index % every === 0}
-					<text class="label" x={x + SLOT / 2} y={TOP + PLOT + 18} text-anchor="middle">
+					<text class="label" x={x + slot / 2} y={TOP + PLOT + 18} text-anchor="middle">
 						{new Date(`${day.day}T00:00:00Z`).getUTCDate()}
 					</text>
 				{/if}
-				{#if index === 0 || day.day.endsWith('-01')}
-					<text class="month" x={x + SLOT / 2} y={TOP + PLOT + 31} text-anchor="middle">
-						{new Intl.DateTimeFormat(tag, { month: 'short', timeZone: 'UTC' }).format(
-							new Date(`${day.day}T00:00:00Z`)
-						)}
+				{#if index % every === 0 && (index === 0 || monthOf(day.day) !== monthOf(days[index - every]?.day ?? day.day))}
+					<text class="month" x={x + slot / 2} y={TOP + PLOT + 31} text-anchor="middle">
+						{monthFormat.format(new Date(`${day.day}T00:00:00Z`))}
 					</text>
 				{/if}
 			{/each}
@@ -154,7 +164,7 @@
 		stroke-width: 2;
 	}
 
-	.grid {
+	.gridline {
 		stroke: var(--line);
 		stroke-dasharray: 4 4;
 	}

@@ -40,9 +40,7 @@
 <div class="path" role="group" aria-label={label}>
 	{#each stages as group (group.stage)}
 		<section class="stage" aria-labelledby={`stage-${group.stage}`}>
-			<StageBanner id={`stage-${group.stage}`} title={m.progress_stage({ stage: group.stage })}>
-				{group.skills.length}
-			</StageBanner>
+			<StageBanner id={`stage-${group.stage}`} title={m.progress_stage({ stage: group.stage })} />
 			<ol class="trail">
 				{#each group.skills as skill, index (skill.id)}
 					<li class="step" style:--shift={shift(index)}>
@@ -154,6 +152,12 @@
 
 	.returns {
 		font-size: var(--text-caption);
+	}
+
+	.marks,
+	.mixed,
+	.step > :global(a:not(.skill)) {
+		background-color: var(--surface);
 	}
 
 	.marks {

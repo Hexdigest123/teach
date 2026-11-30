@@ -136,7 +136,7 @@
 		</div>
 	</div>
 
-	<div class="mt-6 grid gap-8">
+	<div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8">
 		<section aria-labelledby="unmet-heading">
 			<Card>
 				<h3 id="unmet-heading" class="text-heading">{m.progress_skill_unmet_title()}</h3>

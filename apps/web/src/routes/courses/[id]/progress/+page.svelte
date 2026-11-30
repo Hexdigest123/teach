@@ -42,7 +42,7 @@
 			{/snippet}
 		</EmptyState>
 	{:else}
-		<div class="grid gap-8">
+		<div class="grid grid-cols-[minmax(0,1fr)] gap-8">
 			<section aria-labelledby="numbers-heading">
 				<h2 id="numbers-heading" class="text-heading">{m.progress_numbers_label()}</h2>
 				<div class="mt-4 grid gap-4 md:grid-cols-3">
