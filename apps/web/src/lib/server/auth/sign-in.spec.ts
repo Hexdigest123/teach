@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { codeAttempts, codeValidMinutes } from './rate-limit.ts';
 import {
 	call,
+	callHandler,
 	codeIn,
 	createPerson,
 	createTestAuth,
@@ -27,7 +28,7 @@ describe('signing in with a code from the mail', () => {
 	it('mails a six-digit code that is valid for ten minutes, in the language of the person', async () => {
 		const german = await createPerson(t);
 		const english = await createPerson(t);
-		await call(t, '/update-user', { cookie: english.cookie, body: { locale: 'en' } });
+		await callHandler(t, '/update-user', { cookie: english.cookie, body: { locale: 'en' } });
 
 		await requestCode(german.email);
 		await requestCode(english.email);
@@ -54,7 +55,7 @@ describe('signing in with a code from the mail', () => {
 			.getSetCookie()
 			.map((line) => line.split(';')[0])
 			.join('; ');
-		const session = await jsonOf(await call(t, '/get-session', { cookie }));
+		const session = await jsonOf(await callHandler(t, '/get-session', { cookie }));
 		expect(session).toMatchObject({ user: { id: person.id, email: person.email } });
 	});
 

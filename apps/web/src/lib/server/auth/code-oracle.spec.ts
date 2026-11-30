@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { codeAttempts, codeFailureMinimumMs } from './rate-limit.ts';
+import { codeAttempts, refusalMinimumMs } from './rate-limit.ts';
 import {
 	call,
 	createPerson,
@@ -48,7 +48,7 @@ describe('what the code sign-in tells about an address', () => {
 		});
 
 	it('makes every refusal take at least a tenth of a second', () => {
-		expect(codeFailureMinimumMs).toBeGreaterThanOrEqual(minimumMs);
+		expect(refusalMinimumMs).toBeGreaterThanOrEqual(minimumMs);
 	});
 
 	it('is the same for an address with an account and one without, at every attempt', async () => {

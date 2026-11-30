@@ -14,7 +14,13 @@ import {
 	registerPasskey
 } from './passkey-client.ts';
 import { createBrowserFetch } from './server/auth/browser-fetch.ts';
-import { createPerson, createTestAuth, jsonOf, type TestAuth } from './server/auth/testing.ts';
+import {
+	callHandler,
+	createPerson,
+	createTestAuth,
+	jsonOf,
+	type TestAuth
+} from './server/auth/testing.ts';
 import { createVirtualAuthenticator } from './server/auth/virtual-authenticator.ts';
 
 // The browser's part is replaced: the ceremonies are made by a virtual
@@ -413,7 +419,9 @@ describe('against the server', () => {
 		// A new browser: no cookies of the old session.
 		browser.cookies.clear();
 		expect(await authenticateWithPasskey()).toEqual({ ok: true });
-		const session = await jsonOf(await fetch('/api/auth/get-session'));
+		// The browser does not ask for its session; the server looks it up from the cookie.
+		const cookie = [...browser.cookies].map(([name, value]) => `${name}=${value}`).join('; ');
+		const session = await jsonOf(await callHandler(t, '/get-session', { cookie }));
 		expect(session).toMatchObject({ user: { id: person.id, email: person.email } });
 	});
 

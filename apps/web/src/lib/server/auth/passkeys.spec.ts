@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	call,
+	callHandler,
 	cookieOf,
 	createPerson,
 	createTestAuth,
@@ -98,7 +99,7 @@ describe('passkeys', () => {
 		});
 
 		const listed = (await (
-			await call(t, '/passkey/list-user-passkeys', { cookie: person.cookie })
+			await callHandler(t, '/passkey/list-user-passkeys', { cookie: person.cookie })
 		).json()) as { name: string }[];
 		expect(listed.map((passkey) => passkey.name)).toEqual(['Work laptop']);
 	});
@@ -110,7 +111,9 @@ describe('passkeys', () => {
 
 		const response = await signIn(authenticator);
 		expect(response.status).toBe(200);
-		const session = await jsonOf(await call(t, '/get-session', { cookie: cookieOf(response) }));
+		const session = await jsonOf(
+			await callHandler(t, '/get-session', { cookie: cookieOf(response) })
+		);
 		expect(session).toMatchObject({ user: { id: person.id, email: person.email } });
 
 		// The counter of the credential moved on.
@@ -190,7 +193,7 @@ describe('passkeys', () => {
 		const authenticator = createVirtualAuthenticator(t.origin);
 		await register(person, authenticator);
 		const [{ id }] = (await (
-			await call(t, '/passkey/list-user-passkeys', { cookie: person.cookie })
+			await callHandler(t, '/passkey/list-user-passkeys', { cookie: person.cookie })
 		).json()) as { id: string }[];
 		const response = await call(t, '/passkey/delete-passkey', {
 			cookie: person.cookie,

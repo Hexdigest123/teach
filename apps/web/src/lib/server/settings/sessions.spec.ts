@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSignOut } from '../auth/sign-out.ts';
 import {
 	call,
+	callHandler,
 	cookieOf,
 	createPerson,
 	createTestAuth,
@@ -99,7 +100,7 @@ describe('the session settings', () => {
 
 	/** Whether a cookie still opens a session. */
 	async function signedIn(cookie: string): Promise<boolean> {
-		const response = await call(t, '/get-session', { cookie });
+		const response = await callHandler(t, '/get-session', { cookie });
 		return ((await response.json()) as { user?: unknown } | null)?.user !== undefined;
 	}
 
@@ -182,7 +183,7 @@ describe('the session settings', () => {
 			};
 			stored.session.createdAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
 			await t.storage.set(token, JSON.stringify(stored), 29 * 24 * 60 * 60);
-			expect((await call(t, '/list-sessions', { cookie: person.cookie })).status).toBe(403);
+			expect((await callHandler(t, '/list-sessions', { cookie: person.cookie })).status).toBe(403);
 
 			const loaded = await loadSessions(deps, await eventFor(t, { person }));
 			expect(loaded.sessions).toHaveLength(2);

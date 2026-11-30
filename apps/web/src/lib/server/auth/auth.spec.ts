@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createPerson, createTestAuth, jsonOf, type TestAuth } from './testing.ts';
+import { callHandler, createPerson, createTestAuth, jsonOf, type TestAuth } from './testing.ts';
 
 describe('the Better Auth handler', () => {
 	let t: TestAuth;
@@ -13,7 +13,7 @@ describe('the Better Auth handler', () => {
 		const person = await createPerson(t);
 		expect(person.cookie).toMatch(/better-auth\.session_token=/);
 
-		const response = await call(t, '/get-session', { cookie: person.cookie });
+		const response = await callHandler(t, '/get-session', { cookie: person.cookie });
 		expect(response.status).toBe(200);
 		const body = await jsonOf(response);
 		expect(body).toMatchObject({

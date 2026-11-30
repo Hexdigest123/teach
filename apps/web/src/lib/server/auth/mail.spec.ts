@@ -7,6 +7,7 @@ import { bootstrapFirstAdmin } from './bootstrap.ts';
 import { createAuthServices } from './config.ts';
 import {
 	call,
+	callHandler,
 	cookieOf,
 	createPerson,
 	createTestAuth,
@@ -61,7 +62,7 @@ describe('mail through the real mailer', () => {
 
 	it('delivers the sign-in code to Mailpit, in the language of the person, and it signs them in', async () => {
 		const person = await createPerson(t, { email: uniqueEmail('real-mail') });
-		await call(t, '/update-user', { cookie: person.cookie, body: { locale: 'en' } });
+		await callHandler(t, '/update-user', { cookie: person.cookie, body: { locale: 'en' } });
 
 		const since = new Date();
 		const asked = await call(t, '/email-otp/send-verification-otp', {
@@ -82,7 +83,7 @@ describe('mail through the real mailer', () => {
 
 	it('delivers the notice of a new passkey and of a code sign-in, in the language and time zone of the person', async () => {
 		const person = await createPerson(t, { email: uniqueEmail('security-mail') });
-		await call(t, '/update-user', {
+		await callHandler(t, '/update-user', {
 			cookie: person.cookie,
 			body: { locale: 'en', timeZone: 'Europe/Berlin' }
 		});

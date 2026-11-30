@@ -3,7 +3,7 @@ import { createInvitation } from '@teach/db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuthServices } from './config.ts';
 import { createKeyedHasher } from './keyed-hash.ts';
-import { call, createTestAuth, uniqueEmail, uniqueIp, type TestAuth } from './testing.ts';
+import { callHandler, createTestAuth, uniqueEmail, uniqueIp, type TestAuth } from './testing.ts';
 
 const name = 'Ada Lovelace';
 
@@ -80,7 +80,7 @@ describe('accepting an invitation for a request', () => {
 		});
 		expect(session?.options.secure).toBeFalsy();
 
-		const signedIn = await call(t, '/get-session', {
+		const signedIn = await callHandler(t, '/get-session', {
 			cookie: `${session?.name}=${session?.value}`
 		});
 		expect(await signedIn.json()).toMatchObject({

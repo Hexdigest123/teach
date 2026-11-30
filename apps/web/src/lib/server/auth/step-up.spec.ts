@@ -7,6 +7,7 @@ import { rateLimits } from './rate-limit.ts';
 import { createStepUp, stepUpResponse, type StepUp } from './step-up.ts';
 import {
 	call,
+	callHandler,
 	cookieOf,
 	createPerson,
 	createTestAuth,
@@ -131,7 +132,9 @@ describe('the step-up check', () => {
 			now = Date.now();
 			const { person, authenticator } = await personWithPasskey();
 			const event = await eventFor(t, { person });
-			const sessionBefore = await jsonOf(await call(t, '/get-session', { cookie: person.cookie }));
+			const sessionBefore = await jsonOf(
+				await callHandler(t, '/get-session', { cookie: person.cookie })
+			);
 			expect(asksForStepUp(await refusalOf(event))).toBe(true);
 
 			const result = await stepUp.confirmWithPasskey(event, await answer(event, authenticator));
@@ -140,7 +143,7 @@ describe('the step-up check', () => {
 
 			// No new session, no new cookie: the one session of the person is the one it was.
 			const sessions = (await (
-				await call(t, '/list-sessions', { cookie: person.cookie })
+				await callHandler(t, '/list-sessions', { cookie: person.cookie })
 			).json()) as { id: string }[];
 			expect(sessions).toHaveLength(1);
 			expect(sessions[0]?.id).toBe((sessionBefore.session as { id: string }).id);
@@ -277,7 +280,9 @@ describe('the step-up check', () => {
 			});
 			expect(signedIn.ok).toBe(false);
 			expect(
-				(await (await call(t, '/list-sessions', { cookie: person.cookie })).json()) as unknown[]
+				(await (
+					await callHandler(t, '/list-sessions', { cookie: person.cookie })
+				).json()) as unknown[]
 			).toHaveLength(1);
 		});
 
@@ -484,7 +489,7 @@ describe('the step-up check', () => {
 			const { person, authenticator } = await personWithPasskey();
 			const event = await eventFor(t, { person });
 			await stepUp.confirmWithPasskey(event, await answer(event, authenticator));
-			await call(t, '/sign-out', { cookie: person.cookie, body: {} });
+			await callHandler(t, '/sign-out', { cookie: person.cookie, body: {} });
 			const again = await call(t, '/sign-in/email-otp', {
 				body: { email: person.email, otp: await requestCode(t, person.email) }
 			});

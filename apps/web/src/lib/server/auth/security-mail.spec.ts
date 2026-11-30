@@ -12,6 +12,7 @@ import {
 import { createAuthServices } from './config.ts';
 import {
 	call,
+	callHandler,
 	cookieOf,
 	createPerson,
 	createTestAuth,
@@ -54,7 +55,7 @@ describe('the mails about the security of an account', () => {
 	/** A person in another language and time zone than the defaults. */
 	async function createTraveller(): Promise<TestPerson> {
 		const person = await createPerson(t, { email: uniqueEmail('traveller') });
-		const updated = await call(t, '/update-user', {
+		const updated = await callHandler(t, '/update-user', {
 			cookie: person.cookie,
 			body: { locale: 'en', timeZone: 'Europe/Berlin' }
 		});
@@ -196,7 +197,9 @@ describe('the mails about the security of an account', () => {
 				body: { email: person.email, otp: code }
 			});
 			expect(response.status).toBe(200);
-			const session = await jsonOf(await call(t, '/get-session', { cookie: cookieOf(response) }));
+			const session = await jsonOf(
+				await callHandler(t, '/get-session', { cookie: cookieOf(response) })
+			);
 			expect(session).toMatchObject({ user: { id: person.id } });
 			// The sign-in itself was recorded before the mail was tried.
 			expect(await auditEntries('auth.sign_in.code', person.id)).toHaveLength(1);

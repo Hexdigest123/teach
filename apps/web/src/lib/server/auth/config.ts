@@ -18,7 +18,7 @@ import { createInvitationAcceptor, createInvitationOpener } from './invitations.
 import { createKeyedHasher } from './keyed-hash.ts';
 import {
 	codeAttempts,
-	codeFailureMinimumMs,
+	refusalMinimumMs,
 	codeValidMinutes,
 	createLimiter,
 	rateLimits
@@ -51,18 +51,32 @@ function failureReason(cause: unknown): string {
 }
 
 /**
- * The reasons for which Better Auth refuses a code. They are the same answer
- * from outside: that a code is used up or has run out says that the address has
- * a code, and so an account.
+ * The endpoints that take an identifier, and the reasons for which Better Auth
+ * refuses it. For each endpoint they are one answer from outside: that a code is
+ * used up or has run out says that the address has a code, and so an account, and
+ * a passkey that is known and answered wrongly differs from one that is not known.
+ * The answer is the same status and body for every reason, and it takes at least
+ * `refusalMinimumMs` however the refusal came about.
  */
-const codeFailures: ReadonlySet<unknown> = new Set([
-	'INVALID_OTP',
-	'OTP_EXPIRED',
-	'TOO_MANY_ATTEMPTS'
-]);
-
-/** The one answer to a refused code, whatever the reason. */
-const codeRefused = { message: 'Invalid OTP', code: 'INVALID_OTP' } as const;
+const uniformRefusals: Record<
+	string,
+	{
+		reasons: ReadonlySet<unknown>;
+		status: 'BAD_REQUEST' | 'UNAUTHORIZED';
+		answer: { message: string; code: string };
+	}
+> = {
+	'/sign-in/email-otp': {
+		reasons: new Set(['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS']),
+		status: 'BAD_REQUEST',
+		answer: { message: 'Invalid OTP', code: 'INVALID_OTP' }
+	},
+	'/passkey/verify-authentication': {
+		reasons: new Set(['PASSKEY_NOT_FOUND', 'AUTHENTICATION_FAILED']),
+		status: 'UNAUTHORIZED',
+		answer: { message: 'Authentication failed', code: 'AUTHENTICATION_FAILED' }
+	}
+};
 
 const sessionScopes: Record<string, 'one' | 'all' | 'others'> = {
 	'/revoke-session': 'one',
@@ -110,7 +124,7 @@ export function createAuthServices(deps: AuthDeps) {
 
 	// Who an ended session belonged to: the session is gone when the audit entry is written.
 	const sessionOwners = new WeakMap<object, string>();
-	// When an attempt to sign in with a code began, so that a refusal can take a minimum time.
+	// When an attempt to sign in began, so that a refusal can take a minimum time.
 	const attemptStarts = new WeakMap<object, number>();
 
 	/**
@@ -227,7 +241,7 @@ export function createAuthServices(deps: AuthDeps) {
 
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
-				if (ctx.path === '/sign-in/email-otp') {
+				if (Object.hasOwn(uniformRefusals, ctx.path)) {
 					attemptStarts.set(ctx.context, performance.now());
 					return;
 				}
@@ -284,20 +298,22 @@ export function createAuthServices(deps: AuthDeps) {
 			// What happened is written down after it happened, and only if it worked.
 			after: createAuthMiddleware(async (ctx) => {
 				const returned: unknown = ctx.context.returned;
-				if (ctx.path === '/sign-in/email-otp' && isAPIError(returned)) {
+				const uniform = Object.hasOwn(uniformRefusals, ctx.path)
+					? uniformRefusals[ctx.path]
+					: undefined;
+				if (uniform !== undefined && isAPIError(returned)) {
 					const body: unknown = returned.body;
 					const reason =
 						typeof body === 'object' && body !== null && 'code' in body ? body.code : null;
-					if (!codeFailures.has(reason)) return;
-					// A wrong code, one that ran out, one that is used up, and an address that has no
-					// code are one answer, which takes as long for each of them.
+					if (!uniform.reasons.has(reason)) return;
 					const wait =
-						codeFailureMinimumMs - (performance.now() - (attemptStarts.get(ctx.context) ?? 0));
+						refusalMinimumMs - (performance.now() - (attemptStarts.get(ctx.context) ?? 0));
 					if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+					const refusal = new APIError(uniform.status, uniform.answer);
 					// A request is answered with the status of the error that Better Auth threw first,
 					// whatever an after hook throws in its place, so it gets a response of its own.
-					if (ctx.request === undefined) throw new APIError('BAD_REQUEST', codeRefused);
-					return Response.json(codeRefused, { status: 400 });
+					if (ctx.request === undefined) throw refusal;
+					return Response.json(uniform.answer, { status: refusal.statusCode });
 				}
 				if (returned === undefined || isAPIError(returned)) return;
 				const headers = ctx.request?.headers ?? ctx.headers;

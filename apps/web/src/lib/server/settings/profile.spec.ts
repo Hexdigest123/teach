@@ -1,7 +1,13 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cookieName } from '#lib/paraglide/runtime.js';
-import { call, createPerson, createTestAuth, jsonOf, type TestAuth } from '../auth/testing.ts';
+import {
+	callHandler,
+	createPerson,
+	createTestAuth,
+	jsonOf,
+	type TestAuth
+} from '../auth/testing.ts';
 import { loadProfile, updateLanguage, updateProfile, type ProfileDeps } from './profile.ts';
 import { eventFor, thrownBy } from './testing.ts';
 
@@ -265,7 +271,7 @@ describe('the profile settings', () => {
 	describe('through the paths of Better Auth that the browser can reach', () => {
 		it('cannot set the role', async () => {
 			const person = await createPerson(t);
-			const response = await call(t, '/update-user', {
+			const response = await callHandler(t, '/update-user', {
 				cookie: person.cookie,
 				body: { role: 'admin' }
 			});
@@ -276,12 +282,15 @@ describe('the profile settings', () => {
 		it('takes a name only as the app writes names: trimmed, 1 to 60 characters', async () => {
 			const person = await createPerson(t);
 			for (const name of ['', ' Ada ', 'a'.repeat(61), 'Ada\u0000', 7]) {
-				const response = await call(t, '/update-user', { cookie: person.cookie, body: { name } });
+				const response = await callHandler(t, '/update-user', {
+					cookie: person.cookie,
+					body: { name }
+				});
 				expect(response.status, JSON.stringify(name)).toBe(400);
 				expect(await jsonOf(response)).toMatchObject({ code: 'INVALID_NAME' });
 			}
 			expect((await rowOf(person.id))?.name).toBe('Test Person');
-			const accepted = await call(t, '/update-user', {
+			const accepted = await callHandler(t, '/update-user', {
 				cookie: person.cookie,
 				body: { name: 'Ada' }
 			});

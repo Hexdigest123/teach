@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-	call,
 	callHandler,
 	createPerson,
 	createTestAuth,
@@ -232,12 +231,12 @@ describe('the gate: no account without an invitation', () => {
 	describe('and then with an invited person in the database', () => {
 		it('lets a person change their language and time zone, and nothing that grants more', async () => {
 			const person = await createPerson(t);
-			const update = await call(t, '/update-user', {
+			const update = await callHandler(t, '/update-user', {
 				cookie: person.cookie,
 				body: { locale: 'en', timeZone: 'Europe/Berlin', name: 'Ada' }
 			});
 			expect(update.status).toBe(200);
-			const session = await jsonOf(await call(t, '/get-session', { cookie: person.cookie }));
+			const session = await jsonOf(await callHandler(t, '/get-session', { cookie: person.cookie }));
 			expect(session).toMatchObject({
 				user: { name: 'Ada', locale: 'en', timeZone: 'Europe/Berlin', role: 'member' }
 			});
@@ -251,7 +250,7 @@ describe('the gate: no account without an invitation', () => {
 			['an unknown time zone', { timeZone: 'Mars/Olympus' }]
 		])('refuses an update that sets %s', async (_, body) => {
 			const person = await createPerson(t);
-			const response = await call(t, '/update-user', { cookie: person.cookie, body });
+			const response = await callHandler(t, '/update-user', { cookie: person.cookie, body });
 			expect(response.ok).toBe(false);
 
 			const [row] = (

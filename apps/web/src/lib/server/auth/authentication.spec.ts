@@ -203,14 +203,24 @@ describe('the authentication hook', () => {
 		it('answers a path that Better Auth offers, without loading a user or resolving a page', async () => {
 			const person = await createPerson(t);
 			const event = eventFor(t, {
-				path: '/api/auth/get-session',
+				path: '/api/auth/passkey/generate-register-options',
 				routeId: null,
 				cookie: person.cookie
 			});
 			const response = (await run(event)) as Response;
 			expect(response.status).toBe(200);
-			expect(((await response.json()) as { user: { id: string } }).user.id).toBe(person.id);
+			expect(((await response.json()) as { user: { name: string } }).user.name).toBe(person.email);
 			expect(resolve).not.toHaveBeenCalled();
+		});
+
+		it('answers 404 for a path that the browser does not call, session or not', async () => {
+			const person = await createPerson(t);
+			for (const path of ['/api/auth/get-session', '/api/auth/list-sessions']) {
+				const response = (await run(
+					eventFor(t, { path, routeId: null, cookie: person.cookie })
+				)) as Response;
+				expect(response.status, path).toBe(404);
+			}
 		});
 
 		it('answers 404 for a path that is not on the list', async () => {

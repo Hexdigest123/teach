@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	call,
+	callHandler,
 	createPerson,
 	createTestAuth,
 	jsonOf,
@@ -18,7 +19,8 @@ describe('sessions', () => {
 	});
 	afterAll(() => t.cleanup());
 
-	const sessionOf = async (cookie: string) => jsonOf(await call(t, '/get-session', { cookie }));
+	const sessionOf = async (cookie: string) =>
+		jsonOf(await callHandler(t, '/get-session', { cookie }));
 
 	async function sessionKeys(): Promise<string[]> {
 		// The keys of Better Auth's sessions, not those of the counters or the lists of sessions.
@@ -50,7 +52,7 @@ describe('sessions', () => {
 
 			// Signed out: the session no longer authenticates ...
 			expect(await sessionOf(person.cookie)).toBeNull();
-			const protectedCall = await call(t, '/list-sessions', { cookie: person.cookie });
+			const protectedCall = await callHandler(t, '/list-sessions', { cookie: person.cookie });
 			expect(protectedCall.status).toBe(401);
 
 			// ... while the database is intact ...
@@ -73,7 +75,7 @@ describe('sessions', () => {
 		it('are valid for thirty days', async () => {
 			const person = await createPerson(t);
 			const cookie = person.cookie;
-			const response = await call(t, '/get-session', { cookie });
+			const response = await callHandler(t, '/get-session', { cookie });
 			const session = (await jsonOf(response)) as { session: { expiresAt: string } };
 			const left = (new Date(session.session.expiresAt).getTime() - Date.now()) / 1000;
 			expect(left).toBeGreaterThan(30 * DAY - 60);
@@ -103,7 +105,7 @@ describe('sessions', () => {
 			stored.session.expiresAt = aged;
 			await t.storage.set(token, JSON.stringify(stored), 28 * DAY);
 
-			const response = await call(t, '/get-session', { cookie: person.cookie });
+			const response = await callHandler(t, '/get-session', { cookie: person.cookie });
 			const session = (await jsonOf(response)) as { session: { expiresAt: string } };
 			const left = (new Date(session.session.expiresAt).getTime() - Date.now()) / 1000;
 			expect(left).toBeGreaterThan(30 * DAY - 60);
@@ -113,10 +115,14 @@ describe('sessions', () => {
 
 		it('are not renewed when used within a day', async () => {
 			const person = await createPerson(t);
-			const first = (await jsonOf(await call(t, '/get-session', { cookie: person.cookie }))) as {
+			const first = (await jsonOf(
+				await callHandler(t, '/get-session', { cookie: person.cookie })
+			)) as {
 				session: { expiresAt: string };
 			};
-			const second = (await jsonOf(await call(t, '/get-session', { cookie: person.cookie }))) as {
+			const second = (await jsonOf(
+				await callHandler(t, '/get-session', { cookie: person.cookie })
+			)) as {
 				session: { expiresAt: string };
 			};
 			expect(second.session.expiresAt).toBe(first.session.expiresAt);
@@ -144,7 +150,7 @@ describe('sessions', () => {
 				expect(line).toMatch(/;\s*Secure/i);
 				expect(line).toMatch(/;\s*HttpOnly/i);
 				expect(line).toMatch(/;\s*SameSite=Lax/i);
-				const response = await call(secure, '/get-session', { cookie: person.cookie });
+				const response = await callHandler(secure, '/get-session', { cookie: person.cookie });
 				expect(((await response.json()) as { user: { id: string } }).user.id).toBe(person.id);
 			} finally {
 				await secure.cleanup();
@@ -155,7 +161,7 @@ describe('sessions', () => {
 	describe('signing out and revoking', () => {
 		it('ends the session on sign-out', async () => {
 			const person = await createPerson(t);
-			const response = await call(t, '/sign-out', {
+			const response = await callHandler(t, '/sign-out', {
 				method: 'POST',
 				body: {},
 				cookie: person.cookie
@@ -177,11 +183,11 @@ describe('sessions', () => {
 				.join('; ');
 
 			const listed = (await (
-				await call(t, '/list-sessions', { cookie: person.cookie })
+				await callHandler(t, '/list-sessions', { cookie: person.cookie })
 			).json()) as unknown[];
 			expect(listed).toHaveLength(2);
 
-			const revoked = await call(t, '/revoke-other-sessions', {
+			const revoked = await callHandler(t, '/revoke-other-sessions', {
 				method: 'POST',
 				body: {},
 				cookie: secondCookie

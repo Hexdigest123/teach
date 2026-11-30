@@ -5,10 +5,14 @@ import type { Auth } from './config.ts';
 export const authBasePath = '/api/auth';
 
 /**
- * The paths of Better Auth that the app uses from the browser. Anything else
- * answers 404, whatever the plugins add, so a new endpoint is a decision made
- * here and not a side effect of an upgrade. auth.spec.ts compares both lists
- * with the endpoints that Better Auth actually has.
+ * The paths of Better Auth that the browser calls: the sign-in page, the passkey
+ * ceremonies and the request for a code, and nothing else. Anything else answers
+ * 404, whatever the plugins add, so a new endpoint is a decision made here and not a
+ * side effect of an upgrade. Server code that needs the others calls `auth.api`
+ * itself and checks for itself whose data it is; that is how the settings end
+ * sessions, change the profile and list passkeys, and how the sign-out form works.
+ * surface.spec.ts compares both lists with the endpoints that Better Auth actually has,
+ * and the exposed one with what the code of the browser calls.
  */
 export const exposedPaths: ReadonlySet<string> = new Set([
 	'/sign-in/email-otp',
@@ -16,26 +20,31 @@ export const exposedPaths: ReadonlySet<string> = new Set([
 	'/passkey/generate-authenticate-options',
 	'/passkey/verify-authentication',
 	'/passkey/generate-register-options',
-	'/passkey/verify-registration',
-	'/passkey/list-user-passkeys',
+	'/passkey/verify-registration'
+]);
+
+/**
+ * Paths that exist in Better Auth and that the browser does not call: there are no
+ * passwords and no social sign-in, the address is changed by an admin, and nobody
+ * deletes an account through Better Auth. Reading and ending sessions, changing the
+ * profile, listing passkeys and signing out are done by form actions and loads of the
+ * app, which look at whose it is before they ask Better Auth, and answer for an id of
+ * another person as they do for an id that nobody has. Paths that take a token or an
+ * id of anyone are not left open beside them.
+ * Renaming and removing a passkey are server actions of the settings, which check who
+ * owns the passkey the same way for an id that does not exist, write the audit entry,
+ * and ask the last passkey for the step-up check, a passkey or a code from the last
+ * ten minutes.
+ */
+export const blockedPaths: ReadonlySet<string> = new Set([
 	'/get-session',
-	'/sign-out',
 	'/list-sessions',
 	'/revoke-session',
 	'/revoke-sessions',
 	'/revoke-other-sessions',
-	'/update-user'
-]);
-
-/**
- * Paths that exist in Better Auth and are not used: there are no passwords and
- * no social sign-in, the address is changed by an admin, and nobody deletes an
- * account through Better Auth. Renaming and removing a passkey are server
- * actions of the settings, which check who owns the passkey the same way for an
- * id that does not exist, write the audit entry, and ask the last passkey for
- * the step-up check, a passkey or a code from the last ten minutes.
- */
-export const blockedPaths: ReadonlySet<string> = new Set([
+	'/sign-out',
+	'/update-user',
+	'/passkey/list-user-passkeys',
 	'/ok',
 	'/error',
 	'/account-info',

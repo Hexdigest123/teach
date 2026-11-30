@@ -60,15 +60,20 @@ export interface VirtualAuthenticator {
 export interface VirtualAuthenticatorOptions {
 	/** Whether the person is verified at the device (a PIN or a fingerprint). Default: yes. */
 	verifiesUser?: boolean;
+	/** The credential id to present, as the `credentialId` of another authenticator, for a test of a clash. */
+	credentialId?: string;
 }
 
 export function createVirtualAuthenticator(
 	origin: string,
-	{ verifiesUser = true }: VirtualAuthenticatorOptions = {}
+	settings: VirtualAuthenticatorOptions = {}
 ): VirtualAuthenticator {
-	const verified = verifiesUser ? userVerified : 0;
+	const verified = (settings.verifiesUser ?? true) ? userVerified : 0;
 	const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-	const credentialId = randomBytes(32);
+	const credentialId =
+		settings.credentialId === undefined
+			? randomBytes(32)
+			: Buffer.from(settings.credentialId, 'base64url');
 	let counter = 0;
 
 	const jwk = publicKey.export({ format: 'jwk' });

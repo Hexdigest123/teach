@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createKeyedHasher } from './keyed-hash.ts';
 import {
 	call,
+	callHandler,
 	cookieOf,
 	createPerson,
 	createTestAuth,
@@ -116,17 +117,21 @@ describe('the audit log', () => {
 		const person = await createPerson(t);
 		const second = await createPerson(t);
 
-		const out = await call(t, '/sign-out', { method: 'POST', body: {}, cookie: second.cookie });
+		const out = await callHandler(t, '/sign-out', {
+			method: 'POST',
+			body: {},
+			cookie: second.cookie
+		});
 		expect(out.status).toBe(200);
 		expect(await entries('auth.sign_out', second.id)).toHaveLength(1);
 
-		const others = await call(t, '/revoke-other-sessions', {
+		const others = await callHandler(t, '/revoke-other-sessions', {
 			method: 'POST',
 			body: {},
 			cookie: person.cookie
 		});
 		expect(others.status).toBe(200);
-		const all = await call(t, '/revoke-sessions', {
+		const all = await callHandler(t, '/revoke-sessions', {
 			method: 'POST',
 			body: {},
 			cookie: person.cookie
@@ -139,7 +144,7 @@ describe('the audit log', () => {
 
 	it('does not record a sign-out that nobody asked for', async () => {
 		const before = (await entries('auth.sign_out')).length;
-		await call(t, '/sign-out', { method: 'POST', body: {} });
+		await callHandler(t, '/sign-out', { method: 'POST', body: {} });
 		expect(await entries('auth.sign_out')).toHaveLength(before);
 	});
 

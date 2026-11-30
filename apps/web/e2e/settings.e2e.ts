@@ -1,4 +1,11 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import {
+	expect,
+	test,
+	type Browser,
+	type BrowserContext,
+	type Locator,
+	type Page
+} from '@playwright/test';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
 import { ageSession, insertPasskeys, passkeyIdsOf, smallTargets } from './settings-support.ts';
 import {
@@ -848,11 +855,25 @@ test.describe('the sessions', () => {
 		const ownerSecond = await deviceOf(browser, baseURL, owner.email);
 		const strangerDevice = await deviceOf(browser, baseURL, stranger.email);
 
-		// What the first person's sessions are called inside: their ids and tokens.
-		const theirs = (await (
-			await ownerDevice.page.request.get('/api/auth/list-sessions')
-		).json()) as { id: string; token: string }[];
-		expect(theirs).toHaveLength(2);
+		// What the first person's sessions are called inside: the id of each, which the page of
+		// the other device holds in its form, and the token of each, which is in its cookie.
+		const tokenOf = async (device: { context: BrowserContext }) => {
+			const cookies = await device.context.cookies();
+			const session = cookies.find((cookie) => cookie.name.endsWith('session_token'));
+			return decodeURIComponent(session?.value ?? '').split('.')[0] ?? '';
+		};
+		const idSeenBy = async (device: { page: Page }) => {
+			await openSessions(device.page);
+			return device.page.locator('input[name="id"]').first().inputValue();
+		};
+		const theirs = [
+			{ id: await idSeenBy(ownerSecond), token: await tokenOf(ownerDevice) },
+			{ id: await idSeenBy(ownerDevice), token: await tokenOf(ownerSecond) }
+		];
+		for (const session of theirs) {
+			expect(session.id).not.toBe('');
+			expect(session.token).not.toBe('');
+		}
 
 		// The second person sees one session, their own.
 		await openSessions(strangerDevice.page);
@@ -882,12 +903,13 @@ test.describe('the sessions', () => {
 		// An id of another person gets the answer of an id that nobody has.
 		expect(new Set(answers).size).toBe(1);
 
-		// The paths of Better Auth do not end them either.
+		// The paths of Better Auth do not end them either: the server does not answer them.
 		for (const token of theirs.map((session) => session.token)) {
-			await strangerDevice.page.request.post('/api/auth/revoke-session', {
+			const closed = await strangerDevice.page.request.post('/api/auth/revoke-session', {
 				headers: { origin: baseURL ?? '' },
 				data: { token }
 			});
+			expect(closed.status()).toBe(404);
 		}
 		// Ending all the others ends the others of the second person only.
 		const others = await strangerDevice.page.request.post('/settings/sessions?/others', {
@@ -986,9 +1008,10 @@ test.describe('the step-up endpoints', () => {
 		const person = await createAcceptedPerson();
 		await signInWithoutPage(page, baseURL ?? '', person.email);
 		const headers = { origin: baseURL ?? '' };
-		const before = (await (await page.request.get('/api/auth/get-session')).json()) as {
-			session: { id: string };
-		};
+		const sessionCookie = async () =>
+			(await page.context().cookies()).filter((cookie) => cookie.name.endsWith('session_token'));
+		const before = await sessionCookie();
+		expect(before).toHaveLength(1);
 
 		const since = new Date();
 		const asked = await page.request.post('/api/auth/email-otp/send-verification-otp', {
@@ -1013,10 +1036,10 @@ test.describe('the step-up endpoints', () => {
 
 		// The same session, with no new cookie.
 		expect(confirmed.headers()['set-cookie']).toBeUndefined();
-		const after = (await (await page.request.get('/api/auth/get-session')).json()) as {
-			session: { id: string };
-		};
-		expect(after.session.id).toBe(before.session.id);
+		const after = await sessionCookie();
+		expect(after.map((cookie) => cookie.value)).toEqual(before.map((cookie) => cookie.value));
+		const stillIn = await page.request.get('/settings/profile', { maxRedirects: 0 });
+		expect(stillIn.status()).toBe(200);
 		expect(await countAudit('auth.step_up.success', person.id)).toBe(1);
 		expect(await countAudit('auth.step_up.failure', person.id)).toBe(2);
 	});

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clientIpHeader } from './client-ip.ts';
 import { createSignOut } from './sign-out.ts';
-import { call, createPerson, createTestAuth, jsonOf, type TestAuth } from './testing.ts';
+import { callHandler, createPerson, createTestAuth, jsonOf, type TestAuth } from './testing.ts';
 
 describe('signing out', () => {
 	let t: TestAuth;
@@ -37,9 +37,13 @@ describe('signing out', () => {
 
 		await signOut(eventFor(person.cookie));
 
-		expect(await (await call(t, '/get-session', { cookie: person.cookie })).json()).toBeNull();
+		expect(
+			await (await callHandler(t, '/get-session', { cookie: person.cookie })).json()
+		).toBeNull();
 		// Only that session: the other person is still signed in.
-		expect(await jsonOf(await call(t, '/get-session', { cookie: other.cookie }))).toMatchObject({
+		expect(
+			await jsonOf(await callHandler(t, '/get-session', { cookie: other.cookie }))
+		).toMatchObject({
 			user: { id: other.id }
 		});
 

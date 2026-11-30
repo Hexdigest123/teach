@@ -10,10 +10,25 @@ function ownAddress(): Record<string, string> {
 }
 
 test.describe('the authentication endpoints of the running server', () => {
-	test('know nobody who is not signed in', async ({ request }) => {
-		const response = await request.get('/api/auth/get-session');
-		expect(response.status()).toBe(200);
-		expect(await response.json()).toBeNull();
+	test('answer nothing about sessions, the profile or passkeys: the browser does not call those paths', async ({
+		request
+	}) => {
+		for (const path of [
+			'/api/auth/get-session',
+			'/api/auth/list-sessions',
+			'/api/auth/passkey/list-user-passkeys'
+		]) {
+			expect((await request.get(path)).status(), path).toBe(404);
+		}
+		for (const path of [
+			'/api/auth/revoke-session',
+			'/api/auth/revoke-other-sessions',
+			'/api/auth/update-user',
+			'/api/auth/sign-out'
+		]) {
+			const response = await request.post(path, { headers: ownAddress(), data: {} });
+			expect(response.status(), path).toBe(404);
+		}
 	});
 
 	test('do not offer a way to sign up', async ({ request }) => {

@@ -125,7 +125,7 @@ describe('against the server', () => {
 		expect(t.mailer.sent).toHaveLength(before);
 	});
 
-	it(`takes ${codeAttempts} wrong codes, and only the next one shows that the address is known`, async () => {
+	it(`takes ${codeAttempts} wrong codes, and refuses the next ones as wrong codes, for every address`, async () => {
 		const { t } = await setUp();
 		cleanup = t.cleanup;
 		const person = await createPerson(t);
@@ -133,7 +133,9 @@ describe('against the server', () => {
 		await requestCode(person.email);
 		await requestCode(unknown);
 
-		for (let attempt = 1; attempt <= codeAttempts; attempt++) {
+		// The sixth attempt and the seventh are not told apart from the first, whether the
+		// address has an account or not. The page counts for itself and stops after the last one.
+		for (let attempt = 1; attempt <= codeAttempts + 2; attempt++) {
 			expect(await signInWithCode(person.email, '000000'), `known ${attempt}`).toMatchObject({
 				reason: 'wrong_code'
 			});
@@ -141,12 +143,6 @@ describe('against the server', () => {
 				reason: 'wrong_code'
 			});
 		}
-		// The page never sends this attempt: it counts for itself and stops after the last one,
-		// so that it does not tell the two addresses apart.
-		expect(await signInWithCode(person.email, '000000')).toMatchObject({
-			reason: 'too_many_attempts'
-		});
-		expect(await signInWithCode(unknown, '000000')).toMatchObject({ reason: 'wrong_code' });
 	});
 
 	it('refuses the fourth code in fifteen minutes and says how long to wait', async () => {
