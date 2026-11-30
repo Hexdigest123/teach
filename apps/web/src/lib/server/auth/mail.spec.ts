@@ -164,7 +164,9 @@ describe('mail through the real mailer', () => {
 
 		const found = await findInvitationByToken(t.database.db, token, new Date());
 		expect(found).toMatchObject({ email: adminEmail, role: 'admin', status: 'pending' });
-		const { user } = await acceptInvitation(t.database.db, token, new Date());
+		const { user } = await acceptInvitation(t.database.db, token, new Date(), {
+			name: 'Test Person'
+		});
 		expect(user).toMatchObject({ email: adminEmail, role: 'admin' });
 	});
 });

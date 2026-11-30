@@ -1,4 +1,11 @@
-export { invitationCourseRoles, isTimeZone, locales, userRoles } from './identity';
+export {
+	DISPLAY_NAME_MAX_LENGTH,
+	invitationCourseRoles,
+	isTimeZone,
+	locales,
+	normaliseDisplayName,
+	userRoles
+} from './identity';
 export type { InvitationCourseRole, Locale, UserRole } from './identity';
 export {
 	INVITATION_VALID_DAYS,

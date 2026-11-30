@@ -221,7 +221,7 @@ describe('the gate: no account without an invitation', () => {
 		it('refuses a token that was never issued', async () => {
 			await expect(
 				t.auth.api.acceptInvitation({
-					body: { token: 'never-issued' },
+					body: { token: 'never-issued', name: 'Test Person' },
 					headers: new Headers({ 'x-teach-client-ip': uniqueIp() })
 				})
 			).rejects.toMatchObject({ body: { code: 'INVITATION_NOT_FOUND' } });

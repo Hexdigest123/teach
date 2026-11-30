@@ -45,6 +45,8 @@ export function createInvitationOpener({ db, limiter, hashKey }: InvitationOpene
 
 export interface AcceptInput {
 	token: string;
+	/** What the person is called, as typed: 1 to 60 characters; see normaliseDisplayName. */
+	name: string;
 	/** The language the person uses on the site. */
 	locale?: Locale;
 	timeZone?: string;

@@ -36,9 +36,9 @@ export interface Person {
 
 /**
  * An invited person who accepted: the account exists, with no session and no
- * passkey, as it would after the invitation page. The page itself is not part
- * of this work, so the invitation is accepted in the database with the same
- * queries that the page will call.
+ * passkey, as it would after the invitation page, but with no name unless one
+ * is given. The invitation is accepted in the database with the same query
+ * that the page calls.
  */
 export async function createAcceptedPerson(
 	options: {
@@ -61,11 +61,13 @@ export async function createAcceptedPerson(
 			now
 		);
 		const { user } = await acceptInvitation(handle.db, token, now, {
+			name: options.name ?? 'Test Person',
 			locale: options.locale,
 			timeZone: options.timeZone
 		});
-		if (options.name !== undefined) {
-			await handle.pool.query('update "user" set name = $1 where id = $2', [options.name, user.id]);
+		if (options.name === undefined) {
+			// An account that has no name, as the header and the tables must still cope with one.
+			await handle.pool.query('update "user" set name = $1 where id = $2', ['', user.id]);
 		}
 		return { id: user.id, email };
 	} finally {

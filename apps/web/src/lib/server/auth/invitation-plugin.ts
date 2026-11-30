@@ -1,4 +1,4 @@
-import { isTimeZone, locales } from '@teach/core';
+import { isTimeZone, locales, normaliseDisplayName } from '@teach/core';
 import { acceptInvitation, InvitationError, type Db, type InvitationErrorCode } from '@teach/db';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthEndpoint } from 'better-auth/api';
@@ -37,6 +37,8 @@ export function invitationPlugin({ db, hashIp }: InvitationPluginDeps) {
 					method: 'POST',
 					body: z.object({
 						token: z.string().min(1).max(256),
+						// Checked before the invitation is touched, so a refusal uses nothing up.
+						name: z.string().refine((value) => normaliseDisplayName(value) !== undefined),
 						// What the person used on the site; the account starts with it.
 						locale: z.enum(locales).optional(),
 						timeZone: z.string().refine(isTimeZone).optional()
@@ -48,6 +50,7 @@ export function invitationPlugin({ db, hashIp }: InvitationPluginDeps) {
 						: clientIp(ctx.headers ?? new Headers());
 					try {
 						const { user } = await acceptInvitation(db, ctx.body.token, new Date(), {
+							name: ctx.body.name,
 							locale: ctx.body.locale,
 							timeZone: ctx.body.timeZone,
 							ipHash: address === null ? undefined : hashIp(address)

@@ -13,6 +13,7 @@ import { createTestDatabase, type TestDatabase } from './testing';
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-03-01T12:00:00Z');
 const daysAgo = (days: number) => new Date(now.getTime() - days * DAY);
+const person = { name: 'Ada Lovelace' };
 
 describe('the invitation table of the admin', () => {
 	let database: TestDatabase;
@@ -47,7 +48,7 @@ describe('the invitation table of the admin', () => {
 			const revoked = await invite(`${tag}-revoked@example.org`);
 			await revokeInvitation(database.db, revoked.invitation.id, actor(), now);
 			const accepted = await invite(`${tag}-accepted@example.org`);
-			await acceptInvitation(database.db, accepted.token, now);
+			await acceptInvitation(database.db, accepted.token, now, person);
 			// Revoked and expired at once is revoked: what happened wins.
 			const both = await invite(`${tag}-both@example.org`, daysAgo(10));
 			await revokeInvitation(database.db, both.invitation.id, actor(), now);

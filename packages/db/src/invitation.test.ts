@@ -20,6 +20,8 @@ import { createTestDatabase, type TestDatabase } from './testing';
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-03-01T12:00:00Z');
 const later = (days: number) => new Date(now.getTime() + days * DAY);
+/** What accepting needs besides the token. */
+const person = { name: 'Ada Lovelace' };
 
 async function codeOf(promise: Promise<unknown>): Promise<InvitationErrorCode> {
 	try {
@@ -189,7 +191,9 @@ describe('invitations', () => {
 					(row) => row.email === email && row.status === 'pending'
 				);
 				expect(pending.map((row) => row.id)).toEqual([second.invitation.id]);
-				expect(await codeOf(acceptInvitation(database.db, first.token, now))).toBe('revoked');
+				expect(await codeOf(acceptInvitation(database.db, first.token, now, person))).toBe(
+					'revoked'
+				);
 			});
 
 			it('replaces an expired one just the same', async () => {
@@ -270,7 +274,7 @@ describe('invitations', () => {
 			).toBeUndefined();
 
 			const accepted = await invite();
-			await acceptInvitation(database.db, accepted.token, now);
+			await acceptInvitation(database.db, accepted.token, now, person);
 			expect(
 				await findPendingInvitation(database.db, accepted.invitation.email, now)
 			).toBeUndefined();
@@ -301,7 +305,7 @@ describe('invitations', () => {
 			const { invitation, token } = await invite();
 			const revoked = await revokeInvitation(database.db, invitation.id, actor(), later(1));
 			expect(revoked).toMatchObject({ status: 'revoked', revokedAt: later(1) });
-			expect(await codeOf(acceptInvitation(database.db, token, later(1)))).toBe('revoked');
+			expect(await codeOf(acceptInvitation(database.db, token, later(1), person))).toBe('revoked');
 			expect(await auditActions(invitation.id)).toEqual(['invitation.create', 'invitation.revoke']);
 		});
 
@@ -315,7 +319,7 @@ describe('invitations', () => {
 
 		it('refuses an invitation that was accepted, and one that does not exist', async () => {
 			const { invitation, token } = await invite();
-			await acceptInvitation(database.db, token, now);
+			await acceptInvitation(database.db, token, now, person);
 			expect(await codeOf(revokeInvitation(database.db, invitation.id, actor(), now))).toBe(
 				'accepted'
 			);
@@ -334,7 +338,7 @@ describe('invitations', () => {
 			expect(resent.token).not.toBe(token);
 			expect(resent.invitation.expiresAt).toEqual(invitationExpiresAt(sent));
 			expect(await findInvitationByToken(database.db, token, sent)).toBeUndefined();
-			expect(await codeOf(acceptInvitation(database.db, token, sent))).toBe('not_found');
+			expect(await codeOf(acceptInvitation(database.db, token, sent, person))).toBe('not_found');
 			expect((await findInvitationByToken(database.db, resent.token, sent))?.status).toBe(
 				'pending'
 			);
@@ -354,7 +358,9 @@ describe('invitations', () => {
 			).toBe('expired');
 			const resent = await resendInvitation(database.db, invitation.id, actor(), after);
 			expect(resent.invitation.status).toBe('pending');
-			await expect(acceptInvitation(database.db, resent.token, after)).resolves.toBeDefined();
+			await expect(
+				acceptInvitation(database.db, resent.token, after, person)
+			).resolves.toBeDefined();
 		});
 
 		it('refuses a revoked invitation, an accepted one and one that does not exist', async () => {
@@ -365,7 +371,7 @@ describe('invitations', () => {
 			);
 
 			const accepted = await invite();
-			await acceptInvitation(database.db, accepted.token, now);
+			await acceptInvitation(database.db, accepted.token, now, person);
 			expect(
 				await codeOf(resendInvitation(database.db, accepted.invitation.id, actor(), now))
 			).toBe('accepted');
@@ -378,13 +384,16 @@ describe('invitations', () => {
 	describe('acceptInvitation', () => {
 		it('creates a verified user with the invited role and marks the invitation accepted', async () => {
 			const { invitation, token } = await invite(uniqueEmail(), 'admin');
-			const accepted = await acceptInvitation(database.db, token, later(1), { ipHash: 'abc' });
+			const accepted = await acceptInvitation(database.db, token, later(1), {
+				...person,
+				ipHash: 'abc'
+			});
 
 			expect(accepted.user).toMatchObject({
 				email: invitation.email,
 				emailVerified: true,
 				role: 'admin',
-				name: '',
+				name: 'Ada Lovelace',
 				locale: 'de',
 				timeZone: 'UTC'
 			});
@@ -399,6 +408,7 @@ describe('invitations', () => {
 		it('creates a member for a member invitation, and takes the language and time zone given', async () => {
 			const { token } = await invite();
 			const { user } = await acceptInvitation(database.db, token, now, {
+				...person,
 				locale: 'en',
 				timeZone: 'Europe/Berlin'
 			});
@@ -407,7 +417,10 @@ describe('invitations', () => {
 
 		it('writes one audit entry, for the new user as the actor', async () => {
 			const { invitation, token } = await invite();
-			const { user } = await acceptInvitation(database.db, token, now, { ipHash: 'abc' });
+			const { user } = await acceptInvitation(database.db, token, now, {
+				...person,
+				ipHash: 'abc'
+			});
 			const rows = await database.db
 				.select()
 				.from(schema.auditLog)
@@ -417,16 +430,52 @@ describe('invitations', () => {
 			expect(JSON.stringify(entry)).not.toContain(token);
 		});
 
+		it('stores the name trimmed and normalised, and keeps it out of the audit entry', async () => {
+			const { invitation, token } = await invite();
+			const { user } = await acceptInvitation(database.db, token, now, {
+				name: '  Zoe\u0308 Lovelace-Schu\u0308tz  '
+			});
+			expect(user.name).toBe('Zo\u00eb Lovelace-Sch\u00fctz');
+
+			const rows = await database.db
+				.select()
+				.from(schema.auditLog)
+				.where(eq(schema.auditLog.action, 'invitation.accept'));
+			const entry = rows.find((row) => row.entityId === invitation.id);
+			expect(entry?.detail).toMatchObject({ named: true });
+			// Neither the name nor anything about its length is written down.
+			expect(JSON.stringify(entry)).not.toContain('Lovelace');
+			expect(JSON.stringify(entry)).not.toContain('Zo');
+			expect(JSON.stringify(entry)).not.toMatch(/length|chars/i);
+		});
+
+		it.each([
+			['no name', ''],
+			['only space', '   '],
+			['a line break in it', 'Ada\nLovelace'],
+			['more than sixty characters', 'a'.repeat(61)]
+		])('refuses %s and leaves the invitation as it was', async (_, name) => {
+			const { invitation, token } = await invite();
+			await expect(acceptInvitation(database.db, token, now, { name })).rejects.toThrow(RangeError);
+			expect((await findInvitationByToken(database.db, token, now))?.status).toBe('pending');
+			const users = await database.db
+				.select()
+				.from(schema.user)
+				.where(eq(schema.user.email, invitation.email));
+			expect(users).toEqual([]);
+			await expect(acceptInvitation(database.db, token, now, person)).resolves.toBeDefined();
+		});
+
 		it('can be used once', async () => {
 			const { token } = await invite();
-			await acceptInvitation(database.db, token, now);
-			expect(await codeOf(acceptInvitation(database.db, token, now))).toBe('accepted');
+			await acceptInvitation(database.db, token, now, person);
+			expect(await codeOf(acceptInvitation(database.db, token, now, person))).toBe('accepted');
 		});
 
 		it('is bound to the address it was written for', async () => {
 			const first = await invite();
 			const second = await invite();
-			const { user } = await acceptInvitation(database.db, first.token, now);
+			const { user } = await acceptInvitation(database.db, first.token, now, person);
 			expect(user.email).toBe(first.invitation.email);
 			expect(user.email).not.toBe(second.invitation.email);
 		});
@@ -435,12 +484,12 @@ describe('invitations', () => {
 			const { invitation, token } = await invite();
 			const expiry = invitation.expiresAt;
 			await expect(
-				acceptInvitation(database.db, token, new Date(expiry.getTime() - 1))
+				acceptInvitation(database.db, token, new Date(expiry.getTime() - 1), person)
 			).resolves.toBeDefined();
 
 			const other = await invite();
 			expect(
-				await codeOf(acceptInvitation(database.db, other.token, other.invitation.expiresAt))
+				await codeOf(acceptInvitation(database.db, other.token, other.invitation.expiresAt, person))
 			).toBe('expired');
 			const users = await database.db
 				.select()
@@ -450,7 +499,9 @@ describe('invitations', () => {
 		});
 
 		it('refuses an unknown token', async () => {
-			expect(await codeOf(acceptInvitation(database.db, 'not-a-token', now))).toBe('not_found');
+			expect(await codeOf(acceptInvitation(database.db, 'not-a-token', now, person))).toBe(
+				'not_found'
+			);
 		});
 
 		it('changes nothing when the address got an account in the meantime', async () => {
@@ -459,7 +510,9 @@ describe('invitations', () => {
 				.insert(schema.user)
 				.values({ name: '', email: invitation.email, emailVerified: true });
 
-			expect(await codeOf(acceptInvitation(database.db, token, now))).toBe('account_exists');
+			expect(await codeOf(acceptInvitation(database.db, token, now, person))).toBe(
+				'account_exists'
+			);
 			const found = await findInvitationByToken(database.db, token, now);
 			expect(found?.status).toBe('pending');
 			expect(await auditActions(invitation.id)).toEqual(['invitation.create']);
@@ -468,7 +521,7 @@ describe('invitations', () => {
 		it('produces exactly one user when many accept at once', async () => {
 			const { invitation, token } = await invite();
 			const results = await Promise.allSettled(
-				Array.from({ length: 12 }, () => acceptInvitation(database.db, token, now))
+				Array.from({ length: 12 }, () => acceptInvitation(database.db, token, now, person))
 			);
 
 			expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
@@ -491,7 +544,7 @@ describe('invitations', () => {
 		it('produces no user when accepting and revoking race, and a consistent state either way', async () => {
 			const { invitation, token } = await invite();
 			const [accept, revoke] = await Promise.allSettled([
-				acceptInvitation(database.db, token, now),
+				acceptInvitation(database.db, token, now, person),
 				revokeInvitation(database.db, invitation.id, actor(), now)
 			]);
 			const [row] = await database.db

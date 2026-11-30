@@ -80,13 +80,13 @@ describe('the authentication hook', () => {
 		});
 
 		it('sets the user when a person is signed in', async () => {
-			const person = await createPerson(t);
+			const person = await createPerson(t, { name: 'Ada Lovelace' });
 			const event = eventFor(t, { path: '/open', routeId: '/open', cookie: person.cookie });
 			expect(await run(event)).toBe(resolved);
 			expect(event.locals.user).toEqual({
 				id: person.id,
 				email: person.email,
-				name: '',
+				name: 'Ada Lovelace',
 				role: 'member',
 				locale: 'de',
 				timeZone: 'UTC'

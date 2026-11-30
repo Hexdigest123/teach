@@ -185,7 +185,7 @@ export interface TestPerson {
  */
 export async function createPerson(
 	t: TestAuth,
-	options: { email?: string; role?: 'admin' | 'member'; ip?: string } = {}
+	options: { email?: string; name?: string; role?: 'admin' | 'member'; ip?: string } = {}
 ): Promise<TestPerson> {
 	const email = options.email ?? uniqueEmail();
 	const { token } = await createInvitation(
@@ -195,7 +195,7 @@ export async function createPerson(
 		new Date()
 	);
 	const response = await t.auth.api.acceptInvitation({
-		body: { token },
+		body: { token, name: options.name ?? 'Test Person' },
 		headers: new Headers({ [clientIpHeader]: options.ip ?? uniqueIp() }),
 		asResponse: true
 	});

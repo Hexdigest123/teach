@@ -3,6 +3,7 @@ import {
 	invitationExpiresAt,
 	invitationStatus,
 	isEmailAddress,
+	normaliseDisplayName,
 	normaliseEmail,
 	type InvitationCourseRole,
 	type InvitationStatus,
@@ -373,6 +374,11 @@ export async function resendInvitation(
 }
 
 export interface AcceptOptions {
+	/**
+	 * What the person is called, as they typed it. It is trimmed and normalised
+	 * (see normaliseDisplayName) and stored as it is on the account.
+	 */
+	name: string;
 	/** The language the person uses on the site. Defaults to the database default, German. */
 	locale?: Locale;
 	timeZone?: string;
@@ -395,15 +401,21 @@ export interface AcceptedInvitation {
  * `account_exists` for an address that got an account some other way after the
  * invitation was written. Nothing is changed in any of those cases.
  *
- * This does not start a session. The account has no name yet, which the person
- * sets in their settings.
+ * The name is checked before anything is read, so a name that is not valid
+ * touches nothing and the invitation stays good: that is a RangeError, which
+ * callers prevent by checking the name with normaliseDisplayName first. The
+ * audit entry says that the account has a name and never what it is.
+ *
+ * This does not start a session.
  */
 export async function acceptInvitation(
 	db: Executor,
 	token: string,
 	now: Date,
-	options: AcceptOptions = {}
+	options: AcceptOptions
 ): Promise<AcceptedInvitation> {
+	const name = normaliseDisplayName(options.name);
+	if (name === undefined) throw new RangeError('The display name is not valid');
 	return db.transaction(async (tx) => {
 		const [row] = await tx
 			.select()
@@ -419,7 +431,7 @@ export async function acceptInvitation(
 			[created] = await tx
 				.insert(user)
 				.values({
-					name: '',
+					name,
 					email: row.email,
 					emailVerified: true,
 					role: row.role,
@@ -446,7 +458,7 @@ export async function acceptInvitation(
 			action: 'invitation.accept',
 			entityType: 'invitation',
 			entityId: row.id,
-			detail: { role: row.role, user_id: created.id },
+			detail: { role: row.role, user_id: created.id, named: true },
 			ipHash: options.ipHash
 		});
 		return { user: created, invitation: withStatus(accepted, now) };

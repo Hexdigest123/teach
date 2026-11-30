@@ -158,7 +158,9 @@ describe('the bootstrap of the first admin', () => {
 		await bootstrap();
 		const link = (mailer.sent[0]?.data as { link: string }).link;
 		const { acceptInvitation } = await import('@teach/db');
-		const { user } = await acceptInvitation(database.db, link.split('/').pop() ?? '', now);
+		const { user } = await acceptInvitation(database.db, link.split('/').pop() ?? '', now, {
+			name: 'First Admin'
+		});
 		expect(user).toMatchObject({ email: adminEmail, role: 'admin', emailVerified: true });
 
 		expect(await bootstrap()).toBe('admin-exists');
