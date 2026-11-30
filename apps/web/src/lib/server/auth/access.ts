@@ -123,6 +123,15 @@ export const routeAccess = {
 	'/transparency': 'user',
 	// The review of the Lean statements: for those who build the course, as the sources are.
 	'/courses/[id]/review/statements': 'user',
+	// The review of templates, flags and coverage: owners and editors, as the authoring screens.
+	'/courses/[id]/review/templates': 'user',
+	'/courses/[id]/review/templates/[templateId]': 'user',
+	'/courses/[id]/review/templates/bulk/[batchId]': 'user',
+	'/courses/[id]/review/flags': 'user',
+	'/courses/[id]/review/flags/[flagId]': 'user',
+	'/courses/[id]/review/coverage': 'user',
+	// The report of a problem under a verdict, by any member of the course who answered.
+	'/courses/[id]/flag': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',

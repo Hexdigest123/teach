@@ -310,6 +310,28 @@ const leanReviewGuard: Proof[] = [
 	{
 		spec: '../lean/review.spec.ts',
 		test: 'does not touch the statement of another course through this one'
+const reviewGuard: Proof[] = [
+	{
+		spec: '../templates-review/review.spec.ts',
+		test: 'sends a person who is not signed in to sign in, on every route'
+	},
+	{
+		spec: '../templates-review/review.spec.ts',
+		test: 'refuses a member who only learns, on every route'
+	},
+	{
+		spec: '../templates-review/review.spec.ts',
+		test: 'answers a person of another course as if the course did not exist'
+	}
+];
+const flagProof: Proof[] = [
+	{
+		spec: '../templates-review/review.spec.ts',
+		test: 'needs a person who is signed in and belongs to the course'
+	},
+	{
+		spec: '../templates-review/review.spec.ts',
+		test: 'names an attempt of the person themself and nothing else'
 	}
 ];
 
@@ -686,6 +708,87 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			access: 'own',
 			identifier: 'the id of a course in the address and the id of a statement in the form',
 			proof: leanReviewGuard
+	// The review of the item factory: only the owner and the editors of a course; a learner gets 403 and a
+	// stranger 404. A batch of a bulk approval is the person's own, and anybody else's is a 404.
+	'courses/[id]/review/templates/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.bulk': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/review/templates/[templateId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.approve': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.reject': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.retire': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.reinstate': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.looked': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.reject': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.approve': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/review/flags/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+	},
+	'courses/[id]/review/flags/[flagId]/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard },
+		'actions.accept': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.dismiss': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		},
+		'actions.reinstate': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: reviewGuard
+		}
+	},
+	'courses/[id]/review/coverage/+page.server.ts': {
+		load: { access: 'own', identifier: 'the id of a course in the address', proof: reviewGuard }
+	},
+	// A learner reports a problem with the item of one of their own answers, or appeals its verdict.
+	'courses/[id]/flag/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course and of an attempt',
+			proof: flagProof
 		}
 	},
 	// What was made of the files: the parse preview with its page images, the processing, the graph, the
@@ -1324,6 +1427,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/diagnose/+page.server.ts: load',
 			'courses/[id]/diagnose/answer/+server.ts: POST',
 			'courses/[id]/files/[docId]/+server.ts: GET',
+			'courses/[id]/flag/+server.ts: POST',
 			'courses/[id]/introduce/+page.server.ts: actions.start',
 			'courses/[id]/introduce/+page.server.ts: load',
 			'courses/[id]/introduce/advance/+server.ts: POST',
@@ -1348,6 +1452,12 @@ describe('the data routes of the app', () => {
 			'courses/[id]/progress/+page.server.ts: load',
 			'courses/[id]/review/+layout.server.ts: load',
 			'courses/[id]/review/+page.server.ts: load',
+			'courses/[id]/review/coverage/+page.server.ts: load',
+			'courses/[id]/review/flags/+page.server.ts: load',
+			'courses/[id]/review/flags/[flagId]/+page.server.ts: actions.accept',
+			'courses/[id]/review/flags/[flagId]/+page.server.ts: actions.dismiss',
+			'courses/[id]/review/flags/[flagId]/+page.server.ts: actions.reinstate',
+			'courses/[id]/review/flags/[flagId]/+page.server.ts: load',
 			'courses/[id]/review/graph/+page.server.ts: actions.addEdge',
 			'courses/[id]/review/graph/+page.server.ts: actions.approve',
 			'courses/[id]/review/graph/+page.server.ts: actions.approveAll',
@@ -1363,6 +1473,17 @@ describe('the data routes of the app', () => {
 			'courses/[id]/review/statements/+page.server.ts: actions.again',
 			'courses/[id]/review/statements/+page.server.ts: actions.decide',
 			'courses/[id]/review/statements/+page.server.ts: load',
+			'courses/[id]/review/templates/+page.server.ts: actions.bulk',
+			'courses/[id]/review/templates/+page.server.ts: load',
+			'courses/[id]/review/templates/[templateId]/+page.server.ts: actions.approve',
+			'courses/[id]/review/templates/[templateId]/+page.server.ts: actions.reinstate',
+			'courses/[id]/review/templates/[templateId]/+page.server.ts: actions.reject',
+			'courses/[id]/review/templates/[templateId]/+page.server.ts: actions.retire',
+			'courses/[id]/review/templates/[templateId]/+page.server.ts: load',
+			'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts: actions.approve',
+			'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts: actions.looked',
+			'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts: actions.reject',
+			'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts: load',
 			'courses/[id]/review/weights/+page.server.ts: load',
 			'courses/[id]/settings/+page.server.ts: actions.save',
 			'courses/[id]/settings/+page.server.ts: load',
