@@ -31,7 +31,9 @@ const optional = [
 	'ADMIN_EMAIL',
 	'WORKER_CONCURRENCY',
 	'MASTER_KEY',
-	'MASTER_KEY_RETIRED'
+	'MASTER_KEY_RETIRED',
+	'RUNNER_URL',
+	'VERIFIER_URL'
 ];
 const required = Object.fromEntries(
 	Object.entries(valid).filter(([key]) => !optional.includes(key))
@@ -117,10 +119,25 @@ describe('parseEnv', () => {
 		['MAIL_FROM', 'teach@example.org\r\nBcc: someone@example.org'],
 		['MAIL_FROM', 'a@b@c'],
 		['ADMIN_EMAIL', 'admin@'],
-		['ADMIN_EMAIL', 'admin@localhost']
+		['ADMIN_EMAIL', 'admin@localhost'],
+		['RUNNER_URL', 'ftp://runner:8002'],
+		['RUNNER_URL', 'runner:8002'],
+		['VERIFIER_URL', 'verifier'],
+		['VERIFIER_URL', 'file:///tmp/verifier']
 	])('rejects %s=%j', (variable, value) => {
 		const error = catchEnvError(() => parseEnv({ ...valid, [variable]: value }));
 		expect(error.issues.map((issue) => issue.variable)).toEqual([variable]);
+	});
+
+	it('accepts the addresses of the runner and the verifier, or leaves them unset', () => {
+		const env = parseEnv({
+			...valid,
+			RUNNER_URL: 'http://runner.internal:8002',
+			VERIFIER_URL: 'http://verifier.internal:8100'
+		});
+		expect(env.RUNNER_URL).toBe('http://runner.internal:8002');
+		expect(env.VERIFIER_URL).toBe('http://verifier.internal:8100');
+		expect(parseEnv({ ...valid, VERIFIER_URL: '' }).VERIFIER_URL).toBeUndefined();
 	});
 
 	it('accepts a sender on a host without a dot, as in development', () => {

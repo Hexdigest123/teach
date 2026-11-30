@@ -85,7 +85,11 @@ export const envSchema = {
 			(value) => value.split(',').every((entry) => masterKeyEntryIssue(entry.trim()) === undefined),
 			'must be a comma separated list of version:base64 of 32 bytes'
 		)
-		.optional()
+		.optional(),
+	// The code runner and the verifier. Unset means the development address that their clients
+	// default to (http://127.0.0.1:8002 and http://localhost:8100).
+	RUNNER_URL: z.url({ protocol: /^https?$/ }).optional(),
+	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional()
 } as const;
 
 export type EnvKey = keyof typeof envSchema;
