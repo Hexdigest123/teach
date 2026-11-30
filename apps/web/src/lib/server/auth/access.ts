@@ -47,7 +47,13 @@ export const routeAccess = {
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',
-	'/admin/audit': 'admin'
+	'/admin/audit': 'admin',
+	// Model providers, slots, budgets, usage and jobs. Changes of keys and budgets also need a step-up.
+	'/admin/providers': 'admin',
+	'/admin/slots': 'admin',
+	'/admin/budgets': 'admin',
+	'/admin/usage': 'admin',
+	'/admin/jobs': 'admin'
 } as const satisfies Record<string, Access>;
 
 /**

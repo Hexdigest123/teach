@@ -36,6 +36,14 @@ export const variables = defineEnvVars({
 		schema: shared('ADMIN_EMAIL'),
 		description: 'Address invited as the first admin when no admin exists'
 	},
+	MASTER_KEY: {
+		schema: shared('MASTER_KEY'),
+		description: 'Current master key for provider keys, as <version>:<base64>; optional until a provider is added'
+	},
+	MASTER_KEY_RETIRED: {
+		schema: shared('MASTER_KEY_RETIRED'),
+		description: 'Earlier master keys, comma separated, only to decrypt until the keys are rotated'
+	},
 	WORKER_CONCURRENCY: {
 		schema: shared('WORKER_CONCURRENCY'),
 		description: 'Jobs one worker process runs at once; read by the worker only'

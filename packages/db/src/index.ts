@@ -221,6 +221,7 @@ export type {
 } from './queries/llm';
 export {
 	budgetScopes,
+	jobStatuses,
 	llmCallStatuses,
 	modelRoles,
 	providerKinds,
