@@ -13,10 +13,12 @@ export type Access = 'public' | 'user' | 'admin';
  * group names, with parameters in brackets.
  */
 export const routeAccess = {
-	// The start page of a signed-in person. A placeholder until the Today screen replaces it.
+	// The Today screen of a signed-in person.
 	'/': 'user',
 	// The event stream of a signed-in person: their own channels, and those of their courses.
 	'/events': 'user',
+	// Streak, XP, badges and quests of the signed-in person, and nobody else's.
+	'/profile': 'user',
 	'/health': 'public',
 	'/styleguide': 'public',
 	// Where a person signs in, and where an invitation link leads. Everyone must
@@ -37,6 +39,7 @@ export const routeAccess = {
 	'/settings/profile': 'user',
 	'/settings/passkeys': 'user',
 	'/settings/sessions': 'user',
+	'/settings/game': 'user',
 	// The language switch of the header, for someone who is signed in.
 	'/settings/language': 'user',
 	// Confirming it is them, for a sensitive action: a passkey or a code from the last minutes.

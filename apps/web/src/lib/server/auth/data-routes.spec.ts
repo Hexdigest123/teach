@@ -18,6 +18,10 @@ import {
 import type { SessionUser } from './types.ts';
 import { createVirtualAuthenticator } from './virtual-authenticator.ts';
 
+// The layout reads the game elements setting of the person from the database of the test.
+const gameDb: { current: unknown } = vi.hoisted(() => ({ current: undefined }));
+vi.mock('../game/services.ts', () => ({ gameDeps: () => ({ db: gameDb.current }) }));
+
 // M1: "Every existing data route refuses a second user in a test."
 //
 // This file is the one place that says, for every route file of the app that has a load,
@@ -65,6 +69,14 @@ const courseOwner: Proof = {
 	spec: '../courses/courses.spec.ts',
 	test: 'lets the owner change the course and nobody else'
 };
+const gameOwn: Proof = {
+	spec: '../game/game.spec.ts',
+	test: 'shows a second person nothing of the first, and changes only their own setting'
+};
+const gameGuard: Proof = {
+	spec: '../game/game.spec.ts',
+	test: 'sends a person who is not signed in to sign in, everywhere'
+};
 const adminActions: Proof[] = [
 	{ spec: '../admin/invitations.spec.ts', test: 'sends nobody who is not signed in past the' },
 	{ spec: '../admin/invitations.spec.ts', test: 'action with 403 and changes nothing' },
@@ -109,7 +121,7 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: [{ spec: shell, test: 'hands the page the person of the request and nobody else' }]
 		}
 	},
-	// The courses of the person, as cards on the Today screen.
+	// The courses of the person with what waits in each, and their game layer, on the Today screen.
 	'+page.server.ts': {
 		load: {
 			access: 'own',
@@ -118,9 +130,20 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 				{
 					spec: '../courses/courses.spec.ts',
 					test: 'lists only the courses of the person who asks'
-				}
+				},
+				gameOwn,
+				gameGuard
 			]
 		}
+	},
+	// Streak, XP, badges and quests of the person; the one-tap switch of the game elements.
+	'profile/+page.server.ts': {
+		load: { access: 'own', identifier: null, proof: [gameOwn, gameGuard] },
+		'actions.mode': { access: 'own', identifier: null, proof: [gameOwn, gameGuard] }
+	},
+	'settings/game/+page.server.ts': {
+		load: { access: 'own', identifier: null, proof: [gameOwn, gameGuard] },
+		'actions.default': { access: 'own', identifier: null, proof: [gameOwn, gameGuard] }
 	},
 	'admin/+layout.server.ts': { load: { access: 'admin', proof: adminShell } },
 	'admin/+page.server.ts': { load: { access: 'admin', proof: adminShell } },
@@ -774,6 +797,7 @@ describe('the routes that have no test of their own elsewhere', () => {
 
 	beforeAll(async () => {
 		t = await createTestAuth();
+		gameDb.current = t.database.db;
 	});
 	afterAll(() => t.cleanup());
 
@@ -792,12 +816,20 @@ describe('the routes that have no test of their own elsewhere', () => {
 		const asSecond = await rootLayoutLoad({
 			locals: { theme: 'dark', user: user(second, 'Second'), session: null }
 		} as never);
-		expect(asSecond).toEqual({ theme: 'dark', user: user(second, 'Second') });
+		expect(asSecond).toEqual({
+			theme: 'dark',
+			user: user(second, 'Second'),
+			game: { mode: 'full', sound: false }
+		});
 		expect(JSON.stringify(asSecond)).not.toContain(first.id);
 		const asVisitor = await rootLayoutLoad({
 			locals: { theme: 'system', user: null, session: null }
 		} as never);
-		expect(asVisitor).toEqual({ theme: 'system', user: null });
+		expect(asVisitor).toEqual({
+			theme: 'system',
+			user: null,
+			game: { mode: 'full', sound: false }
+		});
 	});
 
 	it('gives a visitor where to go after signing in and the limits, and nothing else', async () => {
