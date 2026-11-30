@@ -10,6 +10,8 @@ export type {
 export {
 	courseRecompute,
 	explainAttempt,
+	handwritingRetention,
+	handwritingTranscribe,
 	jobDefinitions,
 	selftest,
 	studyCheck

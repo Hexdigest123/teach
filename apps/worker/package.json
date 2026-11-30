@@ -11,7 +11,9 @@
 	},
 	"dependencies": {
 		"@teach/config": "workspace:*",
+		"@teach/core": "workspace:*",
 		"@teach/db": "workspace:*",
+		"@teach/handwriting": "workspace:*",
 		"@teach/ingest": "workspace:*",
 		"@teach/jobs": "workspace:*",
 		"@teach/llm": "workspace:*",

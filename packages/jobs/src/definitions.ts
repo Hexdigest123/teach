@@ -76,6 +76,31 @@ export const courseRecompute = defineJob({
 });
 
 /**
+ * The reading of a photographed answer (CHK-5): the vision slot transcribes the pages of one
+ * capture into the structure of the item. `captureId` is the id of the first page. The learner
+ * hears `job.succeeded` and fetches the transcription to confirm it.
+ */
+export const handwritingTranscribe = defineJob({
+	kind: 'handwriting.transcribe',
+	queue: 'verdict',
+	entityType: 'attempt_asset',
+	input: z.object({ captureId: z.uuid() }),
+	retry: { attempts: 3, delayMs: 2_000 }
+});
+
+/**
+ * Removes the photos of handwriting that are past their time (docs/08: 90 days after the
+ * confirmation). `day` is the date the run is for, so that one day is one run.
+ */
+export const handwritingRetention = defineJob({
+	kind: 'handwriting.retention',
+	queue: 'schedule',
+	entityType: 'system',
+	input: z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+	retry: { attempts: 3, delayMs: 60_000 }
+});
+
+/**
  * Every kind of job the product runs. Later milestones add theirs here (ingestion, generation,
  * validation, verdicts, mail) and a handler for each in apps/worker.
  */
@@ -88,6 +113,8 @@ export const jobDefinitions = defineJobs(
 	ingestExtractTasks,
 	ingestDraftGraph,
 	ingestMapTasks,
-	courseRecompute
+	courseRecompute,
+	handwritingTranscribe,
+	handwritingRetention
 );
 export type JobKind = keyof typeof jobDefinitions;

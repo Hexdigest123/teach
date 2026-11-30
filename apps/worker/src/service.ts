@@ -1,6 +1,7 @@
 import { parseEnv } from '@teach/config';
 import { createDb } from '@teach/db';
 import { jsonLogger, type Logger } from './log';
+import { startDailyJobs } from './schedule';
 import { defaultConcurrency, startWorker, type WorkerOptions } from './runtime';
 
 export type ServiceOptions = Omit<WorkerOptions, 'db' | 'redisUrl'>;
@@ -22,6 +23,11 @@ export async function runWorkerService(options: ServiceOptions): Promise<void> {
 		log
 	});
 
+	// Only a worker that runs the jobs of the product asks for them; a test worker has its own.
+	const daily = Object.hasOwn(options.definitions, 'handwriting.retention')
+		? startDailyJobs({ db: handle.db, redisUrl: env.REDIS_URL, log })
+		: undefined;
+
 	let stopping = false;
 	const stop = async (signal: string): Promise<void> => {
 		if (stopping) {
@@ -31,6 +37,7 @@ export async function runWorkerService(options: ServiceOptions): Promise<void> {
 		stopping = true;
 		log.info('worker_stopping', { signal });
 		try {
+			await daily?.stop();
 			await worker.close();
 			await handle.close();
 			log.info('worker_stopped');
