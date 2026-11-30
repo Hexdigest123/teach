@@ -22,5 +22,7 @@ export type {
 } from './queries/invitation';
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
+export { findUserByEmail, findUserById, hasAdmin } from './queries/user';
+export type { UserSummary } from './queries/user';
 export * as schema from './schema';
 export type { Versioned } from './schema';
