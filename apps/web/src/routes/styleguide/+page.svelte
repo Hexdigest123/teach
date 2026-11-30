@@ -39,6 +39,7 @@
 	import { timeZoneNames } from '#lib/time-zones.ts';
 	import { courseColours, roleColours, type RoleColour } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
+	import AnswerInputs from './AnswerInputs.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -869,6 +870,8 @@
 		</Card>
 	</div>
 </section>
+
+<AnswerInputs />
 
 <style>
 	/* The focus ring that a keyboard gives a control, drawn on purpose so that it can be looked at. */
