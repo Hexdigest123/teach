@@ -201,6 +201,28 @@ describe('what the audit log hears of failed sign-ins and refused requests', () 
 			});
 		});
 
+		it('is written down once for the tries and the challenges of a passkey sign-in from an IP address', async () => {
+			const tries = uniqueIp();
+			const challenges = uniqueIp();
+			keepSecret(tries, challenges);
+			for (let request = 0; request < rateLimits.passkeyVerificationPerIp.max + 3; request++) {
+				await call(t, '/passkey/verify-authentication', { body: { response: {} }, ip: tries });
+			}
+			for (let request = 0; request < rateLimits.passkeyOptionsPerIp.max + 3; request++) {
+				await call(t, '/passkey/generate-authenticate-options', { ip: challenges });
+			}
+			const ofTries = await forAddress('auth.rate_limited', tries);
+			expect(ofTries).toHaveLength(1);
+			expect(ofTries[0]).toMatchObject({
+				detail: { limiter: 'passkey_sign_in_ip', window_seconds: 900, max: 30 }
+			});
+			const ofChallenges = await forAddress('auth.rate_limited', challenges);
+			expect(ofChallenges).toHaveLength(1);
+			expect(ofChallenges[0]).toMatchObject({
+				detail: { limiter: 'passkey_options_ip', window_seconds: 900, max: 60 }
+			});
+		});
+
 		it('is written down once for the visits to an invitation link from an IP address', async () => {
 			const ip = uniqueIp();
 			keepSecret(ip);

@@ -1,9 +1,10 @@
 import { createInvitation } from '@teach/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eventFor } from '../settings/testing.ts';
+import { eventFor, registerPasskeyFor } from '../settings/testing.ts';
 import { codeAttempts, rateLimits } from './rate-limit.ts';
 import {
 	call,
+	cookieOf,
 	createPerson,
 	createTestAuth,
 	jsonOf,
@@ -11,6 +12,7 @@ import {
 	uniqueIp,
 	type TestAuth
 } from './testing.ts';
+import { createVirtualAuthenticator } from './virtual-authenticator.ts';
 
 describe('rate limits', () => {
 	let t: TestAuth;
@@ -169,6 +171,11 @@ describe('rate limits', () => {
 		expect(rateLimits.codeRequestPerIp).toEqual({ window: 60 * 60, max: 10 });
 		expect(rateLimits.invitationOpenPerIp).toEqual({ window: 60 * 60, max: 10 });
 		expect(codeAttempts).toBe(5);
+		// The same thirty a quarter of an hour for a passkey as for a code, and twice that of
+		// challenges, since a visit of the sign-in page asks for two.
+		expect(rateLimits.codeVerificationPerIp).toEqual({ window: 15 * 60, max: 30 });
+		expect(rateLimits.passkeyVerificationPerIp).toEqual({ window: 15 * 60, max: 30 });
+		expect(rateLimits.passkeyOptionsPerIp).toEqual({ window: 15 * 60, max: 60 });
 	});
 
 	/** The keys that this instance holds in Redis. */
@@ -200,6 +207,15 @@ describe('rate limits', () => {
 							ip: uniqueIp()
 						}),
 					expected: [{ name: /^ip:[0-9a-f]{64}\|\/sign-in\/email-otp$/, window: 900 }]
+				},
+				{
+					what: 'a try to sign in with a passkey',
+					run: async () => {
+						await call(t, '/passkey/generate-authenticate-options', { ip: uniqueIp() });
+					},
+					expected: [
+						{ name: /^ip:[0-9a-f]{64}\|\/passkey\/generate-authenticate-options$/, window: 900 }
+					]
 				},
 				{
 					what: 'a visit to an invitation link',
@@ -298,6 +314,71 @@ describe('rate limits', () => {
 		});
 	});
 
+	describe('signing in with a passkey', () => {
+		/** An answer that is checked and refused at once, and that costs the refused sign-in no time. */
+		const attempt = (ip: string) =>
+			call(t, '/passkey/verify-authentication', { body: { response: {} }, ip });
+		const challenge = (ip: string) => call(t, '/passkey/generate-authenticate-options', { ip });
+
+		it('allows thirty tries from an IP address in a quarter of an hour, and refuses the thirty-first', async () => {
+			const ip = uniqueIp();
+			const statuses: number[] = [];
+			for (let request = 0; request < 31; request++) statuses.push((await attempt(ip)).status);
+			// Refused for the missing challenge, as any try with nothing to answer is, and then for the limit.
+			expect(statuses.slice(0, 30).every((status) => status === 400)).toBe(true);
+			expect(statuses[30]).toBe(429);
+			// Another client is not held back.
+			expect((await attempt(uniqueIp())).status).toBe(400);
+		});
+
+		it('allows sixty challenges, and refuses the sixty-first, and says how long to wait', async () => {
+			const ip = uniqueIp();
+			const statuses: number[] = [];
+			let refused: Response | undefined;
+			for (let request = 0; request < 61; request++) {
+				const response = await challenge(ip);
+				statuses.push(response.status);
+				if (response.status === 429) refused = response;
+			}
+			expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
+			expect(statuses[60]).toBe(429);
+			const wait = Number(refused?.headers.get('x-retry-after'));
+			expect(wait).toBeGreaterThan(0);
+			expect(wait).toBeLessThanOrEqual(900);
+			expect((await challenge(uniqueIp())).status).toBe(200);
+		});
+
+		it('counts the addresses of one IPv6 network as one client', async () => {
+			const group = () => Math.floor(Math.random() * 0xffff).toString(16);
+			const [third, fourth] = [group(), group()];
+			const statuses: number[] = [];
+			for (let request = 1; request <= 31; request++) {
+				statuses.push(
+					(await attempt(`2001:db8:${third}:${fourth}::${request.toString(16)}`)).status
+				);
+			}
+			expect(statuses[30]).toBe(429);
+		});
+
+		it('never stops a person who signs in over and over, with the autofill and the button', async () => {
+			const person = await createPerson(t);
+			const authenticator = createVirtualAuthenticator(t.origin);
+			await registerPasskeyFor(t, person, authenticator, 'Laptop');
+			const ip = uniqueIp();
+			// Ten visits of the sign-in page in a quarter of an hour: two challenges and one answer each.
+			for (let visit = 0; visit < 10; visit++) {
+				await challenge(ip);
+				const options = await challenge(ip);
+				const response = await call(t, '/passkey/verify-authentication', {
+					cookie: cookieOf(options),
+					body: { response: authenticator.authenticate((await jsonOf(options)) as never) },
+					ip
+				});
+				expect(response.status, `visit ${visit}`).toBe(200);
+			}
+		});
+	});
+
 	describe('when a window has run out', () => {
 		/** Ends the windows of the counters that were made since `before`, as time passing does. */
 		async function runOut(before: Set<string>) {
@@ -333,6 +414,19 @@ describe('rate limits', () => {
 				(await call(t, '/sign-in/email-otp', { body: { email: uniqueEmail(), otp: '000000' }, ip }))
 					.status;
 			for (let request = 0; request < rateLimits.codeVerificationPerIp.max; request++) {
+				expect(await attempt()).toBe(400);
+			}
+			expect(await attempt()).toBe(429);
+			await runOut(before);
+			expect(await attempt()).toBe(400);
+		});
+
+		it('lets a try to sign in with a passkey through again, per IP address', async () => {
+			const ip = uniqueIp();
+			const before = await keysOf();
+			const attempt = async () =>
+				(await call(t, '/passkey/verify-authentication', { body: { response: {} }, ip })).status;
+			for (let request = 0; request < rateLimits.passkeyVerificationPerIp.max; request++) {
 				expect(await attempt()).toBe(400);
 			}
 			expect(await attempt()).toBe(429);

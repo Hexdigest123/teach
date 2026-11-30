@@ -21,6 +21,17 @@ export const rateLimits = {
 	 * and is far above what a person needs.
 	 */
 	codeVerificationPerIp: { window: 15 * 60, max: 30 },
+	/**
+	 * Tries to sign in with a passkey, per IP address: the answers of the authenticator that are
+	 * checked, right or wrong. The same thirty as for a code. A person makes one in a sign-in.
+	 */
+	passkeyVerificationPerIp: { window: 15 * 60, max: 30 },
+	/**
+	 * Challenges for a passkey sign-in, per IP address. The sign-in page asks for one when it
+	 * opens, for the autofill of the address field, and for another when the button is pressed,
+	 * so sixty are thirty visits of the page in a quarter of an hour, which nobody makes.
+	 */
+	passkeyOptionsPerIp: { window: 15 * 60, max: 60 },
 	/** Opening an invitation link, per IP address. */
 	invitationOpenPerIp: { window: 60 * 60, max: 10 },
 	/**

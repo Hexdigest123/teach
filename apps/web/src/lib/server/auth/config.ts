@@ -84,6 +84,8 @@ const uniformRefusals: Record<
 function limitedBy(path: string): Limited {
 	if (path === '/email-otp/send-verification-otp') return 'code_request_ip';
 	if (path === '/sign-in/email-otp') return 'sign_in_ip';
+	if (path === '/passkey/verify-authentication') return 'passkey_sign_in_ip';
+	if (path === '/passkey/generate-authenticate-options') return 'passkey_options_ip';
 	return 'requests_ip';
 }
 
@@ -233,7 +235,9 @@ export function createAuthServices(deps: AuthDeps) {
 			storage: 'secondary-storage',
 			customRules: {
 				'/email-otp/send-verification-otp': rateLimits.codeRequestPerIp,
-				'/sign-in/email-otp': rateLimits.codeVerificationPerIp
+				'/sign-in/email-otp': rateLimits.codeVerificationPerIp,
+				'/passkey/verify-authentication': rateLimits.passkeyVerificationPerIp,
+				'/passkey/generate-authenticate-options': rateLimits.passkeyOptionsPerIp
 			},
 			// The count that Better Auth keeps itself in secondary storage, kept here so that the
 			// audit log hears when it refuses a request, and so that no address is in Redis in clear.

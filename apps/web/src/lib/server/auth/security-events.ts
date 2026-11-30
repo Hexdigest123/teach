@@ -7,6 +7,8 @@ export type Limited =
 	| 'code_request_address'
 	| 'code_request_ip'
 	| 'sign_in_ip'
+	| 'passkey_sign_in_ip'
+	| 'passkey_options_ip'
 	| 'invitation_link'
 	| 'step_up'
 	| 'requests_ip';
