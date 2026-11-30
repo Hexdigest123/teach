@@ -29,6 +29,8 @@ export { item, itemSkill, itemTemplate, templateSkill } from './item';
 export { attempt, feedback, studySession, verdict } from './learning';
 export { jobRun, jobStatuses } from './job-run';
 export type { JobStatus } from './job-run';
+export { formalStatement, formalStatementStatuses, leanGoldenRun } from './lean';
+export type { FormalStatementStatus } from './lean';
 export { policy } from './policy';
 export { proofAssessment, proofAssessors } from './proof';
 export type { ProofAssessor } from './proof';

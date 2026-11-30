@@ -488,3 +488,23 @@ export type {
 } from './queries/mock';
 export { insertProofAssessment, listProofAssessments, lockAttempt } from './queries/proof';
 export type { NewProofAssessment, ProofAssessmentRow } from './queries/proof';
+export {
+	addGoldenRun,
+	approveFormalStatement,
+	findFormalStatement,
+	findFormalStatementById,
+	formalStatementCourse,
+	latestGoldenRun,
+	leanCoverage,
+	listFormalStatements,
+	rejectFormalStatement,
+	saveAuthoredStatement
+} from './queries/formal-statement';
+export type {
+	AuthoredStatement,
+	FormalStatement,
+	FormalStatementListRow,
+	LeanCoverage,
+	LeanGoldenRun,
+	NewGoldenRun
+} from './queries/formal-statement';
