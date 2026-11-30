@@ -2,7 +2,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { passkey } from '@better-auth/passkey';
 import { redisStorage } from '@better-auth/redis-storage';
 import type { RequestEvent } from '@sveltejs/kit';
-import { isTimeZone, locales, normaliseEmail } from '@teach/core';
+import { isTimeZone, locales, normaliseDisplayName, normaliseEmail } from '@teach/core';
 import { findUserByEmail, findUserById, schema, type Db, type UserSummary } from '@teach/db';
 import { MailError, type MailMessage, type Mailer } from '@teach/mail';
 import { betterAuth } from 'better-auth';
@@ -223,6 +223,20 @@ export function createAuthServices(deps: AuthDeps) {
 							{ message: 'Too many requests. Please try again later.' },
 							{ 'X-Retry-After': String(rateLimits.codeRequestPerAddress.window) }
 						);
+					}
+					return;
+				}
+				if (ctx.path === '/update-user') {
+					// The name is stored as the app writes it everywhere: trimmed, 1 to 60 characters.
+					const body: unknown = ctx.body;
+					if (typeof body === 'object' && body !== null && 'name' in body) {
+						const { name } = body;
+						if (typeof name !== 'string' || normaliseDisplayName(name) !== name) {
+							throw new APIError('BAD_REQUEST', {
+								code: 'INVALID_NAME',
+								message: 'The name is not valid'
+							});
+						}
 					}
 					return;
 				}

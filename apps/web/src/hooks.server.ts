@@ -6,6 +6,7 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { createAuthentication } from '#lib/server/auth/authentication.ts';
 import { getAuthServices, inviteFirstAdmin } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
+import { followLanguage, withLanguage } from '#lib/server/language.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
 export const init: ServerInit = () => {
@@ -24,7 +25,15 @@ const appearance: Handle = ({ event, resolve }) => {
 	const theme = parseTheme(event.cookies.get(themeCookie));
 	event.locals.theme = theme;
 
-	return paraglideMiddleware(event.request, ({ request, locale }) =>
+	// The language of a signed-in person is the one on their account. The browser's cookie
+	// follows it, so that the page in the browser reads the language the server wrote it in.
+	// Signed out, the cookie and the browser's languages decide, as before.
+	const person = event.locals.user;
+	if (person !== null)
+		followLanguage(event.cookies, person.locale, event.url.protocol === 'https:');
+	const asked = person === null ? event.request : withLanguage(event.request, person.locale);
+
+	return paraglideMiddleware(asked, ({ request, locale }) =>
 		resolve(
 			{ ...event, request },
 			{

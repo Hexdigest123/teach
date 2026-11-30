@@ -25,6 +25,11 @@ export const routeAccess = {
 	'/sign-out': 'user',
 	// Where a new account lands to add a passkey. It needs the session the invitation started.
 	'/welcome': 'user',
+	// The settings of a signed-in person. Each load, action and endpoint under them asks for one as well.
+	'/settings': 'user',
+	'/settings/profile': 'user',
+	// The language switch of the header, for someone who is signed in.
+	'/settings/language': 'user',
 	// The admin area. Each load, action and endpoint under it asks for an admin as well.
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',

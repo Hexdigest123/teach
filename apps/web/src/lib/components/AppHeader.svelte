@@ -34,7 +34,7 @@
 			teach
 		</a>
 		<div class="flex items-center gap-2 sm:order-last">
-			<LanguageSwitch />
+			<LanguageSwitch signedIn={user !== null} />
 			<ThemeSwitch {theme} />
 		</div>
 		{#if user !== null}
@@ -48,9 +48,7 @@
 				>
 					{user.name === '' ? user.email : user.name}
 				</span>
-				<!-- The settings page is built by another work item; its route is not in the route types yet. -->
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href="/settings" class={linkClass}>{m.shell_settings()}</a>
+				<a href={resolve('/settings')} class={linkClass}>{m.shell_settings()}</a>
 				{#if user.role === 'admin'}
 					<a href={resolve('/admin')} class={linkClass}>{m.shell_admin()}</a>
 				{/if}
