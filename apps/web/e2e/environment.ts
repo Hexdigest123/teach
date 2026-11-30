@@ -55,3 +55,13 @@ export function useE2eEnvironment(port = Number(process.env.E2E_PORT ?? 4173)): 
 		keep: process.env.E2E_KEEP_DB === '1'
 	};
 }
+
+/**
+ * Where the verifier and the runner of a browser test run listen: ports of their own, derived
+ * from the port of the run, so that two checkouts testing at once do not share them and the
+ * ones of the development stack (8001 and 8002) stay out of it. The spec that needs them starts
+ * them; the web server only needs to know where they are.
+ */
+export function e2eServiceUrls(port: number): { verifier: string; runner: string } {
+	return { verifier: `http://127.0.0.1:${port + 4000}`, runner: `http://127.0.0.1:${port + 4100}` };
+}

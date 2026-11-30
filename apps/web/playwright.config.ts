@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { useE2eEnvironment } from './e2e/environment.ts';
+import { e2eServiceUrls, useE2eEnvironment } from './e2e/environment.ts';
 
 // The browser tests run the production build on the Bun adapter against a database and a
 // Redis database of their own, so that the development database never collects the
@@ -21,6 +21,7 @@ import { useE2eEnvironment } from './e2e/environment.ts';
 // a database of its own with it.
 const environment = useE2eEnvironment();
 const origin = `http://localhost:${environment.port}`;
+const services = e2eServiceUrls(environment.port);
 
 // The runner prints the notice; the workers load this file as well and stay quiet.
 if (environment.keep && process.env.TEST_WORKER_INDEX === undefined) {
@@ -50,6 +51,9 @@ export default defineConfig({
 			DATABASE_URL: environment.databaseUrl,
 			REDIS_URL: environment.redisUrl,
 			// The first admin is invited by the tests that need one, not by the start-up.
+			// The checks of the session player go to a verifier and a runner that the spec starts.
+			VERIFIER_URL: services.verifier,
+			RUNNER_URL: services.runner,
 			ADMIN_EMAIL: '',
 			SHUTDOWN_TIMEOUT: '5'
 		},
