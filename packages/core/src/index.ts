@@ -92,3 +92,6 @@ export type {
 export { randomInt, seededRandom, shuffled } from './random';
 export type { Random } from './random';
 export * from './game';
+export * from './recompute';
+export * from './schedule';
+export * from './status';
