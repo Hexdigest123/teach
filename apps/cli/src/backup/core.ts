@@ -203,7 +203,7 @@ export async function createBackup(settings: BackupSettings, now: Date): Promise
 			}
 			files = { ...(await stored(partial, fileName)), count: tree.files, totalBytes: tree.bytes };
 		} else {
-			settings.log('There is no storage directory (STORAGE_ROOT), so no files were saved.');
+			settings.log('There is no storage directory (STORAGE_DIR), so no files were saved.');
 		}
 
 		const manifest: Manifest = {

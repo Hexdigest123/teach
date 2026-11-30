@@ -43,7 +43,7 @@ x-app-environment: &app-environment
   ADMIN_EMAIL: ${ADMIN_EMAIL:-}
   RUNNER_URL: http://runner:8002
   VERIFIER_URL: http://verifier:8001
-  STORAGE_ROOT: /data/storage
+  STORAGE_DIR: /data/storage
 
 services:
   caddy:
@@ -57,7 +57,7 @@ services:
     environment:
       SITE_ADDRESS: ${DOMAIN:?set DOMAIN in .env.production}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.production}
-      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-64}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-220}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
@@ -85,7 +85,7 @@ services:
       HEALTH_TOKEN_FILE: /run/secrets/health_token
       BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
       # The largest request body the server takes. Caddy limits it as well (UPLOAD_MAX_MB).
-      BODY_SIZE_LIMIT: ${UPLOAD_MAX_MB:-64}M
+      BODY_SIZE_LIMIT: ${UPLOAD_MAX_MB:-220}M
     secrets:
       - database_url
       - better_auth_secret

@@ -62,7 +62,7 @@ function poolOf(ctx: Context): PoolLike {
 }
 
 function settingsOf(ctx: Context, values: OptionValues): BackupSettings {
-	const storage = text(values, 'files') ?? ctx.processEnv.STORAGE_ROOT;
+	const storage = text(values, 'files') ?? ctx.processEnv.STORAGE_DIR;
 	return {
 		databaseUrl: declared(ctx.env.DATABASE_URL, 'DATABASE_URL'),
 		pool: poolOf(ctx),
@@ -111,7 +111,7 @@ const sharedOptions = {
 	files: {
 		type: 'string',
 		value: 'directory',
-		description: 'The uploaded files to save or restore. Default: STORAGE_ROOT.'
+		description: 'The uploaded files to save or restore. Default: STORAGE_DIR.'
 	},
 	plain: {
 		type: 'boolean',
@@ -140,7 +140,7 @@ export const backupCreate: Command = {
 	usage: '[--dir <directory>] [--files <directory>] [--plain] [--no-prune]',
 	description: [
 		'Writes a directory teach-<UTC time> in the backup directory: a pg_dump in custom format, an',
-		'archive of STORAGE_ROOT, and a manifest with the rows of every table. The counts and the dump',
+		'archive of STORAGE_DIR, and a manifest with the rows of every table. The counts and the dump',
 		'come from one database snapshot, so they agree while people work. Both are encrypted with the',
 		'passphrase from BACKUP_PASSPHRASE_FILE (or BACKUP_PASSPHRASE) unless --plain is given. The',
 		'backup appears under its name only when it is whole.',
@@ -285,7 +285,7 @@ export const backupRestore: Command = {
 	usage: '<backup> [--dir <directory>] [--files <directory>] [--yes]',
 	description: [
 		'The recovery. Loads the database of the backup into the empty database that DATABASE_URL',
-		'names and unpacks the files into STORAGE_ROOT (or --files), which must be empty or not exist.',
+		'names and unpacks the files into STORAGE_DIR (or --files), which must be empty or not exist.',
 		'There is no way to restore over data. The rows of every table are compared with the manifest',
 		'afterwards. Redis is not restored: it rebuilds itself, and everyone signs in again.',
 		'Then run `teach db migrate`.'

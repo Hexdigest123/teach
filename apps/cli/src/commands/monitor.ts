@@ -14,7 +14,7 @@ export const monitor: Command = {
 	usage: '[--url <address>] [--json]',
 	description: [
 		'Looks at the database, Redis, the queues (waiting jobs, the age of the oldest, failures in the',
-		'last hour), the disks of STORAGE_ROOT and BACKUP_DIR, the memory of the machine, the age of the',
+		'last hour), the disks of STORAGE_DIR and BACKUP_DIR, the memory of the machine, the age of the',
 		'newest backup and of the last passed restore drill, and judges each against the thresholds in',
 		'docs/13. Prints one line for each and exits 1 when anything is past its threshold, so that a',
 		'scheduled run can alert: deploy/monitor.sh does.',
@@ -56,7 +56,7 @@ export const monitor: Command = {
 			metrics.redis = { ok: false, reason: reason(error) };
 		}
 
-		const paths = [ctx.processEnv.STORAGE_ROOT, ctx.processEnv.BACKUP_DIR].filter(
+		const paths = [ctx.processEnv.STORAGE_DIR, ctx.processEnv.BACKUP_DIR].filter(
 			(path): path is string => path !== undefined && path !== '' && existsSync(path)
 		);
 		const disks: DiskUse[] = [];

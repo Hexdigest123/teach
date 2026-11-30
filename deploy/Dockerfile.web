@@ -51,7 +51,7 @@ ENV PORT=3000 \
     ADDRESS_HEADER=X-Forwarded-For \
     XFF_DEPTH=1 \
     SHUTDOWN_TIMEOUT=8 \
-    STORAGE_ROOT=/data/storage \
+    STORAGE_DIR=/data/storage \
     BACKUP_DIR=/backups
 EXPOSE 3000
 

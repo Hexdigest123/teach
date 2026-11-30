@@ -16,7 +16,7 @@ afterAll(async () => {
 
 describe('teach monitor', () => {
 	it('exits 0 when nothing is past a threshold, and 1 with an alert line when a backup is missing or old', async () => {
-		const quiet = await h.run(['monitor'], { env: { STORAGE_ROOT: scratch } });
+		const quiet = await h.run(['monitor'], { env: { STORAGE_DIR: scratch } });
 		expect(quiet.out).toContain('ok    Database: answers');
 		expect(quiet.out).toContain('ok    Redis: answers');
 		expect(quiet.out).toMatch(/ok {4}Disk .*: \d+ percent used/);

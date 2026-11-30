@@ -36,7 +36,7 @@ afterAll(async () => {
 	rmSync(scratch, { recursive: true, force: true });
 });
 
-const env = { BACKUP_PASSPHRASE: passphrase, BACKUP_DIR: backups, STORAGE_ROOT: storage };
+const env = { BACKUP_PASSPHRASE: passphrase, BACKUP_DIR: backups, STORAGE_DIR: storage };
 
 async function scratchDatabases(): Promise<string[]> {
 	const result = await source.database.pool.query<{ datname: string }>(
@@ -145,13 +145,13 @@ describe('teach backup', () => {
 		const targetFiles = join(scratch, 'restored-files');
 		try {
 			const refused = await source.run(['backup', 'restore', backupName(names.first), '--yes'], {
-				env: { ...env, STORAGE_ROOT: join(scratch, 'elsewhere') }
+				env: { ...env, STORAGE_DIR: join(scratch, 'elsewhere') }
 			});
 			expect(refused.status).toBe(1);
 			expect(refused.err).toContain('not empty');
 
 			const restored = await target.run(['backup', 'restore', backupName(names.first), '--yes'], {
-				env: { ...env, STORAGE_ROOT: targetFiles }
+				env: { ...env, STORAGE_DIR: targetFiles }
 			});
 			expect(restored.err).toContain('load teach-20261130T020000Z');
 			expect(restored.status).toBe(0);
@@ -166,7 +166,7 @@ describe('teach backup', () => {
 
 			// The same again is refused: the database now has tables.
 			const again = await target.run(['backup', 'restore', backupName(names.first), '--yes'], {
-				env: { ...env, STORAGE_ROOT: join(scratch, 'more-files') }
+				env: { ...env, STORAGE_DIR: join(scratch, 'more-files') }
 			});
 			expect(again.status).toBe(1);
 			expect(again.err).toContain('not empty');
