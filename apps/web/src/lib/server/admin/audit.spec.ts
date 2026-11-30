@@ -218,7 +218,7 @@ describe('the audit log of the admin', () => {
 
 			const byActor = await load(admin, '?action=test.filtered&actor=ADA');
 			expect(byActor.entries.map((entry) => entry.entityId)).toEqual(['f1']);
-			expect(byActor.filters).toMatchObject({ action: 'test.filtered', actor: 'ADA' });
+			expect(byActor.table.filters).toMatchObject({ action: 'test.filtered', actor: 'ADA' });
 
 			const today = new Date().toISOString().slice(0, 10);
 			const inRange = await load(admin, `?action=test.filtered&from=${today}&to=${today}`);
@@ -253,11 +253,14 @@ describe('the audit log of the admin', () => {
 		it('drop a date, a cursor and an action that are not valid, and the form shows it', async () => {
 			const result = await load(
 				admin,
-				`?from=yesterday&to=2026-02-31&cursor=1'%3B--&action=${'x'.repeat(500)}`
+				`?from=yesterday&to=2026-02-31&page=1'%3B--&sort=detail%3Bdrop&size=9999&action=${'x'.repeat(500)}`
 			);
-			expect(result.filters.from).toBe('');
-			expect(result.filters.action).toHaveLength(100);
-			expect(result.hasPrevious).toBe(false);
+			expect(result.table.filters.from).toBe('');
+			expect(result.table.filters.action).toHaveLength(100);
+			expect(result.table.page).toBe(1);
+			expect(result.table.sort).toBe('-time');
+			expect(result.table.pageSize).toBe(25);
+			expect(result.failed).toBe(false);
 		});
 
 		it('list the actions that exist, once each', async () => {
@@ -267,7 +270,7 @@ describe('the audit log of the admin', () => {
 			expect(actions).toEqual([...actions].sort());
 		});
 
-		it('page with a cursor, fifty to a page', async () => {
+		it('page by number, and keep a page that is too far on the last one', async () => {
 			for (let index = 0; index < 52; index += 1) {
 				await recordAudit(database.db, {
 					actorId: adaId,
@@ -275,15 +278,23 @@ describe('the audit log of the admin', () => {
 					entityId: String(index)
 				});
 			}
-			const first = await load(admin, '?action=test.paging');
+			const first = await load(admin, '?action=test.paging&size=50');
 			expect(first.entries).toHaveLength(50);
-			expect(first.nextCursor).not.toBeNull();
-			expect(first.hasPrevious).toBe(false);
+			expect(first.table).toMatchObject({ total: 52, page: 1, pageSize: 50 });
 
-			const second = await load(admin, `?action=test.paging&cursor=${first.nextCursor}`);
+			const second = await load(admin, '?action=test.paging&size=50&page=2');
 			expect(second.entries.map((entry) => entry.entityId)).toEqual(['1', '0']);
-			expect(second.nextCursor).toBeNull();
-			expect(second.hasPrevious).toBe(true);
+			const far = await load(admin, '?action=test.paging&size=50&page=40');
+			expect(far.table.page).toBe(2);
+			expect(far.entries).toHaveLength(2);
+		});
+
+		it('order and search as the address says', async () => {
+			const oldest = await load(admin, '?action=test.paging&sort=time&size=10');
+			expect(oldest.entries[0]?.entityId).toBe('0');
+			expect(oldest.table.sort).toBe('time');
+			const found = await load(admin, '?q=test.paging&size=10');
+			expect(found.table.total).toBe(52);
 		});
 	});
 });

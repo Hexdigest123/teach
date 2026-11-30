@@ -3,16 +3,19 @@ import { locales, userRoles, type InvitationStatus, type Locale } from '@teach/c
 import {
 	createInvitation,
 	InvitationError,
-	listInvitationPage,
+	invitationSorts,
+	queryInvitationTable,
 	resendInvitation,
 	revokeInvitation,
 	type Actor,
 	type Db,
 	type InvitationErrorCode,
+	type InvitationSort,
 	type InvitationRecord
 } from '@teach/db';
 import type { Mailer } from '@teach/mail';
 import { z } from 'zod';
+import { finishView, readTableState, type TableSpec } from '../../table-query.ts';
 import { requireAdmin } from '../auth/guard.ts';
 import type { SessionUser } from '../auth/types.ts';
 
@@ -39,36 +42,68 @@ export const invitationStates = [
 	'revoked'
 ] as const satisfies readonly InvitationStatus[];
 
-const pageSize = 25;
 const maxAddressLength = 254;
+
+/** What the address of the invitation table can say. */
+export const invitationTable = {
+	sorts: invitationSorts,
+	// The order the invitations were made in, newest first.
+	defaultSort: { column: 'createdAt', direction: 'desc' },
+	defaultPageSize: 25,
+	searchLength: maxAddressLength,
+	filters: {
+		state: (value: string) => invitationStates.find((state) => state === value),
+		role: (value: string) => userRoles.find((role) => role === value)
+	}
+} as const satisfies TableSpec<InvitationSort, 'state' | 'role'>;
 
 /** What a person is called in the tables: their name, or their address while they have none. */
 export function displayName(person: { name: string; email: string }): string {
 	return person.name.trim() === '' ? person.email : person.name;
 }
 
-function readFilters(params: URLSearchParams) {
-	const cursor = params.get('cursor');
-	return {
-		status: invitationStates.find((state) => state === params.get('state')),
-		search: (params.get('q') ?? '').trim().slice(0, maxAddressLength),
-		cursor: cursor !== null && z.uuid().safeParse(cursor).success ? cursor : undefined
-	};
-}
-
-/** The table of invitations with the filters of the address bar. */
+/**
+ * The table of invitations, ordered, searched and filtered as the address says.
+ * When the invitations cannot be read the page still comes, with `failed` set
+ * and no rows, so that the table can say so and the forms stay usable.
+ */
 export async function loadInvitations(deps: InvitationDeps, event: AdminEvent) {
 	const admin = requireAdmin(event);
-	const { status, search, cursor } = readFilters(event.url.searchParams);
-	const page = await listInvitationPage(
-		deps.db,
-		{ status, search, cursor, limit: pageSize },
-		(deps.now ?? (() => new Date()))()
-	);
+	const state = readTableState(event.url.searchParams, invitationTable);
+	const status = invitationStates.find((candidate) => candidate === state.filters.state);
+	const role = userRoles.find((candidate) => candidate === state.filters.role);
+
+	let page: Awaited<ReturnType<typeof queryInvitationTable>> | null = null;
+	try {
+		page = await queryInvitationTable(
+			deps.db,
+			{
+				search: state.q,
+				sort: state.sort,
+				direction: state.direction,
+				page: state.page,
+				pageSize: state.pageSize,
+				status,
+				role
+			},
+			(deps.now ?? (() => new Date()))()
+		);
+	} catch (error) {
+		// The kind of error alone: a message could hold what was searched for.
+		console.error(
+			JSON.stringify({
+				level: 'error',
+				event: 'invitation_table_failed',
+				reason: error instanceof Error ? error.name : 'unknown'
+			})
+		);
+	}
+
 	return {
-		filters: { state: status ?? '', q: search },
+		table: finishView(state, page?.total ?? 0, page?.page ?? 1),
+		failed: page === null,
 		// Never a token or a hash: the query module does not select them.
-		invitations: page.items.map((item) => ({
+		invitations: (page?.items ?? []).map((item) => ({
 			id: item.id,
 			email: item.email,
 			role: item.role,
@@ -77,8 +112,6 @@ export async function loadInvitations(deps: InvitationDeps, event: AdminEvent) {
 			createdAt: item.createdAt.toISOString(),
 			expiresAt: item.expiresAt.toISOString()
 		})),
-		hasPrevious: cursor !== undefined,
-		nextCursor: page.nextCursor,
 		defaultLocale: admin.locale,
 		timeZone: admin.timeZone
 	};

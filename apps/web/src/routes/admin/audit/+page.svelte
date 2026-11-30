@@ -1,20 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { navigating, page } from '$app/state';
 	import { pageTitle } from '#lib/brand.ts';
-	import Button from '#lib/components/Button.svelte';
+	import { describeDetail, type DetailWords } from '#lib/audit-detail.ts';
+	import DataTable from '#lib/components/DataTable.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Field from '#lib/components/Field.svelte';
-	import Input from '#lib/components/Input.svelte';
 	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import Pagination from '#lib/components/Pagination.svelte';
-	import Select from '#lib/components/Select.svelte';
-	import Table from '#lib/components/Table.svelte';
-	import type { TableColumn } from '#lib/components/types.ts';
+	import type { DataColumn, DataFilter } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -22,168 +18,150 @@
 	type Entry = PageProps['data']['entries'][number];
 
 	const locale = getLocale();
+	const path = resolve('/admin/audit');
+	const loading = $derived(navigating.to?.route.id === page.route.id);
 
-	const filters = $derived(data.filters);
-	const filtered = $derived(
-		filters.action !== '' || filters.actor !== '' || filters.from !== '' || filters.to !== ''
-	);
 	// An action in the address bar that the log does not hold yet stays selectable.
 	const actions = $derived(
-		filters.action === '' || data.actions.includes(filters.action)
+		data.table.filters.action === '' || data.actions.includes(data.table.filters.action)
 			? data.actions
-			: [filters.action, ...data.actions]
+			: [data.table.filters.action, ...data.actions]
 	);
-	const actionOptions = $derived([
-		{ value: '', label: m.admin_audit_filter_action_all() },
-		...actions.map((action) => ({ value: action, label: action }))
+	const filters = $derived<DataFilter[]>([
+		{
+			id: 'action',
+			label: m.admin_audit_filter_action(),
+			options: [
+				{ value: '', label: m.admin_audit_filter_action_all() },
+				...actions.map((action) => ({ value: action, label: action }))
+			]
+		},
+		{ id: 'actor', kind: 'text', label: m.admin_audit_filter_actor() },
+		{ id: 'from', kind: 'date', label: m.admin_audit_filter_from() },
+		{ id: 'to', kind: 'date', label: m.admin_audit_filter_to() }
 	]);
 
-	const columns: TableColumn[] = $derived([
-		{ id: 'time', header: m.admin_audit_col_time(), nowrap: true },
-		{ id: 'actor', header: m.admin_audit_col_actor() },
-		{ id: 'action', header: m.admin_audit_col_action(), nowrap: true },
-		{ id: 'entity', header: m.admin_audit_col_entity() },
-		{ id: 'detail', header: m.admin_audit_col_detail() }
+	// Time, person and action are the row. The person goes into the details on a narrow screen.
+	const columns = $derived<DataColumn<Entry>[]>([
+		{ id: 'time', header: m.admin_audit_col_time(), sortable: true, firstDirection: 'desc' },
+		{ id: 'actor', header: m.admin_audit_col_actor(), sortable: true, collapse: true },
+		{ id: 'action', header: m.admin_audit_col_action(), sortable: true, nowrap: true }
 	]);
 
-	/** The query of a page of the table: the filters, and the page when it is not the first. */
-	function pageQuery(cursor: string | null): string {
-		const params = new SvelteURLSearchParams();
-		if (filters.action !== '') params.set('action', filters.action);
-		if (filters.actor !== '') params.set('actor', filters.actor);
-		if (filters.from !== '') params.set('from', filters.from);
-		if (filters.to !== '') params.set('to', filters.to);
-		if (cursor !== null) params.set('cursor', cursor);
-		const query = params.toString();
-		return query === '' ? '' : `?${query}`;
-	}
+	const keyLabels: Record<string, () => string> = {
+		role: () => m.admin_audit_key_role(),
+		expires_at: () => m.admin_audit_key_expires_at(),
+		user_id: () => m.admin_audit_key_user_id(),
+		named: () => m.admin_audit_key_named(),
+		fields: () => m.admin_audit_key_fields(),
+		device_type: () => m.admin_audit_key_device_type(),
+		method: () => m.admin_audit_key_method(),
+		via: () => m.admin_audit_key_via(),
+		reason: () => m.admin_audit_key_reason(),
+		kind: () => m.admin_audit_key_kind(),
+		limiter: () => m.admin_audit_key_limiter(),
+		window_seconds: () => m.admin_audit_key_window_seconds(),
+		max: () => m.admin_audit_key_max(),
+		remaining: () => m.admin_audit_key_remaining(),
+		last: () => m.admin_audit_key_last(),
+		step_up: () => m.admin_audit_key_step_up(),
+		scope: () => m.admin_audit_key_scope(),
+		sessions: () => m.admin_audit_key_sessions(),
+		people_done: () => m.admin_audit_key_people_done(),
+		from: () => m.admin_audit_key_from(),
+		to: () => m.admin_audit_key_to(),
+		live_sessions: () => m.admin_audit_key_live_sessions(),
+		verified: () => m.admin_audit_key_verified(),
+		delivery: () => m.admin_audit_key_delivery(),
+		complete: () => m.admin_audit_key_complete()
+	};
+	const roleWords: Record<string, () => string> = {
+		admin: () => m.admin_role_admin(),
+		member: () => m.admin_role_member()
+	};
+	const words = $derived<DetailWords>({
+		label: (key: string) => keyLabels[key]?.(),
+		word: (key: string, value: string) =>
+			['role', 'from', 'to'].includes(key) ? roleWords[value]?.() : undefined,
+		yes: m.admin_audit_yes(),
+		no: m.admin_audit_no(),
+		hidden: m.admin_audit_hidden(),
+		locale,
+		timeZone: data.timeZone
+	});
+
+	const moment = (entry: Entry) => formatMoment(entry.at, locale, data.timeZone, 'second');
 </script>
 
 <svelte:head>
 	<title>{pageTitle(m.admin_audit_title())}</title>
 </svelte:head>
 
-<PageHeader
-	size="heading"
-	title={m.admin_audit_title()}
-	text={m.admin_audit_intro({ timeZone: data.timeZone })}
-/>
-
-<!-- The log is only read: a form that asks, and nothing that sends. -->
-<form
-	method="GET"
-	role="search"
-	aria-label={m.admin_audit_filter_heading()}
-	class="mt-4 flex flex-wrap items-end gap-3"
->
-	<Field label={m.admin_audit_filter_action()} class="w-48">
-		<Select name="action" size="dense" options={actionOptions} value={filters.action} />
-	</Field>
-	<Field label={m.admin_audit_filter_actor()} class="min-w-52 flex-1">
-		<Input name="actor" type="search" size="dense" value={filters.actor} maxlength={254} />
-	</Field>
-	<Field label={m.admin_audit_filter_from()} class="w-40">
-		<Input name="from" type="date" size="dense" value={filters.from} />
-	</Field>
-	<Field label={m.admin_audit_filter_to()} class="w-40">
-		<Input name="to" type="date" size="dense" value={filters.to} />
-	</Field>
-	<Button type="submit" variant="secondary" size="dense">{m.admin_filter_apply()}</Button>
-	{#if filtered}
-		<Link href={resolve('/admin/audit')} class="px-2">{m.admin_filter_reset()}</Link>
-	{/if}
-</form>
+<PageHeader size="heading" title={m.admin_audit_title()} />
 
 <div class="mt-4">
-	<Table
+	<DataTable
 		caption={m.admin_audit_caption()}
+		{path}
+		table={data.table}
 		{columns}
 		rows={data.entries}
 		rowKey={(entry: Entry) => entry.id}
-		density="dense"
+		searchLabel={m.admin_audit_search()}
+		{filters}
+		{loading}
+		error={data.failed}
 		verticalAlign="top"
-		minWidth="56rem"
-		scrollHint={m.ui_table_scroll_hint()}
+		expandLabel={(entry: Entry) =>
+			m.admin_audit_details_for({ action: entry.action, time: moment(entry) })}
 	>
-		{#snippet cell(entry: Entry, column: TableColumn)}
+		{#snippet cell(entry: Entry, column: DataColumn<Entry>)}
 			{#if column.id === 'time'}
-				<time datetime={entry.at} class="tabular-nums">
-					{formatMoment(entry.at, locale, data.timeZone, 'second')}
-				</time>
+				<time datetime={entry.at} class="tabular-nums">{moment(entry)}</time>
 			{:else if column.id === 'actor'}
-				<div class="[overflow-wrap:anywhere]">
-					{#if entry.actor === null}
-						{m.admin_audit_actor_system()}
-					{:else if entry.actor.name !== null}
-						<span class="font-medium">{entry.actor.name}</span>
-						<span class="block text-ink-muted">{entry.actor.email}</span>
-					{:else}
-						<span class="font-medium">{entry.actor.email}</span>
-					{/if}
-				</div>
-			{:else if column.id === 'action'}
-				<span class="font-mono font-medium">{entry.action}</span>
-			{:else if column.id === 'entity'}
-				<div class="[overflow-wrap:anywhere]">
-					{#if entry.entityType === null && entry.entityId === null}
-						<span aria-hidden="true">–</span>
-					{:else}
-						<span class="font-medium">{entry.entityType ?? ''}</span>
-						{#if entry.entityId !== null}
-							<span class="block font-mono text-ink-muted">{entry.entityId}</span>
-						{/if}
-					{/if}
-				</div>
-			{:else if entry.detail.length === 0}
-				<span aria-hidden="true">–</span>
+				<span class="[overflow-wrap:anywhere]">
+					{entry.actor === null
+						? m.admin_audit_actor_system()
+						: (entry.actor.name ?? entry.actor.email)}
+				</span>
 			{:else}
-				<ul class="grid gap-0.5">
-					{#each entry.detail as line (line.key)}
-						<li class="[overflow-wrap:anywhere]">
-							<span class="font-mono text-ink-muted">{line.key}</span>
-							{line.value}
-						</li>
-					{/each}
-				</ul>
+				<span class="font-mono font-medium">{entry.action}</span>
 			{/if}
+		{/snippet}
+		{#snippet expanded(entry: Entry)}
+			{@const rows = describeDetail(entry.detail, words)}
+			<dl class="grid [grid-template-columns:max-content_minmax(0,1fr)] gap-x-6 gap-y-1">
+				{#if entry.actor?.name}
+					<dt class="text-ink-muted">{m.admin_audit_col_actor()}</dt>
+					<dd class="[overflow-wrap:anywhere]">{entry.actor.name}, {entry.actor.email}</dd>
+				{/if}
+				{#if entry.entityType !== null || entry.entityId !== null}
+					<dt class="text-ink-muted">{m.admin_audit_col_entity()}</dt>
+					<dd class="[overflow-wrap:anywhere]">
+						{entry.entityType ?? ''}
+						{#if entry.entityId !== null}
+							<span class="font-mono text-ink-muted">{entry.entityId}</span>
+						{/if}
+					</dd>
+				{/if}
+				{#each rows as row, index (index)}
+					<dt class="text-ink-muted">{row.label}</dt>
+					<dd class="[overflow-wrap:anywhere]">{row.value}</dd>
+				{/each}
+			</dl>
 		{/snippet}
 		{#snippet empty()}
-			{#if filtered}
-				<EmptyState
-					icon="audit"
-					title={m.admin_empty_filtered_title()}
-					text={m.admin_audit_empty_filtered_text()}
-				>
-					{#snippet action()}
-						<Link href={resolve('/admin/audit')}>{m.admin_empty_filtered_action()}</Link>
-					{/snippet}
-				</EmptyState>
-			{:else}
-				<EmptyState
-					icon="audit"
-					title={m.admin_audit_empty_title()}
-					text={m.admin_audit_empty_text()}
-				>
-					{#snippet action()}
-						<Link href={resolve('/admin/invitations')}>{m.admin_audit_empty_action()}</Link>
-					{/snippet}
-				</EmptyState>
-			{/if}
+			<EmptyState
+				icon="audit"
+				headingLevel={3}
+				compact
+				title={m.admin_audit_empty_title()}
+				text={m.admin_audit_empty_text()}
+			>
+				{#snippet action()}
+					<Link href={resolve('/admin/invitations')}>{m.admin_audit_empty_action()}</Link>
+				{/snippet}
+			</EmptyState>
 		{/snippet}
-	</Table>
-</div>
-
-<div class="mt-3">
-	<Pagination
-		label={m.admin_audit_caption()}
-		labels={{
-			first: m.admin_page_first(),
-			previous: m.ui_page_previous(),
-			next: m.admin_page_next()
-		}}
-		first={data.hasPrevious ? `${resolve('/admin/audit')}${pageQuery(null)}` : null}
-		next={data.nextCursor !== null
-			? `${resolve('/admin/audit')}${pageQuery(data.nextCursor)}`
-			: null}
-	/>
+	</DataTable>
 </div>

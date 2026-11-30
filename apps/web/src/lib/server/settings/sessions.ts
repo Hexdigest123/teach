@@ -2,6 +2,8 @@ import { fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { deviceName } from '#lib/device-name.ts';
 import { addressOf, headersWithClientIp } from '../auth/client-ip.ts';
+import { pageInMemory, type MemoryColumn } from '../../table-memory.ts';
+import { finishView, readTableState, type TableSpec } from '../../table-query.ts';
 import type { Auth } from '../auth/config.ts';
 import { requireUser, signInPath } from '../auth/guard.ts';
 import type { SettingsEvent } from './profile.ts';
@@ -99,10 +101,29 @@ async function ownSessions(deps: SessionDeps, userId: string) {
 		}));
 }
 
+/** What the address of the sessions table can say. */
+export const sessionTable = {
+	sorts: ['device', 'createdAt', 'lastActive'],
+	// The most recently active first, and this one before them all.
+	defaultSort: { column: 'lastActive', direction: 'desc' },
+	pageSizes: [10, 25, 50],
+	defaultPageSize: 10,
+	searchLength: 100,
+	filters: {
+		scope: (value: string) => (value === 'current' || value === 'others' ? value : undefined)
+	}
+} as const satisfies TableSpec<'device' | 'createdAt' | 'lastActive', 'scope'>;
+
+/** The text that the search of the sessions table looks in; the words of the page are not known here. */
+function networkText(network: NetworkHint): string {
+	return network === null ? '' : network.kind === 'local' ? 'local' : network.text;
+}
+
 /**
- * The sessions of the signed-in person, this one first and then the most recently
- * active. The browser learns an opaque id and a summary in plain words, never the
- * token that is the secret of the session, the address or the user agent text.
+ * The sessions of the signed-in person, ordered, searched, filtered and paged as
+ * the address says: by default this one first and then the most recently active.
+ * The browser learns an opaque id and a summary in plain words, never the token
+ * that is the secret of the session, the address or the user agent text.
  * Better Auth's own list is not used: it answers only a session that is less than
  * a day old, and the person must be able to end sessions from an older one.
  */
@@ -110,21 +131,47 @@ export async function loadSessions(deps: SessionDeps, event: SettingsEvent) {
 	const user = requireUser(event);
 	const current = event.locals.session?.id ?? null;
 	const sessions = await ownSessions(deps, user.id);
-	const rows = sessions
-		.map((session) => ({
-			id: session.id,
-			current: session.id === current,
-			createdAt: session.createdAt.toISOString(),
-			// Better Auth renews a session at most once a day, so this is exact to the day.
-			lastActive: session.updatedAt.toISOString(),
-			// A name in words, such as "Firefox (Linux)"; the text of the user agent stays here.
-			device: deviceName(session.userAgent ?? '') ?? null,
-			network: networkHint(session.ipAddress)
-		}))
-		.sort(
-			(a, b) => Number(b.current) - Number(a.current) || b.lastActive.localeCompare(a.lastActive)
-		);
-	return { timeZone: user.timeZone, sessions: rows };
+	const all = sessions.map((session) => ({
+		id: session.id,
+		current: session.id === current,
+		createdAt: session.createdAt.toISOString(),
+		// Better Auth renews a session at most once a day, so this is exact to the day.
+		lastActive: session.updatedAt.toISOString(),
+		// A name in words, such as "Firefox (Linux)"; the text of the user agent stays here.
+		device: deviceName(session.userAgent ?? '') ?? null,
+		network: networkHint(session.ipAddress)
+	}));
+	type Row = (typeof all)[number];
+
+	const state = readTableState(event.url.searchParams, sessionTable);
+	const scope = state.filters.scope;
+	const columns: Record<string, MemoryColumn<Row>> = {
+		device: {
+			searchText: (row) => row.device,
+			sortValue: (row) => row.device
+		},
+		network: { searchText: (row) => networkText(row.network) },
+		createdAt: { sortValue: (row) => Date.parse(row.createdAt) },
+		// The session of this browser counts as the most recent of all.
+		lastActive: {
+			sortValue: (row) => (row.current ? Number.MAX_SAFE_INTEGER : Date.parse(row.lastActive))
+		}
+	};
+	const page = pageInMemory(all, columns, {
+		q: state.q,
+		sort: state.view.sort,
+		page: state.page,
+		pageSize: state.pageSize,
+		filters: [(row) => scope === '' || (scope === 'current' ? row.current : !row.current)]
+	});
+
+	return {
+		timeZone: user.timeZone,
+		table: finishView(state, page.total, page.page),
+		sessions: page.items,
+		/** The sessions that are not this one, whatever the table shows: whether there is something to end. */
+		otherCount: all.filter((row) => !row.current).length
+	};
 }
 
 export type SessionForm = 'end' | 'others';

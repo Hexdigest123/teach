@@ -24,8 +24,12 @@
 		}))
 	);
 
-	// While another page of this area loads, its place shows the outline of a page.
-	const loading = $derived(navigating.to?.route.id?.startsWith('/settings') ?? false);
+	// While another page of this area loads, its place shows the outline of a page. A table that
+	// asks again with another order or another page keeps its page: it shows its own outline.
+	const loading = $derived(
+		(navigating.to?.route.id?.startsWith('/settings') ?? false) &&
+			navigating.to?.route.id !== page.route.id
+	);
 </script>
 
 <PageHeader title={m.settings_title()} />

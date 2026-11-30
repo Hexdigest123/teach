@@ -567,9 +567,8 @@ describe('the invitations of the admin', () => {
 			expect(table).toMatchObject({
 				defaultLocale: 'de',
 				timeZone: 'Europe/Berlin',
-				filters: { q: 'zz-list', state: '' },
-				nextCursor: null,
-				hasPrevious: false
+				table: { q: 'zz-list', total: 2, page: 1, filters: { state: '', role: '' } },
+				failed: false
 			});
 		});
 
@@ -583,7 +582,7 @@ describe('the invitations of the admin', () => {
 				eventFor(admin, undefined, '?state=revoked&q=zz-filter')
 			);
 			expect(revoked.invitations.map((row) => row.email)).toEqual([closed.email]);
-			expect(revoked.filters.state).toBe('revoked');
+			expect(revoked.table.filters.state).toBe('revoked');
 
 			const pending = await loadInvitations(
 				deps,
@@ -592,13 +591,20 @@ describe('the invitations of the admin', () => {
 			expect(pending.invitations.map((row) => row.email)).toEqual([open.email]);
 		});
 
-		it('ignores a state and a cursor that are not valid', async () => {
+		it('ignores a state, a page and an order that are not valid', async () => {
 			const table = await loadInvitations(
 				deps,
-				eventFor(admin, undefined, "?state=drop%20table&cursor=1'%3B--")
+				eventFor(
+					admin,
+					undefined,
+					"?state=drop%20table&page=1'%3B--&sort=password%3Bdrop&role=root"
+				)
 			);
-			expect(table.filters.state).toBe('');
-			expect(table.hasPrevious).toBe(false);
+			expect(table.table).toMatchObject({
+				page: 1,
+				sort: '-createdAt',
+				filters: { state: '', role: '' }
+			});
 		});
 
 		it('names the person who sent an invitation by their address while they have no name', async () => {
@@ -612,21 +618,24 @@ describe('the invitations of the admin', () => {
 			expect(table.invitations[0]?.invitedBy).toBe(adminPerson.email);
 		});
 
-		it('pages with a cursor', async () => {
+		it('pages by number and orders by a column', async () => {
 			const tag = `zz-page-${Date.now().toString(36)}`;
 			for (let index = 0; index < 27; index += 1) await invite(`${tag}-${index}@example.org`);
 
 			const first = await loadInvitations(deps, eventFor(admin, undefined, `?q=${tag}`));
 			expect(first.invitations).toHaveLength(25);
-			expect(first.nextCursor).not.toBeNull();
+			expect(first.table).toMatchObject({ total: 27, page: 1, pageSize: 25 });
 
-			const second = await loadInvitations(
-				deps,
-				eventFor(admin, undefined, `?q=${tag}&cursor=${first.nextCursor}`)
-			);
+			const second = await loadInvitations(deps, eventFor(admin, undefined, `?q=${tag}&page=2`));
 			expect(second.invitations).toHaveLength(2);
-			expect(second.nextCursor).toBeNull();
-			expect(second.hasPrevious).toBe(true);
+			expect(second.table.page).toBe(2);
+
+			const byAddress = await loadInvitations(
+				deps,
+				eventFor(admin, undefined, `?q=${tag}&sort=email&size=10`)
+			);
+			expect(byAddress.invitations).toHaveLength(10);
+			expect(byAddress.invitations[0]?.email).toBe(`${tag}-0@example.org`);
 		});
 	});
 });

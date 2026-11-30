@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { navigating, page } from '$app/state';
 	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
@@ -9,19 +10,16 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import Link from '#lib/components/Link.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import Pagination from '#lib/components/Pagination.svelte';
 	import Select from '#lib/components/Select.svelte';
-	import Table from '#lib/components/Table.svelte';
-	import type { Notice, TableColumn } from '#lib/components/types.ts';
+	import type { DataColumn, DataFilter, Notice } from '#lib/components/types.ts';
 	import { formatMoment } from '#lib/format.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales } from '#lib/paraglide/runtime.js';
 	import type { Problem } from '#lib/server/admin/invitations.ts';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { INVITATION_VALID_DAYS, userRoles, type UserRole } from '@teach/core';
 	import type { PageProps } from './$types';
 
@@ -56,19 +54,51 @@
 		label: languageName[code] ?? code,
 		lang: code
 	}));
-	const stateOptions = $derived([
-		{ value: '', label: m.admin_filter_all() },
-		...states.map((state) => ({ value: state, label: stateLabel[state]() }))
+	const filters = $derived<DataFilter[]>([
+		{
+			id: 'state',
+			label: m.admin_filter_state(),
+			options: [
+				{ value: '', label: m.admin_filter_all() },
+				...states.map((state) => ({ value: state, label: stateLabel[state]() }))
+			]
+		},
+		{
+			id: 'role',
+			label: m.admin_col_role(),
+			options: [{ value: '', label: m.admin_filter_all() }, ...roleOptions]
+		}
 	]);
 
-	const columns: TableColumn[] = $derived([
-		{ id: 'address', header: m.admin_col_address(), rowHeader: true, minWidth: '15rem' },
-		{ id: 'role', header: m.admin_col_role() },
-		{ id: 'state', header: m.admin_col_state() },
-		{ id: 'invitedBy', header: m.admin_col_invited_by() },
-		{ id: 'created', header: m.admin_col_created(), nowrap: true },
-		{ id: 'expires', header: m.admin_col_expires(), nowrap: true },
-		{ id: 'actions', header: m.admin_col_actions(), nowrap: true }
+	// The address and the state stay in the row; the rest goes into the details on a narrow screen.
+	const columns = $derived<DataColumn<Invitation>[]>([
+		{
+			id: 'email',
+			header: m.admin_col_address(),
+			rowHeader: true,
+			sortable: true,
+			minWidth: '12rem'
+		},
+		{ id: 'role', header: m.admin_col_role(), sortable: true, collapse: true },
+		{ id: 'status', header: m.admin_col_state(), sortable: true },
+		{ id: 'invitedBy', header: m.admin_col_invited_by(), sortable: true, collapse: true },
+		{
+			id: 'createdAt',
+			header: m.admin_col_created(),
+			sortable: true,
+			firstDirection: 'desc',
+			nowrap: true,
+			collapse: true
+		},
+		{
+			id: 'expiresAt',
+			header: m.admin_col_expires(),
+			sortable: true,
+			firstDirection: 'desc',
+			nowrap: true,
+			collapse: true
+		},
+		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, nowrap: true }
 	]);
 
 	const problemText: Record<Problem, (email: string) => string> = {
@@ -97,7 +127,8 @@
 				? { tone: 'error', text: problemText[problem.problem](problem.email ?? '') }
 				: null
 	);
-	const filtered = $derived(data.filters.q !== '' || data.filters.state !== '');
+	const path = resolve('/admin/invitations');
+	const loading = $derived(navigating.to?.route.id === page.route.id);
 
 	let creating = $state(false);
 	let emailInput = $state<HTMLInputElement | null>(null);
@@ -129,27 +160,13 @@
 	};
 
 	const open = (row: Invitation) => row.status === 'pending' || row.status === 'expired';
-
-	/** The query of a page of the table: the filters, and the page when it is not the first. */
-	function pageQuery(cursor: string | null): string {
-		const params = new SvelteURLSearchParams();
-		if (data.filters.q !== '') params.set('q', data.filters.q);
-		if (data.filters.state !== '') params.set('state', data.filters.state);
-		if (cursor !== null) params.set('cursor', cursor);
-		const query = params.toString();
-		return query === '' ? '' : `?${query}`;
-	}
 </script>
 
 <svelte:head>
 	<title>{pageTitle(m.admin_invitations_title())}</title>
 </svelte:head>
 
-<PageHeader
-	size="heading"
-	title={m.admin_invitations_title()}
-	text={m.admin_invitations_intro({ days })}
-/>
+<PageHeader size="heading" title={m.admin_invitations_title()} />
 
 <Notices {notice} reveal class="mt-4" />
 
@@ -188,7 +205,6 @@
 					/>
 				</Field>
 			</div>
-			<p class="max-w-prose text-caption text-ink-muted">{m.admin_invite_hint()}</p>
 			<div>
 				<Button type="submit" size="dense" loading={creating}>
 					{creating ? m.admin_invite_sending() : m.admin_invite_submit()}
@@ -199,116 +215,79 @@
 </section>
 
 <section class="mt-8" aria-busy={confirming}>
-	<form
-		method="GET"
-		role="search"
-		aria-label={m.admin_filter_heading()}
-		class="flex flex-wrap items-end gap-3"
+	<DataTable
+		caption={m.admin_invitations_caption()}
+		{path}
+		table={data.table}
+		{columns}
+		rows={data.invitations}
+		rowKey={(row: Invitation) => row.id}
+		searchLabel={m.admin_filter_search()}
+		{filters}
+		{loading}
+		error={data.failed}
+		expandLabel={(row: Invitation) => m.admin_invitation_details_for({ email: row.email })}
 	>
-		<Field label={m.admin_filter_search()} class="min-w-52 flex-1">
-			<Input name="q" type="search" size="dense" value={data.filters.q} maxlength={254} />
-		</Field>
-		<Field label={m.admin_filter_state()}>
-			<Select name="state" size="dense" options={stateOptions} value={data.filters.state} />
-		</Field>
-		<Button type="submit" variant="secondary" size="dense">{m.admin_filter_apply()}</Button>
-		{#if filtered}
-			<Link href={resolve('/admin/invitations')} class="px-2">{m.admin_filter_reset()}</Link>
-		{/if}
-	</form>
-
-	<div class="mt-4">
-		<Table
-			caption={m.admin_invitations_caption()}
-			{columns}
-			rows={data.invitations}
-			rowKey={(row: Invitation) => row.id}
-			density="dense"
-			minWidth="48rem"
-			scrollHint={m.ui_table_scroll_hint()}
-		>
-			{#snippet cell(row: Invitation, column: TableColumn)}
-				{#if column.id === 'address'}
-					{row.email}
-				{:else if column.id === 'role'}
-					{roleLabel[row.role]()}
-				{:else if column.id === 'state'}
-					<Chip tone={row.status === 'pending' ? 'accent' : 'neutral'}>
-						{stateLabel[row.status]()}
-					</Chip>
-				{:else if column.id === 'invitedBy'}
-					{row.invitedBy ?? m.admin_invited_by_system()}
-				{:else if column.id === 'created'}
-					<time datetime={row.createdAt}>
-						{formatMoment(row.createdAt, locale, data.timeZone)}
+		{#snippet cell(row: Invitation, column: DataColumn<Invitation>)}
+			{#if column.id === 'email'}
+				{row.email}
+			{:else if column.id === 'role'}
+				{roleLabel[row.role]()}
+			{:else if column.id === 'status'}
+				<Chip tone={row.status === 'pending' ? 'accent' : 'neutral'}>
+					{stateLabel[row.status]()}
+				</Chip>
+			{:else if column.id === 'invitedBy'}
+				{row.invitedBy ?? m.admin_invited_by_system()}
+			{:else if column.id === 'createdAt'}
+				<time datetime={row.createdAt}>
+					{formatMoment(row.createdAt, locale, data.timeZone)}
+				</time>
+			{:else if column.id === 'expiresAt'}
+				{#if open(row)}
+					<time datetime={row.expiresAt}>
+						{formatMoment(row.expiresAt, locale, data.timeZone)}
 					</time>
-				{:else if column.id === 'expires'}
-					{#if open(row)}
-						<time datetime={row.expiresAt}>
-							{formatMoment(row.expiresAt, locale, data.timeZone)}
-						</time>
-					{:else}
-						<span aria-hidden="true">–</span>
-					{/if}
-				{:else if open(row)}
-					<Button
-						variant="quiet"
-						size="dense"
-						disabled={!hydrated.current}
-						aria-label={m.admin_resend_for({ email: row.email })}
-						onclick={() => ask('resend', row)}
-					>
-						{m.admin_resend()}
-					</Button>
-					<Button
-						variant="quiet"
-						size="dense"
-						disabled={!hydrated.current}
-						aria-label={m.admin_revoke_for({ email: row.email })}
-						onclick={() => ask('revoke', row)}
-					>
-						{m.admin_revoke()}
-					</Button>
-				{/if}
-			{/snippet}
-			{#snippet empty()}
-				{#if filtered}
-					<EmptyState
-						icon="mail"
-						title={m.admin_empty_filtered_title()}
-						text={m.admin_empty_filtered_text()}
-					>
-						{#snippet action()}
-							<Link href={resolve('/admin/invitations')}>{m.admin_empty_filtered_action()}</Link>
-						{/snippet}
-					</EmptyState>
 				{:else}
-					<EmptyState icon="mail" title={m.admin_empty_title()} text={m.admin_empty_text()}>
-						{#snippet action()}
-							<Button size="dense" disabled={!hydrated.current} onclick={() => emailInput?.focus()}>
-								{m.admin_empty_action()}
-							</Button>
-						{/snippet}
-					</EmptyState>
+					<span aria-hidden="true">–</span>
 				{/if}
-			{/snippet}
-		</Table>
-	</div>
-
-	<div class="mt-3">
-		<Pagination
-			label={m.admin_invitations_caption()}
-			labels={{
-				first: m.admin_page_first(),
-				previous: m.ui_page_previous(),
-				next: m.admin_page_next()
-			}}
-			first={data.hasPrevious ? `${resolve('/admin/invitations')}${pageQuery(null)}` : null}
-			next={data.nextCursor !== null
-				? `${resolve('/admin/invitations')}${pageQuery(data.nextCursor)}`
-				: null}
-		/>
-	</div>
+			{:else if open(row)}
+				<Button
+					variant="quiet"
+					size="dense"
+					disabled={!hydrated.current}
+					aria-label={m.admin_resend_for({ email: row.email })}
+					onclick={() => ask('resend', row)}
+				>
+					{m.admin_resend()}
+				</Button>
+				<Button
+					variant="quiet"
+					size="dense"
+					disabled={!hydrated.current}
+					aria-label={m.admin_revoke_for({ email: row.email })}
+					onclick={() => ask('revoke', row)}
+				>
+					{m.admin_revoke()}
+				</Button>
+			{/if}
+		{/snippet}
+		{#snippet empty()}
+			<EmptyState
+				icon="mail"
+				headingLevel={3}
+				compact
+				title={m.admin_empty_title()}
+				text={m.admin_empty_text()}
+			>
+				{#snippet action()}
+					<Button size="dense" disabled={!hydrated.current} onclick={() => emailInput?.focus()}>
+						{m.admin_empty_action()}
+					</Button>
+				{/snippet}
+			</EmptyState>
+		{/snippet}
+	</DataTable>
 </section>
 
 <Dialog

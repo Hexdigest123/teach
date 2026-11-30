@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { navigating, page } from '$app/state';
 	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
-	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import ItemList from '#lib/components/ItemList.svelte';
+	import DataTable from '#lib/components/DataTable.svelte';
 	import Notices from '#lib/components/Notices.svelte';
-	import type { Notice } from '#lib/components/types.ts';
+	import type { DataColumn, DataFilter, Notice } from '#lib/components/types.ts';
 	import { formatDay, formatMoment } from '#lib/format.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -38,7 +38,43 @@
 
 	type Session = PageProps['data']['sessions'][number];
 
-	const others = $derived(data.sessions.filter((session) => !session.current));
+	const path = resolve('/settings/sessions');
+	const loading = $derived(navigating.to?.route.id === page.route.id);
+
+	const filters = $derived<DataFilter[]>([
+		{
+			id: 'scope',
+			label: m.settings_sessions_scope(),
+			options: [
+				{ value: '', label: m.settings_sessions_scope_all() },
+				{ value: 'current', label: m.settings_sessions_scope_current() },
+				{ value: 'others', label: m.settings_sessions_scope_others() }
+			]
+		}
+	]);
+	const columns = $derived<DataColumn<Session>[]>([
+		{ id: 'device', header: m.settings_sessions_col_device(), rowHeader: true, sortable: true },
+		{
+			id: 'createdAt',
+			header: m.settings_sessions_col_started(),
+			sortable: true,
+			firstDirection: 'desc',
+			nowrap: true,
+			collapse: true
+		},
+		{
+			id: 'lastActive',
+			header: m.settings_sessions_col_active(),
+			sortable: true,
+			firstDirection: 'desc',
+			nowrap: true,
+			collapse: true
+		},
+		{ id: 'network', header: m.settings_sessions_col_network(), collapse: true },
+		{ id: 'actions', header: m.settings_sessions_col_actions(), headerHidden: true, nowrap: true }
+	]);
+
+	const deviceOf = (session: Session) => session.device ?? m.settings_sessions_device_unknown();
 
 	// What the last action did, from the answer of the server: it holds without JavaScript as well.
 	const done = $derived(form?.done ? form : null);
@@ -90,46 +126,47 @@
 </svelte:head>
 
 <section aria-labelledby="sessions-heading">
-	<Card>
-		<h2 id="sessions-heading" class="text-heading">{m.settings_sessions_title()}</h2>
-		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_sessions_intro()}</p>
+	<h2 id="sessions-heading" class="text-heading">{m.settings_sessions_title()}</h2>
 
-		<Notices bind:this={notices} {notice} focusable class="mt-4" />
+	<Notices bind:this={notices} {notice} focusable class="mt-4" />
 
-		<ItemList
-			label={m.settings_sessions_list_label()}
-			items={data.sessions}
-			itemKey={(session: Session) => session.id}
-			class="mt-6"
+	<div class="mt-4">
+		<DataTable
+			caption={m.settings_sessions_caption()}
+			{path}
+			table={data.table}
+			{columns}
+			rows={data.sessions}
+			rowKey={(session: Session) => session.id}
+			searchLabel={m.settings_sessions_search()}
+			{filters}
+			{loading}
+			verticalAlign="middle"
+			expandLabel={(session: Session) =>
+				m.settings_sessions_details_for({ device: deviceOf(session) })}
 		>
-			{#snippet details(session: Session)}
-				{@const device = session.device ?? m.settings_sessions_device_unknown()}
-				{@const network = networkLabel(session.network)}
-				<div class="flex flex-wrap items-center gap-2">
-					<p class="font-bold [overflow-wrap:anywhere]">{device}</p>
-					{#if session.current}
-						<Chip tone="accent">{m.settings_sessions_current()}</Chip>
-					{/if}
-				</div>
-				<p class="text-caption text-ink-muted">
-					{m.settings_sessions_started({
-						when: formatMoment(session.createdAt, locale, data.timeZone)
-					})}
-				</p>
-				<p class="text-caption text-ink-muted">
-					{m.settings_sessions_active({
-						day: formatDay(session.lastActive, locale, data.timeZone)
-					})}
-				</p>
-				{#if network !== null}
-					<p class="text-caption text-ink-muted">{network}</p>
-				{/if}
-			{/snippet}
-			{#snippet actions(session: Session)}
-				{#if session.current}
+			{#snippet cell(session: Session, column: DataColumn<Session>)}
+				{#if column.id === 'device'}
+					<span class="flex flex-wrap items-center gap-2">
+						<span class="font-bold [overflow-wrap:anywhere]">{deviceOf(session)}</span>
+						{#if session.current}
+							<Chip tone="accent">{m.settings_sessions_current()}</Chip>
+						{/if}
+					</span>
+				{:else if column.id === 'createdAt'}
+					<time datetime={session.createdAt}>
+						{formatMoment(session.createdAt, locale, data.timeZone)}
+					</time>
+				{:else if column.id === 'lastActive'}
+					<time datetime={session.lastActive}>
+						{formatDay(session.lastActive, locale, data.timeZone)}
+					</time>
+				{:else if column.id === 'network'}
+					{networkLabel(session.network) ?? '–'}
+				{:else if session.current}
 					<!-- Ending the session of this browser is signing out. -->
 					<form method="POST" action={resolve('/sign-out')}>
-						<Button type="submit" variant="secondary">
+						<Button type="submit" variant="secondary" size="dense">
 							{m.settings_sessions_sign_out()}
 						</Button>
 					</form>
@@ -139,39 +176,47 @@
 						<Button
 							type="submit"
 							variant="secondary"
+							size="dense"
 							disabled={ending === session.id}
-							aria-label={m.settings_sessions_end_for({
-								device: session.device ?? m.settings_sessions_device_unknown()
-							})}
+							aria-label={m.settings_sessions_end_for({ device: deviceOf(session) })}
 						>
 							{m.settings_sessions_end()}
 						</Button>
 					</form>
 				{/if}
 			{/snippet}
-		</ItemList>
-		<p class="mt-3 text-caption text-ink-muted">{m.settings_sessions_active_help()}</p>
+			{#snippet actions()}
+				{#if data.otherCount > 0}
+					<Button
+						variant="secondary"
+						size="dense"
+						disabled={!hydrated.current}
+						onclick={() => (othersOpen = true)}
+					>
+						{m.settings_sessions_others()}
+					</Button>
+				{/if}
+			{/snippet}
+			{#snippet empty()}
+				<EmptyState
+					compact
+					headingLevel={3}
+					title={m.settings_sessions_only_title()}
+					text={m.settings_sessions_only_text()}
+				/>
+			{/snippet}
+		</DataTable>
+	</div>
 
-		{#if others.length === 0}
-			<EmptyState
-				compact
-				headingLevel={3}
-				title={m.settings_sessions_only_title()}
-				text={m.settings_sessions_only_text()}
-				class="mt-4"
-			/>
-		{:else}
-			<div class="mt-4">
-				<Button
-					variant="secondary"
-					disabled={!hydrated.current}
-					onclick={() => (othersOpen = true)}
-				>
-					{m.settings_sessions_others()}
-				</Button>
-			</div>
-		{/if}
-	</Card>
+	{#if data.otherCount === 0 && data.sessions.length > 0}
+		<EmptyState
+			compact
+			headingLevel={3}
+			title={m.settings_sessions_only_title()}
+			text={m.settings_sessions_only_text()}
+			class="mt-4"
+		/>
+	{/if}
 </section>
 
 <Dialog
