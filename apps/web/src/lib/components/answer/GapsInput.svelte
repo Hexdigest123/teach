@@ -72,8 +72,7 @@
 						inline
 						size="dense"
 						{disabled}
-						onchange={(event: Event & { currentTarget: HTMLSelectElement }) =>
-							fill(part.id, event.currentTarget.value)}
+						onchange={(next: string) => fill(part.id, next)}
 						invalid={!!error}
 					/>
 				</span>

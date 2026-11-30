@@ -24,7 +24,8 @@ describe('GapsInput', () => {
 		const screen = await render(GapsInput, { legend: 'Fill in', parts, onchange });
 		await screen.getByRole('textbox', { name: 'Gap 1 of 2' }).fill('-2');
 		expect(onchange).toHaveBeenLastCalledWith({ g1: '-2' });
-		await screen.getByRole('combobox', { name: 'Gap 2 of 2' }).selectOptions('zero');
+		await screen.getByRole('combobox', { name: 'Gap 2 of 2' }).click();
+		await screen.getByRole('option', { name: 'zero' }).click();
 		expect(onchange).toHaveBeenLastCalledWith({ g1: '-2', g2: 'zero' });
 	});
 
@@ -42,7 +43,9 @@ describe('GapsInput', () => {
 			value: { g1: '7', g2: 'full' }
 		});
 		await expect.element(screen.getByRole('textbox', { name: 'Gap 1 of 2' })).toHaveValue('7');
-		await expect.element(screen.getByRole('combobox', { name: 'Gap 2 of 2' })).toHaveValue('full');
+		await expect
+			.element(screen.getByRole('combobox', { name: 'Gap 2 of 2' }))
+			.toHaveTextContent('full');
 	});
 
 	it('cannot be changed when disabled', async () => {
