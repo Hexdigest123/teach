@@ -41,6 +41,7 @@ export type { PasskeyCredential, PasskeyErrorCode, PasskeySummary } from './quer
 export { getLatestPolicy, insertPolicy } from './queries/policy';
 export type { NewPolicy, Policy } from './queries/policy';
 export {
+	changeUserEmail,
 	countUsers,
 	findUserByEmail,
 	findUserById,

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createInvitation, revokeInvitation } from './queries/invitation';
 import {
+	changeUserEmail,
 	countUsers,
 	findUserByEmail,
 	findUserById,
@@ -233,5 +235,144 @@ describe('giving a person a role', () => {
 		const ids = await listUserIds(database.db);
 		expect(ids.length).toBeGreaterThanOrEqual(3);
 		expect(new Set(ids).size).toBe(ids.length);
+	});
+});
+
+describe('changing the address of an account', () => {
+	let database: TestDatabase;
+	let counter = 0;
+	const now = new Date('2026-12-01T12:00:00Z');
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+	});
+	afterAll(() => database.drop());
+
+	const person = async (verified = false): Promise<{ id: string; email: string }> => {
+		const email = `change${++counter}@example.org`;
+		const [row] = await database.db
+			.insert(schema.user)
+			.values({ name: `Person ${counter}`, email, emailVerified: verified })
+			.returning();
+		if (!row) throw new Error('the user was not stored');
+		return { id: row.id, email };
+	};
+
+	const stored = async (id: string) =>
+		(
+			await database.pool.query<{ email: string; email_verified: boolean }>(
+				'select email, email_verified from "user" where id = $1',
+				[id]
+			)
+		).rows[0];
+	const codeOf = (promise: Promise<unknown>) =>
+		promise.then(
+			() => undefined,
+			(error: unknown) => (error instanceof UserError ? error.code : error)
+		);
+
+	it('changes the address, marks it as verified, and returns the old one', async () => {
+		const one = await person(false);
+		const result = await changeUserEmail(database.db, one.id, 'new.address@example.org', now);
+		expect(result).toMatchObject({
+			previous: one.email,
+			user: { id: one.id, email: 'new.address@example.org' }
+		});
+		expect(await stored(one.id)).toEqual({
+			email: 'new.address@example.org',
+			email_verified: true
+		});
+		expect(await findUserByEmail(database.db, one.email)).toBeUndefined();
+		expect((await findUserByEmail(database.db, 'new.address@example.org'))?.id).toBe(one.id);
+	});
+
+	it('writes the address in lower case and without the space around it, as every address is', async () => {
+		const one = await person();
+		await changeUserEmail(database.db, one.id, '  Mixed.Case@Example.ORG ', now);
+		expect((await stored(one.id))?.email).toBe('mixed.case@example.org');
+	});
+
+	it('refuses what is not an address', async () => {
+		const one = await person();
+		for (const text of ['', 'nonsense', 'a@b', 'two words@example.org', 'a@@example.org']) {
+			expect(await codeOf(changeUserEmail(database.db, one.id, text, now)), text).toBe(
+				'invalid_email'
+			);
+		}
+		expect((await stored(one.id))?.email).toBe(one.email);
+	});
+
+	it('refuses the address that the account has, in any spelling', async () => {
+		const one = await person();
+		expect(await codeOf(changeUserEmail(database.db, one.id, one.email.toUpperCase(), now))).toBe(
+			'unchanged'
+		);
+	});
+
+	it('refuses an address that another account has, in any spelling, and changes nothing', async () => {
+		const one = await person();
+		const other = await person();
+		expect(await codeOf(changeUserEmail(database.db, one.id, other.email.toUpperCase(), now))).toBe(
+			'email_taken'
+		);
+		expect((await stored(one.id))?.email).toBe(one.email);
+		expect((await stored(other.id))?.email).toBe(other.email);
+	});
+
+	it('refuses an address with an invitation that is pending, but not one that is accepted, revoked or expired', async () => {
+		const one = await person();
+		const pending = await createInvitation(
+			database.db,
+			{ email: 'pending.target@example.org', role: 'member' },
+			{ id: null },
+			now
+		);
+		expect(
+			await codeOf(changeUserEmail(database.db, one.id, 'pending.target@example.org', now))
+		).toBe('invitation_pending');
+		expect((await stored(one.id))?.email).toBe(one.email);
+
+		await revokeInvitation(database.db, pending.invitation.id, { id: null }, now);
+		await changeUserEmail(database.db, one.id, 'pending.target@example.org', now);
+		expect((await stored(one.id))?.email).toBe('pending.target@example.org');
+
+		const two = await person();
+		await createInvitation(
+			database.db,
+			{ email: 'expired.target@example.org', role: 'member' },
+			{ id: null },
+			new Date('2026-11-01T12:00:00Z')
+		);
+		await changeUserEmail(database.db, two.id, 'expired.target@example.org', now);
+		expect((await stored(two.id))?.email).toBe('expired.target@example.org');
+	});
+
+	it('refuses an account that does not exist', async () => {
+		expect(
+			await codeOf(
+				changeUserEmail(database.db, '00000000-0000-7000-8000-000000000000', 'x.y@example.org', now)
+			)
+		).toBe('not_found');
+	});
+
+	it('does not leave an address that is both an account and an invitation when the two happen together', async () => {
+		for (let round = 0; round < 5; round++) {
+			const one = await person();
+			const target = `race${round}.${counter}@example.org`;
+			await Promise.allSettled([
+				changeUserEmail(database.db, one.id, target, now),
+				createInvitation(database.db, { email: target, role: 'member' }, { id: null }, now)
+			]);
+			const accounts = (
+				await database.pool.query('select 1 from "user" where email = $1', [target])
+			).rows.length;
+			const invitations = (
+				await database.pool.query(
+					'select 1 from invitation where email = $1 and accepted_at is null and revoked_at is null',
+					[target]
+				)
+			).rows.length;
+			expect(accounts + invitations, target).toBe(1);
+		}
 	});
 });

@@ -1,7 +1,9 @@
-import type { UserRole } from '@teach/core';
+import { isEmailAddress, normaliseEmail, type UserRole } from '@teach/core';
 import { and, count, desc, eq, ilike, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { passkey, user } from '../schema';
+import { violatedConstraint } from './errors';
+import { findPendingInvitation } from './invitation';
 import { containsPattern } from './search';
 
 /** The part of a user that sign-in and mail need. */
@@ -112,7 +114,15 @@ export async function listUsers(
 }
 
 /** Why a change to an account was refused. */
-export type UserErrorCode = 'not_found' | 'last_admin';
+export type UserErrorCode =
+	| 'not_found'
+	| 'last_admin'
+	| 'invalid_email'
+	| 'unchanged'
+	/** Another account has the address. */
+	| 'email_taken'
+	/** An invitation for the address is pending, and would fail when it was accepted. */
+	| 'invitation_pending';
 
 export class UserError extends Error {
 	readonly code: UserErrorCode;
@@ -166,5 +176,59 @@ export async function setUserRole(
 			.returning(summaryColumns);
 		if (!changed) throw new Error('The role was not changed');
 		return { user: changed, previous: current.role, changed: true };
+	});
+}
+
+/**
+ * Gives an account another email address, which the caller vouches for: it is stored as verified.
+ * The address is normalised like every address (lower case) and refused when it is not an address
+ * (`invalid_email`), when it is the account's own (`unchanged`), when another account has it
+ * (`email_taken`) or when an invitation for it is pending (`invitation_pending`), which could never
+ * be accepted afterwards. Changing an address and inviting one take turns, as inviting does with
+ * itself, so that an address is never both. Sessions hold a copy of the address, so whoever changes
+ * it also ends the sessions of the person, and says so to the old address and the new one.
+ */
+export async function changeUserEmail(
+	db: Executor,
+	userId: string,
+	newEmail: string,
+	now: Date
+): Promise<{ user: UserSummary; previous: string }> {
+	const email = normaliseEmail(newEmail);
+	if (!isEmailAddress(email)) throw new UserError('invalid_email');
+
+	return db.transaction(async (tx) => {
+		// The lock that createInvitation takes for an address.
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`invitation:${email}`}))`);
+		const [current] = await tx
+			.select(summaryColumns)
+			.from(user)
+			.where(eq(user.id, userId))
+			.for('update');
+		if (!current) throw new UserError('not_found');
+		if (current.email === email) throw new UserError('unchanged');
+
+		const [taken] = await tx
+			.select({ id: user.id })
+			.from(user)
+			.where(eq(user.email, email))
+			.limit(1);
+		if (taken) throw new UserError('email_taken');
+		if ((await findPendingInvitation(tx, email, now)) !== undefined) {
+			throw new UserError('invitation_pending');
+		}
+
+		try {
+			const [changed] = await tx
+				.update(user)
+				.set({ email, emailVerified: true })
+				.where(eq(user.id, userId))
+				.returning(summaryColumns);
+			if (!changed) throw new Error('The address was not changed');
+			return { user: changed, previous: current.email };
+		} catch (error) {
+			if (violatedConstraint(error) === 'user_email_unique') throw new UserError('email_taken');
+			throw error;
+		}
 	});
 }

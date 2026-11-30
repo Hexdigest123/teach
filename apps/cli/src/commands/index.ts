@@ -4,7 +4,7 @@ import { auditTail } from './audit';
 import { dbExport, dbMigrate, dbRestore } from './database';
 import { invitationsList, invitationsRevoke } from './invitations';
 import { status } from './status';
-import { userSignOut } from './user';
+import { userSetEmail, userSignOut } from './user';
 import { usersList } from './users';
 
 /** Every command, in the order that `teach --help` lists them. */
@@ -14,6 +14,7 @@ export const commands: readonly Command[] = [
 	adminInvite,
 	adminPromote,
 	adminDemote,
+	userSetEmail,
 	userSignOut,
 	invitationsList,
 	invitationsRevoke,
