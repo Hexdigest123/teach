@@ -4,8 +4,14 @@
 	import { page } from '$app/state';
 	import { DISPLAY_NAME_MAX_LENGTH, INVITATION_VALID_DAYS } from '@teach/core';
 	import { onMount } from 'svelte';
+	import { pageTitle } from '#lib/brand.ts';
+	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import Field from '#lib/components/Field.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import Link from '#lib/components/Link.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { formatMoment } from '#lib/format.ts';
 	import { useHydrated } from '#lib/hydrated.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -77,7 +83,7 @@
 	);
 
 	let submitting = $state(false);
-	let nameInput = $state<HTMLInputElement>();
+	let nameInput = $state<HTMLInputElement | null>(null);
 
 	const submit: SubmitFunction = () => {
 		submitting = true;
@@ -91,85 +97,50 @@
 	$effect(() => {
 		if (nameProblem !== null) nameInput?.focus();
 	});
-
-	const fieldClass =
-		'min-h-12 w-full rounded-control border-2 border-line-strong bg-surface-raised px-3 text-ink read-only:text-ink-muted';
-	const noticeClass =
-		'mt-4 flex items-start gap-3 rounded-control border-2 border-line-strong bg-surface-sunken px-3 py-2 text-ink';
-	const markerClass =
-		'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-ink text-sm leading-none font-black';
-	const linkClass =
-		'inline-flex min-h-11 items-center font-bold text-accent-text underline underline-offset-2';
 </script>
 
 <svelte:head>
-	<title>{title} · teach</title>
+	<title>{pageTitle(title)}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-{#snippet heading(title: string, text: string)}
-	<h1 class="text-display">{title}</h1>
-	<p class="mt-3 max-w-prose text-ink-muted">{text}</p>
-{/snippet}
-
-{#snippet notice(text: string)}
-	<p class={noticeClass}>
-		<span class={markerClass} aria-hidden="true">!</span>
-		<span>{text}</span>
-	</p>
-{/snippet}
-
 <div class="mx-auto max-w-md">
 	{#if view === 'form' && data.state === 'valid'}
-		<h1 class="text-display">{m.invite_title()}</h1>
-		<p class="mt-3 text-ink-muted">
-			{data.inviter === null
+		<PageHeader
+			title={m.invite_title()}
+			text={data.inviter === null
 				? m.invite_intro_anonymous()
 				: m.invite_intro({ inviter: data.inviter })}
-		</p>
+		/>
 		<div class="mt-6">
 			<Card>
 				<form method="POST" novalidate use:enhance={submit} aria-busy={submitting}>
-					<div class="grid gap-1.5">
-						<label for="email" class="font-medium">{m.invite_email_label()}</label>
-						<input
-							id="email"
-							type="email"
-							readonly
-							value={data.email}
-							aria-describedby="email-hint"
-							class={fieldClass}
-						/>
-						<p id="email-hint" class="text-caption text-ink-muted">{m.invite_email_hint()}</p>
-					</div>
-					<div class="mt-4 grid gap-1.5">
-						<label for="name" class="font-medium">{m.invite_name_label()}</label>
-						<input
-							id="name"
+					<Field label={m.invite_email_label()} hint={m.invite_email_hint()}>
+						<Input type="email" readonly value={data.email} />
+					</Field>
+					<Field
+						label={m.invite_name_label()}
+						hint={m.invite_name_hint()}
+						error={nameProblem === null ? null : nameProblemText}
+						class="mt-4"
+					>
+						<Input
 							name="name"
 							type="text"
 							autocomplete="name"
 							maxlength={DISPLAY_NAME_MAX_LENGTH}
 							required
 							value={typedName}
-							aria-invalid={nameProblem === null ? undefined : 'true'}
-							aria-describedby={nameProblem === null ? 'name-hint' : 'name-error name-hint'}
-							class={fieldClass}
-							bind:this={nameInput}
+							bind:ref={nameInput}
 							readonly={submitting}
 						/>
-						<p id="name-hint" class="text-caption text-ink-muted">{m.invite_name_hint()}</p>
-					</div>
-					<input type="hidden" name="timeZone" value={timeZone} />
-					<div role="alert">
-						{#if nameProblem !== null}
-							<div id="name-error">{@render notice(nameProblemText)}</div>
-						{:else if form?.problem === 'failed'}
-							{@render notice(m.invite_failed_form())}
-						{/if}
-					</div>
-					<div class="mt-4 grid">
-						<Button type="submit" disabled={submitting}>
+					</Field>
+					<Input type="hidden" name="timeZone" value={timeZone} />
+					{#if form?.problem === 'failed'}
+						<Alert tone="error" class="mt-4">{m.invite_failed_form()}</Alert>
+					{/if}
+					<div class="mt-4">
+						<Button type="submit" fullWidth disabled={submitting}>
 							{submitting ? m.invite_submitting() : m.invite_submit()}
 						</Button>
 					</div>
@@ -181,23 +152,23 @@
 			</Card>
 		</div>
 	{:else if view === 'expired'}
-		{@render heading(
-			m.invite_expired_title(),
-			m.invite_expired_text({ days: INVITATION_VALID_DAYS })
-		)}
+		<PageHeader
+			title={m.invite_expired_title()}
+			text={m.invite_expired_text({ days: INVITATION_VALID_DAYS })}
+		/>
 		<p class="mt-6 text-ink-muted">{m.invite_have_account()}</p>
-		<a href={signInHref} class={linkClass}>{m.invite_to_sign_in()}</a>
+		<Link href={signInHref}>{m.invite_to_sign_in()}</Link>
 	{:else if view === 'invalid'}
-		{@render heading(m.invite_invalid_title(), m.invite_invalid_text())}
+		<PageHeader title={m.invite_invalid_title()} text={m.invite_invalid_text()} />
 		<p class="mt-6 text-ink-muted">{m.invite_have_account()}</p>
-		<a href={signInHref} class={linkClass}>{m.invite_to_sign_in()}</a>
+		<Link href={signInHref}>{m.invite_to_sign_in()}</Link>
 	{:else if view === 'account_exists'}
-		{@render heading(m.invite_exists_title(), m.invite_exists_text())}
-		<a href={signInHref} class="mt-4 {linkClass}">{m.invite_to_sign_in()}</a>
+		<PageHeader title={m.invite_exists_title()} text={m.invite_exists_text()} />
+		<Link href={signInHref} class="mt-4">{m.invite_to_sign_in()}</Link>
 	{:else if view === 'rate-limited'}
-		{@render heading(m.invite_limited_title(), m.invite_limited_text())}
+		<PageHeader title={m.invite_limited_title()} text={m.invite_limited_text()} />
 	{:else if view === 'signed-in'}
-		{@render heading(m.invite_signed_in_title(), m.invite_signed_in_text({ who }))}
+		<PageHeader title={m.invite_signed_in_title()} text={m.invite_signed_in_text({ who })} />
 		<div class="mt-6">
 			<Card>
 				<div class="grid gap-4">
@@ -205,14 +176,14 @@
 						<Button type="submit">{m.invite_signed_in_continue()}</Button>
 					</form>
 					<form method="POST" action={resolve('/sign-out')} class="grid">
-						<input type="hidden" name="redirectTo" value={page.url.pathname} />
+						<Input type="hidden" name="redirectTo" value={page.url.pathname} />
 						<Button type="submit" variant="secondary">{m.invite_signed_in_sign_out()}</Button>
 					</form>
 				</div>
 			</Card>
 		</div>
 	{:else}
-		{@render heading(m.invite_failed_title(), m.invite_failed_text())}
+		<PageHeader title={m.invite_failed_title()} text={m.invite_failed_text()} />
 		<div class="mt-6">
 			<Button variant="secondary" disabled={!hydrated.current} onclick={() => location.reload()}>
 				{m.invite_retry()}
