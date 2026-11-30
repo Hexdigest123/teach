@@ -16,6 +16,7 @@ from .compose import (
     compose_claims,
     compose_elaborate,
     compose_probes,
+    compose_step_proof,
     compose_prove,
     parse_claims,
     parse_statement,
@@ -203,6 +204,21 @@ class LeanService:
         claims = parse_claims(request.get("steps"))
         composed = compose_assembled(statement, claims)
         return self._prove_composed(statement, composed, request)
+
+    # -- T6 -------------------------------------------------------------------------------
+    def prove_step(self, request: dict[str, Any]) -> dict[str, Any]:
+        statement = parse_statement(request.get("statement"))
+        claims = parse_claims(request.get("steps"))
+        index, proof = request.get("index"), request.get("proof")
+        if not isinstance(index, int) or isinstance(index, bool) or not isinstance(proof, str):
+            raise SpecError("proof", "index must be a number and proof must be text")
+        composed = compose_step_proof(statement, claims, index, proof)
+        run, finished = self._execute(composed, request)
+        body = self._envelope(composed, run, finished)
+        audit = audit_messages(composed, run.messages, finished=finished)
+        accepted = audit.accepted and body["status"] == "done" and not body["global"]
+        reason = "ok" if accepted else (body["status"] if body["status"] != "done" else audit.reason)
+        return {**body, "accepted": accepted, "reason": reason, "axioms": audit.axioms, "index": index}
 
     # -- A4 -------------------------------------------------------------------------------
     def probe(self, request: dict[str, Any]) -> dict[str, Any]:

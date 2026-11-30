@@ -329,6 +329,34 @@ def compose_assembled(statement: Statement, claims: list[Claim]) -> Composed:
     return compose_prove(statement, "\n".join(lines))
 
 
+STEP_THEOREM = "teach_step"
+
+
+def compose_step_proof(statement: Statement, claims: list[Claim], index: int, proof: str) -> Composed:
+    """A proof of one claim of a learner's proof, given every earlier claim as a hypothesis:
+    the formaliser's own proof (T6). It is a theorem of its own so that its axioms can be
+    audited; it says nothing about how the learner justified the step."""
+    if not 1 <= index <= len(claims):
+        raise SpecError("steps", "index is outside the steps")
+    findings = scan_body(proof)
+    if findings:
+        raise SpecError("proof_scan", "the proof contains a construct that is not allowed", findings)
+    given = f"{statement.binders} {_hypotheses(claims, index)}".strip()
+    writer = _Writer(header_of(statement))
+    header_lines = len(writer.lines)
+    writer.add(
+        f"theorem {STEP_THEOREM} {given} : {claims[index - 1].claim} := by\n"
+        f"{_indent(proof.strip(chr(10)))}",
+        ("proof", "proof"),
+    )
+    audit = writer.next_line
+    writer.add(f"#print axioms {STEP_THEOREM}")
+    composed = writer.finish(header_lines)
+    composed.audit_line = audit
+    composed.theorem = STEP_THEOREM
+    return composed
+
+
 def compose_probes(statement: Statement, trivial: tuple[str, ...], contradiction: tuple[str, ...]) -> Composed:
     writer = _Writer(header_of(statement))
     header_lines = len(writer.lines)

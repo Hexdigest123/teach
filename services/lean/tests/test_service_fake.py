@@ -133,3 +133,13 @@ def test_a_crashed_kernel_is_never_accepted() -> None:
 def test_a_bad_timeout_is_a_spec_error(fake_service) -> None:
     with pytest.raises(SpecError):
         fake_service.elaborate({"statement": stmt(), "timeout_ms": 5})
+
+
+def test_prove_step_audits_its_own_theorem(fake_service) -> None:
+    steps = [{"claim": "2 * x = 6", "tactic": "omega"}, {"claim": "x = 3", "tactic": "omega"}]
+    r = fake_service.prove_step({"statement": stmt(), "steps": steps, "index": 2, "proof": "omega"})
+    assert r["accepted"] and r["index"] == 2
+    with pytest.raises(SpecError):
+        fake_service.prove_step({"statement": stmt(), "steps": steps, "index": 3, "proof": "omega"})
+    with pytest.raises(SpecError):
+        fake_service.prove_step({"statement": stmt(), "steps": steps, "index": 1, "proof": "sorry"})

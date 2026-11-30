@@ -4,6 +4,7 @@ POST /v1/elaborate   A2: does the statement elaborate
 POST /v1/prove       A3, T6: does this tactic proof close the approved statement
 POST /v1/claims      T3, T4, T6: one result per claim of a learner's proof (or a refutation)
 POST /v1/assemble    T7: the assembled proof against the approved statement
+POST /v1/prove_step  T6: the formaliser's own proof of one claim
 POST /v1/probe       A4: is the statement closed by trivial automation, is it contradictory
 GET  /health, GET /version
 """
@@ -25,6 +26,7 @@ ROUTES = {
     "/v1/prove": "prove",
     "/v1/claims": "claims",
     "/v1/assemble": "assemble",
+    "/v1/prove_step": "prove_step",
     "/v1/probe": "probe",
 }
 

@@ -127,3 +127,11 @@ def test_every_check_is_a_fresh_process(real_kernel) -> None:
     first = kernel_run(real_kernel, "theorem leftover : True := trivial\n")
     second = kernel_run(real_kernel, "#check leftover\n")
     assert any(m.severity == "error" for m in second.messages) and not first.timed_out
+
+
+def test_prove_step_with_earlier_claims_as_hypotheses(service) -> None:
+    steps = [{"claim": "2 * x = 6", "tactic": "omega"}, {"claim": "x = 3", "tactic": "omega"}]
+    ok = service.prove_step({"statement": STATEMENT, "steps": steps, "index": 2, "proof": "omega", "timeout_ms": 120000})
+    assert ok["accepted"]
+    bad = service.prove_step({"statement": STATEMENT, "steps": [{"claim": "x = 4", "tactic": "omega"}], "index": 1, "proof": "omega", "timeout_ms": 120000})
+    assert not bad["accepted"]
