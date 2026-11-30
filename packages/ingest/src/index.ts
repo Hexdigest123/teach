@@ -20,3 +20,25 @@ export { mapTasksToSkills } from './tasks/map';
 export type { MapSkill, MapTask, MappingResult } from './tasks/map';
 export { PRIMARY_SHARE, computeExamWeights, countedTasks, taskShares } from './tasks/weights';
 export type { TaskShare, WeightMapping, WeightResult, WeightTask } from './tasks/weights';
+export {
+	DraftBusy,
+	courseChunkSetHash,
+	enqueueMapping,
+	mappingInput,
+	mergeDraft,
+	reviewReport,
+	runDraftGraph,
+	runExtractTasks,
+	runMapTasks,
+	runParse,
+	runSegment
+} from './stages';
+export type {
+	DocumentInput,
+	Enqueue,
+	EnqueueOutcome,
+	FileStore,
+	MapOutcome,
+	MappingInput,
+	StageContext
+} from './stages';

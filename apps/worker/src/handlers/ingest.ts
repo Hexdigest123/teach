@@ -1,0 +1,149 @@
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from '@teach/config';
+import type { Db } from '@teach/db';
+import {
+	ModelFailure,
+	createPdfiumReader,
+	runDraftGraph,
+	runExtractTasks,
+	runMapTasks,
+	runParse,
+	runSegment,
+	type Enqueue,
+	type FileStore,
+	type ModelGateway,
+	type PdfReader,
+	type StageContext
+} from '@teach/ingest';
+import { jobDefinitions, type InputOf } from '@teach/jobs';
+import { createJobSystem } from '@teach/jobs/queue';
+import { Keyring, createDbStore, createGateway, redisSpendCache } from '@teach/llm';
+import { createFilesystemDriver } from '@teach/storage';
+import { UnrecoverableError } from 'bullmq';
+import { Redis } from 'ioredis';
+import type { JobContext, JobHandlers } from '../handler';
+
+/** What the ingestion handlers need from the outside. The tests bring their own. */
+export interface IngestRuntime {
+	storage: FileStore;
+	pdfReader: () => Promise<PdfReader>;
+	/** The gateway and the queue for a database. Made once per database. */
+	forDb(db: Db): { gateway: ModelGateway; enqueue: Enqueue };
+}
+
+type IngestKind =
+	| 'ingest.parse'
+	| 'ingest.segment'
+	| 'ingest.extract-tasks'
+	| 'ingest.draft-graph'
+	| 'ingest.map-tasks';
+
+/**
+ * A failure that waiting cannot cure ends the job at once: a budget that is reached (the
+ * pipeline stays resumable: the row is put back into the queue when the budget is raised) and a
+ * slot that is not set up. Anything else is retried by the queue.
+ */
+function translate(error: unknown): unknown {
+	if (error instanceof ModelFailure && error.kind !== 'transient')
+		return new UnrecoverableError(error.message);
+	return error;
+}
+
+export function createIngestHandlers(
+	runtime: IngestRuntime
+): Pick<JobHandlers<typeof jobDefinitions>, IngestKind> {
+	function handler<Kind extends IngestKind>(
+		run: (ctx: StageContext, input: InputOf<(typeof jobDefinitions)[Kind]>) => Promise<unknown>
+	) {
+		return async (context: JobContext<InputOf<(typeof jobDefinitions)[Kind]>>): Promise<void> => {
+			const { gateway, enqueue } = runtime.forDb(context.db);
+			const courseId = (context.input as { courseId: string }).courseId;
+			const stage: StageContext = {
+				db: context.db,
+				courseId,
+				userId: context.run.userId,
+				jobRunId: context.run.id,
+				gateway,
+				storage: runtime.storage,
+				pdfReader: runtime.pdfReader,
+				enqueue,
+				progress: (done, total) => context.progress(done, total),
+				commit: (effect) => context.commit(effect)
+			};
+			try {
+				await run(stage, context.input);
+			} catch (error) {
+				throw translate(error);
+			}
+		};
+	}
+	return {
+		'ingest.parse': handler<'ingest.parse'>(runParse),
+		'ingest.segment': handler<'ingest.segment'>(runSegment),
+		'ingest.extract-tasks': handler<'ingest.extract-tasks'>(runExtractTasks),
+		'ingest.draft-graph': handler<'ingest.draft-graph'>(runDraftGraph),
+		'ingest.map-tasks': handler<'ingest.map-tasks'>(runMapTasks)
+	};
+}
+
+/**
+ * The runtime of the worker process, made when the first ingestion job runs, so that a worker
+ * without a master key or a storage directory still serves the other queues. Files are read
+ * from the directory the web app writes to: STORAGE_DIR, or `apps/web/data/storage`, which is
+ * where the web app's default (`data/storage` under its working directory) falls when it is
+ * started from `apps/web`.
+ */
+export function defaultIngestRuntime(): IngestRuntime {
+	let shared:
+		| {
+				storage: FileStore;
+				redis: Redis;
+				keyring: Keyring;
+				redisUrl: string;
+		  }
+		| undefined;
+	const made = new WeakMap<object, { gateway: ModelGateway; enqueue: Enqueue }>();
+	let reader: Promise<PdfReader> | undefined;
+
+	const open = () => {
+		if (shared) return shared;
+		const env = parseEnv(process.env, [
+			'REDIS_URL',
+			'MASTER_KEY',
+			'MASTER_KEY_RETIRED',
+			'STORAGE_DIR'
+		]);
+		const directory =
+			env.STORAGE_DIR ?? fileURLToPath(new URL('../../../web/data/storage', import.meta.url));
+		const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
+		redis.on('error', () => {});
+		shared = {
+			storage: createFilesystemDriver(directory),
+			redis,
+			keyring: Keyring.fromEnv(env),
+			redisUrl: env.REDIS_URL
+		};
+		return shared;
+	};
+
+	return {
+		get storage(): FileStore {
+			return open().storage;
+		},
+		pdfReader: () => (reader ??= createPdfiumReader()),
+		forDb(db) {
+			const known = made.get(db);
+			if (known) return known;
+			const { redis, keyring, redisUrl } = open();
+			const system = createJobSystem({ db, redisUrl, definitions: jobDefinitions });
+			const created = {
+				gateway: createGateway({
+					store: createDbStore({ db, keyring, cache: redisSpendCache(redis) })
+				}),
+				enqueue: ((kind, input, target) => system.enqueue(kind, input, target)) as Enqueue
+			};
+			made.set(db, created);
+			return created;
+		}
+	};
+}

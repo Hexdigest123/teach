@@ -12,9 +12,11 @@
 	"dependencies": {
 		"@teach/config": "workspace:*",
 		"@teach/db": "workspace:*",
+		"@teach/ingest": "workspace:*",
 		"@teach/jobs": "workspace:*",
-		"@teach/prompts": "workspace:*",
 		"@teach/llm": "workspace:*",
+		"@teach/prompts": "workspace:*",
+		"@teach/storage": "workspace:*",
 		"@teach/verify": "workspace:*",
 		"bullmq": "^6.7.10",
 		"drizzle-orm": "^0.45.4",

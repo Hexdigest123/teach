@@ -1,6 +1,7 @@
 import type { jobDefinitions } from '@teach/jobs';
 import type { JobHandlers } from '../handler';
 import { explainHandler } from './explain';
+import { createIngestHandlers, defaultIngestRuntime } from './ingest';
 import { selftestHandler } from './selftest';
 import { studyCheckHandler } from './study-check';
 
@@ -8,5 +9,6 @@ import { studyCheckHandler } from './study-check';
 export const handlers: JobHandlers<typeof jobDefinitions> = {
 	'explain.attempt': explainHandler,
 	'study.check': studyCheckHandler,
-	'system.selftest': selftestHandler
+	'system.selftest': selftestHandler,
+	...createIngestHandlers(defaultIngestRuntime())
 };
