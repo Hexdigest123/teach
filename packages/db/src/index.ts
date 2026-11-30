@@ -186,3 +186,19 @@ export {
 	type ModelRole,
 	type ProviderKind
 } from './schema';
+export {
+	applyAttemptXp,
+	applyFinishedSession,
+	getGameState,
+	listBadges,
+	listXpEvents,
+	loadGameLog,
+	loadRulesFor,
+	rebuildGame,
+	recordResolvedAttempt,
+	refreshBadges,
+	setGameMode,
+	setSoundEffects,
+	settleQuests
+} from './queries/game';
+export type { BadgeAwardRow, GameOptions, GameStateRecord, XpEventRow } from './queries/game';
