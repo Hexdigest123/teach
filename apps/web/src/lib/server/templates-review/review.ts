@@ -199,8 +199,17 @@ export async function approveBatchAction(
 	const { user } = await ownBatch(deps, event, courseId, batchId);
 	try {
 		const result = await applyBulkReview(deps.db, { courseId, userId: user.id, batchId });
-		await audit(deps, event, 'review.bulk.approve', 'course', courseId, { ...result });
-		return { form: 'approve', done: true as const, ...result };
+		await audit(deps, event, 'review.bulk.approve', 'course', courseId, {
+			approved: result.approved,
+			skipped: result.skipped
+		});
+		await deps.afterApprove?.({ courseId, templateIds: result.approvedIds, userId: user.id });
+		return {
+			form: 'approve',
+			done: true as const,
+			approved: result.approved,
+			skipped: result.skipped
+		};
 	} catch (cause) {
 		return bulkRefusal(cause, 'approve');
 	}

@@ -3,6 +3,8 @@ import { defaultVerifierUrl } from '@teach/verify';
 import { actorFromEvent } from '../auth/index.ts';
 import { getDb } from '../connections.ts';
 import { memberRole, type AuthorDeps } from './access.ts';
+import { approvalFollowUp } from '../templates-review/follow-up.ts';
+import { reviewJobs } from '../templates-review/publish.ts';
 import { connectGateServices } from './ports.ts';
 
 const defaultRunnerUrl = 'http://127.0.0.1:8002';
@@ -18,6 +20,7 @@ export function authorDeps(): AuthorDeps {
 				verifierUrl: VERIFIER_URL ?? defaultVerifierUrl,
 				runnerUrl: RUNNER_URL ?? defaultRunnerUrl
 			}),
-		actorOf: (event) => actorFromEvent(event)
+		actorOf: (event) => actorFromEvent(event),
+		afterApprove: approvalFollowUp(db, reviewJobs)
 	};
 }

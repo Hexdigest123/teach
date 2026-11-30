@@ -261,11 +261,13 @@ export async function reviewTemplateAction(
 	templateId: string,
 	action: TemplateReview
 ) {
-	await requireAuthor(deps, event, courseId);
+	const { user } = await requireAuthor(deps, event, courseId);
 	await existing(deps, courseId, templateId);
 	const row = await reviewTemplate(deps.db, templateId, action);
 	if (row === undefined)
 		return refused('review', action === 'approve' ? 'not_validated' : 'wrong_status');
 	await audit(deps, event, reviewAudit[action], 'item_template', templateId);
+	if (action === 'approve')
+		await deps.afterApprove?.({ courseId, templateIds: [templateId], userId: user.id });
 	return { form: 'review', done: true as const, action };
 }

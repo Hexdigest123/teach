@@ -322,6 +322,8 @@ export async function rejectSampled(
 
 export interface BulkResult {
 	approved: number;
+	/** The templates this call approved. */
+	approvedIds: string[];
 	/** Members that changed after the batch was drawn: edited, rerun, rejected or retired. */
 	skipped: number;
 }
@@ -339,7 +341,7 @@ export async function applyBulkReview(
 		const row = await lockBatch(tx, input);
 		const review = toReview(row);
 		if (review.problem !== null) throw new BulkError(review.problem);
-		let approved = 0;
+		const approvedIds: string[] = [];
 		for (const member of review.members) {
 			const rows = await tx
 				.update(itemTemplate)
@@ -353,13 +355,17 @@ export async function applyBulkReview(
 					)
 				)
 				.returning({ id: itemTemplate.id });
-			approved += rows.length;
+			approvedIds.push(...rows.map((entry) => entry.id));
 		}
 		await tx
 			.update(templateBulkReview)
 			.set({ appliedAt: sql`now()` })
 			.where(eq(templateBulkReview.id, row.id));
-		return { approved, skipped: review.members.length - approved };
+		return {
+			approved: approvedIds.length,
+			approvedIds,
+			skipped: review.members.length - approvedIds.length
+		};
 	});
 }
 

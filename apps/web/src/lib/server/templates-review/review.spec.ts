@@ -11,6 +11,8 @@ import {
 	resolveAttemptAndUpdateState,
 	listVerdicts,
 	saveValidationReport,
+	findCourse,
+	setCourseStatus,
 	updateSkill,
 	schema,
 	type Db
@@ -23,7 +25,9 @@ import { loadFlag, loadFlags, reinstateItemAction, resolveFlagAction } from '../
 import type { FlagDeps } from '../flags/review.ts';
 import { submitFlag } from '../flags/learner.ts';
 import type { SessionUser } from '../auth/types.ts';
+import { reviewTemplateAction } from '../author/templates.ts';
 import { loadCoverage } from './coverage.ts';
+import { approvalFollowUp } from './follow-up.ts';
 import {
 	approveBatchAction,
 	loadBulk,
@@ -408,6 +412,74 @@ describe('the review of a course', () => {
 				(i) => i.courseId === courseId && i.status === 'active'
 			);
 			expect(served).toHaveLength(0);
+		});
+	});
+	describe('what follows an approval', () => {
+		it('queues the first variants and publishes the course once the threshold is reached', async () => {
+			const course = await createCourseWithOwner(db, { ownerId: owner.id, title: 'Statistics' });
+			await addCourseMember(db, course.id, editor.id, 'editor');
+			await setCourseStatus(db, course.id, 'review');
+			const heavy = await createSkill(db, { courseId: course.id, slug: 'h', name: 'Heavy' });
+			const light = await createSkill(db, { courseId: course.id, slug: 'l', name: 'Light' });
+			await updateSkill(db, heavy.id, { examWeight: 0.7 });
+			await updateSkill(db, light.id, { examWeight: 0.3 });
+			const template = await createItemTemplate(db, {
+				courseId: course.id,
+				answerType: 'choice',
+				promptTemplateMd: 'Pick.',
+				generatorCode: 'def generate(rng): return {}',
+				checkerSpec: { schema_version: 1, primitive: 'choice' },
+				skills: [{ skillId: heavy.id, role: 'primary' }]
+			});
+			await saveValidationReport(
+				db,
+				template.id,
+				{
+					schema_version: 1,
+					ran_at: new Date().toISOString(),
+					overall: 'passed',
+					isolation: null,
+					engine: null,
+					fingerprint: 'f',
+					gates: [],
+					samples: []
+				},
+				'validated',
+				template.updatedAt
+			);
+			const queued: { kind: string; input: unknown }[] = [];
+			const jobs = () => ({
+				enqueue: (kind: string, input: unknown) => {
+					queued.push({ kind, input });
+					return Promise.resolve({
+						jobRunId: 'run',
+						outcome: 'queued' as const,
+						status: 'queued' as const
+					});
+				}
+			});
+			const withFollowUp: FlagDeps = { ...deps, afterApprove: approvalFollowUp(db, jobs) };
+
+			// A learner cannot approve, and nothing is queued for it.
+			expect(
+				await outcome(() =>
+					reviewTemplateAction(withFollowUp, event(learner, {}), course.id, template.id, 'approve')
+				)
+			).toBe('http 403');
+			expect(queued).toEqual([]);
+
+			const done = await reviewTemplateAction(
+				withFollowUp,
+				event(editor, {}),
+				course.id,
+				template.id,
+				'approve'
+			);
+			expect(done).toMatchObject({ done: true, action: 'approve' });
+			expect(queued.map((entry) => entry.kind)).toEqual(['factory.variants']);
+			expect(queued[0].input).toMatchObject({ courseId: course.id, templateId: template.id });
+			// 0.7 of the exam weight is covered: the threshold of 0.6 is reached.
+			expect((await findCourse(db, course.id))!.status).toBe('active');
 		});
 	});
 });

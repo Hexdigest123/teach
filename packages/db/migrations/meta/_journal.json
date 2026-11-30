@@ -134,6 +134,13 @@
       "when": 1796069206253,
       "tag": "0018_factory_template_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796069863064,
+      "tag": "0019_flags_bulk_review",
+      "breakpoints": true
     }
   ]
 }

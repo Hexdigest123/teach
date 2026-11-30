@@ -17,6 +17,15 @@ export interface AuthorDeps {
 	/** The verifier and the runner, as the gates use them. Made when a run starts. */
 	gatePorts: () => Promise<GatePorts>;
 	actorOf: (event: AuthorEvent) => Actor;
+	/**
+	 * What follows an approval of templates: the first variants are queued and the publication of the
+	 * course is looked at. Left out in tests that do not need it. A failure here never undoes the approval.
+	 */
+	afterApprove?: (input: {
+		courseId: string;
+		templateIds: string[];
+		userId: string;
+	}) => Promise<void>;
 	clock?: () => number;
 }
 

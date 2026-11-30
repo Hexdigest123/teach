@@ -47,6 +47,7 @@
 		"@teach/config": "workspace:*",
 		"@teach/core": "workspace:*",
 		"@teach/db": "workspace:*",
+		"@teach/factory": "workspace:*",
 		"@teach/handwriting": "workspace:*",
 		"@teach/ingest": "workspace:*",
 		"@teach/jobs": "workspace:*",
