@@ -82,5 +82,21 @@
 	"lean.list-differences": {
 		"version": 1,
 		"hash": "05f80d88b01263ca"
+	},
+	"factory.template": {
+		"version": 1,
+		"hash": "392ac53ef5c5148f"
+	},
+	"factory.origin": {
+		"version": 1,
+		"hash": "0125382b827936c1"
+	},
+	"factory.blind-solve": {
+		"version": 1,
+		"hash": "d8af3ed58bb9d416"
+	},
+	"factory.review-text": {
+		"version": 1,
+		"hash": "9137f899d0092723"
 	}
 }
