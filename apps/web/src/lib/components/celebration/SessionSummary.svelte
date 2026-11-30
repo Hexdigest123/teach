@@ -224,7 +224,7 @@
 	and no score.
 -->
 <div class="summary">
-	<PageHeader title={m.summary_title()} />
+	<PageHeader level={2} title={m.summary_title()} />
 
 	<div class="sr-only" role="status" aria-live="polite">{announced}</div>
 

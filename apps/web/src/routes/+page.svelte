@@ -101,28 +101,32 @@
 			<CourseCard {course}>
 				{#snippet footer()}
 					{#if forecast && course.status === 'active'}
-						<div class="grid gap-1 text-caption">
+						<div class="grid justify-items-start gap-2">
 							{#if forecast.dueCount > 0}
-								<p class="font-bold">{dueText(forecast.dueCount, forecast.dueMinutes)}</p>
+								<Button
+									href={studyHref(course.id)}
+									size="dense"
+									variant={course.id === data.primaryCourseId ? 'primary' : 'secondary'}
+									icon="practice"
+								>
+									{dueText(forecast.dueCount, forecast.dueMinutes)}
+								</Button>
 							{:else}
-								<p class="font-bold">{m.game_card_none()}</p>
+								<p class="text-caption font-bold">{m.game_card_none()}</p>
 								{#if forecast.nextInDays !== null}
-									<p class="text-ink-muted">{nextText(forecast.nextInDays)}</p>
+									<p class="text-caption text-ink-muted">{nextText(forecast.nextInDays)}</p>
 								{/if}
 							{/if}
 							{#if forecast.newSkills > 0}
-								<p class="text-ink-muted">{newSkillsText(forecast.newSkills)}</p>
+								<Button href={studyHref(course.id)} size="dense" variant="secondary" icon="plus">
+									{newSkillsText(forecast.newSkills)}
+								</Button>
 							{/if}
-						</div>
-						<div>
-							<Button
-								href={studyHref(course.id)}
-								variant={course.id === data.primaryCourseId ? 'primary' : 'secondary'}
-							>
-								{forecast.dueCount > 0 || forecast.newSkills > 0
-									? m.game_card_start()
-									: m.game_card_practise()}
-							</Button>
+							{#if forecast.dueCount === 0 && forecast.newSkills === 0}
+								<Button href={studyHref(course.id)} variant="secondary">
+									{m.game_card_practise()}
+								</Button>
+							{/if}
 						</div>
 					{/if}
 				{/snippet}

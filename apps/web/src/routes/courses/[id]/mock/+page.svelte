@@ -10,7 +10,6 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import type { TableColumn } from '#lib/components/types.ts';
@@ -51,10 +50,7 @@
 	<title>{pageTitle(m.mock_page_title({ course: data.course.title }))}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{m.mock_back()}
-</Link>
-<PageHeader title={m.mock_heading()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.mock_heading()} />
 
 <div class="mt-6 grid gap-8">
 	<section aria-label={m.mock_list_caption()}>

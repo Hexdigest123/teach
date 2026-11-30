@@ -40,7 +40,7 @@
 	<title>{pageTitle(m.author_title({ course: data.course.title }))}</title>
 </svelte:head>
 
-<PageHeader size="heading" title={m.author_title({ course: data.course.title })} />
+<PageHeader level={2} size="heading" title={m.author_heading()} />
 <SubNav label={m.author_nav_label()} {items} size="dense" class="mt-4" />
 
 <div class="mt-6">

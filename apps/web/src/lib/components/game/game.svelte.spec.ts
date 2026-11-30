@@ -74,6 +74,10 @@ const gameMarkup = [
 ];
 const gameWords = /\bxp\b|quest|streak|serie|badge|abzeichen|medaille|\bziel\b|goal/i;
 
+/** The links that start a session. */
+const studyLinks = (container: HTMLElement) =>
+	container.querySelectorAll('a[href$="/study"]').length;
+
 describe('the Today screen and the game elements setting', () => {
 	it('shows the counters, the quests and the mascot at full and at calm', async () => {
 		for (const mode of ['full', 'calm'] as const) {
@@ -86,9 +90,9 @@ describe('the Today screen and the game elements setting', () => {
 			expect(screen.container.querySelector('[data-goal-ring]')).not.toBeNull();
 			expect(screen.container.querySelectorAll('[data-quest]')).toHaveLength(2);
 			expect(screen.container.querySelector('svg.mascot')).not.toBeNull();
-			// The forecast greeting and the two course cards, one primary.
+			// The forecast greeting and the two course cards; the due and the new lines start a session.
 			expect(screen.container.textContent).toContain('12');
-			expect(screen.container.querySelectorAll('a[href$="/study"]')).toHaveLength(2);
+			expect(studyLinks(screen.container)).toBeGreaterThanOrEqual(2);
 			await screen.unmount();
 		}
 	});
@@ -104,7 +108,7 @@ describe('the Today screen and the game elements setting', () => {
 		expect(screen.container.textContent ?? '').not.toMatch(gameWords);
 		// One plain line takes the place of the counters, and the cards are still there.
 		expect(screen.container.textContent).toContain('12');
-		expect(screen.container.querySelectorAll('a[href$="/study"]')).toHaveLength(2);
+		expect(studyLinks(screen.container)).toBeGreaterThanOrEqual(2);
 	});
 
 	it('draws no mascot in the empty state with the setting at off', async () => {

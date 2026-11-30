@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
-	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import BuildNav from '#lib/components/review/BuildNav.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -14,10 +12,7 @@
 	<title>{pageTitle(`${m.review_title()} · ${data.course.title}`)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{data.course.title}
-</Link>
-<PageHeader size="heading" title={m.review_title()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.review_title()} />
 <BuildNav courseId={data.course.id} class="mt-4" />
 
 <div class="mt-6">

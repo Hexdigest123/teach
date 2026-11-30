@@ -90,10 +90,7 @@
 	<title>{pageTitle(`${m.courses_sources_title()} · ${data.course.title}`)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{data.course.title}
-</Link>
-<PageHeader title={m.courses_sources_title()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.courses_sources_title()} />
 <BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />

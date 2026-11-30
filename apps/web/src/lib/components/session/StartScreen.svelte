@@ -10,6 +10,7 @@
 	import EmptyState from '../EmptyState.svelte';
 	import Field from '../Field.svelte';
 	import Illustration from '../mascot/Illustration.svelte';
+	import Link from '../Link.svelte';
 	import Mascot from '../mascot/Mascot.svelte';
 	import RadioGroup from '../RadioGroup.svelte';
 	import Select from '../Select.svelte';
@@ -76,6 +77,11 @@
 {/snippet}
 
 <main id="main" tabindex="-1" class="content">
+	<div class="exit">
+		<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
+			{m.coursenav_study_exit()}
+		</Link>
+	</div>
 	{#if data.taskCount === 0}
 		<EmptyState title={m.study_empty_title()} text={m.study_empty_text()}>
 			{#snippet illustration()}
@@ -211,6 +217,10 @@
 
 	.content:focus {
 		outline: none;
+	}
+
+	.exit {
+		margin-bottom: 1rem;
 	}
 
 	.top {

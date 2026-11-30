@@ -9,18 +9,10 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import Notices from '#lib/components/Notices.svelte';
-	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import type { Notice } from '#lib/components/types.ts';
-	import {
-		daysText,
-		examDateText,
-		kindLabel,
-		roleLabel,
-		statusLabel
-	} from '#lib/courses/labels.ts';
+	import { daysText, examDateText, kindLabel } from '#lib/courses/labels.ts';
 	import { SUBJECT_MAX_LENGTH, TITLE_MAX_LENGTH } from '#lib/courses/limits.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -99,25 +91,20 @@
 	<title>{pageTitle(data.course.title)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses')} variant="standalone">{m.courses_back()}</Link>
-<PageHeader title={data.course.title} class="mt-2" />
-
-<div class="mt-3 flex flex-wrap items-center gap-2">
-	<Chip>{statusLabel[data.course.status]()}</Chip>
-	{#if data.role !== 'owner'}
-		<Chip icon="user">{roleLabel[data.role]()}</Chip>
-	{/if}
-	{#if data.course.subject !== ''}
-		<Chip>{data.course.subject}</Chip>
-	{/if}
-	{#if examLine !== null}
-		<Chip icon="calendar">{examLine}</Chip>
-	{/if}
-</div>
+{#if data.course.subject !== '' || examLine !== null}
+	<div class="flex flex-wrap items-center gap-2">
+		{#if data.course.subject !== ''}
+			<Chip>{data.course.subject}</Chip>
+		{/if}
+		{#if examLine !== null}
+			<Chip icon="calendar">{examLine}</Chip>
+		{/if}
+	</div>
+{/if}
 
 <Notices {notice} reveal class="mt-4" />
 
-<div class="mt-6 grid gap-6">
+<div class="mt-4 grid gap-6">
 	{#if data.sources !== null}
 		<section aria-labelledby="sources-heading">
 			<Card>
@@ -155,44 +142,6 @@
 			icon="course"
 		/>
 	{/if}
-
-	<section aria-labelledby="people-heading">
-		<Card>
-			<h2 id="people-heading" class="sr-only">{m.sharing_members_title()}</h2>
-			<div class="flex flex-wrap gap-2">
-				<Button
-					variant="secondary"
-					icon="users"
-					href={resolve('/courses/[id]/members', { id: data.course.id })}
-				>
-					{m.sharing_nav_members()}
-				</Button>
-				<Button
-					variant="secondary"
-					icon="today"
-					href={resolve('/courses/[id]/board', { id: data.course.id })}
-				>
-					{m.sharing_nav_board()}
-				</Button>
-				<Button
-					variant="secondary"
-					icon="clock"
-					href={resolve('/courses/[id]/mock', { id: data.course.id })}
-				>
-					{m.mock_heading()}
-				</Button>
-				{#if data.can.statistics}
-					<Button
-						variant="secondary"
-						icon="info"
-						href={resolve('/courses/[id]/statistics', { id: data.course.id })}
-					>
-						{m.sharing_nav_statistics()}
-					</Button>
-				{/if}
-			</div>
-		</Card>
-	</section>
 
 	{#if data.role === 'owner'}
 		<section aria-labelledby="details-heading">

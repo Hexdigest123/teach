@@ -26,7 +26,7 @@
 
 <div class="screen">
 	<main id="main" tabindex="-1" class="content">
-		<PageHeader title={m.proofs_index_heading()} />
+		<PageHeader level={2} title={m.proofs_index_heading()} />
 		{#if data.tasks.length === 0}
 			<EmptyState
 				title={m.proofs_index_empty_title()}

@@ -41,7 +41,7 @@
 <Link href={resolve('/courses/[id]/mock', { id: data.course.id })} variant="standalone">
 	{m.mock_result_back()}
 </Link>
-<PageHeader title={m.mock_calibration_report()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.mock_calibration_report()} />
 
 <div class="mt-6">
 	{#if data.rows.length === 0}

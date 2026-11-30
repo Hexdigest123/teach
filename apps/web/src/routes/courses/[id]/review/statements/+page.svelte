@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
 	import Alert from '#lib/components/Alert.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import Disclosure from '#lib/components/Disclosure.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RenderedContent from '#lib/components/RenderedContent.svelte';
@@ -65,10 +63,7 @@
 	<title>{pageTitle(`${m.lean_title()} · ${data.course.title}`)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{data.course.title}
-</Link>
-<PageHeader title={m.lean_title()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.lean_title()} />
 
 <Notices {notice} reveal class="mt-4" />
 

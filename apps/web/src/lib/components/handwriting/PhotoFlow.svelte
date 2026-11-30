@@ -186,7 +186,7 @@
 	only the text that the person confirmed.
 -->
 <div class="flow">
-	<h1 class="heading">{m.study_task_heading({ position: task.position })}</h1>
+	<h2 class="heading">{m.study_task_heading({ position: task.position })}</h2>
 	{#if task.promptHtml}
 		<RenderedContent html={task.promptHtml} {lang} />
 	{/if}

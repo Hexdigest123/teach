@@ -10,6 +10,13 @@ import Calendar from '@lucide/svelte/icons/calendar';
 import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
 import Check from '@lucide/svelte/icons/check';
+import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+import Cog from '@lucide/svelte/icons/cog';
+import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+import ListChecks from '@lucide/svelte/icons/list-checks';
+import Scale from '@lucide/svelte/icons/scale';
+import Sigma from '@lucide/svelte/icons/sigma';
+import Trophy from '@lucide/svelte/icons/trophy';
 import Clock from '@lucide/svelte/icons/clock';
 import Flag from '@lucide/svelte/icons/flag';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -112,6 +119,16 @@ export const icons = {
 	'view-path': Route,
 	'view-list': ListIcon,
 	'view-map': MapIcon,
+
+	// The parts of a course
+	review: ClipboardCheck,
+	exam: GraduationCap,
+	board: Trophy,
+	statistics: ChartColumn,
+	processing: Cog,
+	tasks: ListChecks,
+	weights: Scale,
+	statements: Sigma,
 
 	// Messages. The four kinds of Alert.
 	info: Info,

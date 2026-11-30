@@ -8,10 +8,12 @@
 		items: SubNavItem[];
 		/** Dense is for review and admin screens; settings and study screens use regular. */
 		size?: 'regular' | 'dense';
+		/** On a phone the items stay in one row that scrolls sideways, instead of wrapping to more rows. */
+		scroll?: boolean;
 		class?: string;
 	}
 
-	let { label, items, size = 'regular', class: className }: Props = $props();
+	let { label, items, size = 'regular', scroll = false, class: className }: Props = $props();
 </script>
 
 <!--
@@ -22,7 +24,12 @@
 	links stand in the navigation without a list around them, so that the list
 	items of a page are the page's own.
 -->
-<nav aria-label={label} class={['subnav', className]} data-size={size}>
+<nav
+	aria-label={label}
+	class={['subnav', className]}
+	data-size={size}
+	data-scroll={scroll || undefined}
+>
 	{#each items as item (item.href)}
 		<a href={item.href} aria-current={item.current ? 'page' : undefined} class="item">
 			{#if item.icon}<Icon name={item.icon} />{/if}
@@ -50,6 +57,21 @@
 		border-radius: var(--radius-control);
 		color: var(--ink);
 		font-weight: 700;
+	}
+
+	@media (max-width: 40rem) {
+		.subnav[data-scroll] {
+			position: relative;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			scrollbar-width: none;
+		}
+
+		.subnav[data-scroll] .item {
+			flex: none;
+			white-space: nowrap;
+		}
 	}
 
 	.subnav[data-size='dense'] .item {

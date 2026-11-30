@@ -7,7 +7,6 @@
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -91,10 +90,7 @@
 	<title>{pageTitle(`${m.processing_title()} · ${data.course.title}`)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{data.course.title}
-</Link>
-<PageHeader size="heading" title={m.processing_title()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.processing_title()} />
 <BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />

@@ -158,7 +158,7 @@
 	only then does the AI assessment, two independent ones, come into view.
 -->
 <div class="flow">
-	<h1 class="heading" id="{uid}-focus" tabindex="-1">{m.proofs_task_heading()}</h1>
+	<h2 class="heading" id="{uid}-focus" tabindex="-1">{m.proofs_task_heading()}</h2>
 	<RenderedContent html={task.promptHtml} {lang} />
 
 	{#if current === null}

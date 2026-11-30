@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
@@ -8,7 +7,6 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Select from '#lib/components/Select.svelte';
@@ -89,10 +87,7 @@
 	<title>{pageTitle(`${m.sharing_members_title()} · ${data.course.title}`)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{m.sharing_back()}
-</Link>
-<PageHeader title={m.sharing_members_title()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.sharing_members_title()} />
 
 <Notices {notice} reveal class="mt-4" />
 

@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppHeader from '#lib/components/AppHeader.svelte';
+	import { isSessionScreen } from '#lib/courses/session-route.ts';
 	import { provideGameSetting } from '#lib/game-elements.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import './layout.css';
@@ -14,14 +15,7 @@
 
 	// During a check nothing but the task is on screen: the session player brings its own header and main.
 	// The placement and the introductions are session screens too.
-	const session = $derived(
-		page.route.id === '/courses/[id]/study' ||
-			page.route.id === '/courses/[id]/diagnose' ||
-			page.route.id === '/courses/[id]/introduce' ||
-			// The mock exam while it is sat; its start and its result have the header.
-			(page.route.id === '/courses/[id]/mock/[examId]' &&
-				(page.data as { state?: string }).state === 'sitting')
-	);
+	const session = $derived(isSessionScreen(page.route.id, page.data));
 
 	// The mascot, the game components and the sound switch follow the setting of the person.
 	provideGameSetting(() => data.game);

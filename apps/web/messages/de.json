@@ -2327,5 +2327,15 @@
 	"account_data_problem_confirmation": "Das ist nicht die Adresse dieses Kontos.",
 	"account_data_problem_blocked": "Du besitzt noch einen Kurs, in dem andere lernen.",
 	"account_data_problem_not_found": "Der Kurs oder das Mitglied wurde nicht gefunden.",
-	"account_data_problem_failed": "Das hat nicht geklappt. Versuche es noch einmal."
+	"account_data_problem_failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+	"coursenav_study": "Lernen",
+	"coursenav_sources": "Quellen",
+	"coursenav_review": "Durchsicht",
+	"coursenav_mock": "Probeklausur",
+	"coursenav_people": "Personen",
+	"coursenav_board": "Wertung",
+	"coursenav_statistics": "Statistik",
+	"coursenav_study_exit": "Zurück zum Kurs",
+	"author_heading": "Aufbau",
+	"review_nav_statements": "Aussagen"
 }

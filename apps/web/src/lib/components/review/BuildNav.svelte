@@ -18,26 +18,31 @@
 			{
 				href: resolve('/courses/[id]/sources', { id: courseId }),
 				label: m.review_nav_sources(),
+				icon: 'file' as const,
 				current: path.startsWith(`${base}/sources`)
 			},
 			{
 				href: resolve('/courses/[id]/processing', { id: courseId }),
 				label: m.review_nav_processing(),
+				icon: 'processing' as const,
 				current: path.startsWith(`${base}/processing`)
 			},
 			{
 				href: resolve('/courses/[id]/review/graph', { id: courseId }),
 				label: m.review_nav_graph(),
+				icon: 'view-map' as const,
 				current: path.startsWith(`${base}/review/graph`)
 			},
 			{
 				href: resolve('/courses/[id]/review/mapping', { id: courseId }),
 				label: m.review_nav_mapping(),
+				icon: 'tasks' as const,
 				current: path.startsWith(`${base}/review/mapping`)
 			},
 			{
 				href: resolve('/courses/[id]/review/weights', { id: courseId }),
 				label: m.review_nav_weights(),
+				icon: 'weights' as const,
 				current: path.startsWith(`${base}/review/weights`)
 			},
 			{
@@ -57,6 +62,12 @@
 				label: m.review_nav_coverage(),
 				icon: 'forecast' as const,
 				current: path.startsWith(`${base}/review/coverage`)
+			},
+			{
+				href: resolve('/courses/[id]/review/statements', { id: courseId }),
+				label: m.review_nav_statements(),
+				icon: 'statements' as const,
+				current: path.startsWith(`${base}/review/statements`)
 			}
 		];
 	});
@@ -64,7 +75,7 @@
 
 <!--
 	@component
-	The steps of building a course, side by side: the files, the processing, the three
-	reviews that follow it, and the item factory: templates, flags and coverage. Every page of that work carries it.
+	The steps of building a course, side by side: the files, the processing, the
+	reviews that follow it, the item factory (templates, flags, coverage) and the formal statements. Every page of that work carries it.
 -->
-<SubNav label={m.review_nav_label()} {items} size="dense" class={className} />
+<SubNav label={m.review_nav_label()} {items} size="dense" scroll class={className} />

@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import type { TableColumn } from '#lib/components/types.ts';
@@ -25,10 +23,7 @@
 	<title>{pageTitle(`${m.sharing_stats_title()} · ${data.course.title}`)}</title>
 </svelte:head>
 
-<Link href={resolve('/courses/[id]', { id: data.course.id })} variant="standalone">
-	{m.sharing_back()}
-</Link>
-<PageHeader title={m.sharing_stats_title()} class="mt-2" />
+<PageHeader level={2} size="heading" title={m.sharing_stats_title()} />
 
 <section class="mt-6" aria-label={m.sharing_stats_caption()}>
 	{#if data.items.length === 0}

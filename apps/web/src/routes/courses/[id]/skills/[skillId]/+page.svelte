@@ -9,7 +9,6 @@
 	import DataTable from '#lib/components/DataTable.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
-	import CourseSections from '#lib/components/progress/CourseSections.svelte';
 	import {
 		confidenceLabel,
 		modeLabel,
@@ -114,127 +113,125 @@
 	<title>{pageTitle(m.progress_page_title({ course: data.course.title, page: skill.name }))}</title>
 </svelte:head>
 
-<CourseSections course={data.course} current="skills">
-	<Link href={resolve('/courses/[id]/skills', { id: data.course.id })} variant="standalone">
-		{m.progress_skill_back()}
-	</Link>
-	<div class="mt-3 flex flex-wrap items-center gap-4">
-		<StatusNode
-			status={skill.status}
-			fragile={skill.fragile}
-			progress={skill.returnProgress}
-			size="lg"
-		/>
-		<div class="grid gap-1">
-			<h2 class="text-display">{skill.name}</h2>
-			<p class="flex flex-wrap items-center gap-2">
-				<span class="font-bold">{statusLabel[skill.status]()}</span>
-				{#if skill.fragile}<Chip icon="info">{m.progress_status_fragile()}</Chip>{/if}
-				{#if skill.inferred}<Chip>{m.progress_status_inferred()}</Chip>{/if}
-				{#each skill.sources as source (source)}<Chip>{sourceLabel[source]()}</Chip>{/each}
-				{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
-				{#if skill.returnsInDays !== null}<span>{returnsText(skill.returnsInDays)}</span>{/if}
-			</p>
-		</div>
+<Link href={resolve('/courses/[id]/skills', { id: data.course.id })} variant="standalone">
+	{m.progress_skill_back()}
+</Link>
+<div class="mt-3 flex flex-wrap items-center gap-4">
+	<StatusNode
+		status={skill.status}
+		fragile={skill.fragile}
+		progress={skill.returnProgress}
+		size="lg"
+	/>
+	<div class="grid gap-1">
+		<h2 class="text-display">{skill.name}</h2>
+		<p class="flex flex-wrap items-center gap-2">
+			<span class="font-bold">{statusLabel[skill.status]()}</span>
+			{#if skill.fragile}<Chip icon="info">{m.progress_status_fragile()}</Chip>{/if}
+			{#if skill.inferred}<Chip>{m.progress_status_inferred()}</Chip>{/if}
+			{#each skill.sources as source (source)}<Chip>{sourceLabel[source]()}</Chip>{/each}
+			{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
+			{#if skill.returnsInDays !== null}<span>{returnsText(skill.returnsInDays)}</span>{/if}
+		</p>
 	</div>
+</div>
 
-	<div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8">
-		<section aria-labelledby="unmet-heading">
-			<Card>
-				<h3 id="unmet-heading" class="text-heading">{m.progress_skill_unmet_title()}</h3>
-				{#if data.unmet.length === 0}
-					<p class="mt-3">{m.progress_skill_met()}</p>
-				{:else}
-					<ul class="mt-3 grid list-disc gap-1 ps-5">
-						{#each data.unmet as rule (rule.code)}
-							<li>{unmetText(rule)}</li>
-						{/each}
-					</ul>
-				{/if}
-				{#if data.needs.length > 0 || data.unlocks.length > 0 || data.confusable.length > 0}
-					<dl class="mt-4 grid [grid-template-columns:max-content_minmax(0,1fr)] gap-3">
-						{#each [{ title: m.progress_skill_needs_title(), list: data.needs }, { title: m.progress_skill_unlocks_title(), list: data.unlocks }, { title: m.progress_skill_confusable_title(), list: data.confusable }] as group (group.title)}
-							{#if group.list.length > 0}
-								<dt class="text-ink-muted">{group.title}</dt>
-								<dd class="flex flex-wrap gap-2">
-									{#each group.list as other (other.id)}
-										<a class="related" href={href(other.id)}>
-											<StatusNode status={other.status} size="sm" />
-											<span>{other.name}</span>
-										</a>
-									{/each}
-								</dd>
-							{/if}
-						{/each}
-					</dl>
-				{/if}
-				<div class="mt-4 flex flex-wrap gap-3" role="group" aria-label={m.progress_skill_actions()}>
-					<Button href={`${study}?skill=${skill.id}&mode=practice`} icon="edit">
-						{m.progress_skill_practise()}
-					</Button>
-					{#if skill.status === 'unseen' && skill.needs.length > 0}
-						<Button href={`${study}?skill=${skill.id}&mode=introduce&anyway=1`} variant="secondary">
-							{m.progress_skill_introduce()}
-						</Button>
-					{/if}
-				</div>
-			</Card>
-		</section>
-
-		<section aria-labelledby="skill-numbers-heading">
-			<h3 id="skill-numbers-heading" class="text-heading">{m.progress_skill_numbers_title()}</h3>
-			<div class="mt-4 grid gap-4 md:grid-cols-3">
-				<NumbersCard kind="delayed" value={data.numbers.delayed} headingLevel={4} />
-				<NumbersCard kind="variants" value={data.numbers.variants} headingLevel={4} />
-				<NumbersCard kind="calibration" value={data.numbers.calibration} headingLevel={4} />
-			</div>
-		</section>
-
-		<section aria-labelledby="history-heading">
-			<h3 id="history-heading" class="text-heading">{m.progress_history_title()}</h3>
-			<div class="mt-4">
-				<DataTable
-					caption={m.progress_history_caption()}
-					{path}
-					table={data.historyTable}
-					{columns}
-					rows={data.history}
-					rowKey={(row: HistoryRow) => row.id}
-					searchLabel={m.progress_history_search()}
-					{filters}
-					{loading}
-					size="regular"
-				>
-					{#snippet cell(row: HistoryRow, column: DataColumn<HistoryRow>)}
-						{#if column.id === 'time'}
-							<time datetime={row.at}>{formatMoment(row.at, locale, zone)}</time>
-						{:else if column.id === 'mode'}
-							{modeLabel[row.mode]?.() ?? row.mode}
-						{:else if column.id === 'outcome'}
-							{outcomeLabel[row.outcome]?.() ?? row.outcome}
-						{:else if column.id === 'source'}
-							{row.source === null ? '' : sourceLabel[row.source]()}
-						{:else if column.id === 'confidence'}
-							{row.confidence === null ? '' : (confidenceLabel[row.confidence]?.() ?? '')}
-						{:else}
-							{row.hintRung === 0 ? '' : row.hintRung}
+<div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8">
+	<section aria-labelledby="unmet-heading">
+		<Card>
+			<h3 id="unmet-heading" class="text-heading">{m.progress_skill_unmet_title()}</h3>
+			{#if data.unmet.length === 0}
+				<p class="mt-3">{m.progress_skill_met()}</p>
+			{:else}
+				<ul class="mt-3 grid list-disc gap-1 ps-5">
+					{#each data.unmet as rule (rule.code)}
+						<li>{unmetText(rule)}</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if data.needs.length > 0 || data.unlocks.length > 0 || data.confusable.length > 0}
+				<dl class="mt-4 grid [grid-template-columns:max-content_minmax(0,1fr)] gap-3">
+					{#each [{ title: m.progress_skill_needs_title(), list: data.needs }, { title: m.progress_skill_unlocks_title(), list: data.unlocks }, { title: m.progress_skill_confusable_title(), list: data.confusable }] as group (group.title)}
+						{#if group.list.length > 0}
+							<dt class="text-ink-muted">{group.title}</dt>
+							<dd class="flex flex-wrap gap-2">
+								{#each group.list as other (other.id)}
+									<a class="related" href={href(other.id)}>
+										<StatusNode status={other.status} size="sm" />
+										<span>{other.name}</span>
+									</a>
+								{/each}
+							</dd>
 						{/if}
-					{/snippet}
-					{#snippet empty()}
-						<EmptyState
-							title={m.progress_history_empty_title()}
-							text={m.progress_history_empty_text()}
-							headingLevel={4}
-							compact
-						>
-							{#snippet illustration()}<Illustration kind="empty" />{/snippet}
-						</EmptyState>
-					{/snippet}
-				</DataTable>
+					{/each}
+				</dl>
+			{/if}
+			<div class="mt-4 flex flex-wrap gap-3" role="group" aria-label={m.progress_skill_actions()}>
+				<Button href={`${study}?skill=${skill.id}&mode=practice`} icon="edit">
+					{m.progress_skill_practise()}
+				</Button>
+				{#if skill.status === 'unseen' && skill.needs.length > 0}
+					<Button href={`${study}?skill=${skill.id}&mode=introduce&anyway=1`} variant="secondary">
+						{m.progress_skill_introduce()}
+					</Button>
+				{/if}
 			</div>
-		</section>
-	</div>
-</CourseSections>
+		</Card>
+	</section>
+
+	<section aria-labelledby="skill-numbers-heading">
+		<h3 id="skill-numbers-heading" class="text-heading">{m.progress_skill_numbers_title()}</h3>
+		<div class="mt-4 grid gap-4 md:grid-cols-3">
+			<NumbersCard kind="delayed" value={data.numbers.delayed} headingLevel={4} />
+			<NumbersCard kind="variants" value={data.numbers.variants} headingLevel={4} />
+			<NumbersCard kind="calibration" value={data.numbers.calibration} headingLevel={4} />
+		</div>
+	</section>
+
+	<section aria-labelledby="history-heading">
+		<h3 id="history-heading" class="text-heading">{m.progress_history_title()}</h3>
+		<div class="mt-4">
+			<DataTable
+				caption={m.progress_history_caption()}
+				{path}
+				table={data.historyTable}
+				{columns}
+				rows={data.history}
+				rowKey={(row: HistoryRow) => row.id}
+				searchLabel={m.progress_history_search()}
+				{filters}
+				{loading}
+				size="regular"
+			>
+				{#snippet cell(row: HistoryRow, column: DataColumn<HistoryRow>)}
+					{#if column.id === 'time'}
+						<time datetime={row.at}>{formatMoment(row.at, locale, zone)}</time>
+					{:else if column.id === 'mode'}
+						{modeLabel[row.mode]?.() ?? row.mode}
+					{:else if column.id === 'outcome'}
+						{outcomeLabel[row.outcome]?.() ?? row.outcome}
+					{:else if column.id === 'source'}
+						{row.source === null ? '' : sourceLabel[row.source]()}
+					{:else if column.id === 'confidence'}
+						{row.confidence === null ? '' : (confidenceLabel[row.confidence]?.() ?? '')}
+					{:else}
+						{row.hintRung === 0 ? '' : row.hintRung}
+					{/if}
+				{/snippet}
+				{#snippet empty()}
+					<EmptyState
+						title={m.progress_history_empty_title()}
+						text={m.progress_history_empty_text()}
+						headingLevel={4}
+						compact
+					>
+						{#snippet illustration()}<Illustration kind="empty" />{/snippet}
+					</EmptyState>
+				{/snippet}
+			</DataTable>
+		</div>
+	</section>
+</div>
 
 <style>
 	.related {

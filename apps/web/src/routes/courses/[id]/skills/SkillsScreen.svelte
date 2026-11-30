@@ -7,7 +7,6 @@
 	import DataTable from '#lib/components/DataTable.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
-	import CourseSections from '#lib/components/progress/CourseSections.svelte';
 	import { percentOf } from '#lib/components/progress/format.ts';
 	import { returnsText, sourceLabel, statusLabel } from '#lib/components/progress/labels.ts';
 	import SelfAssessedMarker from '#lib/components/proof/SelfAssessedMarker.svelte';
@@ -102,86 +101,81 @@
 	</title>
 </svelte:head>
 
-<CourseSections course={data.course} current="skills">
-	{#if data.skills.length === 0}
-		<EmptyState title={m.progress_skills_empty_title()} text={m.progress_skills_empty_text()}>
-			{#snippet illustration()}<Illustration kind="empty" />{/snippet}
-			{#snippet action()}
-				<Button href={resolve('/courses/[id]', { id: data.course.id })} variant="secondary">
-					{m.progress_skills_empty_action()}
-				</Button>
-			{/snippet}
-		</EmptyState>
-	{:else}
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<h2 class="text-heading">{m.progress_skills_title()}</h2>
-			<Chip>{m.progress_skills_count({ count: data.skills.length })}</Chip>
-		</div>
-		<SubNav label={m.progress_views_label()} items={views} class="mt-3" />
+{#if data.skills.length === 0}
+	<EmptyState title={m.progress_skills_empty_title()} text={m.progress_skills_empty_text()}>
+		{#snippet illustration()}<Illustration kind="empty" />{/snippet}
+		{#snippet action()}
+			<Button href={resolve('/courses/[id]', { id: data.course.id })} variant="secondary">
+				{m.progress_skills_empty_action()}
+			</Button>
+		{/snippet}
+	</EmptyState>
+{:else}
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<h2 class="text-heading">{m.progress_skills_title()}</h2>
+		<Chip>{m.progress_skills_count({ count: data.skills.length })}</Chip>
+	</div>
+	<SubNav label={m.progress_views_label()} items={views} class="mt-3" />
 
-		<div class="mt-6">
-			{#if data.view === 'path'}
-				<SkillPath courseId={data.course.id} stages={data.stages} edges={data.edges} />
-			{:else if data.view === 'map'}
-				<SkillMap courseId={data.course.id} skills={data.skills} edges={data.edges} />
-			{:else}
-				<DataTable
-					caption={m.progress_table_caption()}
-					path={listPath}
-					table={data.table}
-					{columns}
-					rows={data.rows}
-					rowKey={(skill: SkillView) => skill.id}
-					searchLabel={m.progress_table_search()}
-					{filters}
-					{loading}
-					size="regular"
-				>
-					{#snippet cell(skill: SkillView, column: DataColumn<SkillView>)}
-						{#if column.id === 'name'}
-							<a
-								class="font-semibold underline-offset-4 hover:underline"
-								href={skillHref(skill.id)}
-							>
-								{skill.name}
-							</a>
-							{#if skill.needs.length > 0}
-								<span class="block text-caption text-ink-muted">
-									{m.progress_needs_first({ name: skill.needs[0].name })}
-								</span>
-							{/if}
-						{:else if column.id === 'status'}
-							<StatusNode status={skill.status} fragile={skill.fragile} size="sm" word />
-							{#if skill.returnsInDays !== null}
-								<span class="block text-caption text-ink-muted">
-									{returnsText(skill.returnsInDays)}
-								</span>
-							{/if}
-						{:else if column.id === 'weight'}
-							<span class="tabular-nums">{percentOf(skill.examWeight)}&nbsp;%</span>
-						{:else if column.id === 'due'}
-							{due(skill)}
-						{:else}
-							<span class="flex flex-wrap gap-1">
-								{#each skill.sources as source (source)}
-									<Chip>{sourceLabel[source]()}</Chip>
-								{/each}
-								{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
+	<div class="mt-6">
+		{#if data.view === 'path'}
+			<SkillPath courseId={data.course.id} stages={data.stages} edges={data.edges} />
+		{:else if data.view === 'map'}
+			<SkillMap courseId={data.course.id} skills={data.skills} edges={data.edges} />
+		{:else}
+			<DataTable
+				caption={m.progress_table_caption()}
+				path={listPath}
+				table={data.table}
+				{columns}
+				rows={data.rows}
+				rowKey={(skill: SkillView) => skill.id}
+				searchLabel={m.progress_table_search()}
+				{filters}
+				{loading}
+				size="regular"
+			>
+				{#snippet cell(skill: SkillView, column: DataColumn<SkillView>)}
+					{#if column.id === 'name'}
+						<a class="font-semibold underline-offset-4 hover:underline" href={skillHref(skill.id)}>
+							{skill.name}
+						</a>
+						{#if skill.needs.length > 0}
+							<span class="block text-caption text-ink-muted">
+								{m.progress_needs_first({ name: skill.needs[0].name })}
 							</span>
 						{/if}
-					{/snippet}
-					{#snippet empty()}
-						<EmptyState
-							title={m.progress_skills_empty_title()}
-							text={m.progress_skills_empty_text()}
-							headingLevel={3}
-							compact
-						>
-							{#snippet illustration()}<Illustration kind="empty" />{/snippet}
-						</EmptyState>
-					{/snippet}
-				</DataTable>
-			{/if}
-		</div>
-	{/if}
-</CourseSections>
+					{:else if column.id === 'status'}
+						<StatusNode status={skill.status} fragile={skill.fragile} size="sm" word />
+						{#if skill.returnsInDays !== null}
+							<span class="block text-caption text-ink-muted">
+								{returnsText(skill.returnsInDays)}
+							</span>
+						{/if}
+					{:else if column.id === 'weight'}
+						<span class="tabular-nums">{percentOf(skill.examWeight)}&nbsp;%</span>
+					{:else if column.id === 'due'}
+						{due(skill)}
+					{:else}
+						<span class="flex flex-wrap gap-1">
+							{#each skill.sources as source (source)}
+								<Chip>{sourceLabel[source]()}</Chip>
+							{/each}
+							{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
+						</span>
+					{/if}
+				{/snippet}
+				{#snippet empty()}
+					<EmptyState
+						title={m.progress_skills_empty_title()}
+						text={m.progress_skills_empty_text()}
+						headingLevel={3}
+						compact
+					>
+						{#snippet illustration()}<Illustration kind="empty" />{/snippet}
+					</EmptyState>
+				{/snippet}
+			</DataTable>
+		{/if}
+	</div>
+{/if}

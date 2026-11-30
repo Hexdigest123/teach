@@ -75,7 +75,7 @@
 <Link href={resolve('/courses/[id]/sources', { id: data.course.id })} variant="standalone">
 	{m.courses_sources_title()}
 </Link>
-<PageHeader size="heading" title={data.document.filename} class="mt-2" />
+<PageHeader level={2} size="heading" title={data.document.filename} />
 <BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />

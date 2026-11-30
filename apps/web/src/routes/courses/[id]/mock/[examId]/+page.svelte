@@ -37,7 +37,7 @@
 	<Link href={resolve('/courses/[id]/mock', { id: data.course.id })} variant="standalone">
 		{m.mock_result_back()}
 	</Link>
-	<PageHeader title={data.exam.title} class="mt-2" />
+	<PageHeader level={2} size="heading" title={data.exam.title} />
 
 	<div class="mt-6 grid gap-6">
 		{#if data.state === 'start'}

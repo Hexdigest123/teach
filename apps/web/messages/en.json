@@ -2327,5 +2327,15 @@
 	"account_data_problem_confirmation": "That is not the address of this account.",
 	"account_data_problem_blocked": "You still own a course that other people study in.",
 	"account_data_problem_not_found": "That course or member was not found.",
-	"account_data_problem_failed": "That did not work. Try again."
+	"account_data_problem_failed": "That did not work. Try again.",
+	"coursenav_study": "Study",
+	"coursenav_sources": "Sources",
+	"coursenav_review": "Review",
+	"coursenav_mock": "Mock exam",
+	"coursenav_people": "People",
+	"coursenav_board": "Board",
+	"coursenav_statistics": "Statistics",
+	"coursenav_study_exit": "Back to the course",
+	"author_heading": "Authoring",
+	"review_nav_statements": "Statements"
 }
