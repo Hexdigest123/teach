@@ -30,8 +30,9 @@ function processor() {
 		definitions: testDefinitions,
 		handlers: testHandlers,
 		log: silentLogger,
-		publish: async (_run, type, data) => {
+		publish: (_run, type, data) => {
 			heard.push({ type, data });
+			return Promise.resolve();
 		}
 	});
 	return { heard, run };
