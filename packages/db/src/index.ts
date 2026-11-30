@@ -633,3 +633,40 @@ export type {
 	ReviewSort,
 	ReviewTableFilter
 } from './queries/template-review';
+	AccountDeletionBlocked,
+	auditPseudonym,
+	collectAccountData,
+	deleteAccountData,
+	listBlockingCourses,
+	transferCourseOwnership
+} from './queries/account-data';
+export type {
+	AccountData,
+	AccountDeletion,
+	AccountFile,
+	BlockingCourse
+} from './queries/account-data';
+export {
+	accountDataPlan,
+	exportedTables,
+	keptAfterDeletion,
+	tablesAwaitingMerge
+} from './queries/account-data-plan';
+export type {
+	AccountDataKind,
+	AccountTableName,
+	AccountTablePlan
+} from './queries/account-data-plan';
+export {
+	deleteAccountExports,
+	exportKey,
+	findAccountExport,
+	findAccountExportById,
+	listAccountExports,
+	listExpiredExports,
+	markExportBuilding,
+	markExportFailed,
+	markExportReady,
+	requestAccountExport
+} from './queries/account-export';
+export type { AccountExport } from './queries/account-export';
