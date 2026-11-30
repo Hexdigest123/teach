@@ -37,6 +37,8 @@
 				return m.mock_source_tests();
 			case 'self':
 				return m.mock_source_self();
+			case 'ai':
+				return m.mock_source_ai();
 			case 'ai+self':
 				return m.mock_source_ai_self();
 			default:

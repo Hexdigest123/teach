@@ -1782,6 +1782,7 @@
 	"mock_source_key": "Answer key",
 	"mock_source_tests": "Tests",
 	"mock_source_self": "Your own assessment",
+	"mock_source_ai": "AI assessment against the rubric",
 	"mock_source_ai_self": "AI and your assessment",
 	"mock_source_none": "Not decided",
 	"mock_outcome_correct": "Correct",

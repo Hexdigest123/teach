@@ -32,6 +32,7 @@ import {
 	listSkillStates,
 	listVerdicts,
 	loadCalibrationCounts,
+	loadRulesFor,
 	markSittingGraded,
 	markSittingSubmitted,
 	primarySkillsOf,
@@ -49,6 +50,8 @@ import {
 	type MockSittingAnswer,
 	type Versioned
 } from '@teach/db';
+import { belowMinimum, type Rubric } from '@teach/proofs';
+import { recordZeroByRule, rubricOfItem } from '@teach/proofs/store';
 import { AnswerShapeError, validateAnswer } from '@teach/verify';
 import { checkAttempt, type StoredAnswer } from '@teach/verify/attempt';
 import { z } from 'zod';
@@ -67,11 +70,22 @@ import { renderMarkdown } from '../markdown.ts';
 import { toCheckerAnswer, displayOf } from '../study/answer.ts';
 import { contentLanguage, modalityOf, taskOf, type StudyDeps } from '../study/service.ts';
 import { mayDoInCourse } from '../courses/access.ts';
+import { countSessionInGame } from '../game/count.ts';
 import { studiedCourse } from '../study/access.ts';
 
 /** The study dependencies and the clock, which a test sets. */
 export interface MockDeps extends StudyDeps {
 	now(): Date;
+	/**
+	 * Queues the two assessments of a proof against its rubric (the proof screens' job). Present
+	 * when the assessment is available; without it a proof part is graded by the learner's own
+	 * points alone.
+	 */
+	enqueueAssessments?(target: {
+		attemptId: string;
+		userId: string;
+		courseId: string;
+	}): Promise<void>;
 }
 
 type User = { id: string; locale?: string } | null;
@@ -384,6 +398,9 @@ async function settleSitting(
 		const at = state === 'expired' ? sitting.deadlineAt : now;
 		await markSittingSubmitted(db, sitting.id, at);
 		await finishSittingSession(db, sitting.studySessionId, at);
+		// The sitting gives XP only when the game policy of the course says that a sitting does.
+		const rules = (await loadRulesFor(db, [course.policyVersion]))(course.policyVersion);
+		if (rules.mock_sitting_xp > 0) await countSessionInGame(db, sitting.studySessionId);
 	}
 	const parts = await listMockParts(db, exam.id);
 	const answers = await listSittingAnswers(db, sitting.id);
@@ -410,8 +427,62 @@ async function settleSitting(
 			}
 		}
 	}
+	// A part with a rubric goes to the AI assessment of the proof screens when that is available,
+	// and is otherwise left to the learner's own points.
+	if (deps.enqueueAssessments) {
+		for (const part of parts) {
+			if (part.grading !== 'self' || existing.has(part.itemId)) continue;
+			const item = await findServerItem(db, part.itemId);
+			const rubric = item ? rubricOfItem(item.key.checkerSpec) : null;
+			const raw = rawOf(answers.find((row) => row.partId === part.id));
+			if (!item || !rubric || item.answerType !== 'proof' || typeof raw !== 'string') continue;
+			await assessProofPart(deps, user.id, course.id, sitting, item, rubric, raw);
+		}
+	}
 	const grade = gradeSitting(await partInputs(db, sitting, parts));
 	if (grade.open === 0) await markSittingGraded(db, sitting.id, grade.awarded, now);
+}
+
+/**
+ * Stores the proof of a part as an attempt of the sitting and queues its assessments; an answer
+ * that is too short gets zero by rule and no model is asked. Done once per part: a second call
+ * finds the attempt and changes nothing.
+ */
+async function assessProofPart(
+	deps: MockDeps,
+	userId: string,
+	courseId: string,
+	sitting: MockSitting,
+	item: ServerItem,
+	rubric: Rubric,
+	text: string
+): Promise<void> {
+	let attempt: Attempt;
+	try {
+		attempt = await createAttempt(deps.db, {
+			userId,
+			courseId,
+			itemId: item.id,
+			studySessionId: sitting.studySessionId,
+			mode: 'mock',
+			modality: 'text',
+			answer: {
+				schema_version: 1,
+				value: text,
+				display: [{ kind: 'text', text }]
+			} as never
+		});
+	} catch (caught) {
+		if (caught instanceof LearningError && caught.code === 'already_answered') return;
+		throw caught;
+	}
+	if (belowMinimum(rubric, text)) {
+		await deps.db.transaction((tx) => recordZeroByRule(tx, attempt.id, rubric));
+		return;
+	}
+	await deps
+		.enqueueAssessments?.({ attemptId: attempt.id, userId, courseId })
+		.catch(() => undefined);
 }
 
 async function createPartAttempt(
@@ -475,6 +546,7 @@ async function partStates(
 			attempt
 		])
 	);
+	const ownAttempts = attempts;
 	const selfBy = new Map(
 		(await listSittingAnswers(db, sitting.id)).map((row) => [row.partId, row.selfPoints])
 	);
@@ -497,7 +569,24 @@ async function partStates(
 					)?.score ?? 0;
 			}
 		}
-		if ((part.grading === 'self' || outcome === 'inconclusive') && selfPoints !== null) {
+		if (part.grading === 'self') {
+			// The AI assessment of a proof decides when its two assessors agreed; otherwise the
+			// learner's own points do, as for every part no checker decides.
+			const proof = ownAttempts.get(part.itemId);
+			const ai = proof
+				? (await listVerdicts(db, proof.id)).findLast((verdict) => verdict.source === 'ai')
+				: undefined;
+			if (ai && ai.outcome !== 'inconclusive') {
+				outcome = ai.outcome;
+				score = ai.score ?? 0;
+				source = 'ai';
+			}
+		}
+		if (
+			source !== 'ai' &&
+			(part.grading === 'self' || outcome === 'inconclusive') &&
+			selfPoints !== null
+		) {
 			const ratio = Math.min(1, Math.max(0, selfPoints / part.points));
 			outcome = ratio >= 1 ? 'correct' : ratio <= 0 ? 'incorrect' : 'partial';
 			score = ratio;
@@ -541,9 +630,10 @@ export async function selfAssess(
 	);
 	if (!state) error(404, 'Not found');
 	const eligible =
-		state.part.grading === 'self' ||
-		state.outcome === 'inconclusive' ||
-		(state.source === 'self' && state.part.grading === 'checker');
+		state.source !== 'ai' &&
+		(state.part.grading === 'self' ||
+			state.outcome === 'inconclusive' ||
+			(state.source === 'self' && state.part.grading === 'checker'));
 	if (!eligible) error(409, 'The task has a verdict');
 	const saved = await saveSelfPoints(deps.db, {
 		sittingId: sitting.id,
@@ -638,9 +728,10 @@ export async function loadMockExam(
 			source: state.source,
 			grading: state.part.grading,
 			selfAssessable:
-				state.part.grading === 'self' ||
-				state.outcome === 'inconclusive' ||
-				(state.source === 'self' && state.part.grading === 'checker'),
+				state.source !== 'ai' &&
+				(state.part.grading === 'self' ||
+					state.outcome === 'inconclusive' ||
+					(state.source === 'self' && state.part.grading === 'checker')),
 			selfPoints: state.selfPoints,
 			promptHtml: item ? renderMarkdown(item.promptMd, language) : null,
 			referenceHtml: item?.key.referenceSolutionMd

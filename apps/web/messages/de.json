@@ -1782,6 +1782,7 @@
 	"mock_source_key": "Lösungsschlüssel",
 	"mock_source_tests": "Tests",
 	"mock_source_self": "Deine Einschätzung",
+	"mock_source_ai": "KI-Bewertung nach dem Raster",
 	"mock_source_ai_self": "KI und deine Einschätzung",
 	"mock_source_none": "Nicht entschieden",
 	"mock_outcome_correct": "Richtig",
