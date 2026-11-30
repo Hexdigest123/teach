@@ -92,9 +92,9 @@
 		<h2 id="profile-heading" class="text-heading">{m.settings_profile_title()}</h2>
 		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_profile_intro()}</p>
 
-		<Notices {notice} reveal class="my-4" />
+		<Notices {notice} reveal class="mt-4" />
 
-		<form method="POST" use:enhance={submit} class="grid max-w-xl gap-5">
+		<form method="POST" use:enhance={submit} class="mt-6 grid max-w-xl gap-5">
 			<Field
 				label={m.settings_name_label()}
 				hint={m.settings_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}

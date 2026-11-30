@@ -132,6 +132,8 @@ describe('theme tokens', () => {
 		['control', 'ink', 'surface-raised', 4.5],
 		['control placeholder and read-only', 'ink-muted', 'surface-raised', 4.5],
 		['control disabled', 'ink-muted', 'surface-sunken', 4.5],
+		['control read-only', 'ink-muted', 'surface-sunken', 4.5],
+		['control read-only edge', 'line-strong', 'surface-sunken', 3],
 		['control edge', 'line-strong', 'surface', 3],
 		['control edge', 'line-strong', 'surface-raised', 3],
 		['control edge when invalid', 'danger-deep', 'surface', 3],

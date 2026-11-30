@@ -39,8 +39,9 @@
 		opacity: 1;
 	}
 
-	/* What is shown but not changed is quieter, and still readable. */
+	/* What is shown but not changed is sunken and quieter, and still readable. */
 	.ui-control[readonly] {
+		background-color: var(--surface-sunken);
 		color: var(--ink-muted);
 	}
 

@@ -94,12 +94,13 @@
 		<h2 id="sessions-heading" class="text-heading">{m.settings_sessions_title()}</h2>
 		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_sessions_intro()}</p>
 
-		<Notices bind:this={notices} {notice} focusable class="my-4" />
+		<Notices bind:this={notices} {notice} focusable class="mt-4" />
 
 		<ItemList
 			label={m.settings_sessions_list_label()}
 			items={data.sessions}
 			itemKey={(session: Session) => session.id}
+			class="mt-6"
 		>
 			{#snippet details(session: Session)}
 				{@const device = session.device ?? m.settings_sessions_device_unknown()}

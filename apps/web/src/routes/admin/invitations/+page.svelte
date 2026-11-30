@@ -153,7 +153,7 @@
 
 <Notices {notice} reveal class="mt-4" />
 
-<section aria-labelledby="invite-heading" class="mt-4">
+<section aria-labelledby="invite-heading" class="mt-6">
 	<Card>
 		<h2 id="invite-heading" class="text-heading">{m.admin_invite_heading()}</h2>
 		<form method="POST" action="?/create" use:enhance={submitCreate} class="mt-4 grid gap-4">

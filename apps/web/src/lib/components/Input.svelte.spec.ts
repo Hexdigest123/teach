@@ -52,7 +52,10 @@ describe('Input', () => {
 		const style = getComputedStyle(screen.getByLabelText('State').element());
 		expect(style.borderTopWidth).toBe('2px');
 		const normal = await render(Input, { 'aria-label': 'Normal', value: 'x' });
-		expect(style.color).not.toBe(getComputedStyle(normal.getByLabelText('Normal').element()).color);
+		const normalStyle = getComputedStyle(normal.getByLabelText('Normal').element());
+		expect(style.color).not.toBe(normalStyle.color);
+		// What cannot be changed is sunken, so that it is not taken for a field to fill in.
+		expect(style.backgroundColor).not.toBe(normalStyle.backgroundColor);
 		const disabled = await render(Input, { 'aria-label': 'Off', disabled: true });
 		await expect.element(disabled.getByLabelText('Off')).toBeDisabled();
 	});

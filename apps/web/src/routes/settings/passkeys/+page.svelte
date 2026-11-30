@@ -235,11 +235,12 @@
 		<p class="mt-2 max-w-prose text-ink-muted">{m.settings_passkeys_intro()}</p>
 
 		<!-- What happened is announced here and takes the focus, because its row may be gone. -->
-		<Notices bind:this={notices} {notice} focusable class="my-4" />
+		<Notices bind:this={notices} {notice} focusable class="mt-4" />
 
 		{#if data.passkeys.length === 0}
 			<EmptyState
 				compact
+				class="mt-6"
 				headingLevel={3}
 				icon="passkey"
 				title={m.settings_passkeys_empty_title()}
@@ -250,6 +251,7 @@
 				label={m.settings_passkeys_list_label()}
 				items={data.passkeys}
 				itemKey={(passkey: Passkey) => passkey.id}
+				class="mt-6"
 			>
 				{#snippet details(passkey: Passkey)}
 					<p class="font-bold [overflow-wrap:anywhere]">{nameOf(passkey)}</p>
