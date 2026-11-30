@@ -98,7 +98,6 @@ const words = {
 	skip: /^(Überspringen|Skip)$/i,
 	next: /^(Nächste Aufgabe|Next task)$/i,
 	finish: /^(Abschließen|Finish)$/i,
-	finished: /Sitzung beendet|Session finished/i,
 	answer: /Deine Antwort|Your answer/i,
 	addStep: /Schritt hinzufügen|Add step/i,
 	wrongLine: /Erste falsche Zeile|First wrong line/,
@@ -395,13 +394,14 @@ test('works through the course of twenty-one tasks in check mode, with the real 
 		await page.getByRole('button', { name: last ? words.finish : words.next }).click();
 	}
 
-	// ---- The end of the session ----
-	await expect(page.getByRole('heading', { name: words.finished })).toBeVisible();
-	await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '21');
+	// ---- The end of the session: it hands over to the summary of the session ----
+	await page.waitForURL(/\/study\/summary\?session=/);
 	expect(errors).toEqual([]);
 
 	// The same session opened again has nothing left to answer, and the task is not asked twice.
-	await page.reload();
-	await expect(page.getByRole('heading', { name: words.finished })).toBeVisible();
+	await page.goto(
+		`/courses/${courseId}/study?session=${new URL(page.url()).searchParams.get('session')}`
+	);
+	await page.waitForURL(/\/study\/summary\?session=/);
 	expect(Object.values(outcomes).filter((outcome) => outcome === 'correct')).toHaveLength(16);
 });
