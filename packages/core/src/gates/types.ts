@@ -1,22 +1,23 @@
 import type { AnswerType, CheckerSpec, Json, VersionedJson } from '../index';
 
 /**
- * The validation gates of docs/06 that run in M2: G1 schema, G2 execution, G4 acceptance and
- * G5 rejection. G3 (origin), G6 (blind solve), G7 (text) and G8 (duplicates) come with M5.
+ * The validation gates of docs/06. G1 schema, G2 execution, G3 origin, G4 acceptance and G5
+ * rejection are hard; G6 blind solve, G7 text and G8 duplicates are warnings.
  *
  * Everything that talks to a service is behind a port, so that the logic is tested with fakes
  * and the web app binds the real clients.
  */
 
-export const gateIds = ['G1', 'G2', 'G4', 'G5'] as const;
+export const gateIds = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'] as const;
 export type GateId = (typeof gateIds)[number];
 
 /**
  * `passed` and `failed` are about the template. `skipped` means an earlier gate failed, so this
  * one had nothing sound to look at. `error` means a service did not answer: the template is
- * neither good nor bad, and the gates have to be run again.
+ * neither good nor bad, and the gates have to be run again. `warning` is what a soft gate (G6 to
+ * G8) says when it found something: the template stays valid but leaves bulk approval.
  */
-export type GateStatus = 'passed' | 'failed' | 'skipped' | 'error';
+export type GateStatus = 'passed' | 'failed' | 'skipped' | 'error' | 'warning';
 
 /** What a gate reports about one input: which gate failed on which input, and why. */
 export interface GateFailure {
@@ -65,6 +66,11 @@ export interface ValidationReport extends VersionedJson {
 	gates: GateResult[];
 	/** A few of the sampled parameter sets with the answer the solver computed, to look at. */
 	samples: ReportSample[];
+	/**
+	 * Only G3 failed: the lecturer's answer comes from a model, so a person has to look at both
+	 * values before the template is given up (docs/06).
+	 */
+	manual_review?: boolean;
 }
 
 export interface ReportSample {
@@ -144,10 +150,60 @@ export interface GateSchemas {
 	parseAnswer(primitive: string, answer: unknown): SchemaIssues;
 }
 
+/** What the validator model is asked by G6 and G7. Absent where no model is configured. */
+export interface GateModels {
+	/**
+	 * Solves a rendered task without seeing the solution. `answer` is the answer in the form of the
+	 * checker's answer primitive (MathJSON), or null when the model gave none. Throws
+	 * `GateInfrastructureError` when the model cannot be asked.
+	 */
+	blindSolve(task: {
+		promptMd: string;
+		answerType: AnswerType;
+		primitive: string;
+	}): Promise<{ answer: Json | null }>;
+	/** Reads a rendered task for the faults G7 looks for. */
+	reviewText(task: {
+		promptMd: string;
+		answerText: string;
+		language: string;
+		skillName?: string;
+	}): Promise<TextReview>;
+}
+
+export interface TextReview {
+	revealsAnswer: boolean;
+	ambiguous: boolean;
+	otherNotation: boolean;
+	missingReference: boolean;
+	notes: string;
+}
+
 export interface GatePorts {
 	verifier: GateVerifier;
 	runner: GateRunner;
 	schemas: GateSchemas;
+	/** G6 and G7 use it; without it they are skipped. */
+	models?: GateModels;
+}
+
+/**
+ * What the lecturer's own solution says, read from the course material by a model as Python: the
+ * source of `def origin()`, which returns `{"params": {...}, "answer": ...}` with the concrete
+ * parameters of the source task and the lecturer's answer.
+ */
+export interface OriginExtract {
+	code: string;
+	/** The lecturer's solution as written, for the person who looks at a mismatch. */
+	solutionText?: string;
+}
+
+/** Another template of the skill, for G8. */
+export interface DuplicateCandidate {
+	id: string;
+	answerType: AnswerType;
+	promptTemplateMd: string;
+	solverCode: string | null;
 }
 
 /** A service did not answer. The gate that was running ends as `error`, not as `failed`. */

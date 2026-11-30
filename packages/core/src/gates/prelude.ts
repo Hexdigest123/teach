@@ -1,7 +1,10 @@
+import { templateLibrarySource } from './library';
 import type { Distractor } from './types';
 
 /** The entry point of the program that `buildProgram` returns. */
 export const CASE_ENTRY = '__gate_case';
+/** Runs the solver on the parameters of the lecturer's task and returns both answers. */
+export const ORIGIN_ENTRY = '__gate_origin';
 
 /**
  * The Python that runs a template in the runner. The generator, the solver and each distractor
@@ -117,6 +120,8 @@ def _namespace():
             exec("from sympy import *", ns)
         except Exception:
             pass
+    # The template helper library: its names are there without an import.
+    exec(compile(LIBRARY, "template_lib", "exec"), ns)
     return ns
 
 
@@ -154,6 +159,19 @@ def __gate_case(seed):
     return json.dumps({"params": shown, "answer": answer, "distractors": out}, sort_keys=True)
 
 
+def __gate_origin(seed):
+    solve = _load("solver", SOLVER, "solve")
+    origin = _load("origin", ORIGIN, "origin")
+    given = origin()
+    if not isinstance(given, dict) or "params" not in given or "answer" not in given:
+        raise ValueError('origin() must return {"params": ..., "answer": ...}')
+    params = given["params"]
+    lecturer = _mj(given["answer"])
+    shown = _mj(params)
+    mine = _answer(solve(_fresh(params)))
+    return json.dumps({"params": shown, "lecturer": lecturer, "solver": mine}, sort_keys=True)
+
+
 def _fresh(params):
     import copy
     return copy.deepcopy(params)
@@ -172,6 +190,8 @@ export function buildProgram(parts: {
 	generator: string;
 	solver: string;
 	distractors: readonly Distractor[];
+	/** The source of `def origin()`, for the entry that G3 calls. */
+	origin?: string;
 }): string {
 	const distractors = parts.distractors
 		.map((d) => `{"misconception": ${literal(d.misconception)}, "solver": ${literal(d.solver)}}`)
@@ -180,6 +200,8 @@ export function buildProgram(parts: {
 		`GENERATOR = ${literal(parts.generator)}`,
 		`SOLVER = ${literal(parts.solver)}`,
 		`DISTRACTORS = [${distractors}]`,
+		`ORIGIN = ${literal(parts.origin ?? '')}`,
+		`LIBRARY = ${literal(templateLibrarySource)}`,
 		prelude
 	].join('\n');
 }

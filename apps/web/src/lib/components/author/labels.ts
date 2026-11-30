@@ -67,15 +67,26 @@ export const purposeLabel: Record<TemplatePurpose, () => string> = {
 export const gateTitle: Record<GateId, () => string> = {
 	G1: () => m.author_gate_g1(),
 	G2: () => m.author_gate_g2(),
+	G3: () => m.factory_gate_g3(),
 	G4: () => m.author_gate_g4(),
-	G5: () => m.author_gate_g5()
+	G5: () => m.author_gate_g5(),
+	G6: () => m.factory_gate_g6(),
+	G7: () => m.factory_gate_g7(),
+	G8: () => m.factory_gate_g8()
 };
 
 export const gateStatusLabel: Record<GateStatus, () => string> = {
 	passed: () => m.author_gate_passed(),
 	failed: () => m.author_gate_failed(),
 	skipped: () => m.author_gate_skipped(),
-	error: () => m.author_gate_error()
+	error: () => m.author_gate_error(),
+	warning: () => m.factory_gate_warning()
+};
+
+/** Why a gate did not run, when it is not because an earlier gate did not pass. */
+export const skipReasonLabel: Record<string, () => string> = {
+	'no origin task with a solution': () => m.factory_skip_no_origin(),
+	'no validator model': () => m.factory_skip_no_model()
 };
 
 export const reportLabel: Record<string, () => string> = {
@@ -115,5 +126,18 @@ export const failureTitle: Record<string, () => string> = {
 	perturbation_accepted: () => m.author_failure_perturbation_accepted(),
 	distractor_accepted: () => m.author_failure_distractor_accepted(),
 	distractor_undecided: () => m.author_failure_distractor_undecided(),
-	service_unavailable: () => m.author_failure_service_unavailable()
+	service_unavailable: () => m.author_failure_service_unavailable(),
+	origin_mismatch: () => m.factory_failure_origin_mismatch(),
+	origin_load_error: () => m.factory_failure_origin_load_error(),
+	origin_run_error: () => m.factory_failure_origin_run_error(),
+	origin_answer_shape: () => m.factory_failure_origin_answer_shape(),
+	blind_no_answer: () => m.factory_failure_blind_no_answer(),
+	blind_answer_shape: () => m.factory_failure_blind_answer_shape(),
+	blind_answer_rejected: () => m.factory_failure_blind_answer_rejected(),
+	text_unresolved: () => m.factory_failure_text_unresolved(),
+	text_reveals_answer: () => m.factory_failure_text_reveals_answer(),
+	text_ambiguous: () => m.factory_failure_text_ambiguous(),
+	text_notation: () => m.factory_failure_text_notation(),
+	text_missing_reference: () => m.factory_failure_text_missing_reference(),
+	near_duplicate: () => m.factory_failure_near_duplicate()
 };

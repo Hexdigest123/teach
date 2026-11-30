@@ -2,7 +2,12 @@ export { equivalentForms, mapEntries, perturbations } from './forms';
 export type { Variant } from './forms';
 export { formatMath, renderPrompt } from './render';
 export { ResolveError, resolveChecker, withStandIns } from './resolve';
-export { buildProgram, CASE_ENTRY } from './prelude';
+export { buildProgram, CASE_ENTRY, ORIGIN_ENTRY } from './prelude';
+export { templateLibrarySource } from './library';
+export { runOrigin } from './g3';
+export { G6_REQUIRED, G6_VARIANTS, runBlindSolve } from './g6';
+export { runText } from './g7';
+export { DUPLICATE_SIMILARITY, promptWords, runDuplicates, similarity } from './g8';
 export {
 	checkSchema,
 	declaredParams,
@@ -31,8 +36,10 @@ export type {
 	CheckOutcome,
 	Counterexample,
 	Distractor,
+	DuplicateCandidate,
 	GateFailure,
 	GateId,
+	GateModels,
 	GatePorts,
 	GateResult,
 	GateRunner,
@@ -40,7 +47,9 @@ export type {
 	GateStatus,
 	GateTemplate,
 	GateVerifier,
+	OriginExtract,
 	ReportSample,
+	TextReview,
 	ReportOutcome,
 	Sample,
 	SchemaIssues,

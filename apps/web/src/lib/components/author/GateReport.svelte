@@ -13,7 +13,13 @@
 		type Json,
 		type ValidationReport
 	} from '@teach/core';
-	import { failureTitle, gateStatusLabel, gateTitle, reportLabel } from './labels.ts';
+	import {
+		failureTitle,
+		gateStatusLabel,
+		gateTitle,
+		reportLabel,
+		skipReasonLabel
+	} from './labels.ts';
 
 	interface Props {
 		report: ValidationReport;
@@ -27,9 +33,20 @@
 		passed: 'correct',
 		failed: 'incorrect',
 		error: 'inconclusive',
+		warning: 'inconclusive',
 		skipped: 'neutral'
 	};
-	const icon = { passed: 'check', failed: 'close', error: 'warning', skipped: undefined } as const;
+	const icon = {
+		passed: 'check',
+		failed: 'close',
+		error: 'warning',
+		warning: 'warning',
+		skipped: undefined
+	} as const;
+	const skippedBecause = (reason: string): string =>
+		/^G\d$/.test(reason)
+			? m.author_gate_skipped_because({ gate: reason })
+			: (skipReasonLabel[reason]?.() ?? reason);
 
 	const alertTone = $derived(
 		report.overall === 'passed' ? 'success' : report.overall === 'failed' ? 'error' : 'warning'
@@ -88,7 +105,7 @@
 
 					{#if gate.status === 'skipped'}
 						<p class="mt-2 text-caption text-ink-muted">
-							{m.author_gate_skipped_because({ gate: String(gate.stats['reason'] ?? '') })}
+							{skippedBecause(String(gate.stats['reason'] ?? ''))}
 						</p>
 					{/if}
 

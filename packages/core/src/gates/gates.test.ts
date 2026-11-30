@@ -298,8 +298,12 @@ describe('runGates', () => {
 		expect(report.gates.map((g) => `${g.id}:${g.status}`)).toEqual([
 			'G1:passed',
 			'G2:passed',
+			'G3:skipped',
 			'G4:passed',
-			'G5:passed'
+			'G5:passed',
+			'G6:skipped',
+			'G7:passed',
+			'G8:passed'
 		]);
 		expect(report.fingerprint).toBe('f');
 		expect(report.samples).toHaveLength(3);
@@ -325,7 +329,10 @@ describe('runGates', () => {
 		const calls: number[][] = [];
 		const report = await run(template({ solverCode: 'nothing' }), ports({ runCalls: calls }));
 		expect(report.overall).toBe('failed');
-		expect(report.gates.map((g) => g.status)).toEqual(['failed', 'skipped', 'skipped', 'skipped']);
+		expect(report.gates.map((g) => g.status)).toEqual([
+			'failed',
+			...Array.from({ length: 7 }, () => 'skipped')
+		]);
 		expect(calls).toEqual([]);
 		expect(statusAfterRun(report)).toBe('rejected');
 	});
@@ -414,7 +421,16 @@ describe('runGates', () => {
 
 		it('skips G4 and G5 when it fails', async () => {
 			const report = await run(template(), ports({ output: () => new Error('boom') }));
-			expect(report.gates.map((g) => g.status)).toEqual(['passed', 'failed', 'skipped', 'skipped']);
+			expect(report.gates.map((g) => `${g.id}:${g.status}`)).toEqual([
+				'G1:passed',
+				'G2:failed',
+				'G3:skipped',
+				'G4:skipped',
+				'G5:skipped',
+				'G6:skipped',
+				'G7:skipped',
+				'G8:passed'
+			]);
 		});
 
 		it('checks the resolved checker', async () => {

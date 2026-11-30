@@ -1,7 +1,22 @@
 import type { CheckerSpec, Json } from '../index';
 import { equivalentForms, perturbations, type Variant } from './forms';
+import { runOrigin } from './g3';
+import { runBlindSolve } from './g6';
+import { runText } from './g7';
+import { runDuplicates } from './g8';
 import { buildProgram, CASE_ENTRY } from './prelude';
 import { ResolveError, resolveChecker } from './resolve';
+import {
+	ask,
+	collapse,
+	errored,
+	example,
+	finish,
+	mapLimit,
+	skipped,
+	stable,
+	verdictEvidence
+} from './kit';
 import { checkSchema, declaredParams, readDistractors, type ParamType } from './schema';
 import {
 	GateInfrastructureError,
@@ -10,8 +25,10 @@ import {
 	type GateFailure,
 	type GateId,
 	type GatePorts,
+	type DuplicateCandidate,
 	type GateResult,
 	type GateTemplate,
+	type OriginExtract,
 	type ReportSample,
 	type Sample,
 	type ValidationReport
@@ -26,63 +43,6 @@ const REPORT_SAMPLES = 3;
 export const DEGENERATE_SHARE = 0.25;
 const CONCURRENCY = 4;
 const LIMITS = { wallSeconds: 30, callSeconds: 5 };
-
-/** Reasons that mean the service failed, not that the answer is wrong. */
-const infrastructureReasons = new Set(['timeout', 'busy', 'internal_error']);
-
-async function mapLimit<T, R>(
-	items: readonly T[],
-	size: number,
-	fn: (item: T) => Promise<R>
-): Promise<R[]> {
-	const out = new Array<R>(items.length);
-	let next = 0;
-	const worker = async () => {
-		while (next < items.length) {
-			const index = next++;
-			out[index] = await fn(items[index]!);
-		}
-	};
-	await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
-	return out;
-}
-
-function finish(id: GateId, failures: GateFailure[], stats: GateResult['stats']): GateResult {
-	return {
-		id,
-		status: failures.length === 0 ? 'passed' : 'failed',
-		duration_ms: 0,
-		failures,
-		stats
-	};
-}
-
-function skipped(id: GateId, reason: string): GateResult {
-	return { id, status: 'skipped', duration_ms: 0, failures: [], stats: { reason } };
-}
-
-function errored(id: GateId, error: unknown): GateResult {
-	const message = error instanceof Error ? error.message : String(error);
-	return {
-		id,
-		status: 'error',
-		duration_ms: 0,
-		failures: [{ code: 'service_unavailable', message }],
-		stats: {}
-	};
-}
-
-const stable = (value: unknown): string => JSON.stringify(sortKeys(value));
-function sortKeys(value: unknown): unknown {
-	if (Array.isArray(value)) return value.map(sortKeys);
-	if (typeof value === 'object' && value !== null)
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>)
-				.sort(([a], [b]) => (a < b ? -1 : 1))
-				.map(([key, entry]) => [key, sortKeys(entry)])
-		);
-	return value;
-}
 
 function typeProblem(type: ParamType, value: Json): string | null {
 	switch (type) {
@@ -270,66 +230,6 @@ async function runExecution(
 	};
 }
 
-/** At most this many failures of one kind are kept; the count says how many there were. */
-const KEEP = 3;
-function collapse(failures: GateFailure[]): GateFailure[] {
-	const seen = new Map<string, number>();
-	const out: GateFailure[] = [];
-	for (const entry of failures) {
-		const n = (seen.get(entry.code) ?? 0) + 1;
-		seen.set(entry.code, n);
-		if (n <= KEEP) out.push(entry);
-	}
-	for (const [code, n] of seen) {
-		if (n > KEEP) {
-			const last = out.filter((entry) => entry.code === code).at(-1);
-			if (last) last.evidence = { ...(last.evidence as object), further_failures: n - KEEP };
-		}
-	}
-	return out;
-}
-
-interface Verdict {
-	accepted: boolean;
-	verdict: string;
-	reason: string | null;
-	message: string | null;
-}
-
-/** What the checker said about why, for the report. */
-function verdictEvidence(verdict: Verdict): Json {
-	return verdict.message === null
-		? { reason: verdict.reason }
-		: { reason: verdict.reason, message: verdict.message };
-}
-
-async function ask(ports: GatePorts, spec: CheckerSpec, answer: Json): Promise<Verdict> {
-	const outcome = await ports.verifier.check(spec, answer);
-	if (
-		outcome.verdict === 'inconclusive' &&
-		outcome.reason !== null &&
-		infrastructureReasons.has(outcome.reason)
-	)
-		throw new GateInfrastructureError(`The verifier could not decide (${outcome.reason}).`);
-	return {
-		accepted: outcome.verdict === 'correct',
-		verdict: outcome.verdict,
-		reason: outcome.reason,
-		message: outcome.message
-	};
-}
-
-function example(label: string, sample: Sample, tried: Json, verdict: string): Counterexample {
-	return {
-		label,
-		seed: sample.seed,
-		params: sample.output.params,
-		correct: sample.output.answer,
-		tried,
-		verdict
-	};
-}
-
 /** G4: the checker accepts the solver's answer, and the same answer in equivalent forms. */
 async function runAcceptance(
 	prepared: Prepared,
@@ -455,12 +355,21 @@ export interface RunGatesOptions {
 	fingerprint: string;
 	/** The clock in milliseconds: it times the gates and dates the report. */
 	clock: () => number;
+	/** What the lecturer's own solution says, for G3. Without it G3 does not apply. */
+	origin?: OriginExtract | null;
+	/** The other templates of the skill, for G8. */
+	others?: readonly DuplicateCandidate[];
+	/** The language of the course and the name of the skill, for G7. */
+	language?: string;
+	skillName?: string;
 }
 
 /**
- * Runs G1, G2, G4 and G5 in this order. A gate that depends on an earlier one is skipped when
- * that one did not pass. The report is `failed` when a gate failed, `error` when a service did not
- * answer and nothing failed, and `passed` otherwise.
+ * Runs G1 to G8 in this order. A gate that depends on an earlier one is skipped when that one
+ * did not pass; G6 and G7 (a model each) are skipped as well when a hard gate failed, so that no
+ * model is paid for a template that is rejected anyway. G3 to G5 are hard, G6 to G8 are warnings.
+ * The report is `failed` when a hard gate failed, `error` when a service did not answer and
+ * nothing failed, and `passed` otherwise; warnings do not change it.
  */
 export async function runGates(
 	template: GateTemplate,
@@ -481,6 +390,7 @@ export async function runGates(
 		return done;
 	};
 
+	const hardFailed = () => gates.some((gate) => gate.status === 'failed');
 	if (g1.status === 'passed') {
 		const prepared: Prepared = {
 			template,
@@ -499,20 +409,55 @@ export async function runGates(
 		}));
 		gates.push(execution.result);
 		if (execution.result.status === 'passed') {
+			gates.push(
+				await timed(() =>
+					runOrigin(template, prepared.generator, prepared.solver, options.origin, ports)
+				)
+			);
 			gates.push(await timed(() => runAcceptance(prepared, execution.samples, ports)));
 			gates.push(await timed(() => runRejection(prepared, execution.samples, ports)));
+			if (hardFailed() || gates.some((gate) => gate.status === 'error')) {
+				gates.push(skipped('G6', 'G4'), skipped('G7', 'G4'));
+			} else {
+				gates.push(await timed(() => runBlindSolve(template, execution.samples, ports)));
+				gates.push(
+					await timed(() =>
+						runText(template, execution.samples, ports, {
+							language: options.language ?? 'de',
+							...(options.skillName === undefined ? {} : { skillName: options.skillName })
+						})
+					)
+				);
+			}
 		} else {
-			gates.push(skipped('G4', 'G2'), skipped('G5', 'G2'));
+			gates.push(
+				skipped('G3', 'G2'),
+				skipped('G4', 'G2'),
+				skipped('G5', 'G2'),
+				skipped('G6', 'G2'),
+				skipped('G7', 'G2')
+			);
 		}
+		gates.push(runDuplicates(template, options.others ?? []));
 	} else {
-		gates.push(skipped('G2', 'G1'), skipped('G4', 'G1'), skipped('G5', 'G1'));
+		gates.push(
+			skipped('G2', 'G1'),
+			skipped('G3', 'G1'),
+			skipped('G4', 'G1'),
+			skipped('G5', 'G1'),
+			skipped('G6', 'G1'),
+			skipped('G7', 'G1'),
+			skipped('G8', 'G1')
+		);
 	}
 
-	const overall = gates.some((gate) => gate.status === 'failed')
-		? 'failed'
-		: gates.some((gate) => gate.status === 'error')
-			? 'error'
-			: 'passed';
+	const failedGates = gates.filter((gate) => gate.status === 'failed');
+	const overall =
+		failedGates.length > 0
+			? 'failed'
+			: gates.some((gate) => gate.status === 'error')
+				? 'error'
+				: 'passed';
 	return {
 		schema_version: 1,
 		ran_at: new Date(options.clock()).toISOString(),
@@ -521,7 +466,8 @@ export async function runGates(
 		engine: ports.verifier.engine ?? null,
 		fingerprint: options.fingerprint,
 		gates,
-		samples
+		samples,
+		...(failedGates.length === 1 && failedGates[0]!.id === 'G3' ? { manual_review: true } : {})
 	};
 }
 
