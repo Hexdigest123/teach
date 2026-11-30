@@ -1,0 +1,395 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { makeGraph, type SkillGraph } from '../status/graph';
+import {
+	applyProbe,
+	confirmationOrder,
+	emptyDiagnosis,
+	replayDiagnosis,
+	selectProbe,
+	stopReason,
+	summariseDiagnosis
+} from './engine';
+import { isUsablePlan, planIntroduction } from './introduction';
+import { MAX_PROBES, type DiagnosisState, type ProbeAnswer } from './types';
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `s${String(i).padStart(2, '0')}`);
+
+/** A chain a <- b <- c: c requires b, b requires a. */
+const chain = (n: number): SkillGraph => {
+	const skills = ids(n);
+	return makeGraph(
+		skills,
+		skills.slice(1).map((to, i) => ({ from: skills[i]!, to }))
+	);
+};
+
+/** A random acyclic graph: an edge only goes from a lower to a higher index. */
+const graphArb = fc.integer({ min: 1, max: 40 }).chain((n) =>
+	fc.array(fc.tuple(fc.nat(n - 1), fc.nat(n - 1)), { maxLength: n * 2 }).map((pairs) =>
+		makeGraph(
+			ids(n),
+			pairs.filter(([a, b]) => a < b).map(([a, b]) => ({ from: ids(n)[a]!, to: ids(n)[b]! }))
+		)
+	)
+);
+
+const allAvailable = (graph: SkillGraph) => new Set(graph.skills);
+const noWeights = new Map<string, number>();
+
+/** Runs a whole diagnosis with a learner who answers by a function of the skill. */
+function run(
+	graph: SkillGraph,
+	answerOf: (skillId: string, step: number) => Omit<ProbeAnswer, 'skillId'>,
+	available: ReadonlySet<string> = allAvailable(graph),
+	weights: ReadonlyMap<string, number> = noWeights
+) {
+	const answers: ProbeAnswer[] = [];
+	let state = emptyDiagnosis(graph);
+	const picks: { skillId: string; before: DiagnosisState }[] = [];
+	for (let guard = 0; guard < 1000; guard += 1) {
+		const input = { state, graph, available, weights, answers };
+		if (stopReason(input) !== null) return { state, answers, picks, ended: true };
+		const choice = selectProbe(input)!;
+		picks.push({ skillId: choice.skillId, before: state });
+		const answer = { skillId: choice.skillId, ...answerOf(choice.skillId, answers.length) };
+		answers.push(answer);
+		state = applyProbe(state, graph, answer);
+	}
+	return { state, answers, picks, ended: false };
+}
+
+const sure = (correct: boolean): Omit<ProbeAnswer, 'skillId'> => ({
+	outcome: correct ? 'correct' : 'incorrect',
+	confidence: 4,
+	skipped: false
+});
+
+describe('inference', () => {
+	const graph = chain(4); // s00 <- s01 <- s02 <- s03
+
+	it('a confident correct answer makes the skill and everything below it known', () => {
+		const state = applyProbe(emptyDiagnosis(graph), graph, { skillId: 's02', ...sure(true) });
+		expect(state.marks.get('s02')).toEqual({ kind: 'known', fragile: false });
+		expect(state.marks.get('s01')).toEqual({ kind: 'inferred_known', from: 's02' });
+		expect(state.marks.get('s00')).toEqual({ kind: 'inferred_known', from: 's02' });
+		expect(state.marks.get('s03')).toEqual({ kind: 'open' });
+	});
+
+	it('a correct answer without confidence is known and fragile and infers nothing', () => {
+		const state = applyProbe(emptyDiagnosis(graph), graph, {
+			skillId: 's02',
+			outcome: 'correct',
+			confidence: 2,
+			skipped: false
+		});
+		expect(state.marks.get('s02')).toEqual({ kind: 'known', fragile: true });
+		expect(state.marks.get('s01')).toEqual({ kind: 'open' });
+	});
+
+	it('a wrong answer blocks what requires the skill and leaves the prerequisites to be probed', () => {
+		const state = applyProbe(emptyDiagnosis(graph), graph, { skillId: 's01', ...sure(false) });
+		expect(state.marks.get('s01')).toEqual({ kind: 'unknown', confident: true, skipped: false });
+		expect(state.marks.get('s02')).toEqual({ kind: 'blocked', by: 's01' });
+		expect(state.marks.get('s03')).toEqual({ kind: 'blocked', by: 's01' });
+		expect(state.marks.get('s00')).toEqual({ kind: 'open' });
+	});
+
+	it('"I don\'t know" is unknown and not a misconception', () => {
+		const state = applyProbe(emptyDiagnosis(graph), graph, {
+			skillId: 's01',
+			outcome: 'incorrect',
+			confidence: null,
+			skipped: true
+		});
+		expect(summariseDiagnosis(graph, state).misconceptions).toEqual([]);
+		expect(summariseDiagnosis(graph, state).notKnown).toEqual(['s01']);
+	});
+
+	it('wrong and confident is recorded as a misconception', () => {
+		const state = applyProbe(emptyDiagnosis(graph), graph, { skillId: 's01', ...sure(false) });
+		expect(summariseDiagnosis(graph, state).misconceptions).toEqual(['s01']);
+	});
+
+	it('an undecided or pending answer settles nothing and is not reported as unknown', () => {
+		for (const outcome of ['inconclusive', 'pending'] as const) {
+			const state = applyProbe(emptyDiagnosis(graph), graph, {
+				skillId: 's01',
+				outcome,
+				confidence: 4,
+				skipped: false
+			});
+			const summary = summariseDiagnosis(graph, state);
+			expect(summary.notKnown).toEqual([]);
+			expect(summary.untested).toContain('s01');
+			expect(summary.known).toEqual([]);
+		}
+	});
+
+	it('does not overwrite what an earlier answer said, and an answer replaces a conclusion', () => {
+		let state = applyProbe(emptyDiagnosis(graph), graph, { skillId: 's03', ...sure(true) });
+		state = applyProbe(state, graph, { skillId: 's00', ...sure(false) });
+		expect(state.marks.get('s00')).toMatchObject({ kind: 'unknown' });
+		expect(state.marks.get('s01')).toMatchObject({ kind: 'inferred_known' });
+		state = applyProbe(state, graph, { skillId: 's00', ...sure(true) });
+		expect(state.marks.get('s00')).toMatchObject({ kind: 'unknown' });
+	});
+});
+
+describe('selection', () => {
+	it('bisects a chain: the middle skill settles the most', () => {
+		const graph = chain(7);
+		const choice = selectProbe({
+			state: emptyDiagnosis(graph),
+			graph,
+			available: allAvailable(graph),
+			weights: noWeights
+		});
+		expect(choice?.skillId).toBe('s03');
+	});
+
+	it('breaks ties by exam weight and then by identifier', () => {
+		const graph = makeGraph(ids(3), []);
+		const input = { state: emptyDiagnosis(graph), graph, available: allAvailable(graph) };
+		expect(selectProbe({ ...input, weights: new Map() })?.skillId).toBe('s00');
+		expect(selectProbe({ ...input, weights: new Map([['s02', 0.4]]) })?.skillId).toBe('s02');
+	});
+
+	it('probes the direct prerequisites of a skill answered wrongly next', () => {
+		const graph = makeGraph(ids(5), [
+			{ from: 's00', to: 's04' },
+			{ from: 's01', to: 's04' },
+			{ from: 's02', to: 's03' }
+		]);
+		const answers: ProbeAnswer[] = [{ skillId: 's04', ...sure(false) }];
+		const state = replayDiagnosis(graph, answers);
+		const next = selectProbe({
+			state,
+			graph,
+			available: allAvailable(graph),
+			weights: new Map([['s03', 1]]),
+			answers
+		});
+		expect(['s00', 's01']).toContain(next?.skillId);
+	});
+
+	it('never chooses a skill without a probe', () => {
+		const graph = chain(3);
+		const choice = selectProbe({
+			state: emptyDiagnosis(graph),
+			graph,
+			available: new Set(['s02']),
+			weights: noWeights
+		});
+		expect(choice?.skillId).toBe('s02');
+		expect(
+			selectProbe({
+				state: emptyDiagnosis(graph),
+				graph,
+				available: new Set(),
+				weights: noWeights
+			})
+		).toBeNull();
+	});
+});
+
+describe('stopping and the whole run (property tests)', () => {
+	const answerArb = fc.array(
+		fc.record({
+			outcome: fc.constantFrom('correct', 'incorrect', 'partial', 'inconclusive'),
+			confidence: fc.constantFrom(null, 1, 2, 3, 4),
+			skipped: fc.boolean()
+		}),
+		{ minLength: 1, maxLength: 60 }
+	);
+
+	it('terminates within the limit and asks each skill at most once, whatever the learner does', () => {
+		fc.assert(
+			fc.property(graphArb, answerArb, (graph, script) => {
+				const result = run(graph, (_, step) => script[step % script.length]!);
+				expect(result.ended).toBe(true);
+				expect(result.answers.length).toBeLessThanOrEqual(MAX_PROBES);
+				expect(result.answers.length).toBeLessThanOrEqual(graph.skills.length);
+				const asked = result.answers.map((a) => a.skillId);
+				expect(new Set(asked).size).toBe(asked.length);
+			}),
+			{ numRuns: 300 }
+		);
+	});
+
+	it('never asks a settled skill, one behind an unknown prerequisite, or one without a probe', () => {
+		fc.assert(
+			fc.property(
+				graphArb,
+				answerArb,
+				fc.array(fc.boolean(), { minLength: 40, maxLength: 40 }),
+				(graph, script, hasProbe) => {
+					const available = new Set(graph.skills.filter((_, i) => hasProbe[i]));
+					const result = run(graph, (_, step) => script[step % script.length]!, available);
+					for (const pick of result.picks) {
+						expect(available.has(pick.skillId)).toBe(true);
+						expect(pick.before.marks.get(pick.skillId)).toEqual({ kind: 'open' });
+						// No skill it requires, directly or not, is unknown at that point.
+						const needs = [...(graph.prerequisites.get(pick.skillId) ?? [])];
+						while (needs.length > 0) {
+							const need = needs.pop()!;
+							expect(pick.before.marks.get(need)?.kind).not.toBe('unknown');
+							needs.push(...(graph.prerequisites.get(need) ?? []));
+						}
+					}
+				}
+			),
+			{ numRuns: 300 }
+		);
+	});
+
+	it('is settled when it stops before the limit: nothing that could be asked is left open', () => {
+		fc.assert(
+			fc.property(graphArb, answerArb, (graph, script) => {
+				const result = run(graph, (_, step) => script[step % script.length]!);
+				if (result.answers.length < MAX_PROBES) {
+					for (const mark of result.state.marks.values()) expect(mark.kind).not.toBe('open');
+				}
+			}),
+			{ numRuns: 200 }
+		);
+	});
+
+	it('draws only true conclusions from a learner who knows a prerequisite-closed set and answers honestly', () => {
+		fc.assert(
+			fc.property(
+				graphArb,
+				fc.array(fc.boolean(), { minLength: 40, maxLength: 40 }),
+				(graph, bits) => {
+					// What the learner really knows: closed under prerequisites.
+					const seeds = graph.skills.filter((_, i) => bits[i]);
+					const knows = new Set<string>();
+					const add = (id: string) => {
+						if (knows.has(id)) return;
+						knows.add(id);
+						for (const need of graph.prerequisites.get(id) ?? []) add(need);
+					};
+					seeds.forEach(add);
+					const result = run(graph, (id) => sure(knows.has(id)));
+					const summary = summariseDiagnosis(graph, result.state);
+					for (const id of summary.known) expect(knows.has(id)).toBe(true);
+					for (const id of summary.notKnown) expect(knows.has(id)).toBe(false);
+					// Blocked skills are behind a skill the learner does not know, so they are not known either.
+					for (const [id, mark] of result.state.marks) {
+						if (mark.kind === 'blocked') expect(knows.has(id)).toBe(false);
+					}
+					// With a probe for every skill and no limit hit, every skill is settled.
+					if (result.answers.length < MAX_PROBES) {
+						for (const mark of result.state.marks.values()) expect(mark.kind).not.toBe('open');
+						// What is untested is exactly what stands behind an unknown skill.
+						for (const id of summary.untested)
+							expect(result.state.marks.get(id)?.kind).toBe('blocked');
+					}
+				}
+			),
+			{ numRuns: 300 }
+		);
+	});
+
+	it('needs few probes on a chain', () => {
+		const graph = chain(16);
+		const knows = new Set(ids(16).slice(0, 9));
+		const result = run(graph, (id) => sure(knows.has(id)));
+		expect(result.answers.length).toBeLessThanOrEqual(6);
+		expect(summariseDiagnosis(graph, result.state).known).toEqual(ids(16).slice(0, 9));
+	});
+
+	it('replaying the answers gives the state the run ended in, in any split', () => {
+		fc.assert(
+			fc.property(graphArb, answerArb, (graph, script) => {
+				const result = run(graph, (_, step) => script[step % script.length]!);
+				const replayed = replayDiagnosis(graph, result.answers);
+				expect([...replayed.marks]).toEqual([...result.state.marks]);
+				expect(replayed.asked).toEqual(result.state.asked);
+			}),
+			{ numRuns: 200 }
+		);
+	});
+
+	it('stops at the limit', () => {
+		const graph = makeGraph(ids(40), []);
+		const result = run(graph, () => sure(false));
+		expect(result.answers).toHaveLength(MAX_PROBES);
+		const summary = summariseDiagnosis(graph, result.state);
+		expect(summary.notKnown).toHaveLength(MAX_PROBES);
+		expect(summary.untested).toHaveLength(15);
+	});
+});
+
+describe('confirmation order', () => {
+	it('puts the skill other provisional skills were inferred from first', () => {
+		const graph = chain(4);
+		const order = confirmationOrder(graph, ['s00', 's01', 's03'], noWeights);
+		expect(order).toEqual(['s03', 's01', 's00']);
+	});
+
+	it('is the same whatever the order of the input', () => {
+		fc.assert(
+			fc.property(
+				graphArb,
+				fc.array(fc.boolean(), { minLength: 40, maxLength: 40 }),
+				(graph, bits) => {
+					const provisional = graph.skills.filter((_, i) => bits[i]);
+					const a = confirmationOrder(graph, provisional, noWeights);
+					const b = confirmationOrder(graph, [...provisional].reverse(), noWeights);
+					expect(a).toEqual(b);
+					expect([...a].sort()).toEqual([...provisional].sort());
+				}
+			)
+		);
+	});
+});
+
+describe('introduction plan', () => {
+	const pools = {
+		predict: ['p1'],
+		example: ['e1', 'e2', 'e3'],
+		completion: ['c1'],
+		task: ['t1', 't2']
+	};
+
+	it('gives a novice a prediction, two worked examples and a completion task', () => {
+		expect(planIntroduction('novice', pools).map((s) => s.kind)).toEqual([
+			'predict',
+			'example',
+			'example',
+			'completion'
+		]);
+	});
+
+	it('gives an intermediate learner a prediction and one faded example', () => {
+		expect(planIntroduction('intermediate', pools).map((s) => s.kind)).toEqual([
+			'predict',
+			'faded'
+		]);
+	});
+
+	it('gives an advanced learner the task first and the example after it', () => {
+		const steps = planIntroduction('advanced', pools);
+		expect(steps.map((s) => s.kind)).toEqual(['task', 'example']);
+		expect(steps[0]!.itemId).toBe('t1');
+	});
+
+	it('leaves out what has no material, never reuses an item and never invents one', () => {
+		const steps = planIntroduction('novice', {
+			predict: [],
+			example: ['e1'],
+			completion: [],
+			task: ['t1']
+		});
+		expect(steps).toEqual([
+			{ kind: 'example', itemId: 'e1' },
+			{ kind: 'completion', itemId: 't1' }
+		]);
+		expect(
+			planIntroduction('advanced', { predict: [], example: [], completion: [], task: [] })
+		).toEqual([]);
+		expect(isUsablePlan([{ kind: 'example', itemId: 'e1' }])).toBe(false);
+		expect(isUsablePlan(steps)).toBe(true);
+	});
+});

@@ -96,6 +96,7 @@ export * from './recompute';
 export * from './schedule';
 export * from './status';
 export * from './composer';
+export * from './diagnosis';
 export {
 	canManageSources,
 	canReadSource,
