@@ -34,7 +34,7 @@
 		<p class="text">{text}</p>
 		<div
 			class="bar"
-			role="progressbar"
+			role="meter"
 			aria-label={text}
 			aria-valuemin={0}
 			aria-valuemax={target}
