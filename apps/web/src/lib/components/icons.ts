@@ -1,9 +1,12 @@
 import type { Component } from 'svelte';
 import type { LucideProps } from '@lucide/svelte';
+import Archive from '@lucide/svelte/icons/archive';
 import ArrowDown from '@lucide/svelte/icons/arrow-down';
 import ArrowUp from '@lucide/svelte/icons/arrow-up';
 import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 import CalendarCheck from '@lucide/svelte/icons/calendar-check';
+import BookOpen from '@lucide/svelte/icons/book-open';
+import Calendar from '@lucide/svelte/icons/calendar';
 import Check from '@lucide/svelte/icons/check';
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -11,7 +14,9 @@ import ChevronRight from '@lucide/svelte/icons/chevron-right';
 import ChevronUp from '@lucide/svelte/icons/chevron-up';
 import CircleCheck from '@lucide/svelte/icons/circle-check';
 import Copy from '@lucide/svelte/icons/copy';
+import Download from '@lucide/svelte/icons/download';
 import ExternalLink from '@lucide/svelte/icons/external-link';
+import FileText from '@lucide/svelte/icons/file-text';
 import FingerprintPattern from '@lucide/svelte/icons/fingerprint-pattern';
 import House from '@lucide/svelte/icons/house';
 import Inbox from '@lucide/svelte/icons/inbox';
@@ -38,6 +43,7 @@ import Sun from '@lucide/svelte/icons/sun';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Trash from '@lucide/svelte/icons/trash';
 import TriangleExclamationPoint from '@lucide/svelte/icons/triangle-exclamation-point';
+import Upload from '@lucide/svelte/icons/upload';
 import User from '@lucide/svelte/icons/user';
 import Users from '@lucide/svelte/icons/users';
 import X from '@lucide/svelte/icons/x';
@@ -64,6 +70,9 @@ export const icons = {
 	audit: ScrollText,
 	settings: Settings,
 	home: House,
+	course: BookOpen,
+	file: FileText,
+	calendar: Calendar,
 	shield: ShieldCheck,
 	language: Languages,
 	theme: SunMoon,
@@ -89,6 +98,9 @@ export const icons = {
 	'sign-out': LogOut,
 	external: ExternalLink,
 	close: X,
+	archive: Archive,
+	upload: Upload,
+	download: Download,
 
 	// Parts of controls
 	check: Check,

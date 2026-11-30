@@ -88,7 +88,9 @@ export function createFilesystemDriver(rootDirectory: string): StorageDriver {
 					isFile: s.isFile()
 				}));
 				if (!isFile) throw new StorageError('not_found', 'The file was not found');
-				const stream = Readable.toWeb(createReadStream(path)) as ReadableStream<Uint8Array>;
+				const stream = Readable.toWeb(
+					createReadStream(path)
+				) as unknown as ReadableStream<Uint8Array>;
 				return { stream, size };
 			} catch (error) {
 				throw failed(error);

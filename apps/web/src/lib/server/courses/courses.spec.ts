@@ -59,14 +59,14 @@ async function postEvent(
 const failure = (result: unknown) => result as { status: number; data: Record<string, unknown> };
 
 async function statusOf(run: () => unknown): Promise<number | 'redirect' | 'ok'> {
+	let result: unknown;
 	const thrown = await thrownBy(async () => {
-		const result = await run();
-		if (result instanceof Response && !result.ok) throw result;
+		result = await run();
 	});
-	if (thrown === undefined) return 'ok';
+	if (thrown === undefined) return result instanceof Response && !result.ok ? result.status : 'ok';
 	if (isRedirect(thrown)) return 'redirect';
 	if (isHttpError(thrown)) return thrown.status;
-	throw thrown;
+	throw thrown instanceof Error ? thrown : new Error('Unexpected throw', { cause: thrown });
 }
 
 describe('courses, sources and the file route', () => {
@@ -93,7 +93,11 @@ describe('courses, sources and the file route', () => {
 	/** Stores a file the way the upload does, for the tests that need a file of a given kind. */
 	const addSource = async (
 		forCourse: string,
-		options: { name: string; kind: 'lecture' | 'exam' | 'sheet'; examRole?: 'mock' | 'calibration' | 'practice' }
+		options: {
+			name: string;
+			kind: 'lecture' | 'exam' | 'sheet';
+			examRole?: 'mock' | 'calibration' | 'practice';
+		}
 	) => {
 		const bytes = pdfBytes(`${options.name}-${forCourse}`);
 		const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))]
@@ -143,7 +147,7 @@ describe('courses, sources and the file route', () => {
 		);
 		expect(isRedirect(created)).toBe(true);
 		const [mine] = (await loadCourseList(courseDeps, await eventFor(t, { person: owner }))).courses;
-		courseId = mine!.id;
+		courseId = mine.id;
 		await addCourseMember(t.database.db, courseId, editor.id, 'editor');
 		await addCourseMember(t.database.db, courseId, learner.id, 'learner');
 
@@ -154,7 +158,7 @@ describe('courses, sources and the file route', () => {
 			)
 		);
 		otherCourseId = (await loadCourseList(courseDeps, await eventFor(t, { person: stranger })))
-			.courses[0]!.id;
+			.courses[0].id;
 	});
 	afterAll(async () => {
 		setSourceUploadHandler(undefined);
@@ -173,9 +177,9 @@ describe('courses, sources and the file route', () => {
 		});
 
 		it('sends someone who is not signed in to the sign-in page', async () => {
-			expect(await statusOf(async () => loadCourseList(courseDeps, await eventFor(t, { person: null })))).toBe(
-				'redirect'
-			);
+			expect(
+				await statusOf(async () => loadCourseList(courseDeps, await eventFor(t, { person: null })))
+			).toBe('redirect');
 			expect(
 				await statusOf(async () =>
 					createCourseAction(courseDeps, await postEvent(t, null, '/courses/new', { title: 'x' }))
@@ -184,8 +188,8 @@ describe('courses, sources and the file route', () => {
 		});
 
 		it('says what is wrong with the form and creates nothing', async () => {
-			const before = (await loadCourseList(courseDeps, await eventFor(t, { person: owner }))).courses
-				.length;
+			const before = (await loadCourseList(courseDeps, await eventFor(t, { person: owner })))
+				.courses.length;
 			const cases: [Record<string, string>, string][] = [
 				[{ title: '   ', locale: 'de' }, 'invalid_title'],
 				[{ title: 'x'.repeat(121), locale: 'de' }, 'invalid_title'],
@@ -201,7 +205,8 @@ describe('courses, sources and the file route', () => {
 				);
 				expect(failure(result).data.problem).toBe(problem);
 			}
-			const after = (await loadCourseList(courseDeps, await eventFor(t, { person: owner }))).courses;
+			const after = (await loadCourseList(courseDeps, await eventFor(t, { person: owner })))
+				.courses;
 			expect(after).toHaveLength(before);
 		});
 	});
@@ -209,7 +214,11 @@ describe('courses, sources and the file route', () => {
 	describe('the overview', () => {
 		it('shows a member the course, and a learner none of what was uploaded', async () => {
 			await addSource(courseId, { name: 'script.pdf', kind: 'lecture' });
-			const asOwner = await loadOverview(courseDeps, await eventFor(t, { person: owner }), courseId);
+			const asOwner = await loadOverview(
+				courseDeps,
+				await eventFor(t, { person: owner }),
+				courseId
+			);
 			expect(asOwner.role).toBe('owner');
 			expect(asOwner.sources?.total).toBeGreaterThan(0);
 			const asLearner = await loadOverview(
@@ -224,12 +233,18 @@ describe('courses, sources and the file route', () => {
 		it('is the same 404 for a person who is not a member and for a course that does not exist', async () => {
 			const event = async (person: TestPerson | null) => eventFor(t, { person });
 			const unknown = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-			expect(await statusOf(async () => loadOverview(courseDeps, await event(stranger), courseId))).toBe(404);
-			expect(await statusOf(async () => loadOverview(courseDeps, await event(owner), unknown))).toBe(404);
-			expect(await statusOf(async () => loadOverview(courseDeps, await event(owner), 'not-an-id'))).toBe(404);
-			expect(await statusOf(async () => loadOverview(courseDeps, await event(null), courseId))).toBe(
-				'redirect'
-			);
+			expect(
+				await statusOf(async () => loadOverview(courseDeps, await event(stranger), courseId))
+			).toBe(404);
+			expect(
+				await statusOf(async () => loadOverview(courseDeps, await event(owner), unknown))
+			).toBe(404);
+			expect(
+				await statusOf(async () => loadOverview(courseDeps, await event(owner), 'not-an-id'))
+			).toBe(404);
+			expect(
+				await statusOf(async () => loadOverview(courseDeps, await event(null), courseId))
+			).toBe('redirect');
 		});
 	});
 
@@ -245,7 +260,10 @@ describe('courses, sources and the file route', () => {
 					await statusOf(async () =>
 						updateCourseAction(
 							courseDeps,
-							await postEvent(t, person, `/courses/${courseId}`, { title: 'Hijacked', locale: 'de' }),
+							await postEvent(t, person, `/courses/${courseId}`, {
+								title: 'Hijacked',
+								locale: 'de'
+							}),
 							courseId
 						)
 					)
@@ -260,7 +278,11 @@ describe('courses, sources and the file route', () => {
 					)
 				).toBe(status);
 			}
-			const unchanged = await loadOverview(courseDeps, await eventFor(t, { person: owner }), courseId);
+			const unchanged = await loadOverview(
+				courseDeps,
+				await eventFor(t, { person: owner }),
+				courseId
+			);
 			expect(unchanged.course.title).toBe('Analysis 1');
 			expect(unchanged.course.status).toBe('draft');
 
@@ -292,7 +314,9 @@ describe('courses, sources and the file route', () => {
 				await postEvent(t, owner, `/courses/${courseId}`, { archived: 'false' }),
 				courseId
 			);
-			expect((await loadCourseList(courseDeps, await eventFor(t, { person: owner }))).courses).toHaveLength(1);
+			expect(
+				(await loadCourseList(courseDeps, await eventFor(t, { person: owner }))).courses
+			).toHaveLength(1);
 		});
 	});
 
@@ -302,9 +326,9 @@ describe('courses, sources and the file route', () => {
 			expect(asOwner.sources.length).toBeGreaterThan(0);
 			expect(JSON.stringify(asOwner)).not.toContain('storageKey');
 			expect(JSON.stringify(asOwner)).not.toContain('sha256');
-			expect((await loadSources(sourceDeps, await eventFor(t, { person: editor }), courseId)).course.id).toBe(
-				courseId
-			);
+			expect(
+				(await loadSources(sourceDeps, await eventFor(t, { person: editor }), courseId)).course.id
+			).toBe(courseId);
 			for (const [person, status] of [
 				[learner, 403],
 				[stranger, 404],
@@ -330,7 +354,10 @@ describe('courses, sources and the file route', () => {
 
 	describe('the file route', () => {
 		it('serves a lecture to the owner, an editor and a learner, byte for byte', async () => {
-			const { document, bytes } = await addSource(courseId, { name: 'lecture-1.pdf', kind: 'lecture' });
+			const { document, bytes } = await addSource(courseId, {
+				name: 'lecture-1.pdf',
+				kind: 'lecture'
+			});
 			for (const person of [owner, editor, learner]) {
 				const response = await fetchFile(person, courseId, document.id);
 				expect(response.status).toBe(200);
@@ -352,15 +379,19 @@ describe('courses, sources and the file route', () => {
 
 		it('is a 404 for an id that is not one, and for one that nobody has', async () => {
 			expect(await statusOf(() => fetchFile(owner, courseId, '../../etc/passwd'))).toBe(404);
-			expect(await statusOf(() => fetchFile(owner, courseId, '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'))).toBe(
-				404
-			);
+			expect(
+				await statusOf(() => fetchFile(owner, courseId, '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'))
+			).toBe(404);
 		});
 
 		it('never serves a file with an exam role to a learner, and the mock exam to nobody', async () => {
 			const roles = ['mock', 'calibration', 'practice'] as const;
 			for (const role of roles) {
-				const { document } = await addSource(courseId, { name: `exam-${role}.pdf`, kind: 'exam', examRole: role });
+				const { document } = await addSource(courseId, {
+					name: `exam-${role}.pdf`,
+					kind: 'exam',
+					examRole: role
+				});
 				// Same answer as for a file that is not there, so that it does not say what exists.
 				expect(await statusOf(() => fetchFile(learner, courseId, document.id))).toBe(404);
 				expect(await statusOf(() => fetchFile(stranger, courseId, document.id))).toBe(404);
@@ -415,7 +446,11 @@ describe('courses, sources and the file route', () => {
 			expect(result.outcomes.map((outcome) => outcome.status)).toEqual(['stored', 'stored']);
 			const documents = await listSourceDocuments(t.database.db, courseId);
 			const skript = documents.find((document) => document.filename === 'Skript.pdf')!;
-			expect(skript).toMatchObject({ parseStatus: 'uploaded', mime: 'application/pdf', uploadedBy: editor.id });
+			expect(skript).toMatchObject({
+				parseStatus: 'uploaded',
+				mime: 'application/pdf',
+				uploadedBy: editor.id
+			});
 			expect(skript.storageKey).toBe(sourceKey(courseId, skript.sha256, 'pdf'));
 			expect(parsed.map((source) => source.documentId)).toContain(skript.id);
 			expect(await storage.size(skript.storageKey)).toBe(skript.bytes);
@@ -490,7 +525,9 @@ describe('courses, sources and the file route', () => {
 		});
 
 		it('keeps a lecture from having an exam role, whatever the form says', async () => {
-			await upload(owner, [{ name: 'lecture-role.md', bytes: text('# L'), kind: 'lecture', examRole: 'mock' }]);
+			await upload(owner, [
+				{ name: 'lecture-role.md', bytes: text('# L'), kind: 'lecture', examRole: 'mock' }
+			]);
 			const document = (await listSourceDocuments(t.database.db, courseId)).find(
 				(entry) => entry.filename === 'lecture-role.md'
 			);
@@ -500,7 +537,10 @@ describe('courses, sources and the file route', () => {
 		/** A second course of the same owner, to keep the role counts apart. */
 		async function createCourseFor(person: TestPerson, title: string): Promise<string> {
 			await thrownBy(async () =>
-				createCourseAction(courseDeps, await postEvent(t, person, '/courses/new', { title, locale: 'de' }))
+				createCourseAction(
+					courseDeps,
+					await postEvent(t, person, '/courses/new', { title, locale: 'de' })
+				)
 			);
 			const list = await loadCourseList(courseDeps, await eventFor(t, { person }));
 			return list.courses.find((course) => course.title === title)!.id;
@@ -522,10 +562,14 @@ describe('courses, sources and the file route', () => {
 				expect(await statusOf(() => classify(person, { kind: 'solution' }))).toBe(status);
 			}
 			// The id of a source of another course is not found in the course of the person.
-			expect(failure(await classify(stranger, { kind: 'solution' }, otherCourseId)).status).toBe(404);
+			expect(failure(await classify(stranger, { kind: 'solution' }, otherCourseId)).status).toBe(
+				404
+			);
 
 			await classify(editor, { kind: 'exam', examRole: 'calibration' });
-			let now = (await listSourceDocuments(t.database.db, courseId)).find((d) => d.id === document.id);
+			let now = (await listSourceDocuments(t.database.db, courseId)).find(
+				(d) => d.id === document.id
+			);
 			expect(now).toMatchObject({ kind: 'exam', examRole: 'calibration' });
 			// An exam without a chosen role gets the recommendation; leaving "exam" clears the role.
 			await classify(owner, { kind: 'exam' });
@@ -562,9 +606,9 @@ describe('courses, sources and the file route', () => {
 			)
 		);
 		expect(isRedirect(fresh)).toBe(true);
-		const id = (await loadCourseList(courseDeps, await eventFor(t, { person: owner }))).courses.find(
-			(course) => course.title === 'Integration'
-		)!.id;
+		const id = (
+			await loadCourseList(courseDeps, await eventFor(t, { person: owner }))
+		).courses.find((course) => course.title === 'Integration')!.id;
 		expect((fresh as { location: string }).location).toBe(`/courses/${id}/sources`);
 		await addCourseMember(t.database.db, id, learner.id, 'learner');
 
@@ -580,7 +624,8 @@ describe('courses, sources and the file route', () => {
 		)) as { outcomes: { status: string }[] };
 		expect(outcome.outcomes.map((entry) => entry.status)).toEqual(['stored', 'stored']);
 
-		const listed = (await loadSources(sourceDeps, await eventFor(t, { person: owner }), id)).sources;
+		const listed = (await loadSources(sourceDeps, await eventFor(t, { person: owner }), id))
+			.sources;
 		const lectureId = listed.find((source) => source.filename === 'Skript.pdf')!.id;
 		const examId = listed.find((source) => source.filename === 'Klausur.pdf')!.id;
 		expect(listed.every((source) => source.parseStatus === 'uploaded')).toBe(true);

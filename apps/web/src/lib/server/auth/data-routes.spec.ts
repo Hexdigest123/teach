@@ -57,6 +57,14 @@ const adminShell: Proof[] = [
 	{ spec: '../admin/shell.spec.ts', test: 'refuses a member with 403' },
 	{ spec: '../admin/shell.spec.ts', test: 'serves an admin the layout' }
 ];
+const courseGuard: Proof = {
+	spec: '../courses/courses.spec.ts',
+	test: 'sends someone who is not signed in to the sign-in page'
+};
+const courseOwner: Proof = {
+	spec: '../courses/courses.spec.ts',
+	test: 'lets the owner change the course and nobody else'
+};
 const adminActions: Proof[] = [
 	{ spec: '../admin/invitations.spec.ts', test: 'sends nobody who is not signed in past the' },
 	{ spec: '../admin/invitations.spec.ts', test: 'action with 403 and changes nothing' },
@@ -115,6 +123,108 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 				{
 					spec: '../events/events.spec.ts',
 					test: 'refuses a course channel to someone who is not a member, with 403'
+				}
+			]
+		}
+	},
+	'courses/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'lists only the courses of the person who asks'
+				}
+			]
+		}
+	},
+	'courses/new/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: null,
+			proof: [courseGuard]
+		},
+		'actions.default': { access: 'own', identifier: null, proof: [courseGuard] }
+	},
+	'courses/[id]/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'is the same 404 for a person who is not a member and for a course that does not exist'
+				}
+			]
+		},
+		'actions.update': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [courseOwner]
+		},
+		'actions.archive': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [courseOwner]
+		}
+	},
+	'courses/[id]/sources/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'is for those who build the course: a learner gets 403, a stranger 404'
+				}
+			]
+		},
+		'actions.upload': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'is refused for a learner, a stranger and someone who is not signed in, and stores nothing'
+				}
+			]
+		},
+		'actions.classify': {
+			access: 'own',
+			identifier: 'the id of a course in the address, and of a source in the form',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'lets the owner and an editor classify, refuses a learner and a stranger'
+				}
+			]
+		},
+		'actions.remove': {
+			access: 'own',
+			identifier: 'the id of a course in the address, and of a source in the form',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'removes a source and its file for those who build the course only'
+				}
+			]
+		}
+	},
+	// The file route: the exam files of a course are never served to a learner, and the held-out
+	// mock exam to nobody; every refusal is the same 404.
+	'courses/[id]/files/[docId]/+server.ts': {
+		GET: {
+			access: 'own',
+			identifier: 'the id of a course and of a file in the address',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'refuses a person who is not a member, and someone who is not signed in'
+				},
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'never serves a file with an exam role to a learner, and the mock exam to nobody'
 				}
 			]
 		}
@@ -454,6 +564,14 @@ describe('the data routes of the app', () => {
 		);
 		expect(identifiers.sort()).toEqual([
 			'events/+server.ts: GET',
+			'courses/[id]/+page.server.ts: actions.archive',
+			'courses/[id]/+page.server.ts: actions.update',
+			'courses/[id]/+page.server.ts: load',
+			'courses/[id]/files/[docId]/+server.ts: GET',
+			'courses/[id]/sources/+page.server.ts: actions.classify',
+			'courses/[id]/sources/+page.server.ts: actions.remove',
+			'courses/[id]/sources/+page.server.ts: actions.upload',
+			'courses/[id]/sources/+page.server.ts: load',
 			'settings/passkeys/+page.server.ts: actions.remove',
 			'settings/passkeys/+page.server.ts: actions.rename',
 			'settings/sessions/+page.server.ts: actions.end',

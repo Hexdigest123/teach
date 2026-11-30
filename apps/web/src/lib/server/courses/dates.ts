@@ -31,7 +31,7 @@ export function daysUntil(examDate: string | null, now: Date, timeZone: string):
 	if (examDate === null) return null;
 	const [from, to] = [dateIn(timeZone, now), examDate].map((value) => {
 		const [year, month, day] = value.split('-').map(Number);
-		return Date.UTC(year!, month! - 1, day!);
+		return Date.UTC(year, month - 1, day);
 	});
-	return Math.round((to! - from!) / 86_400_000);
+	return Math.round((to - from) / 86_400_000);
 }

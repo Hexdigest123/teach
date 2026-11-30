@@ -86,17 +86,19 @@ export async function loadSources(deps: SourceDeps, event: CourseEvent, courseId
 
 /** Why a whole upload did nothing, or why one file of it was not stored. */
 export type UploadRefusal =
-	| 'no_files'
-	| 'too_many_files'
-	| 'request_too_large'
-	| 'course_full'
-	| 'unreadable';
+	'no_files' | 'too_many_files' | 'request_too_large' | 'course_full' | 'unreadable';
 
 export type FileOutcome =
 	| { name: string; status: 'stored'; kind: SourceKind; examRole: ExamRole | null }
 	| { name: string; status: 'duplicate' }
 	| { name: string; status: 'refused'; problem: UploadProblem }
 	| { name: string; status: 'failed' };
+
+/** A text field of a form, or an empty string when it is missing or is a file. */
+function field(data: FormData, name: string): string {
+	const value = data.get(name);
+	return typeof value === 'string' ? value : '';
+}
 
 const hasFileBody = (value: FormDataEntryValue): value is File => typeof value !== 'string';
 
@@ -121,10 +123,11 @@ export async function uploadSourcesAction(deps: SourceDeps, event: CourseEvent, 
 		return fail(400, { form: 'upload' as const, refusal: 'unreadable' as const });
 	}
 	const files = data.getAll('file').filter(hasFileBody);
-	const kinds = data.getAll('kind').map(String);
-	const roles = data.getAll('examRole').map(String);
+	const kinds = data.getAll('kind').map((value) => (typeof value === 'string' ? value : ''));
+	const roles = data.getAll('examRole').map((value) => (typeof value === 'string' ? value : ''));
 
-	if (files.length === 0) return fail(400, { form: 'upload' as const, refusal: 'no_files' as const });
+	if (files.length === 0)
+		return fail(400, { form: 'upload' as const, refusal: 'no_files' as const });
 	if (files.length > UPLOAD_LIMITS.maxFiles)
 		return fail(400, { form: 'upload' as const, refusal: 'too_many_files' as const });
 	if (files.reduce((sum, file) => sum + file.size, 0) > UPLOAD_LIMITS.maxRequestBytes)
@@ -220,8 +223,8 @@ export type SourceProblem = 'invalid_source' | 'not_found' | 'failed';
 export async function classifySourceAction(deps: SourceDeps, event: CourseEvent, courseId: string) {
 	await requireSourceManager(deps.db, event, courseId);
 	const data = await event.request.formData().catch(() => new FormData());
-	const documentId = String(data.get('documentId') ?? '');
-	const kind = String(data.get('kind') ?? '');
+	const documentId = field(data, 'documentId');
+	const kind = field(data, 'kind');
 	if (!isId(documentId) || !isSourceKind(kind))
 		return fail(400, { form: 'classify' as const, problem: 'invalid_source' as const });
 
@@ -229,7 +232,7 @@ export async function classifySourceAction(deps: SourceDeps, event: CourseEvent,
 	if (current === undefined)
 		return fail(404, { form: 'classify' as const, problem: 'not_found' as const });
 
-	const requested = String(data.get('examRole') ?? '');
+	const requested = field(data, 'examRole');
 	let examRole: ExamRole | null = null;
 	if (kind === 'exam') {
 		if (isExamRole(requested)) examRole = requested;
@@ -252,7 +255,7 @@ export async function classifySourceAction(deps: SourceDeps, event: CourseEvent,
 export async function removeSourceAction(deps: SourceDeps, event: CourseEvent, courseId: string) {
 	await requireSourceManager(deps.db, event, courseId);
 	const data = await event.request.formData().catch(() => new FormData());
-	const documentId = String(data.get('documentId') ?? '');
+	const documentId = field(data, 'documentId');
 	if (!isId(documentId))
 		return fail(400, { form: 'remove' as const, problem: 'invalid_source' as const });
 	const removed = await deleteSourceDocument(deps.db, courseId, documentId);

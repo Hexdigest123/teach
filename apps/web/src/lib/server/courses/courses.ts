@@ -16,6 +16,7 @@ import {
 	updateCourseDetails,
 	type Db
 } from '@teach/db';
+import { SUBJECT_MAX_LENGTH, TITLE_MAX_LENGTH } from '#lib/courses/limits.ts';
 import { requireUser } from '../auth/guard.ts';
 import { requireMember, requireOwner, type CourseEvent } from './access.ts';
 import { daysUntil, parseDateOnly } from './dates.ts';
@@ -26,9 +27,6 @@ export interface CourseDeps {
 }
 
 const now = (deps: CourseDeps): Date => (deps.now ?? (() => new Date()))();
-
-export const TITLE_MAX_LENGTH = 120;
-export const SUBJECT_MAX_LENGTH = 120;
 
 /** What a course looks like in a list and in a header. Nothing of its files. */
 export interface CourseSummary {
@@ -67,11 +65,7 @@ export async function loadCourseList(deps: CourseDeps, event: CourseEvent) {
 }
 
 export type CourseProblem =
-	| 'invalid_title'
-	| 'invalid_subject'
-	| 'invalid_locale'
-	| 'invalid_exam_date'
-	| 'failed';
+	'invalid_title' | 'invalid_subject' | 'invalid_locale' | 'invalid_exam_date' | 'failed';
 
 export interface CourseValues {
 	title: string;
@@ -138,7 +132,11 @@ export async function createCourseAction(deps: CourseDeps, event: CourseEvent) {
 	try {
 		data = await event.request.formData();
 	} catch {
-		return refuse('failed', { title: '', subject: '', locale: user.locale, examDate: '' }, 'create');
+		return refuse(
+			'failed',
+			{ title: '', subject: '', locale: user.locale, examDate: '' },
+			'create'
+		);
 	}
 	const { values } = readCourseForm(data);
 	const checked = checkCourseForm(values);
@@ -209,7 +207,11 @@ export async function updateCourseAction(deps: CourseDeps, event: CourseEvent, c
 	try {
 		data = await event.request.formData();
 	} catch {
-		return refuse('failed', { title: '', subject: '', locale: user.locale, examDate: '' }, 'update');
+		return refuse(
+			'failed',
+			{ title: '', subject: '', locale: user.locale, examDate: '' },
+			'update'
+		);
 	}
 	const { values } = readCourseForm(data);
 	const checked = checkCourseForm(values);

@@ -43,7 +43,8 @@ export async function requireSourceManager(
 	courseId: string
 ): Promise<CourseAccess> {
 	const access = await requireMember(db, event, courseId);
-	if (!canManageSources(access.role)) error(403, 'Only the people who build the course may do this');
+	if (!canManageSources(access.role))
+		error(403, 'Only the people who build the course may do this');
 	return access;
 }
 

@@ -85,7 +85,7 @@ export function sniffFile(filename: string, bytes: Uint8Array): Sniffed {
 	else if (startsWith(bytes, [0x50, 0x4b, 0x03, 0x04])) found = types.zip;
 
 	if (found !== undefined) {
-		return (found.names as readonly string[]).includes(extension)
+		return found.names.includes(extension)
 			? { ok: true, type: found }
 			: { ok: false, problem: 'type_mismatch' };
 	}
