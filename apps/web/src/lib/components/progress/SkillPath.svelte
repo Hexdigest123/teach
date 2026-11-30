@@ -3,6 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Chip from '../Chip.svelte';
 	import Link from '../Link.svelte';
+	import SelfAssessedMarker from '../proof/SelfAssessedMarker.svelte';
 	import type { PathStage } from './types.ts';
 	import { mixedUpWith, type MapEdge } from './layout.ts';
 	import { needsText, returnsText, statusLabel } from './labels.ts';
@@ -59,7 +60,7 @@
 						</a>
 						{#if skill.selfAssessed || skill.inferred}
 							<span class="marks">
-								{#if skill.selfAssessed}<Chip>{m.progress_self_assessed()}</Chip>{/if}
+								{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
 								{#if skill.inferred}<Chip>{m.progress_status_inferred()}</Chip>{/if}
 							</span>
 						{/if}

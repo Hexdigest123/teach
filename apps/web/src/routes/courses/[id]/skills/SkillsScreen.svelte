@@ -10,6 +10,7 @@
 	import CourseSections from '#lib/components/progress/CourseSections.svelte';
 	import { percentOf } from '#lib/components/progress/format.ts';
 	import { returnsText, sourceLabel, statusLabel } from '#lib/components/progress/labels.ts';
+	import SelfAssessedMarker from '#lib/components/proof/SelfAssessedMarker.svelte';
 	import SkillMap from '#lib/components/progress/SkillMap.svelte';
 	import SkillPath from '#lib/components/progress/SkillPath.svelte';
 	import StatusNode from '#lib/components/progress/StatusNode.svelte';
@@ -165,7 +166,7 @@
 								{#each skill.sources as source (source)}
 									<Chip>{sourceLabel[source]()}</Chip>
 								{/each}
-								{#if skill.selfAssessed}<Chip>{m.progress_self_assessed()}</Chip>{/if}
+								{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
 							</span>
 						{/if}
 					{/snippet}

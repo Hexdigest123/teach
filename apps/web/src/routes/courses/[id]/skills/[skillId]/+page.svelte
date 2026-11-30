@@ -5,6 +5,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import SelfAssessedMarker from '#lib/components/proof/SelfAssessedMarker.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
@@ -130,7 +131,8 @@
 				<span class="font-bold">{statusLabel[skill.status]()}</span>
 				{#if skill.fragile}<Chip icon="info">{m.progress_status_fragile()}</Chip>{/if}
 				{#if skill.inferred}<Chip>{m.progress_status_inferred()}</Chip>{/if}
-				{#if skill.selfAssessed}<Chip>{m.progress_self_assessed()}</Chip>{/if}
+				{#each skill.sources as source (source)}<Chip>{sourceLabel[source]()}</Chip>{/each}
+				{#if skill.selfAssessed}<SelfAssessedMarker />{/if}
 				{#if skill.returnsInDays !== null}<span>{returnsText(skill.returnsInDays)}</span>{/if}
 			</p>
 		</div>
