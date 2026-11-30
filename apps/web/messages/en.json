@@ -1547,7 +1547,6 @@
 	"handwriting_part_code": "Code",
 	"handwriting_confirm": "Confirm and check",
 	"handwriting_confirm_unreadable": "Complete the answer before you confirm it.",
-<<<<<<< HEAD
 	"sharing_nav_members": "People",
 	"sharing_nav_board": "Weekly board",
 	"sharing_nav_statistics": "Item statistics",
@@ -1655,6 +1654,7 @@
 	"transparency_not_eu": "At least one provider processes data outside the EU or in a place that is not known.",
 	"transparency_none": "No model provider is set up.",
 	"transparency_mail": "The email provider receives your email address and the text of each email.",
+<<<<<<< HEAD
 <<<<<<< HEAD
 	"transparency_no_identity": "Names, email addresses and user ids are never sent to a model provider.",
 	"mock_page_title": "Mock exams · {course}",
@@ -1780,6 +1780,9 @@
 =======
 	"transparency_no_identity": "Names, email addresses and user ids are never sent to a model provider."
 =======
+=======
+	"transparency_no_identity": "Names, email addresses and user ids are never sent to a model provider.",
+>>>>>>> 27c5992 (Add the migration of the proof assessments and the proof answer type)
 	"proofs_page_title": "Proof · {course}",
 	"proofs_index_heading": "Proofs",
 	"proofs_index_empty_title": "No proofs yet",
@@ -1814,6 +1817,9 @@
 	"proofs_self_assessed": "Self-assessed",
 	"proofs_self_assessed_title": "Counted from an AI assessment and your own, not from an answer key",
 	"author_type_proof": "Proof"
+<<<<<<< HEAD
 >>>>>>> 6825cfd (Add the proof screen: free-text input, self-assessment, result and its routes)
 >>>>>>> e0098cb (Add the proof screen: free-text input, self-assessment, result and its routes)
+=======
+>>>>>>> 27c5992 (Add the migration of the proof assessments and the proof answer type)
 }

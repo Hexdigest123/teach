@@ -398,7 +398,11 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		load: { access: 'own', identifier: 'the id of a course', proof: proofProof }
 	},
 	'courses/[id]/study/proof/[itemId]/+page.server.ts': {
-		load: { access: 'own', identifier: 'the ids of a course and of a proof task', proof: proofProof }
+		load: {
+			access: 'own',
+			identifier: 'the ids of a course and of a proof task',
+			proof: proofProof
+		}
 	},
 	'courses/[id]/study/proof/[itemId]/[attemptId]/+page.server.ts': {
 		load: {
@@ -408,7 +412,11 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		}
 	},
 	'courses/[id]/study/proof/[itemId]/answer/+server.ts': {
-		POST: { access: 'own', identifier: 'the ids of a course and of a proof task', proof: proofProof }
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course and of a proof task',
+			proof: proofProof
+		}
 	},
 	'courses/[id]/study/proof/attempt/[attemptId]/+server.ts': {
 		GET: { access: 'own', identifier: 'the ids of a course and of an attempt', proof: proofProof },

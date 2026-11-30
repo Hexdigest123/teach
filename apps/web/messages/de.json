@@ -1547,7 +1547,6 @@
 	"handwriting_part_code": "Code",
 	"handwriting_confirm": "Bestätigen und prüfen",
 	"handwriting_confirm_unreadable": "Vervollständige die Antwort, bevor du sie bestätigst.",
-<<<<<<< HEAD
 	"sharing_nav_members": "Personen",
 	"sharing_nav_board": "Wochenwertung",
 	"sharing_nav_statistics": "Aufgabenstatistik",
@@ -1655,6 +1654,7 @@
 	"transparency_not_eu": "Mindestens ein Anbieter verarbeitet Daten außerhalb der EU oder an einem unbekannten Ort.",
 	"transparency_none": "Es ist kein Modellanbieter eingerichtet.",
 	"transparency_mail": "Der E-Mail-Anbieter erhält deine E-Mail-Adresse und den Text jeder E-Mail.",
+<<<<<<< HEAD
 <<<<<<< HEAD
 	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet.",
 	"mock_page_title": "Probeklausuren · {course}",
@@ -1780,6 +1780,9 @@
 =======
 	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet."
 =======
+=======
+	"transparency_no_identity": "Namen, E-Mail-Adressen und Nutzerkennungen werden nie an einen Modellanbieter gesendet.",
+>>>>>>> 27c5992 (Add the migration of the proof assessments and the proof answer type)
 	"proofs_page_title": "Beweis · {course}",
 	"proofs_index_heading": "Beweise",
 	"proofs_index_empty_title": "Noch keine Beweise",
@@ -1814,6 +1817,9 @@
 	"proofs_self_assessed": "Selbst eingeschätzt",
 	"proofs_self_assessed_title": "Gezählt aus einer KI-Bewertung und deiner eigenen, nicht aus einem Lösungsschlüssel",
 	"author_type_proof": "Beweis"
+<<<<<<< HEAD
 >>>>>>> 6825cfd (Add the proof screen: free-text input, self-assessment, result and its routes)
 >>>>>>> e0098cb (Add the proof screen: free-text input, self-assessment, result and its routes)
+=======
+>>>>>>> 27c5992 (Add the migration of the proof assessments and the proof answer type)
 }
