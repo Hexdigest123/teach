@@ -121,3 +121,4 @@ export type { Board, BoardDay, BoardMember, BoardRow } from './board';
 export * from './reminder';
 export * from './mock';
 export * from './publication';
+export * from './flags';
