@@ -26,6 +26,7 @@ import {
 	leanSplitProof,
 	leanTranslateSteps
 } from './prompts/lean';
+import { tutorPractice } from './prompts/tutor-practice';
 
 /** Every prompt, by id. A prompt that is not listed here has no version lock and is not shipped. */
 export const prompts = {
@@ -53,7 +54,8 @@ export const prompts = {
 	[factoryTemplate.id]: factoryTemplate,
 	[factoryOrigin.id]: factoryOrigin,
 	[factoryBlindSolve.id]: factoryBlindSolve,
-	[factoryReviewText.id]: factoryReviewText
+	[factoryReviewText.id]: factoryReviewText,
+	[tutorPractice.id]: tutorPractice
 } as const satisfies Record<string, Prompt>;
 
 export type PromptId = keyof typeof prompts;

@@ -8,8 +8,8 @@
 		"hash": "cb375a24c4401804"
 	},
 	"explain.attempt": {
-		"version": 1,
-		"hash": "8b57cd8371f518c9"
+		"version": 2,
+		"hash": "baa470ad89a966f2"
 	},
 	"ingest.transcribe-page": {
 		"version": 1,
@@ -98,5 +98,9 @@
 	"factory.review-text": {
 		"version": 1,
 		"hash": "9137f899d0092723"
+	},
+	"tutor.practice": {
+		"version": 1,
+		"hash": "0305fcb9247c982f"
 	}
 }

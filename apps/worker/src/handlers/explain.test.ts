@@ -62,7 +62,7 @@ describe('the explanation job', () => {
 			params: { misconceptions: misconceptions(3) }
 		});
 		const { run, provider, store } = setup(() =>
-			reply({ misconceptionId: id(2), explanationMd: 'The eigenvalues are distinct.' })
+			reply({ misconceptionId: id(2), explanationMd: 'The eigenvalues are distinct.', citations: [] })
 		);
 		const row = await insertRun(
 			database,
@@ -102,7 +102,7 @@ describe('the explanation job', () => {
 		});
 		const { run, provider } = setup(() =>
 			// The model picks the sixth, which was never offered.
-			reply({ misconceptionId: id(6), explanationMd: 'Check the eigenvalues.' })
+			reply({ misconceptionId: id(6), explanationMd: 'Check the eigenvalues.', citations: [] })
 		);
 		const row = await insertRun(
 			database,
@@ -121,7 +121,7 @@ describe('the explanation job', () => {
 
 	it('is idempotent: the same job twice, and a second job for the same attempt, write one row', async () => {
 		const { attempt } = await createAttemptFixture(database.db, { verdict: 'incorrect' });
-		const { run, provider } = setup(() => reply({ misconceptionId: null, explanationMd: 'Once.' }));
+		const { run, provider } = setup(() => reply({ misconceptionId: null, explanationMd: 'Once.', citations: [] }));
 		const first = await insertRun(
 			database,
 			definition,
@@ -147,7 +147,7 @@ describe('the explanation job', () => {
 	it('writes nothing and calls no model while the attempt has no verdict', async () => {
 		const { attempt } = await createAttemptFixture(database.db, { verdict: null });
 		const { run, provider } = setup(() =>
-			reply({ misconceptionId: null, explanationMd: 'Too early.' })
+			reply({ misconceptionId: null, explanationMd: 'Too early.', citations: [] })
 		);
 		const row = await insertRun(
 			database,
@@ -163,7 +163,7 @@ describe('the explanation job', () => {
 	it('fails with the reason when the slot is not set, and writes nothing', async () => {
 		const { attempt } = await createAttemptFixture(database.db, { verdict: 'incorrect' });
 		const { run } = setup(
-			() => reply({ misconceptionId: null, explanationMd: 'x' }),
+			() => reply({ misconceptionId: null, explanationMd: 'x', citations: [] }),
 			{} as { explainer: object }
 		);
 		const row = await insertRun(

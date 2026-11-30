@@ -1,7 +1,15 @@
-import { insertExplanationOnce, listFeedback, findExplanationInput, type Db } from '@teach/db';
+import {
+	findExplanationInput,
+	findServerItem,
+	insertExplanationOnce,
+	listFeedback,
+	listSkillPassages,
+	type Db
+} from '@teach/db';
 import type { explainAttempt as explainDefinition, InputOf } from '@teach/jobs';
 import type { Gateway } from '@teach/llm';
 import { explainAttempt, explainMessage } from '@teach/prompts';
+import { validCitations } from './explain-citations';
 import type { JobHandler } from '../handler';
 import { candidatesOf } from './explain-candidates';
 import { workerGateway } from './gateway';
@@ -52,6 +60,9 @@ export function createExplainHandler(
 		}
 
 		const candidates = candidatesOf(input.item.params);
+		// The material the task is about: the passages its skills were drawn from, when processed.
+		const skillIds = (await findServerItem(context.db, input.attempt.itemId))?.skillIds ?? [];
+		const passages = await listSkillPassages(context.db, input.attempt.courseId, skillIds);
 		const result = await deps.gateway(context.db).generateObject({
 			role: 'explainer',
 			prompt: explainAttempt,
@@ -65,7 +76,15 @@ export function createExplainHandler(
 						answer: answerText(input.attempt.answer),
 						referenceSolutionMd: input.item.referenceSolutionMd,
 						verdict: { outcome: verdict.outcome, firstErrorStep: verdict.firstErrorStep },
-						candidates
+						candidates,
+						passages: passages.map((passage) => ({
+							id: passage.id,
+							label:
+								passage.pageFrom === passage.pageTo
+									? `${passage.filename}, p. ${passage.pageFrom}`
+									: `${passage.filename}, pp. ${passage.pageFrom}-${passage.pageTo}`,
+							textMd: passage.contentMd
+						}))
 					})
 				}
 			],
@@ -80,14 +99,21 @@ export function createExplainHandler(
 		if (!result.ok) throw new ExplainError(`explainer_${result.reason}`);
 
 		// An id that is not one of the candidates is no choice: it becomes "no match".
+		const explanationMd = result.value.explanationMd.trim();
+		const citations = validCitations(
+			result.value.citations,
+			explanationMd,
+			passages.map((passage) => passage.id)
+		);
 		const chosen = candidates.find((candidate) => candidate.id === result.value.misconceptionId);
 		await context.commit(async (tx) => {
 			await insertExplanationOnce(tx, {
 				attemptId,
-				bodyMd: result.value.explanationMd.trim(),
+				bodyMd: explanationMd,
 				model: result.model,
 				promptVersion: explanationPromptVersion,
-				misconceptionId: chosen?.id ?? null
+				misconceptionId: chosen?.id ?? null,
+				citations
 			});
 		});
 	};

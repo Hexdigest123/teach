@@ -6,9 +6,10 @@ export type { AssessProofMessageInput } from './prompts/assess-proof';
 export {
 	explainAttempt,
 	explainMessage,
-	MAX_MISCONCEPTION_CANDIDATES
+	MAX_CITABLE_PASSAGES,
+	MAX_MISCONCEPTION_CANDIDATES,
+	MAX_PASSAGE_CHARS
 } from './prompts/explain-attempt';
-export type { ExplainMessageInput, MisconceptionCandidate } from './prompts/explain-attempt';
 export { ingestTranscribePage } from './prompts/ingest-transcribe-page';
 export { ingestExtractTasks } from './prompts/ingest-extract-tasks';
 export { ingestSkillCandidates } from './prompts/ingest-skill-candidates';
@@ -44,5 +45,17 @@ export { factoryTemplate } from './prompts/factory-template';
 export { factoryOrigin } from './prompts/factory-origin';
 export { factoryBlindSolve } from './prompts/factory-blind-solve';
 export { factoryReviewText } from './prompts/factory-review-text';
+export type {
+	CitablePassage,
+	ExplainMessageInput,
+	MisconceptionCandidate
+} from './prompts/explain-attempt';
+export {
+	MAX_TUTOR_TEXT,
+	MAX_TUTOR_TURNS,
+	tutorMessages,
+	tutorPractice
+} from './prompts/tutor-practice';
+export type { TutorMessageInput, TutorTurn } from './prompts/tutor-practice';
 export { prompts } from './registry';
 export type { PromptId } from './registry';

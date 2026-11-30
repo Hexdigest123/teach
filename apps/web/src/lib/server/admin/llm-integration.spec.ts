@@ -85,7 +85,8 @@ describe('the model gateway, the admin screens and the worker together', () => {
 				return {
 					text: JSON.stringify({
 						misconceptionId: misconceptionIds[1],
-						explanationMd: 'A matrix with three distinct eigenvalues is diagonalisable.'
+						explanationMd: 'A matrix with three distinct eigenvalues is diagonalisable.',
+						citations: []
 					}),
 					inputTokens: 300,
 					outputTokens: 40

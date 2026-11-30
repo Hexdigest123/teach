@@ -84,6 +84,8 @@ export interface NewExplanation {
 	/** `<prompt id>@<version>`. */
 	promptVersion: string;
 	misconceptionId: string | null;
+	/** Passages of the course material the explanation rests on, with the sentence that rests on each. */
+	citations?: readonly { passageId: string; sentence: string | null }[];
 }
 
 /**
@@ -108,7 +110,14 @@ export async function insertExplanationOnce(tx: Tx, input: NewExplanation): Prom
 		bodyMd: input.bodyMd,
 		model: input.model,
 		promptVersion: input.promptVersion,
-		misconceptionId: input.misconceptionId
+		misconceptionId: input.misconceptionId,
+		citations: {
+			schema_version: 1,
+			items: (input.citations ?? []).map((citation) => ({
+				passage_id: citation.passageId,
+				sentence: citation.sentence
+			}))
+		}
 	});
 	return true;
 }
