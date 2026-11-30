@@ -1,6 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth/guard.ts';
-import { startExamSession, startTodaySession } from '#lib/server/study/compose.ts';
+import {
+	startExamSession,
+	startIntroduction,
+	startTodaySession
+} from '#lib/server/study/compose.ts';
 import { getStudyDeps } from '#lib/server/study/deps.ts';
 import { startPracticeSession } from '#lib/server/study/practice.ts';
 import { summaryPath } from '#lib/server/study/advance.ts';
@@ -14,7 +18,8 @@ export const load: PageServerLoad = async (event) => {
 		getStudyDeps(),
 		user,
 		event.params.id,
-		event.url.searchParams.get('session')
+		event.url.searchParams.get('session'),
+		{ skill: event.url.searchParams.get('skill'), mode: event.url.searchParams.get('mode') }
 	);
 	// A session whose tasks are done hands over: to the next session of the day, or to the summary.
 	if (page.state === 'session' && page.finished) {
@@ -49,6 +54,13 @@ export const actions: Actions = {
 				return fail(422, { startError: 'skill' as const });
 			}
 			const session = await startPracticeSession(deps, user, courseId, { skillId, difficulty });
+			redirect(303, opened(courseId, session.id));
+		}
+		if (kind === 'introduce') {
+			const skillId = form.get('skillId');
+			if (typeof skillId !== 'string' || skillId === '')
+				return fail(422, { startError: 'skill' as const });
+			const session = await startIntroduction(deps, user, courseId, skillId);
 			redirect(303, opened(courseId, session.id));
 		}
 		const session =

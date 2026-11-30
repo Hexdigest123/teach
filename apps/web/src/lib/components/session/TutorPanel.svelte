@@ -282,8 +282,12 @@
 	.ask {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
+		align-items: stretch;
 		gap: 0.5rem;
+	}
+
+	.ask :global(button) {
+		align-self: flex-start;
 	}
 
 	.ask :global(.textarea) {

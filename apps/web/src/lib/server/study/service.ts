@@ -305,11 +305,36 @@ async function stateOf(
 	return { status: 'resolved', verdict };
 }
 
+/**
+ * Where a link points: the skill pages of the course link to `?skill=<id>&mode=practice` and
+ * `?skill=<id>&mode=introduce`. A link is only read, never acted on: opening it starts nothing.
+ * It is a skill of this course or it is nothing.
+ */
+export interface StudyIntent {
+	skill: string | null;
+	mode: string | null;
+}
+
+function intentOf(
+	intent: StudyIntent | undefined,
+	skills: readonly StartSkill[]
+): Extract<StudyPage, { state: 'start' }>['intent'] {
+	if (!intent || (intent.mode !== 'practice' && intent.mode !== 'introduce')) return null;
+	const skill = skills.find((entry) => entry.id === intent.skill);
+	return skill
+		? {
+				mode: intent.mode,
+				skill: { id: skill.id, name: skill.name, practicable: skill.practicable }
+			}
+		: null;
+}
+
 /** The start screen: what can be started, with the skills to practise. */
 async function loadStartPage(
 	deps: StudyDeps,
 	user: { id: string },
-	course: Course
+	course: Course,
+	intent: StudyIntent | undefined
 ): Promise<StudyPage> {
 	const { db } = deps;
 	const [items, skills, settings] = await Promise.all([
@@ -331,7 +356,8 @@ async function loadStartPage(
 		course: { id: course.id, title: course.title },
 		taskCount: items.length,
 		skills: startSkills,
-		exam: { available: items.length > 0, near: examIsNear(settings.examDate, Date.now()) }
+		exam: { available: items.length > 0, near: examIsNear(settings.examDate, Date.now()) },
+		intent: intentOf(intent, startSkills)
 	};
 }
 
@@ -343,7 +369,8 @@ export async function loadStudyPage(
 	deps: StudyDeps,
 	user: User,
 	courseId: string,
-	sessionId: string | null
+	sessionId: string | null,
+	intent?: StudyIntent
 ): Promise<StudyPage> {
 	const { db } = deps;
 	const course = await studiedCourse(db, user, courseId);
@@ -352,7 +379,7 @@ export async function loadStudyPage(
 		sessionId === null
 			? await findOpenSession(db, user!.id, course.id)
 			: await ownedSession(db, user!, course, sessionId);
-	if (!session) return loadStartPage(deps, user!, course);
+	if (!session) return loadStartPage(deps, user!, course, intent);
 	const load = modeLoader(session.mode);
 	if (!load) error(404, 'Not found');
 	return load({ deps, user: user!, course, session, language });

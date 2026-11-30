@@ -80,7 +80,13 @@
 			</main>
 		{/if}
 	{:else}
-		<SessionProgress total={data.total} {done} mode={data.mode} onleave={() => (leaving = true)} />
+		<SessionProgress
+			total={data.total}
+			{done}
+			mode={data.mode}
+			{xp}
+			onleave={() => (leaving = true)}
+		/>
 		<main id="main" tabindex="-1" class="content">
 			{#if data.current}
 				{#if loadingNext}

@@ -3,7 +3,7 @@ import { seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type VerifierClient } from '@teach/verify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startExamSession, startTodaySession } from './compose.ts';
+import { startExamSession, startIntroduction, startTodaySession } from './compose.ts';
 import { parsePlan } from './plan.ts';
 import { completeSession, loadStudyPage, type StudyDeps } from './service.ts';
 
@@ -89,5 +89,52 @@ describe('the composed day', () => {
 		expect(page).toMatchObject({ state: 'session', mode: 'check' });
 		if (page.state !== 'session') throw new Error('expected a session');
 		expect(page.current?.hints).toBeNull();
+	});
+
+	it('reads the link of a skill page and starts nothing by it', async () => {
+		const [learner] = await db
+			.insert(schema.user)
+			.values({ name: 'Learner', email: 'learner@example.org' })
+			.returning();
+		const course = (await seedM2Course(db, learner!.id)).course.id;
+		const skills = (await db.select().from(schema.skill)).filter(
+			(skill) => skill.courseId === course
+		);
+		const skill = skills.find((entry) => entry.slug === 'arithmetic')!;
+
+		const page = await loadStudyPage(deps, learner!, course, null, {
+			skill: skill.id,
+			mode: 'practice'
+		});
+		expect(page).toMatchObject({
+			state: 'start',
+			intent: { mode: 'practice', skill: { id: skill.id, practicable: true } }
+		});
+		// A skill of another course, and a mode that does not exist, are no intent.
+		const foreign = (await db.select().from(schema.skill)).find(
+			(entry) => entry.courseId === courseId
+		)!;
+		for (const intent of [
+			{ skill: foreign.id, mode: 'practice' },
+			{ skill: skill.id, mode: 'delete' },
+			{ skill: null, mode: 'practice' }
+		]) {
+			expect(await loadStudyPage(deps, learner!, course, null, intent)).toMatchObject({
+				state: 'start',
+				intent: null
+			});
+		}
+		// Opening the link opened no session.
+		expect(await listStudySessions(db, learner!.id, course)).toHaveLength(0);
+
+		// "Introduce anyway": the introduction of that skill, then its practice.
+		const session = await startIntroduction(deps, learner!, course, skill.id);
+		expect(session.mode).toBe('introduce');
+		const plan = parsePlan(session.plan);
+		expect(plan).toMatchObject({ skillId: skill.id, expertise: 'novice' });
+		expect(plan.rest).toMatchObject([{ mode: 'practice', skillId: skill.id, count: 2 }]);
+		await expect(startIntroduction(deps, learner!, course, foreign.id)).rejects.toMatchObject({
+			status: 404
+		});
 	});
 });

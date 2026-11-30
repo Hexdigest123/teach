@@ -9,7 +9,9 @@ import {
 	type AnswerType
 } from '@teach/core';
 import {
+	findSkill,
 	lastAttemptTimes,
+	listSkillPracticeItems,
 	listActiveItemsWithSkill,
 	listSkills,
 	listStudyEdges,
@@ -19,7 +21,7 @@ import {
 	type StudySession
 } from '@teach/db';
 import { studiedCourse } from './access.ts';
-import { planJson, planOfSegment, segmentsOf } from './plan.ts';
+import { planJson, planOfSegment, segmentsOf, type Segment } from './plan.ts';
 import type { StudyDeps } from './service.ts';
 
 /** The exam is near when it is within this many days: exam mode is then offered first. */
@@ -168,5 +170,59 @@ export async function startExamSession(
 		courseId: course.id,
 		mode: 'check',
 		plan: planJson({ itemIds: selection.itemIds, composed: false })
+	});
+}
+
+/** The practice tasks that follow an introduction. */
+const PRACTICE_AFTER_INTRODUCTION = 2;
+
+/**
+ * Introduces a skill the learner chose, without waiting for the composer (the skill page offers
+ * it as "introduce anyway"): the introduction, then practice on the skill when it has tasks.
+ * The level of the introduction is the one the learner's state of the skill gives.
+ */
+export async function startIntroduction(
+	deps: StudyDeps,
+	user: { id: string } | null,
+	courseId: string,
+	skillId: string
+): Promise<StudySession> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const found = await findSkill(db, skillId);
+	if (!found || found.courseId !== course.id || found.status === 'retired') error(404, 'Not found');
+	const [settings, tasks] = await Promise.all([
+		loadStudySettings(db, user!.id, course.id),
+		listSkillPracticeItems(db, course.id, found.id)
+	]);
+	const state = await loadComposerState(db, user!.id, course.id, {
+		edges: [],
+		examDate: settings.examDate,
+		targetRetention: settings.targetRetention
+	});
+	const rest: Segment[] =
+		tasks.length === 0
+			? []
+			: [
+					{
+						mode: 'practice',
+						skillId: found.id,
+						itemIds: [],
+						count: PRACTICE_AFTER_INTRODUCTION,
+						expertise: null
+					}
+				];
+	const first: Segment = {
+		mode: 'introduce',
+		skillId: found.id,
+		itemIds: [],
+		count: 0,
+		expertise: state.states.get(found.id)?.expertise ?? 'novice'
+	};
+	return startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'introduce',
+		plan: planJson(planOfSegment(first, rest, 0))
 	});
 }

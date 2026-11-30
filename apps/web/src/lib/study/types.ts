@@ -101,6 +101,11 @@ export type StudyPage =
 			skills: StartSkill[];
 			/** The exam date is near, or none is known: whether exam mode is offered, and why first. */
 			exam: { available: boolean; near: boolean };
+			/** A link from a skill page: practise this skill, or introduce it anyway. */
+			intent: {
+				mode: 'practice' | 'introduce';
+				skill: { id: string; name: string; practicable: boolean };
+			} | null;
 	  }
 	| {
 			state: 'mode';

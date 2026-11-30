@@ -37,6 +37,12 @@
 		}))
 	]);
 
+	const difficultyOptions = $derived([
+		{ value: 'auto', label: m.practice_difficulty_auto() },
+		{ value: 'easier', label: m.practice_difficulty_easier() },
+		{ value: 'harder', label: m.practice_difficulty_harder() }
+	]);
+
 	/** Keeps the button of a started session busy until the page has moved on. */
 	const submit = (kind: string) => () => {
 		starting = kind;
@@ -66,6 +72,40 @@
 		</header>
 
 		<div class="options">
+			{#if data.intent}
+				{@const intent = data.intent}
+				<Card as="section" aria-labelledby="start-intent">
+					<h2 id="start-intent" class="heading">
+						{intent.mode === 'practice'
+							? m.practice_intent_practice({ skill: intent.skill.name })
+							: m.practice_intent_introduce({ skill: intent.skill.name })}
+					</h2>
+					<form class="form" method="POST" action="?/start" use:enhance={submit('intent')}>
+						<input type="hidden" name="kind" value={intent.mode} />
+						<input type="hidden" name="skillId" value={intent.skill.id} />
+						{#if intent.mode === 'practice'}
+							<RadioGroup
+								legend={m.practice_start_difficulty()}
+								name="difficulty"
+								layout="segments"
+								bind:value={difficulty}
+								options={difficultyOptions}
+							/>
+						{/if}
+						<Button
+							type="submit"
+							icon={intent.mode === 'practice' ? 'practice' : 'course'}
+							loading={starting === 'intent'}
+							disabled={intent.mode === 'practice' && !intent.skill.practicable}
+						>
+							{intent.mode === 'practice'
+								? m.practice_start_practice_action()
+								: m.practice_intent_introduce_action()}
+						</Button>
+					</form>
+				</Card>
+			{/if}
+
 			{#snippet exam()}
 				<Card as="section" aria-labelledby="start-exam">
 					<h2 id="start-exam" class="heading">
@@ -113,11 +153,7 @@
 						name="difficulty"
 						layout="segments"
 						bind:value={difficulty}
-						options={[
-							{ value: 'auto', label: m.practice_difficulty_auto() },
-							{ value: 'easier', label: m.practice_difficulty_easier() },
-							{ value: 'harder', label: m.practice_difficulty_harder() }
-						]}
+						options={difficultyOptions}
 					/>
 					<Button
 						type="submit"
