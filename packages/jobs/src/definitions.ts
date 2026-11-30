@@ -5,7 +5,7 @@ import {
 	factoryCourse,
 	factoryGenerateSkill,
 	factoryValidateTemplate,
-	factoryVariants,
+	factoryVariants
 } from './factory-definitions';
 import {
 	ingestDraftGraph,
