@@ -1,7 +1,10 @@
 import { building, dev } from '$app/env';
+import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { createAuthentication } from '#lib/server/auth/authentication.ts';
+import { getAuthServices } from '#lib/server/auth/index.ts';
 import { closeConnections } from '#lib/server/connections.ts';
 import { colorScheme, parseTheme, themeCookie } from '#lib/theme.ts';
 
@@ -11,7 +14,9 @@ export const init: ServerInit = () => {
 	process.once('sveltekit:shutdown', () => void closeConnections());
 };
 
-export const handle: Handle = ({ event, resolve }) => {
+const authentication = createAuthentication(getAuthServices);
+
+const appearance: Handle = ({ event, resolve }) => {
 	// Both values written into the page come from fixed lists, never from the request as it is.
 	const theme = parseTheme(event.cookies.get(themeCookie));
 	event.locals.theme = theme;
@@ -30,3 +35,7 @@ export const handle: Handle = ({ event, resolve }) => {
 		)
 	);
 };
+
+// Authentication first: it answers /api/auth, loads the person and closes the routes
+// that are not public, before anything else touches the request.
+export const handle: Handle = sequence(authentication, appearance);

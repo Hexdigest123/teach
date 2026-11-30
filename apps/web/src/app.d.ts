@@ -1,3 +1,4 @@
+import type { SessionInfo, SessionUser } from '#lib/server/auth/types.ts';
 import type { Theme } from '#lib/theme.ts';
 
 // See https://svelte.dev/docs/kit/types#app.d.ts
@@ -7,6 +8,9 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			theme: Theme;
+			/** The signed-in person, or null. Set by the authentication hook on every request. */
+			user: SessionUser | null;
+			session: SessionInfo | null;
 		}
 		// interface PageData {}
 		// interface PageState {}

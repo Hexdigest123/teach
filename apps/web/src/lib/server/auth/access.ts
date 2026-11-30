@@ -1,0 +1,41 @@
+/**
+ * Who may open a route. `public` is anyone, `user` is anyone who is signed in
+ * and `admin` is an admin. A route that is not listed needs a signed-in user.
+ */
+export type Access = 'public' | 'user' | 'admin';
+
+/**
+ * Every route of the app and who may open it, by route id. A new route is a
+ * new line here, which is the decision. routes.spec.ts fails for a route file
+ * without a line, and the guard in hooks.server.ts enforces the lines.
+ *
+ * The keys are SvelteKit route ids: the folders under src/routes without
+ * group names, with parameters in brackets.
+ */
+export const routeAccess = {
+	// A placeholder until the shell of the app replaces it, when it needs a user.
+	'/': 'public',
+	'/health': 'public',
+	'/styleguide': 'public',
+	// Where a person signs in, and where an invitation link leads. Everyone must
+	// be able to open both.
+	'/sign-in': 'public',
+	'/invite/[token]': 'public'
+} as const satisfies Record<string, Access>;
+
+/**
+ * Routes that have a line above before their files exist. The work that adds a
+ * route removes it from this list; routes.spec.ts requires that.
+ */
+export const announcedRoutes: readonly string[] = ['/sign-in', '/invite/[token]'];
+
+/**
+ * The access a route needs. A route that has no line needs a signed-in user,
+ * so forgetting a line closes a route and never opens one. `null` is a request
+ * that matched no route and gets a 404 anyway.
+ */
+export function accessFor(routeId: string): Access {
+	return Object.hasOwn(routeAccess, routeId)
+		? routeAccess[routeId as keyof typeof routeAccess]
+		: 'user';
+}
