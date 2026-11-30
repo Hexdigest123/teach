@@ -1,7 +1,7 @@
 import type { RequiresEdge } from '@teach/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { enrollment, type EnrollmentAccent } from '../schema';
+import { enrollment, skillEdge, type EnrollmentAccent } from '../schema';
 import type { CourseSettings } from './skill-state';
 
 /** What one person has set for one course. The defaults stand in until the row exists. */
@@ -76,22 +76,18 @@ export interface SkillEdgeRow {
 	type: 'requires' | 'confusable';
 }
 
-/**
- * The approved edges of the course's skill graph, which are the ones learners see. The graph
- * tables come with the ingestion pipeline; until `skill_edge` exists in the database there are
- * no edges, and every skill stands alone.
- */
+/** The approved edges of the course's skill graph, which are the ones learners see. */
 export async function listSkillEdges(db: Executor, courseId: string): Promise<SkillEdgeRow[]> {
-	const present = await db.execute<{ present: string | null }>(
-		sql`select to_regclass('public.skill_edge')::text as present`
+	const rows = await db
+		.select({ from: skillEdge.fromSkillId, to: skillEdge.toSkillId, type: skillEdge.type })
+		.from(skillEdge)
+		.where(and(eq(skillEdge.courseId, courseId), eq(skillEdge.status, 'approved')))
+		.orderBy(asc(skillEdge.type), asc(skillEdge.fromSkillId), asc(skillEdge.toSkillId));
+	return rows.flatMap((row) =>
+		row.type === 'requires' || row.type === 'confusable'
+			? [{ from: row.from, to: row.to, type: row.type }]
+			: []
 	);
-	if (present.rows[0]?.present == null) return [];
-	const rows = await db.execute<{ from: string; to: string; type: SkillEdgeRow['type'] }>(
-		sql`select from_skill_id as "from", to_skill_id as "to", type from skill_edge
-			where course_id = ${courseId} and status = 'approved'
-			order by type, from_skill_id, to_skill_id`
-	);
-	return rows.rows.map((row) => ({ from: row.from, to: row.to, type: row.type }));
 }
 
 /** The `requires` edges only: what status derivation and the prerequisite gate read. */

@@ -12,6 +12,7 @@ import {
 	resolveAttemptAndUpdateState,
 	schema
 } from '@teach/db';
+import { prerequisiteStatuses } from '@teach/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPerson, createTestAuth, type TestAuth, type TestPerson } from '../auth/testing.ts';
 import { eventFor, thrownBy } from '../settings/testing.ts';
@@ -309,6 +310,37 @@ describe('progress, skills and settings of a course', () => {
 			const latest = Math.max(...after.map((row) => row.dueAt?.getTime() ?? 0));
 			expect(latest).toBeLessThanOrEqual(Date.UTC(2026, 2, 10));
 		});
+	});
+
+	it('layers the skills by the approved edges of the graph and tells what stands in the way', async () => {
+		const db = t.database.db;
+		const [a, b, c] = skillIds as [string, string, string];
+		await db.insert(schema.skillEdge).values([
+			{ courseId, fromSkillId: a, toSkillId: b, type: 'requires', status: 'approved' },
+			{ courseId, fromSkillId: b, toSkillId: c, type: 'requires', status: 'approved' },
+			// A draft edge is not for learners.
+			{ courseId, fromSkillId: a, toSkillId: c, type: 'requires', status: 'draft' }
+		]);
+		const data = await loadSkills(
+			deps,
+			await get(learner, `/courses/${courseId}/skills`),
+			courseId,
+			'path'
+		);
+		expect(data.stages.map((stage) => stage.skills.map((skill) => skill.id))).toEqual([
+			[a],
+			[b],
+			[c]
+		]);
+		expect(data.edges).toHaveLength(2);
+		// What stands in the way of the last skill is the skill before it, unless that one is known.
+		const before = data.skills.find((skill) => skill.id === b)!;
+		const last = data.skills.find((skill) => skill.id === c)!;
+		if (last.status === 'unseen') {
+			expect(last.needs.map((need) => need.id)).toEqual(
+				prerequisiteStatuses.includes(before.status) ? [] : [b]
+			);
+		}
 	});
 
 	// The one integration test of the milestone.

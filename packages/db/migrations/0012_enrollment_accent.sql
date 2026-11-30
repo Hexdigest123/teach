@@ -1,0 +1,2 @@
+ALTER TABLE "enrollment" ADD COLUMN "accent" text DEFAULT 'blue' NOT NULL;--> statement-breakpoint
+ALTER TABLE "enrollment" ADD CONSTRAINT "enrollment_accent" CHECK ("enrollment"."accent" in ('red', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'pink'));
