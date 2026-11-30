@@ -220,7 +220,10 @@ describe('the audit log of the admin', () => {
 			expect(byActor.entries.map((entry) => entry.entityId)).toEqual(['f1']);
 			expect(byActor.table.filters).toMatchObject({ action: 'test.filtered', actor: 'ADA' });
 
-			const today = new Date().toISOString().slice(0, 10);
+			// The days count in the time zone of the admin, which is not the one of UTC for an hour of every day.
+			const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
+				new Date()
+			);
 			const inRange = await load(admin, `?action=test.filtered&from=${today}&to=${today}`);
 			expect(inRange.entries.length).toBe(2);
 			const past = await load(admin, '?action=test.filtered&to=2001-01-01');
