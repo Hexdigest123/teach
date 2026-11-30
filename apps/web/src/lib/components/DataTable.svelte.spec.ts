@@ -25,7 +25,11 @@ describe('DataTable', () => {
 			await expect
 				.element(screen.getByRole('searchbox', { name: 'Search people' }))
 				.toHaveValue('Person');
-			await expect.element(screen.getByRole('combobox', { name: 'Role' })).toHaveValue('admin');
+			await expect
+				.element(screen.getByRole('combobox', { name: 'Role' }))
+				.toHaveTextContent('Admin');
+			// What the form sends is in a field under the name of the filter.
+			expect((form.elements.namedItem('role') as HTMLInputElement).value).toBe('admin');
 			await expect.element(screen.getByRole('button', { name: 'Apply' })).toBeVisible();
 		});
 
@@ -84,8 +88,13 @@ describe('DataTable', () => {
 		it('offers the same orders in a list, for a screen where the headers are hard to press', async () => {
 			const screen = await render(DataTableHost, { query: 'sort=-name' });
 			const order = screen.getByRole('combobox', { name: 'Order by' });
-			await expect.element(order).toHaveValue('-name');
-			expect(order.element().querySelectorAll('option')).toHaveLength(4);
+			await expect.element(order).toHaveTextContent('Name, descending');
+			const form = screen.getByRole('search').element() as HTMLFormElement;
+			expect((form.elements.namedItem('sort') as HTMLInputElement).value).toBe('-name');
+			// Two orders for each of the two columns that can be ordered.
+			await order.click();
+			const listbox = document.getElementById(order.element().getAttribute('aria-controls') ?? '');
+			expect(listbox?.querySelectorAll('[role=option]')).toHaveLength(4);
 		});
 	});
 
@@ -110,7 +119,7 @@ describe('DataTable', () => {
 			const screen = await render(DataTableHost, { query: 'size=25' });
 			await expect
 				.element(screen.getByRole('combobox', { name: 'Rows per page' }))
-				.toHaveValue('25');
+				.toHaveTextContent('25');
 			await expect.element(screen.getByText('1 to 25 of 30')).toBeVisible();
 		});
 	});

@@ -1,5 +1,5 @@
 <script lang="ts" generics="Row">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
@@ -148,7 +148,9 @@
 		return here({ sort: nextSort(table, id, column?.firstDirection) });
 	}
 
-	function applyOnChange() {
+	// The chosen value reaches the field that the form sends after the next update.
+	async function applyOnChange() {
+		await tick();
 		form?.requestSubmit();
 	}
 </script>
