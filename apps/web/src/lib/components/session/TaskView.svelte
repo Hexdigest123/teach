@@ -341,22 +341,21 @@
 	@media (min-width: 60rem) {
 		.task.split {
 			display: grid;
-			grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
-			align-items: start;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 			gap: 2rem;
 		}
 
-		.side {
+		/* The tutor takes as much room as the task, but no more than fits below the header band, so the question box is in view before the page scrolls. */
+		.split .side :global(.tutor) {
 			position: sticky;
 			top: 1rem;
-			display: flex;
-			flex-direction: column;
-			/* Below the header band, so the question box is in view before the page scrolls. */
-			max-height: calc(100dvh - 10rem);
+			box-sizing: border-box;
+			height: min(100%, calc(100dvh - 10rem));
+			min-height: min(24rem, calc(100dvh - 10rem));
 		}
 
-		.split .side :global(.tutor) {
-			min-height: 0;
+		.split .side :global(.ask) {
+			margin-top: auto;
 		}
 
 		.split .side :global(.log) {
