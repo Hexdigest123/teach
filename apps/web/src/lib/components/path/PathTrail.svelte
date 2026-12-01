@@ -237,7 +237,8 @@
 		line-clamp: 3;
 		font-weight: 700;
 		line-height: 1.3;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		hyphens: auto;
 	}
 
 	.note {

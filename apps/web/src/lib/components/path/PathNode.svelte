@@ -52,7 +52,7 @@
 		<GameGlyph name={glyph} lit={false} edge="currentColor" class="mark" />
 	</span>
 	{#if node.kind === 'practice' && node.lesson !== null}
-		<span class="pip" aria-hidden="true">{node.lesson}</span>
+		<span class="pip" aria-hidden="true" data-lesson={node.lesson}></span>
 	{/if}
 {/snippet}
 
@@ -161,7 +161,15 @@
 		stroke-width: 2.25;
 	}
 
-	/* The number of a practice lesson, on a small disc at the lower right of the coin. */
+	/*
+		The number of a practice lesson, on a small disc at the lower right of the coin. It is drawn
+		as generated content so that the visible text of the button stays the word of its bubble,
+		which ends its name (label in name); the name says the number already.
+	*/
+	.pip::before {
+		content: attr(data-lesson);
+	}
+
 	.pip {
 		position: absolute;
 		inset-inline-end: -0.25rem;
