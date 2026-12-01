@@ -76,15 +76,13 @@ export async function extendRelearningPlan(
 		attempts.filter((attempt) => attempt.outcome !== 'pending').map((attempt) => attempt.itemId)
 	);
 	if (plan.itemIds.some((id) => !decided.has(id))) return { session, plan };
-	const itemId = await nextPracticeItem(
-		db,
-		session.userId,
-		session.courseId,
-		plan.skillId,
-		plan.difficulty,
-		[...plan.itemIds, ...plan.avoid],
-		null
-	);
+	const itemId = await nextPracticeItem(db, {
+		userId: session.userId,
+		courseId: session.courseId,
+		skillId: plan.skillId,
+		difficulty: plan.difficulty,
+		inSession: [...plan.itemIds, ...plan.avoid]
+	});
 	if (itemId === null) return { session, plan: { ...plan, target: plan.itemIds.length } };
 	await appendPlanItem(db, session.id, itemId, plan.itemIds.length);
 	const fresh = (await findStudySession(db, session.id)) ?? session;
