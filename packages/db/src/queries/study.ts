@@ -296,7 +296,10 @@ export async function listActiveItemsWithSkill(
 		.orderBy(asc(item.createdAt), asc(item.id));
 }
 
-/** The active proofs of the course with their primary skill: answered on the screen of the proof, never in a session. */
+/**
+ * The active proofs of the course that may serve as checks (a `check` template, not held out), with
+ * their primary skill: answered on the screen of the proof, never in a session.
+ */
 export async function listActiveProofItems(
 	db: Executor,
 	courseId: string
@@ -305,8 +308,15 @@ export async function listActiveProofItems(
 		.select({ itemId: item.id, skillId: itemSkill.skillId })
 		.from(item)
 		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.innerJoin(itemTemplate, eq(itemTemplate.id, item.templateId))
 		.where(
-			and(eq(item.courseId, courseId), eq(item.status, 'active'), eq(item.answerType, 'proof'))
+			and(
+				eq(item.courseId, courseId),
+				eq(item.status, 'active'),
+				eq(item.answerType, 'proof'),
+				eq(itemTemplate.purpose, 'check'),
+				eq(item.heldout, false)
+			)
 		)
 		.orderBy(asc(item.createdAt), asc(item.id));
 }

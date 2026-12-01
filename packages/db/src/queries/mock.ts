@@ -11,6 +11,7 @@ import {
 	attempt,
 	item,
 	itemSkill,
+	itemTemplate,
 	mockExam,
 	mockExamPart,
 	mockSitting,
@@ -404,7 +405,11 @@ export async function loadCalibrationCounts(
 	return [...bySkill.values()];
 }
 
-/** The active, original exam tasks of a course that are not held out: what the calibration exam draws from. */
+/**
+ * The active, original exam tasks of a course that are check items (a `check` template) and not
+ * held out: what the calibration exam draws from. An old exam task kept as a probe, a worked
+ * example or a practice task is not a check.
+ */
 export async function listCalibrationTaskIds(
 	db: Executor,
 	courseId: string
@@ -417,10 +422,12 @@ export async function listCalibrationTaskIds(
 		})
 		.from(item)
 		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.innerJoin(itemTemplate, eq(itemTemplate.id, item.templateId))
 		.where(
 			and(
 				eq(item.courseId, courseId),
 				eq(item.source, 'exam'),
+				eq(itemTemplate.purpose, 'check'),
 				eq(item.heldout, false),
 				eq(item.status, 'active')
 			)
