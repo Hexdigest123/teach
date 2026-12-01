@@ -133,9 +133,10 @@ const weakFirst: Partial<Record<LearnerStatus, number>> = {
 };
 
 /**
- * The skills the practice hub offers, weakest first: those whose check on the path is passed, and
- * those learned before the path existed (consolidating or mastered). Fragile skills come first,
- * then by status from learning to mastered, then in the order of the path.
+ * The skills the practice hub offers, weakest first: those whose check on the path is passed, the
+ * same rule that opens practice of one skill (`mayPractiseSkill`), so that every skill offered can
+ * be practised. Fragile skills come first, then by status from learning to mastered, then in the
+ * order of the path.
  */
 export function strengthenSkills(
 	path: PathView,
@@ -151,10 +152,7 @@ export function strengthenSkills(
 		)
 	);
 	return skills
-		.filter(
-			(skill) =>
-				checked.has(skill.id) || skill.status === 'consolidating' || skill.status === 'mastered'
-		)
+		.filter((skill) => checked.has(skill.id))
 		.map(({ id, name, status, fragile }) => ({ id, name, status, fragile }))
 		.sort(
 			(a, b) =>

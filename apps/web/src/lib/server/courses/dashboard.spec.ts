@@ -123,16 +123,17 @@ describe('strengthenSkills', () => {
 		fragile
 	});
 
-	it('offers the skills whose check is passed and those learned before, the weakest first', () => {
+	it('offers the skills whose check is passed, the weakest first, and no other', () => {
 		const path = pathOf({ a: ['done', 'done'], b: ['done', 'done'] }, 'current');
 		const offered = strengthenSkills(path, [
 			skill('a', 'mastered'),
-			skill('b', 'learning'),
+			skill('b', 'learning', true),
+			// Learned before the path, but its check on the path is not passed: practice stays locked.
 			skill('c', 'consolidating', true),
 			skill('d', 'unseen'),
 			skill('e', 'learning')
 		]);
-		expect(offered.map((entry) => entry.id)).toEqual(['c', 'b', 'a']);
+		expect(offered.map((entry) => entry.id)).toEqual(['b', 'a']);
 	});
 
 	it('keeps the order of the path between skills alike', () => {
