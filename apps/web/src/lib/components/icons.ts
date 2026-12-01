@@ -53,6 +53,7 @@ import LogIn from '@lucide/svelte/icons/log-in';
 import LogOut from '@lucide/svelte/icons/log-out';
 import Mail from '@lucide/svelte/icons/mail';
 import MapIcon from '@lucide/svelte/icons/map';
+import Maximize from '@lucide/svelte/icons/maximize';
 import MessageCircle from '@lucide/svelte/icons/message-circle';
 import Minus from '@lucide/svelte/icons/minus';
 import Monitor from '@lucide/svelte/icons/monitor';
@@ -186,7 +187,8 @@ export const icons = {
 	'sort-descending': ArrowDown,
 	loading: LoaderCircle,
 	empty: Inbox,
-	minus: Minus
+	minus: Minus,
+	fit: Maximize
 } satisfies Record<string, Component<LucideProps>>;
 
 export type IconName = keyof typeof icons;

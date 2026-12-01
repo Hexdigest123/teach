@@ -5,6 +5,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Chip from '#lib/components/Chip.svelte';
+	import Disclosure from '#lib/components/Disclosure.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Link from '#lib/components/Link.svelte';
@@ -13,6 +14,7 @@
 	import SkillMap from '#lib/components/review/SkillMap.svelte';
 	import type { DataColumn, DataFilter, Notice } from '#lib/components/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { groupFindings } from '#lib/review/findings.ts';
 	import { findingLabel, graphProblem } from '#lib/review/labels.ts';
 	import type { SkillRow } from '#lib/server/review/graph.ts';
 	import type { PageProps } from './$types';
@@ -80,8 +82,7 @@
 		return { tone: 'success', text: m.review_done_saved() };
 	});
 
-	const error = $derived(data.report.findings.filter((f) => f.severity === 'error'));
-	const warnings = $derived(data.report.findings.filter((f) => f.severity === 'warning'));
+	const findings = $derived(groupFindings(data.report.findings));
 	const detailOthers = $derived(data.everySkill.filter((skill) => skill.id !== data.detail?.id));
 </script>
 
@@ -102,73 +103,53 @@
 		</EmptyState>
 	</Card>
 {:else}
-	{#if data.report.findings.length > 0}
+	{#if findings.length > 0}
 		<Card class="mb-6">
 			<h2 class="text-heading">{m.review_findings_title()}</h2>
-			<ul class="mt-3 grid gap-2">
-				{#each [...error, ...warnings] as finding, index (index)}
-					<li class="flex flex-wrap items-center gap-2">
-						<Chip tone={finding.severity === 'error' ? 'incorrect' : 'inconclusive'} icon="warning">
-							{findingLabel[finding.code]?.() ?? finding.code}
+			<ul class="mt-3 grid gap-3">
+				{#each findings as group (group.code)}
+					<li class="grid justify-items-start gap-1">
+						<Chip tone={group.severity === 'error' ? 'incorrect' : 'inconclusive'} icon="warning">
+							{findingLabel[group.code]?.() ?? group.code}
 						</Chip>
-						<span class="text-ink-muted">{finding.skills.slice(0, 6).join(', ')}</span>
+						{#if group.skills.length > 0}
+							<Disclosure summary={m.review_findings_show({ count: group.skills.length })}>
+								<ul class="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+									{#each group.skills as skill (skill.id)}
+										<li>
+											<Link href={hrefs[skill.id] ?? ''} variant="inline">{skill.name}</Link>
+										</li>
+									{/each}
+								</ul>
+							</Disclosure>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		</Card>
 	{/if}
 
-	<div class="grid items-start gap-6 xl:grid-cols-2">
-		<div class="order-1 min-w-0 xl:order-2">
-			{#if data.drafts > 0}
-				<div class="mb-3 flex justify-end">
+	<!-- The map has the whole width until a skill is open; then the skill stands next to it. -->
+	<div
+		class={[
+			'grid items-start gap-6',
+			data.detail && 'xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]'
+		]}
+	>
+		<Card class="min-w-0">
+			<div class="mb-3 flex flex-wrap items-start justify-between gap-3">
+				<div class="grid max-w-3xl gap-1">
+					<h2 class="text-heading">{m.review_map_title()}</h2>
+					<p class="text-ink-muted">{m.review_map_help()}</p>
+				</div>
+				{#if data.drafts > 0}
 					<form method="POST" action="?/approveAll" use:enhance>
 						<Button type="submit" size="dense" icon="check">
 							{m.review_approve_all({ count: data.drafts })}
 						</Button>
 					</form>
-				</div>
-			{/if}
-			<DataTable
-				caption={m.review_graph_caption()}
-				{path}
-				table={data.table}
-				{columns}
-				{rows}
-				rowKey={(row: Row) => row.id}
-				searchLabel={m.review_search_skills()}
-				{filters}
-				{loading}
-			>
-				{#snippet cell(row: Row, column: DataColumn<Row>)}
-					{#if column.id === 'name'}
-						<Link href={row.link} variant="inline">
-							{row.name}
-						</Link>
-					{:else if column.id === 'status'}
-						<Chip tone={row.status === 'approved' ? 'correct' : 'neutral'}>
-							{row.status === 'approved' ? m.review_status_approved() : m.review_status_draft()}
-						</Chip>
-					{:else if column.id === 'examWeight'}
-						{percent(row.examWeight)}
-					{:else if column.id === 'tasks'}
-						{row.tasks}
-					{:else if column.id === 'passages'}
-						{row.passages}
-					{:else}
-						{row.findings}
-					{/if}
-				{/snippet}
-				{#snippet empty()}
-					<EmptyState icon="empty" headingLevel={3} compact title={m.review_graph_empty()}>
-						{#snippet illustration()}<Illustration kind="empty" />{/snippet}
-					</EmptyState>
-				{/snippet}
-			</DataTable>
-		</div>
-
-		<Card class="order-3 min-w-0 xl:order-1 xl:col-span-2">
-			<h2 class="mb-3 text-heading">{m.review_map_title()}</h2>
+				{/if}
+			</div>
 			<SkillMap
 				skills={data.everySkill}
 				edges={data.edges}
@@ -176,12 +157,51 @@
 				{hrefs}
 			/>
 		</Card>
-		<Card class="order-2 min-w-0 xl:order-3">
-			{#if data.detail}
+		{#if data.detail}
+			<!-- Next to the map on a wide screen it stays in view while the map scrolls. -->
+			<Card class="min-w-0 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">
 				<SkillPanel detail={data.detail} others={detailOthers} {hrefs} />
-			{:else}
-				<p class="text-ink-muted">{m.review_select_skill()}</p>
-			{/if}
-		</Card>
+			</Card>
+		{/if}
 	</div>
+
+	<section class="mt-8" aria-labelledby="skill-list-heading">
+		<h2 id="skill-list-heading" class="mb-3 text-heading">{m.review_list_title()}</h2>
+		<DataTable
+			caption={m.review_graph_caption()}
+			{path}
+			table={data.table}
+			{columns}
+			{rows}
+			rowKey={(row: Row) => row.id}
+			searchLabel={m.review_search_skills()}
+			{filters}
+			{loading}
+		>
+			{#snippet cell(row: Row, column: DataColumn<Row>)}
+				{#if column.id === 'name'}
+					<Link href={row.link} variant="inline">
+						{row.name}
+					</Link>
+				{:else if column.id === 'status'}
+					<Chip tone={row.status === 'approved' ? 'correct' : 'neutral'}>
+						{row.status === 'approved' ? m.review_status_approved() : m.review_status_draft()}
+					</Chip>
+				{:else if column.id === 'examWeight'}
+					{percent(row.examWeight)}
+				{:else if column.id === 'tasks'}
+					{row.tasks}
+				{:else if column.id === 'passages'}
+					{row.passages}
+				{:else}
+					{row.findings}
+				{/if}
+			{/snippet}
+			{#snippet empty()}
+				<EmptyState icon="empty" headingLevel={3} compact title={m.review_graph_empty()}>
+					{#snippet illustration()}<Illustration kind="empty" />{/snippet}
+				</EmptyState>
+			{/snippet}
+		</DataTable>
+	</section>
 {/if}

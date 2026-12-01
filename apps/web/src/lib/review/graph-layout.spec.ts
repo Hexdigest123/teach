@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { layers, layoutGraph, neighbour, type MapEdge, type MapSkill } from './graph-layout.ts';
+import {
+	labelLines,
+	layers,
+	layoutGraph,
+	linkedTo,
+	neighbour,
+	type MapEdge,
+	type MapSkill
+} from './graph-layout.ts';
 
 const skill = (id: string): MapSkill => ({ id, name: id.toUpperCase(), status: 'draft' });
 const requires = (from: string, to: string): MapEdge => ({ from, to, type: 'requires' });
@@ -50,6 +58,23 @@ describe('the layout of the skill map', () => {
 		const column = layout.nodes.filter((n) => n.layer === 0).sort((p, q) => p.index - q.index);
 		expect(neighbour(layout, column[0].id, 'ArrowDown')).toBe(column[1].id);
 		expect(neighbour(layout, column[0].id, 'ArrowUp')).toBe(column[0].id);
+	});
+
+	it('writes a long name in two lines between words and ends what does not fit in an ellipsis', () => {
+		expect(labelLines('Arten von Betrieben unterscheiden', 20)).toEqual([
+			'Arten von Betrieben',
+			'unterscheiden'
+		]);
+		const long = labelLines('Anforderungen an den Handlungsraum (Alternativenmenge) prüfen', 20);
+		expect(long).toHaveLength(2);
+		expect(long[1].endsWith('…')).toBe(true);
+		expect(long.every((line) => line.length <= 20)).toBe(true);
+		expect(labelLines('Kurz', 20)).toEqual(['Kurz']);
+	});
+
+	it('finds the skills joined to one skill by an edge of either kind', () => {
+		expect([...linkedTo(edges, 'd')].sort()).toEqual(['a', 'd', 'e']);
+		expect([...linkedTo(edges, 'x')]).toEqual(['x']);
 	});
 
 	it('draws an empty graph without failing', () => {

@@ -37,8 +37,10 @@ export interface MapLayout {
 	nodeHeight: number;
 }
 
-export const nodeWidth = 176;
-export const nodeHeight = 40;
+export const nodeWidth = 232;
+export const nodeHeight = 52;
+/** About as many characters as a line of a node holds at the size of its label. */
+const lineLength = 29;
 const columnGap = 72;
 const rowGap = 16;
 const margin = 12;
@@ -143,6 +145,35 @@ export function layoutGraph(skills: readonly MapSkill[], edges: readonly MapEdge
 		nodeWidth,
 		nodeHeight
 	};
+}
+
+/**
+ * The name of a skill in at most two lines of a node, broken between words. What does not fit
+ * ends in an ellipsis; the whole name is in the title of the node.
+ */
+export function labelLines(name: string, length = lineLength): string[] {
+	const lines: string[] = [];
+	for (const word of name.trim().split(/\s+/)) {
+		const last = lines.at(-1);
+		if (last !== undefined && `${last} ${word}`.length <= length)
+			lines[lines.length - 1] = `${last} ${word}`;
+		else lines.push(word);
+	}
+	const fit = (text: string) =>
+		text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
+	// A third line did not fit next to the second, so the rest joined is always too long.
+	if (lines.length <= 2) return lines.map(fit);
+	return [fit(lines[0]), fit(lines.slice(1).join(' '))];
+}
+
+/** The skills joined to one skill by an edge of either kind, and the skill itself. */
+export function linkedTo(edges: readonly MapEdge[], id: string): Set<string> {
+	const near = new Set([id]);
+	for (const edge of edges) {
+		if (edge.from === id) near.add(edge.to);
+		if (edge.to === id) near.add(edge.from);
+	}
+	return near;
 }
 
 export type MapKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';

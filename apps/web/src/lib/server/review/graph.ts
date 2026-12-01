@@ -239,7 +239,10 @@ export async function loadGraphReview(deps: ReviewDeps, event: CourseEvent, cour
 				.map((finding) => ({
 					code: finding.code,
 					severity: finding.severity,
-					skills: finding.skillIds.map((id) => names.get(id) ?? '').filter(Boolean)
+					skills: finding.skillIds.flatMap((id) => {
+						const name = names.get(id);
+						return name === undefined ? [] : [{ id, name }];
+					})
 				}))
 		},
 		detail,
