@@ -56,7 +56,8 @@ import {
 } from '@teach/ingest/testing';
 import { jobDefinitions } from '@teach/jobs';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
-import { createDbStore, createGateway } from '@teach/llm';
+import { createDbRequestStore, createDbStore, createGateway } from '@teach/llm';
+import { stubBatchApi } from '@teach/llm/testing';
 import { createFilesystemDriver, sourceKey } from '@teach/storage';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -86,6 +87,7 @@ let system: JobSystem;
 let worker: RunningWorker;
 let prefix: string;
 const calls = new Map<string, number>();
+let batches: ReturnType<typeof stubBatchApi>;
 const heard: { channel: string; type: string; kind: string; done: number | null }[] = [];
 
 let ownerId: string;
@@ -175,10 +177,20 @@ beforeAll(async () => {
 		definitions: jobDefinitions,
 		prefix
 	});
+	// The background gateway of the worker in batch mode: every structured call of the pipeline
+	// goes through a stub batch endpoint, which answers on its second poll.
+	const adapter = stubModelAdapter({ calls, proposeCycle: true });
+	const batchAdapter = Object.assign(adapter, { batch: stubBatchApi(adapter, { polls: 2 }) });
 	const gateway = createGateway({
 		store: createDbStore({ db: database.db, keys }),
-		adapterFor: () => stubModelAdapter({ calls, proposeCycle: true })
+		adapterFor: () => batchAdapter,
+		background: {
+			mode: 'batch',
+			requests: createDbRequestStore(database.db),
+			transport: { windowMs: 50, pollMs: { first: 20, max: 100 } }
+		}
 	});
+	batches = batchAdapter.batch;
 	const pdfReader = await createPdfiumReader();
 	const runtime: IngestRuntime = {
 		storage: createFilesystemDriver(storageDirectory),
@@ -244,10 +256,13 @@ describe('the whole pipeline on the fixture course', () => {
 		);
 		expect(count('ingest.draft-graph')).toBeGreaterThanOrEqual(1);
 		// A job that ran once ran once: no retries in a clean run.
-		// The mail waits for the steps by trying again; the steps themselves do not.
-		expect(all.filter((r) => r.kind.startsWith('ingest.')).every((r) => r.attempts === 1)).toBe(
-			true
-		);
+		// The mail waits for the steps by trying again; the steps themselves do not. A draft that
+		// finds the draft of the course still waiting on its batch tries again later (DraftBusy).
+		expect(
+			all
+				.filter((r) => r.kind.startsWith('ingest.') && r.kind !== 'ingest.draft-graph')
+				.every((r) => r.attempts === 1)
+		).toBe(true);
 
 		const docs = await database.db.select().from(sourceDocument);
 		expect(docs.every((d) => d.parseStatus === 'parsed')).toBe(true);
@@ -506,6 +521,21 @@ describe('the whole pipeline on the fixture course', () => {
 			])
 		);
 		expect(rows.rows.every((r) => r.without_job === 0 && r.without_course === 0)).toBe(true);
+	});
+
+	it('sends the structured calls through batches at half the price, pages of a document together', async () => {
+		const rows = await database.db.execute<{ prompt_id: string; batch: boolean; cost: number }>(
+			sql`select prompt_id, batch, cost_micro_usd::int as cost from llm_call
+				where prompt_id <> 'ingest.embed' and status = 'ok' and cost_micro_usd > 0`
+		);
+		expect(rows.rows.length).toBeGreaterThan(0);
+		// 150 tokens at a dollar per million: 150 micro-dollars live, 75 in a batch.
+		expect(rows.rows.every((r) => r.batch && r.cost === 75)).toBe(true);
+		expect(batches.submitted.some((batch) => batch.customIds.length > 1)).toBe(true);
+		const pending = await database.db.execute<{ n: number }>(
+			sql`select count(*)::int as n from llm_request where status <> 'done'`
+		);
+		expect(pending.rows[0]!.n).toBe(0);
 	});
 });
 
