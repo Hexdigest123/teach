@@ -55,4 +55,46 @@
 		color: var(--ink-muted);
 		cursor: not-allowed;
 	}
+
+	/*
+	 * A form puts its fields side by side as far as the width allows, each at least 20rem wide,
+	 * instead of stacking them in one narrow column. A Field in it takes four rows of the form
+	 * (label, hint, control, error) as a subgrid, so that the controls of one row line up
+	 * whatever the length of the hints above them (Field.svelte). Anything else in the form, a
+	 * group of choices or the row of actions, takes the whole width.
+	 */
+	.form-grid {
+		container-type: inline-size;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+		column-gap: 1.5rem;
+		align-items: start;
+	}
+
+	/* A field with a control and a button beside it takes two columns once there are two. */
+	@container (width >= 41.5rem) {
+		.form-grid > .form-wide {
+			grid-column: span 2;
+		}
+	}
+
+	.form-grid > * {
+		margin-block-end: 1.25rem;
+	}
+
+	.form-grid > :last-child {
+		margin-block-end: 0;
+	}
+
+	.form-grid > :not(.field) {
+		grid-column: 1 / -1;
+	}
+
+	/* The actions of a form stand in one row and wrap when they do not fit. */
+	.form-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
 }

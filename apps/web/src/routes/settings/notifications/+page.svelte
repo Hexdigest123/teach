@@ -36,7 +36,7 @@
 			use:enhance={() =>
 				async ({ update }) =>
 					update({ reset: false })}
-			class="mt-6 grid max-w-xl gap-5"
+			class="form-grid mt-6"
 		>
 			<Switch
 				name="dailyReminder"
@@ -56,7 +56,7 @@
 					value={data.notifications.time}
 				/>
 			</Field>
-			<div>
+			<div class="form-actions">
 				<Button type="submit" icon="check">{m.notifications_save()}</Button>
 			</div>
 		</form>

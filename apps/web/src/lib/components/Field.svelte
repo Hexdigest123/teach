@@ -79,6 +79,32 @@
 		min-width: 0;
 	}
 
+	/*
+	 * In a form-grid (controls.css) the field takes four rows of the form as a subgrid: the
+	 * labels, hints, controls and errors of the fields side by side each share a row.
+	 */
+	:global(.form-grid) > .field {
+		grid-row: span 4;
+		grid-template-rows: subgrid;
+	}
+
+	:global(.form-grid) > .field > .label {
+		grid-row: 1;
+	}
+
+	:global(.form-grid) > .field > .hint {
+		grid-row: 2;
+	}
+
+	/* The control comes from another component, so it carries none of the classes of this one. */
+	:global(.form-grid) > .field > :global(:not(label, .hint, .error)) {
+		grid-row: 3;
+	}
+
+	:global(.form-grid) > .field > .error {
+		grid-row: 4;
+	}
+
 	.label {
 		font-weight: 500;
 	}

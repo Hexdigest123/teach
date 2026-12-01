@@ -161,7 +161,7 @@
 	{#if game !== null && game.quests.length > 0}
 		<section class="mt-10" aria-labelledby="quests-heading">
 			<h2 id="quests-heading" class="text-heading">{m.game_quests_title()}</h2>
-			<ul class="mt-4 grid gap-3 sm:grid-cols-3">
+			<ul class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
 				{#each game.quests as quest (quest.id)}
 					<QuestCard
 						text={questText[quest.id]()}

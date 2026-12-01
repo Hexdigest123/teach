@@ -60,7 +60,7 @@
 <Notices {notice} reveal class="mt-4" />
 
 <Card class="mt-6">
-	<form method="POST" use:enhance={submit} class="grid max-w-xl gap-4">
+	<form method="POST" use:enhance={submit} class="form-grid">
 		<Field
 			label={m.courses_field_title()}
 			error={problem === 'invalid_title' ? problemText.invalid_title() : null}
@@ -97,7 +97,7 @@
 		>
 			<Input name="examDate" type="date" value={form?.values?.examDate ?? ''} />
 		</Field>
-		<div>
+		<div class="form-actions">
 			<Button type="submit" loading={creating}>
 				{creating ? m.courses_creating() : m.courses_create()}
 			</Button>

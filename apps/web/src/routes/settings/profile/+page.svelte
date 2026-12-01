@@ -105,7 +105,7 @@
 
 		<Notices {notice} reveal class="mt-4" />
 
-		<form method="POST" use:enhance={submit} class="mt-6 grid max-w-xl gap-5">
+		<form method="POST" use:enhance={submit} class="form-grid mt-6">
 			<Field
 				label={m.settings_name_label()}
 				hint={m.settings_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}
@@ -133,39 +133,46 @@
 				/>
 			</Field>
 
-			<div class="grid gap-1.5">
-				<Field label={m.settings_time_zone_label()} hint={m.settings_time_zone_help()}>
-					<Input
-						name="timeZone"
-						type="text"
-						autocomplete="off"
-						autocapitalize="none"
-						spellcheck={false}
-						invalid={problem === 'invalid_time_zone'}
-						value={zone}
-						oninput={typeZone}
-						suggestions={hydrated.current ? timeZoneNames() : undefined}
-						suggestionsLabel={m.settings_time_zone_list()}
-					/>
-				</Field>
-				<div>
-					<Button
-						variant="secondary"
-						icon="device"
-						disabled={!hydrated.current}
-						onclick={useDeviceZone}
-					>
-						{m.settings_time_zone_device()}
-					</Button>
+			<Field
+				label={m.settings_time_zone_label()}
+				hint={m.settings_time_zone_help()}
+				class="form-wide"
+			>
+				<!-- The zone and the way to take it from the device, side by side while they fit. -->
+				<div class="grid gap-1.5">
+					<div class="flex flex-wrap gap-2">
+						<div class="min-w-48 flex-1">
+							<Input
+								name="timeZone"
+								type="text"
+								autocomplete="off"
+								autocapitalize="none"
+								spellcheck={false}
+								invalid={problem === 'invalid_time_zone'}
+								value={zone}
+								oninput={typeZone}
+								suggestions={hydrated.current ? timeZoneNames() : undefined}
+								suggestionsLabel={m.settings_time_zone_list()}
+							/>
+						</div>
+						<Button
+							variant="secondary"
+							icon="device"
+							disabled={!hydrated.current}
+							onclick={useDeviceZone}
+						>
+							{m.settings_time_zone_device()}
+						</Button>
+					</div>
+					<div role="status" aria-live="polite">
+						{#if deviceUnknown}
+							<p class="text-caption text-ink-muted">{m.settings_time_zone_device_unknown()}</p>
+						{/if}
+					</div>
 				</div>
-				<div role="status" aria-live="polite">
-					{#if deviceUnknown}
-						<p class="text-caption text-ink-muted">{m.settings_time_zone_device_unknown()}</p>
-					{/if}
-				</div>
-			</div>
+			</Field>
 
-			<div>
+			<div class="form-actions">
 				<Button type="submit" icon="check" loading={saving}>
 					{saving ? m.settings_saving() : m.settings_save()}
 				</Button>

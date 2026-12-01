@@ -294,30 +294,33 @@
 <section aria-labelledby="add-heading" class="mt-6">
 	<Card>
 		<h2 id="add-heading" class="text-heading">{m.settings_passkeys_add_title()}</h2>
-		<form novalidate onsubmit={addPasskey} class="mt-4 grid max-w-xl gap-4">
+		<form novalidate onsubmit={addPasskey} class="form-grid mt-4">
 			<Field
 				label={m.settings_passkeys_name_label()}
 				hint={m.settings_passkeys_name_help({ max: DISPLAY_NAME_MAX_LENGTH })}
+				class="form-wide"
 			>
-				<Input
-					type="text"
-					autocomplete="off"
-					maxlength={DISPLAY_NAME_MAX_LENGTH * 2}
-					bind:value={newName}
-				/>
+				<div class="flex flex-wrap gap-2">
+					<div class="min-w-48 flex-1">
+						<Input
+							type="text"
+							autocomplete="off"
+							maxlength={DISPLAY_NAME_MAX_LENGTH * 2}
+							bind:value={newName}
+						/>
+					</div>
+					<Button type="submit" icon="plus" disabled={!supported || adding}>
+						{adding ? m.settings_passkeys_adding() : m.settings_passkeys_add()}
+					</Button>
+				</div>
 			</Field>
-			<div>
-				<Button type="submit" icon="plus" disabled={!supported || adding}>
-					{adding ? m.settings_passkeys_adding() : m.settings_passkeys_add()}
-				</Button>
-			</div>
 		</form>
 		{#if hydrated.current && !supported}
 			<p class="mt-3 text-caption text-ink-muted">{m.settings_passkeys_add_unsupported()}</p>
 		{/if}
 
 		{#if freshNeeded}
-			<Alert tone="error" title={m.settings_passkeys_fresh_title()} class="mt-4 max-w-xl">
+			<Alert tone="error" title={m.settings_passkeys_fresh_title()} class="mt-4">
 				<div class="grid gap-3">
 					<p>{m.settings_passkeys_fresh_text()}</p>
 					<form method="POST" action={resolve('/sign-out')} use:enhance={signInAgain}>

@@ -139,12 +139,7 @@
 	<section aria-labelledby="details-heading" class="mt-4">
 		<Card>
 			<h2 id="details-heading" class="text-heading">{m.courses_edit_heading()}</h2>
-			<form
-				method="POST"
-				action="?/update"
-				use:enhance={submitDetails}
-				class="mt-4 grid max-w-xl gap-5"
-			>
+			<form method="POST" action="?/update" use:enhance={submitDetails} class="form-grid mt-4">
 				<Field
 					label={m.courses_field_title()}
 					error={updateProblem === 'invalid_title' ? courseProblemText.invalid_title() : null}
@@ -171,7 +166,7 @@
 				<Field label={m.courses_field_language()}>
 					<Select name="locale" options={languageOptions} value={shownDetails.locale} />
 				</Field>
-				<div class="flex flex-wrap justify-between gap-3">
+				<div class="form-actions justify-between">
 					<Button type="submit" loading={savingDetails}>
 						{savingDetails ? m.courses_saving() : m.courses_save()}
 					</Button>
@@ -202,7 +197,7 @@
 <section aria-labelledby="settings-heading" class={details ? 'mt-8' : 'mt-4'}>
 	<Card>
 		<h2 id="settings-heading" class="text-heading">{m.progress_settings_heading()}</h2>
-		<form method="POST" action="?/save" use:enhance={submit} class="mt-4 grid max-w-xl gap-5">
+		<form method="POST" action="?/save" use:enhance={submit} class="form-grid mt-4">
 			<Field
 				label={m.progress_field_exam_date()}
 				error={problem === 'invalid_exam_date' || problem === 'exam_date_past'
@@ -246,7 +241,7 @@
 				colours={data.accents}
 				error={problem === 'invalid_accent' ? problemText.invalid_accent() : null}
 			/>
-			<div>
+			<div class="form-actions">
 				<Button type="submit" loading={saving}>
 					{saving ? m.progress_settings_saving() : m.progress_settings_save()}
 				</Button>

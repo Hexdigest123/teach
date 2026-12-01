@@ -81,9 +81,9 @@
 
 	.swatches {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		/* As many in a row as fit, none wider than 7rem, so that all eight stand in one row on a wide screen. */
+		grid-template-columns: repeat(auto-fill, minmax(5.5rem, 7rem));
 		gap: 0.5rem;
-		max-width: 28rem;
 	}
 
 	.swatch {

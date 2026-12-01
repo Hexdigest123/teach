@@ -96,7 +96,7 @@
 		<section aria-labelledby="invite-heading">
 			<Card>
 				<h2 id="invite-heading" class="text-heading">{m.sharing_invite_heading()}</h2>
-				<form method="POST" action="?/invite" use:enhance class="mt-4 grid max-w-xl gap-4">
+				<form method="POST" action="?/invite" use:enhance class="form-grid mt-4">
 					<Field label={m.sharing_invite_email()}>
 						<Input
 							name="email"
@@ -113,7 +113,7 @@
 					<Field label={m.sharing_invite_language()}>
 						<Select name="locale" options={languageOptions} value={data.defaultLocale} />
 					</Field>
-					<div>
+					<div class="form-actions">
 						<Button type="submit" icon="mail">{m.sharing_invite_send()}</Button>
 					</div>
 				</form>

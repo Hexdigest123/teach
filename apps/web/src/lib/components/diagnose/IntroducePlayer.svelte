@@ -10,6 +10,7 @@
 	import Chip from '../Chip.svelte';
 	import Dialog from '../Dialog.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import Icon from '../Icon.svelte';
 	import Illustration from '../mascot/Illustration.svelte';
 	import Mascot from '../mascot/Mascot.svelte';
 	import RenderedContent from '../RenderedContent.svelte';
@@ -126,7 +127,7 @@
 		/>
 	{/if}
 
-	<main id="main" tabindex="-1" class="content">
+	<main id="main" tabindex="-1" class="content" data-wide={data.state === 'choose' || undefined}>
 		{#if data.state === 'choose'}
 			<PageHeader title={m.introduce_choose_title()} />
 			{#if data.skills.length === 0}
@@ -149,15 +150,17 @@
 										<h2 class="skill-name">{skill.name}</h2>
 										<div class="tags">
 											<Chip>{statusLabel[skill.status]()}</Chip>
-											{#if !skill.ready}
-												<Chip icon="info">
-													{m.introduce_needs({ skills: skill.needs.join(', ') })}
-												</Chip>
-											{/if}
 											{#if !skill.material}
 												<Chip>{m.introduce_no_material_tag()}</Chip>
 											{/if}
 										</div>
+										<!-- A list of names is a sentence, not a chip: it wraps inside the card. -->
+										{#if !skill.ready}
+											<p class="needs">
+												<Icon name="info" size="sm" />
+												<span>{m.introduce_needs({ skills: skill.needs.join(', ') })}</span>
+											</p>
+										{/if}
 									</div>
 									{#if skill.material && skill.status !== 'consolidating' && skill.status !== 'mastered'}
 										<Button
@@ -325,33 +328,58 @@
 		padding: 2rem 1rem 8rem;
 	}
 
+	/* The list to choose from is a grid of cards as wide as the pages of the app. */
+	.content[data-wide] {
+		max-width: 120rem;
+	}
+
+	@media (min-width: 40rem) {
+		.content[data-wide] {
+			padding-inline: 1.5rem;
+		}
+	}
+
+	@media (min-width: 80rem) {
+		.content[data-wide] {
+			padding-inline: 2.5rem;
+		}
+	}
+
 	.content:focus {
 		outline: none;
 	}
 
 	.list {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+		align-items: stretch;
 		gap: 0.75rem;
 		margin-top: 1.5rem;
 		list-style: none;
 		padding: 0;
 	}
 
+	/* The cards of one row of the grid are as high as each other. */
+	.list > li {
+		display: grid;
+	}
+
 	.row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 1rem;
 	}
 
 	.grow {
-		flex: 1;
+		flex: 1 1 12rem;
 		min-width: 0;
 	}
 
 	.skill-name {
 		font-size: 1.125rem;
 		font-weight: 800;
+		overflow-wrap: anywhere;
 	}
 
 	.tags {
@@ -359,6 +387,22 @@
 		flex-wrap: wrap;
 		gap: 0.5rem;
 		margin-top: 0.5rem;
+	}
+
+	.needs {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.375rem;
+		margin-top: 0.5rem;
+		color: var(--ink-muted);
+		font-size: var(--text-caption);
+		line-height: var(--text-caption--line-height);
+		overflow-wrap: anywhere;
+	}
+
+	.needs :global(.ui-icon) {
+		flex: none;
+		margin-block-start: 0.1875rem;
 	}
 
 	.start {

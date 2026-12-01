@@ -95,7 +95,7 @@
 	</form>
 {/snippet}
 
-<div class="mx-auto max-w-md">
+<div class="mx-auto max-w-2xl">
 	{#if step === 'added'}
 		<PageHeader title={m.welcome_done_title()} focusable bind:ref={heading} />
 		<div class="mt-6">
@@ -113,7 +113,7 @@
 		<div class="mt-6">
 			<Card>
 				{#if passkeysAvailable}
-					<form novalidate onsubmit={addPasskey}>
+					<form id="welcome-passkey" novalidate onsubmit={addPasskey}>
 						<Field label={m.welcome_name_label()} hint={m.welcome_name_hint()}>
 							<Input
 								name="name"
@@ -127,18 +127,19 @@
 							/>
 						</Field>
 						<Notices {notice} class="mt-4" />
-						<div class="mt-4 grid gap-2">
-							<Button type="submit" icon="passkey" disabled={wait}>
-								{busy ? m.welcome_adding() : m.welcome_add()}
-							</Button>
-							{#if needsSignIn}
-								<Link href={resolve('/sign-in')} size="regular">{m.welcome_sign_in()}</Link>
-							{/if}
-						</div>
 					</form>
-					<form method="GET" action={resolve('/')} class="mt-4 grid">
-						<Button type="submit" variant="quiet" disabled={busy}>{m.welcome_later()}</Button>
-					</form>
+					<!-- Adding the passkey and leaving it for later stand side by side. -->
+					<div class="mt-4 flex flex-wrap items-center gap-3">
+						<Button type="submit" form="welcome-passkey" icon="passkey" disabled={wait}>
+							{busy ? m.welcome_adding() : m.welcome_add()}
+						</Button>
+						<form method="GET" action={resolve('/')}>
+							<Button type="submit" variant="quiet" disabled={busy}>{m.welcome_later()}</Button>
+						</form>
+						{#if needsSignIn}
+							<Link href={resolve('/sign-in')} size="regular">{m.welcome_sign_in()}</Link>
+						{/if}
+					</div>
 				{:else}
 					<p>{m.welcome_unsupported()}</p>
 					<div class="mt-4">

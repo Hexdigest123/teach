@@ -42,12 +42,14 @@
 
 <Card>
 	<h2 class="text-heading">{heading}</h2>
-	<form method="GET" action={path} bind:this={form} class="mt-4 grid max-w-md gap-4">
-		<Field label={m.author_field_answer_type()}>
-			<Select name="type" size="dense" {options} bind:value={chosen} onchange={lead} />
+	<form method="GET" action={path} bind:this={form} class="form-grid mt-4">
+		<Field label={m.author_field_answer_type()} class="form-wide">
+			<div class="flex flex-wrap gap-2">
+				<div class="min-w-48 flex-1">
+					<Select name="type" size="dense" {options} bind:value={chosen} onchange={lead} />
+				</div>
+				<Button type="submit" size="dense">{m.author_continue()}</Button>
+			</div>
 		</Field>
-		<div>
-			<Button type="submit" size="dense">{m.author_continue()}</Button>
-		</div>
 	</form>
 </Card>

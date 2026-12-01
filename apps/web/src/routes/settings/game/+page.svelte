@@ -62,7 +62,7 @@
 	<Card>
 		<h2 id="game-heading" class="text-heading">{m.game_settings_title()}</h2>
 		<Notices {notice} reveal class="mt-4" />
-		<form method="POST" use:enhance={submit} class="mt-6 grid max-w-xl gap-5">
+		<form method="POST" use:enhance={submit} class="form-grid mt-6">
 			<RadioGroup
 				legend={m.game_settings_mode()}
 				legendHidden
@@ -75,28 +75,30 @@
 					mode = value;
 				}}
 			/>
-			<Switch
-				name="sound"
-				label={m.game_settings_sound()}
-				checked={shownSound}
-				disabled={!hydrated.current}
-				onchange={(event: Event & { currentTarget: HTMLInputElement }) => {
-					sound = event.currentTarget.checked;
-				}}
-			/>
-			<div class="flex flex-wrap gap-2" role="group" aria-label={m.game_settings_sound_preview()}>
-				{#each soundNames as name (name)}
-					<Button
-						variant="secondary"
-						icon="game"
-						disabled={!hydrated.current || shownMode === 'off'}
-						onclick={() => playSound(name)}
-					>
-						{soundLabel[name]()}
-					</Button>
-				{/each}
+			<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+				<Switch
+					name="sound"
+					label={m.game_settings_sound()}
+					checked={shownSound}
+					disabled={!hydrated.current}
+					onchange={(event: Event & { currentTarget: HTMLInputElement }) => {
+						sound = event.currentTarget.checked;
+					}}
+				/>
+				<div class="flex flex-wrap gap-2" role="group" aria-label={m.game_settings_sound_preview()}>
+					{#each soundNames as name (name)}
+						<Button
+							variant="secondary"
+							icon="game"
+							disabled={!hydrated.current || shownMode === 'off'}
+							onclick={() => playSound(name)}
+						>
+							{soundLabel[name]()}
+						</Button>
+					{/each}
+				</div>
 			</div>
-			<div>
+			<div class="form-actions">
 				<Button type="submit" loading={saving} disabled={!hydrated.current}>
 					{m.game_settings_save()}
 				</Button>

@@ -25,7 +25,8 @@
 </svelte:head>
 
 <div class="screen">
-	<main id="main" tabindex="-1" class="content">
+	<!-- The shell around this screen holds the main landmark. -->
+	<div class="content">
 		<PageHeader level={2} title={m.proofs_index_heading()} />
 		{#if data.tasks.length === 0}
 			<EmptyState
@@ -63,7 +64,7 @@
 				{/each}
 			</ul>
 		{/if}
-	</main>
+	</div>
 </div>
 
 <style>
@@ -77,18 +78,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1.5rem;
-		max-width: 48rem;
-		margin-inline: auto;
 		padding: 2rem 1rem 6rem;
 	}
 
-	.content:focus {
-		outline: none;
-	}
-
+	/* The tasks fill the width of the page, as many side by side as fit. */
 	.tasks {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
 		gap: 1rem;
 		margin: 0;
 		padding: 0;
