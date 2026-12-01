@@ -163,6 +163,13 @@
 				{/if}
 				{#if data.predicted.calibrated}
 					<p class="muted">{m.mock_band_calibrated()}</p>
+				{:else if data.predicted.sittingsNeeded !== undefined}
+					<p class="muted">
+						{m.mock_band_uncalibrated({
+							count: data.predicted.sittings ?? 0,
+							needed: data.predicted.sittingsNeeded
+						})}
+					</p>
 				{/if}
 				{#if data.predicted.thinSkills > 0}
 					<p class="muted">

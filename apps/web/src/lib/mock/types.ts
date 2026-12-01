@@ -65,8 +65,11 @@ export interface ResultPart {
 }
 
 export interface PredictedBand extends ReadinessBand {
-	/** The band shifted by earlier sittings, when there were any. */
+	/** The band was shifted by earlier sittings (from `readiness.min_sittings_to_calibrate` on). */
 	calibrated: boolean;
+	/** Graded sittings before this one, and how many the shift needs; absent on older sittings. */
+	sittings?: number;
+	sittingsNeeded?: number;
 }
 
 export type MockExamPage =

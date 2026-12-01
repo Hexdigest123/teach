@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POLICY_V1 } from '../policy';
+import { POLICY_V1, POLICY_V2 } from '../policy';
 import { DAY_MS, reviewCard, scheduleParams, type SerialCard } from '../schedule';
 import {
 	calibratedBand,
@@ -14,6 +14,7 @@ import {
 } from './index';
 
 const params = scheduleParams(POLICY_V1);
+const rules = POLICY_V1.readiness;
 const T0 = Date.UTC(2026, 5, 1, 9, 0, 0);
 
 /** A card reviewed `n` times, one review a day, all good. */
@@ -25,8 +26,12 @@ function cardAfter(reviews: number): SerialCard {
 
 describe('the readiness band', () => {
 	it('is wide when nothing is known and narrows with evidence', () => {
-		const unseen = readinessBand([{ weight: 1, card: null, reps: 0 }], T0);
-		const seen = readinessBand([{ weight: 1, card: cardAfter(8), reps: 8 }], T0 + 8 * DAY_MS);
+		const unseen = readinessBand([{ weight: 1, card: null, reps: 0 }], T0, rules);
+		const seen = readinessBand(
+			[{ weight: 1, card: cardAfter(8), reps: 8 }],
+			T0 + 8 * DAY_MS,
+			rules
+		);
 		expect(unseen.high - unseen.low).toBeGreaterThanOrEqual(50);
 		expect(unseen.thinSkills).toBe(1);
 		expect(seen.high - seen.low).toBeLessThan(unseen.high - unseen.low);
@@ -42,22 +47,24 @@ describe('the readiness band', () => {
 				{ weight: 9, ...strong },
 				{ weight: 1, ...unseen }
 			],
-			at
+			at,
+			rules
 		);
 		const heavyOnUnseen = readinessBand(
 			[
 				{ weight: 1, ...strong },
 				{ weight: 9, ...unseen }
 			],
-			at
+			at,
+			rules
 		);
 		expect(heavyOnStrong.expected).toBeGreaterThan(heavyOnUnseen.expected);
 	});
 
 	it('lets recall decay with the time until the sitting', () => {
 		const skills = [{ weight: 1, card: cardAfter(4), reps: 4 }];
-		const soon = readinessBand(skills, T0 + 4 * DAY_MS);
-		const later = readinessBand(skills, T0 + 120 * DAY_MS);
+		const soon = readinessBand(skills, T0 + 4 * DAY_MS, rules);
+		const later = readinessBand(skills, T0 + 120 * DAY_MS, rules);
 		expect(later.expected).toBeLessThan(soon.expected);
 	});
 
@@ -68,7 +75,8 @@ describe('the readiness band', () => {
 					{ weight: 2, card: n === 0 ? null : cardAfter(n), reps: n },
 					{ weight: 0, card: null, reps: 0 }
 				],
-				T0 + n * DAY_MS
+				T0 + n * DAY_MS,
+				rules
 			);
 			expect(band.low).toBeGreaterThanOrEqual(0);
 			expect(band.high).toBeLessThanOrEqual(100);
@@ -83,10 +91,22 @@ describe('the readiness band', () => {
 				{ weight: 0, card: null, reps: 0 },
 				{ weight: 0, card: null, reps: 0 }
 			],
-			T0
+			T0,
+			rules
 		);
 		expect(same.expected).toBe(25);
-		expect(readinessBand([], T0)).toMatchObject({ low: 0, high: 100 });
+		expect(readinessBand([], T0, rules)).toMatchObject({ low: 0, high: 100 });
+	});
+
+	it('reads its constants from the policy', () => {
+		const unseen = [{ weight: 1, card: null, reps: 0 }];
+		const hopeful = { ...rules, unreviewed_recall: 0.5, unreviewed_half_width: 0.1 };
+		expect(readinessBand(unseen, T0, hopeful)).toMatchObject({ low: 40, high: 60, expected: 50 });
+		const seen = [{ weight: 1, card: cardAfter(3), reps: 3 }];
+		expect(readinessBand(seen, T0 + 3 * DAY_MS, rules).thinSkills).toBe(0);
+		expect(
+			readinessBand(seen, T0 + 3 * DAY_MS, { ...rules, thin_evidence_reps: 4 }).thinSkills
+		).toBe(1);
 	});
 });
 
@@ -99,11 +119,31 @@ describe('comparing the result with the band', () => {
 	});
 
 	it('shifts the band by the earlier misses', () => {
-		const shifted = calibratedBand({ ...band, thinSkills: 0, skills: 3 }, [
-			{ expected: 50, percent: 40 }
-		]);
-		expect(shifted).toMatchObject({ low: 30, high: 50, expected: 40 });
-		expect(calibratedBand({ ...band, thinSkills: 0, skills: 3 }, [])).toMatchObject(band);
+		const shifted = calibratedBand(
+			{ ...band, thinSkills: 0, skills: 3 },
+			[{ expected: 50, percent: 40 }],
+			POLICY_V1.readiness
+		);
+		expect(shifted).toMatchObject({ low: 30, high: 50, expected: 40, calibrated: true });
+		expect(
+			calibratedBand({ ...band, thinSkills: 0, skills: 3 }, [], POLICY_V1.readiness)
+		).toMatchObject({ ...band, calibrated: false });
+	});
+
+	it('shifts only after min_sittings_to_calibrate graded sittings', () => {
+		const base = { ...band, thinSkills: 0, skills: 3 };
+		const one = calibratedBand(base, [{ expected: 50, percent: 40 }], POLICY_V2.readiness);
+		expect(one).toMatchObject({ ...band, calibrated: false, sittings: 1, sittingsNeeded: 2 });
+		const two = calibratedBand(
+			base,
+			[
+				{ expected: 50, percent: 40 },
+				{ expected: 50, percent: 44 }
+			],
+			POLICY_V2.readiness
+		);
+		expect(two).toMatchObject({ expected: 42, calibrated: true, sittings: 2 });
+		expect(two.low).toBeLessThan(32);
 	});
 });
 

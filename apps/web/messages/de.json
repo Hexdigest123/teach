@@ -1852,6 +1852,7 @@
 	"mock_band_above": "{points} Prozentpunkte über der Spanne",
 	"mock_band_below": "{points} Prozentpunkte unter der Spanne",
 	"mock_band_calibrated": "Verschoben durch deine früheren Probeklausuren",
+	"mock_band_uncalibrated": "Noch nicht kalibriert: {count} von {needed} bewerteten Probeklausuren",
 	"mock_band_thin": "{count} von {total} Fähigkeiten hatten wenig Belege",
 	"mock_band_pending": "Der Vergleich folgt, sobald jede Aufgabe entschieden ist.",
 	"mock_result_back": "Zurück zu den Probeklausuren",

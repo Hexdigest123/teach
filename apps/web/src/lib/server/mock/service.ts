@@ -10,6 +10,7 @@ import {
 	toClientItem,
 	type PartInput,
 	type PartOutcome,
+	type PolicyParams,
 	type ServerItem
 } from '@teach/core';
 import {
@@ -23,6 +24,8 @@ import {
 	findSitting,
 	LearningError,
 	listCalibrationTaskIds,
+	coursePolicyVersion,
+	getPolicy,
 	listGradedSittings,
 	listMockExams,
 	listMockParts,
@@ -270,13 +273,17 @@ export async function predictBand(
 	const states = new Map(
 		(await listSkillStates(db, userId, exam.courseId)).map((row) => [row.skillId, row])
 	);
+	const policy = await getPolicy(db, await coursePolicyVersion(db, exam.courseId));
+	if (!policy) error(500, 'The policy of the course is missing');
+	const rules = (policy.params as PolicyParams).readiness;
 	const base = readinessBand(
 		[...weights].map(([skillId, weight]) => ({
 			weight,
 			card: states.get(skillId)?.counters.card ?? null,
 			reps: states.get(skillId)?.reps ?? 0
 		})),
-		at.getTime()
+		at.getTime(),
+		rules
 	);
 	const history = (await listGradedSittings(db, userId, exam.courseId)).flatMap((sitting) => {
 		const stored = sitting.predictedBand as { uncalibrated?: { expected?: number } };
@@ -285,11 +292,10 @@ export async function predictBand(
 			? [{ expected, percent: (sitting.pointsAwarded / sitting.totalPoints) * 100 }]
 			: [];
 	});
-	const band = calibratedBand(base, history);
+	const band = calibratedBand(base, history, rules);
 	return {
 		schema_version: 1,
 		...band,
-		calibrated: history.length > 0,
 		uncalibrated: { expected: base.expected }
 	};
 }
@@ -762,7 +768,10 @@ export async function loadMockExam(
 			expected: predicted.expected,
 			thinSkills: predicted.thinSkills,
 			skills: predicted.skills,
-			calibrated: predicted.calibrated
+			calibrated: predicted.calibrated,
+			...(predicted.sittingsNeeded === undefined
+				? {}
+				: { sittings: predicted.sittings ?? 0, sittingsNeeded: predicted.sittingsNeeded })
 		},
 		comparison: grade.open === 0 ? compareBand(predicted, grade.percent) : null
 	};

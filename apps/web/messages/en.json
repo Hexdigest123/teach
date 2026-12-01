@@ -1852,6 +1852,7 @@
 	"mock_band_above": "{points} points above the band",
 	"mock_band_below": "{points} points below the band",
 	"mock_band_calibrated": "Shifted by your earlier mock exams",
+	"mock_band_uncalibrated": "Not calibrated yet: {count} of {needed} graded mock exams",
 	"mock_band_thin": "{count} of {total} skills had little evidence",
 	"mock_band_pending": "The comparison follows when every task is decided.",
 	"mock_result_back": "Back to the mock exams",
