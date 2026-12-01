@@ -54,6 +54,25 @@ export async function climbHint(
 }
 
 /**
+ * Notes in the plan of an open session that the tutor was asked about an item before its answer
+ * was sent (`plan.tutored`), once; the attempt is then written with `tutored = true`.
+ */
+export async function markTutored(db: Executor, sessionId: string, itemId: string): Promise<void> {
+	await db.execute(sql`
+		update study_session
+		set plan = jsonb_set(
+			plan,
+			'{tutored}',
+			coalesce(plan -> 'tutored', '[]'::jsonb) || to_jsonb(${itemId}::text),
+			true
+		)
+		where id = ${sessionId}
+			and ended_at is null
+			and not coalesce(plan -> 'tutored', '[]'::jsonb) ? ${itemId}::text
+	`);
+}
+
+/**
  * Adds the next item to the plan of a session, when the plan still has `expectedLength` items:
  * of two requests at once only one adds. Returns whether this call added it.
  */

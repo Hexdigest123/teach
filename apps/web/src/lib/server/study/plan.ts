@@ -30,6 +30,8 @@ export interface StudyPlan {
 	difficulty: DifficultyChoice;
 	/** The rung of the hint ladder reached per item. Written by `climbHint` only. */
 	hints: Record<string, number>;
+	/** Items the tutor was asked about before their answer was sent. Written by `markTutored` only. */
+	tutored: string[];
 	/** The segments that follow when this one is done. */
 	rest: Segment[];
 	expertise: Segment['expertise'];
@@ -77,6 +79,7 @@ export function parsePlan(raw: unknown): StudyPlan {
 		target: typeof plan.target === 'number' ? Math.max(0, Math.floor(plan.target)) : null,
 		difficulty: isDifficultyChoice(plan.difficulty) ? plan.difficulty : 'auto',
 		hints,
+		tutored: strings(plan.tutored),
 		rest: Array.isArray(plan.rest)
 			? plan.rest.flatMap((entry) => {
 					const segment = segmentOf(entry);
@@ -100,6 +103,7 @@ export function planJson(plan: Partial<StudyPlan>): { schema_version: 1; [key: s
 		target: plan.target ?? null,
 		difficulty: plan.difficulty ?? 'auto',
 		hints: plan.hints ?? {},
+		tutored: plan.tutored ?? [],
 		rest: plan.rest ?? [],
 		expertise: plan.expertise ?? null,
 		composed: plan.composed ?? false,

@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { findServerItem, findSessionItemAttempt, listSkills } from '@teach/db';
+import { findServerItem, findSessionItemAttempt, listSkills, markTutored } from '@teach/db';
 import { MAX_TUTOR_TEXT, MAX_TUTOR_TURNS, tutorMessages, tutorPractice } from '@teach/prompts';
 import { z } from 'zod';
 import { MAX_HINT_RUNG } from '@teach/core';
@@ -118,6 +118,8 @@ export async function streamTutor(
 			{ status: failureStatus(result.failure.reason), headers: { 'cache-control': 'no-store' } }
 		);
 	}
+	// A conversation before the verdict is help the ladder does not count: the attempt says so (T5).
+	if (body.kind === 'chat' && !answered) await markTutored(db, session.id, item.id);
 
 	const guarded = guardStream(
 		result.text,

@@ -213,6 +213,7 @@ export {
 	loadComposerState,
 	loadPracticeHistory,
 	loadStudySettings,
+	markTutored,
 	replacePlan,
 	sessionXp
 } from './queries/study';

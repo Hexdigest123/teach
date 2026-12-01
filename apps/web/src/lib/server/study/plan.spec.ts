@@ -23,6 +23,7 @@ describe('the plan of a session', () => {
 		expect(plan).toMatchObject({
 			itemIds: ['a', 'b'],
 			hints: {},
+			tutored: [],
 			rest: [],
 			target: null,
 			difficulty: 'auto'
@@ -33,10 +34,12 @@ describe('the plan of a session', () => {
 		const plan = parsePlan({
 			hints: { a: 9, b: -1, c: 'x', d: 2 },
 			itemIds: [1, 'x'],
+			tutored: ['a', 3],
 			rest: [{ mode: 'nope' }]
 		});
 		expect(plan.hints).toEqual({ a: 4, b: 0, c: 0, d: 2 });
 		expect(plan.itemIds).toEqual(['x']);
+		expect(plan.tutored).toEqual(['a']);
 		expect(plan.rest).toEqual([]);
 		expect(parsePlan(null).itemIds).toEqual([]);
 	});

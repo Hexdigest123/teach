@@ -200,10 +200,12 @@ describe('practice with hints and a tutor against the stub provider', () => {
 		});
 		expect(result).toMatchObject({ status: 'resolved', verdict: { outcome: 'correct' } });
 		const [attempt] = await listSessionAttempts(db, session.id);
+		// The chat before the verdict is on the attempt: it counts for neither gate nor level (T5).
 		expect(attempt).toMatchObject({
 			mode: 'practice',
 			hintRung: 3,
 			revealed: false,
+			tutored: true,
 			confidence: null,
 			outcome: 'correct'
 		});
@@ -220,20 +222,42 @@ describe('practice with hints and a tutor against the stub provider', () => {
 		const reviews = await db.select().from(schema.reviewLog);
 		expect(reviews).toHaveLength(0);
 
-		// The session goes on with the next task of the skill and ends after its two.
+		// The session goes on with the next task of the skill.
 		const next = await loadStudyPage(deps, owner, courseId, session.id);
 		if (next.state !== 'session' || !next.current) throw new Error('expected a second task');
 		expect(next.current.item.id).not.toBe(itemId);
 		expect(next.current.position).toBe(2);
 		const second = m2Items.find((candidate) => candidate.promptMd === next.current!.item.promptMd)!;
+		expect(second.skill).toBe('arithmetic');
+		// The learner climbs to the solution of the last task and skips it, without the tutor.
+		for (let rung = 1; rung <= MAX_HINT_RUNG; rung += 1) {
+			await takeHint(deps, owner, courseId, { sessionId: session.id, itemId: next.current.item.id });
+		}
 		await submitAnswer(deps, owner, courseId, {
 			sessionId: session.id,
 			itemId: next.current.item.id,
 			skipped: true
 		});
+		const attempts = await listSessionAttempts(db, session.id);
+		expect(attempts.find((entry) => entry.itemId === next.current!.item.id)).toMatchObject({
+			revealed: true,
+			tutored: false
+		});
+		// A revealed solution is followed by another variant of the skill (T9), beyond the two.
+		const extra = await loadStudyPage(deps, owner, courseId, session.id);
+		if (extra.state !== 'session' || !extra.current) throw new Error('expected a third task');
+		expect(extra.current.position).toBe(3);
+		const thirdItem = m2Items.find(
+			(candidate) => candidate.promptMd === extra.current!.item.promptMd
+		)!;
+		expect(thirdItem.skill).toBe('arithmetic');
+		await submitAnswer(deps, owner, courseId, {
+			sessionId: session.id,
+			itemId: extra.current.item.id,
+			skipped: true
+		});
 		const done = await loadStudyPage(deps, owner, courseId, session.id);
 		expect(done).toMatchObject({ state: 'session', finished: true, next: null });
-		expect(second.skill).toBe('arithmetic');
 	});
 
 	it('refuses the tutor, and the hints, in a check session, before the model is asked anything', async () => {

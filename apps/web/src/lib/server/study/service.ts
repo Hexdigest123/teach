@@ -680,6 +680,8 @@ export async function submitAnswer(
 			// only decides whether the attempt counts toward the entry gate.
 			hintRung: rung,
 			revealed: revealsSolution(rung),
+			// The tutor was asked before the answer: no entry gate, no level shift (C13, T5).
+			tutored: session.mode === 'practice' && plan.tutored.includes(item.id),
 			durationMs: body.durationMs
 		});
 	} catch (caught) {
