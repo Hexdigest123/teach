@@ -182,7 +182,10 @@ export function defaultIngestRuntime(): IngestRuntime {
 		get storage(): FileStore {
 			return open().storage;
 		},
-		pdfReader: () => (reader ??= createPdfiumReader()),
+		pdfReader: () =>
+			(reader ??= createPdfiumReader({
+				python: parseEnv(process.env, ['PARSER_PYTHON']).PARSER_PYTHON
+			})),
 		forDb(db) {
 			const known = made.get(db);
 			if (known) return known;

@@ -2,6 +2,7 @@
 .env
 .env.*
 **/node_modules
+**/.venv
 **/.svelte-kit
 **/test-results
 **/playwright-report

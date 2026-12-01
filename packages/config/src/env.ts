@@ -83,6 +83,10 @@ export const envSchema = {
 	VERIFIER_URL: z.url({ protocol: /^https?$/ }).optional(),
 	// The Lean service (services/lean); unset means http://127.0.0.1:8003.
 	LEAN_URL: z.url({ protocol: /^https?$/ }).optional(),
+	// The Python interpreter of a prepared environment of services/parser, which the worker runs
+	// to read PDFs. Unset means `uv run --project services/parser`, which needs uv and a writable
+	// checkout; the production image sets it to the environment it builds.
+	PARSER_PYTHON: z.string().min(1).optional(),
 	// Where uploaded files are kept: a directory outside the code and the web root. Without it
 	// the server uses data/storage under its working directory.
 	STORAGE_DIR: z.string().min(1).optional(),

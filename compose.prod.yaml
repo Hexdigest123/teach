@@ -115,6 +115,10 @@ services:
       - smtp_pass
     volumes:
       - storage:/data/storage
+    # The PDF reader writes the document and the PNG of every page here (up to 400 pages near
+    # 150 KB each), for several jobs at once.
+    tmpfs:
+      - /tmp:size=512m
     # The worker finishes its current jobs for up to 25 seconds after a stop signal.
     stop_grace_period: 35s
     networks: [data, sandbox]

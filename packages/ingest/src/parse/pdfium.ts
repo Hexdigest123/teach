@@ -21,6 +21,11 @@ const output = z.object({
 export interface PdfiumOptions {
 	/** The uv project of `services/parser`. */
 	projectDirectory?: string;
+	/**
+	 * The interpreter of an environment where `teach_parser` is installed. When it is given the
+	 * reader runs it directly and never calls uv, which writes its environment and cache.
+	 */
+	python?: string;
 	timeoutMs?: number;
 }
 
@@ -34,8 +39,10 @@ export async function createPdfiumReader(options: PdfiumOptions = {}): Promise<P
 		options.projectDirectory ??
 		fileURLToPath(new URL('../../../../services/parser', import.meta.url));
 	const timeout = options.timeoutMs ?? 180_000;
+	const command = options.python ?? 'uv';
+	const prefix = options.python ? [] : ['run', '--project', project, 'python'];
 	const exec = (directory: string, args: string[]) =>
-		run('uv', ['run', '--project', project, 'python', '-I', '-m', 'teach_parser', ...args], {
+		run(command, [...prefix, '-I', '-m', 'teach_parser', ...args], {
 			timeout,
 			maxBuffer: 64 * 1024 * 1024,
 			cwd: directory
