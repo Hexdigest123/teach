@@ -1,6 +1,13 @@
 import type { ServerItem } from '@teach/core';
 import { describe, expect, it } from 'vitest';
-import { authoredHintsOf, firstStepOf, normalised, secretsOf, tutorContext } from './context.ts';
+import {
+	authoredHintsOf,
+	firstStepOf,
+	intermediateResultsOf,
+	normalised,
+	secretsOf,
+	tutorContext
+} from './context.ts';
 import { guardStream, holdBackFor, leaks } from './guard.ts';
 
 const item = (
@@ -152,6 +159,47 @@ describe('the answer the tutor must not state', () => {
 		expect(leaks('Start with 3 times 4.', ['7'], 'Compute $3 \\cdot 4 - 5$.')).toBe(false);
 		expect(leaks('The result is 7.', ['7'], 'Compute $3 \\cdot 4 - 5$.')).toBe(true);
 		expect(leaks('The result is 17.', ['7'], 'Compute $3 \\cdot 4 - 5$.')).toBe(false);
+	});
+});
+
+describe('the intermediate results the rung does not give (T6)', () => {
+	const steps = item({
+		referenceSolutionMd:
+			'Multiply first.\n\n$3 \\cdot 4 = 12$.\n\n$12 - 5 = 7$, so the result is 7.',
+		hints: null
+	});
+
+	it('are what stands after each equals sign, without single characters or cut brackets', () => {
+		expect(intermediateResultsOf('$a = \\frac{3}{4} = 0.75$, and $b = (1, 2)$.')).toEqual([
+			'\\frac{3}{4}',
+			'0.75'
+		]);
+		expect(intermediateResultsOf('$x = 3$ und weiter')).toEqual([]);
+		expect(intermediateResultsOf(null)).toEqual([]);
+	});
+
+	it('are held back below rung 3, given with the first step that holds them, and free at rung 4', () => {
+		const one = tutorContext(steps, 1);
+		expect(one.secrets).toEqual(expect.arrayContaining(['7', '12']));
+		expect(leaks('First you get 12.', one.secrets, one.taskMd)).toBe(true);
+		const withStep = item({
+			referenceSolutionMd: '$3 \\cdot 4 = 12$.\n\n$12 - 5 = 7$.',
+			hints: null
+		});
+		const three = tutorContext(withStep, 3);
+		expect(three.firstStepMd).toBe('$3 \\cdot 4 = 12$.');
+		expect(three.secrets).not.toContain('12');
+		expect(leaks('First you get 12.', three.secrets, three.taskMd)).toBe(false);
+		expect(tutorContext(steps, 4).secrets).toEqual([]);
+	});
+
+	it('do not count when the task or a given hint already states them', () => {
+		const stated = item(
+			{ referenceSolutionMd: 'Use $n = 20$.\n\n$20 \\cdot 3 = 60$.', hints: null },
+			'With $n = 20$ items of 3 each, how many?'
+		);
+		expect(tutorContext(stated, 1).secrets).not.toContain('20');
+		expect(tutorContext(stated, 1).secrets).toContain('60');
 	});
 });
 

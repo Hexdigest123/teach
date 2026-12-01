@@ -1,7 +1,8 @@
 import { normalised } from './context.ts';
 
 /**
- * Whether a tutor text states a secret (the final answer of the task). Short secrets such as a
+ * Whether a tutor text states a secret: the final answer of the task, or an intermediate result
+ * of the reference solution that the rung reached does not give (`tutorContext`). Short secrets such as a
  * single digit are compared as whole tokens, and only when the task does not contain them
  * itself: "3" in "3 + 4" is not a leak.
  */

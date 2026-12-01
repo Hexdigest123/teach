@@ -114,6 +114,40 @@ export function secretsOf(item: ServerItem): string[] {
 	return [...found].map((secret) => secret.trim()).filter((secret) => secret !== '');
 }
 
+const balanced = (value: string): boolean => {
+	let depth = 0;
+	for (const char of value) {
+		if ('({['.includes(char)) depth += 1;
+		if (')}]'.includes(char)) depth -= 1;
+		if (depth < 0) return false;
+	}
+	return depth === 0;
+};
+
+/**
+ * The intermediate results of a reference solution: what stands after each `=` (or `\approx`) of
+ * each line, up to where the formula or the clause ends. A value of a single character is left
+ * out ("1" or "x" would stop every message), and so is one with unbalanced brackets, which was
+ * cut in the middle. The final answer is `secretsOf`'s.
+ */
+export function intermediateResultsOf(referenceSolutionMd: string | null): string[] {
+	const text = referenceSolutionMd?.trim();
+	if (!text) return [];
+	const found = new Set<string>();
+	for (const line of text.split(/\n/)) {
+		for (const part of line.split(/&?=|\\approx/).slice(1)) {
+			const value = (
+				part.split(/\$|,\s|;|\\\\|\\quad|\\text|\s(?=[A-Za-zÄÖÜäöüß]{3,})/)[0] ?? ''
+			)
+				.replace(/[.\s]+$/g, '')
+				.trim();
+			const plain = normalised(value);
+			if (plain.length >= 2 && value.length <= 40 && balanced(value)) found.add(value);
+		}
+	}
+	return [...found];
+}
+
 export interface TutorContext {
 	rung: number;
 	taskMd: string;
@@ -132,18 +166,25 @@ export function tutorContext(item: ServerItem, reached: number): TutorContext {
 		.map((hint) => hint.textMd);
 	const solution = item.key.referenceSolutionMd;
 	const firstStep = rung >= 3 ? firstStepOf(solution) : null;
-	const secrets = rung >= 4 ? [] : secretsOf(item);
+	const finals = rung >= 4 ? [] : secretsOf(item);
+	// A first step that contains the end of the solution is no first step.
+	const firstStepMd =
+		firstStep !== null &&
+		!finals.some((secret) => normalised(firstStep).includes(normalised(secret)))
+			? firstStep
+			: null;
+	// The intermediate results the rung has not given: not in the task, the hints given, or the first step.
+	const given = normalised([item.promptMd, ...authoredHints, firstStepMd ?? ''].join(' '));
+	const intermediate =
+		rung >= 4
+			? []
+			: intermediateResultsOf(solution).filter((value) => !given.includes(normalised(value)));
 	return {
 		rung,
 		taskMd: item.promptMd,
 		authoredHints,
-		// A first step that contains the end of the solution is no first step.
-		firstStepMd:
-			firstStep !== null &&
-			!secrets.some((secret) => normalised(firstStep).includes(normalised(secret)))
-				? firstStep
-				: null,
+		firstStepMd,
 		solutionMd: rung >= 4 ? (solution ?? null) : null,
-		secrets
+		secrets: [...new Set([...finals, ...intermediate])]
 	};
 }
