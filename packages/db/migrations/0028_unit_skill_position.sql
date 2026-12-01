@@ -1,0 +1,1 @@
+ALTER TABLE "unit_skill" ADD CONSTRAINT "unit_skill_unit_position_unique" UNIQUE("unit_id","position");

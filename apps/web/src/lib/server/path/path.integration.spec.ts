@@ -198,6 +198,14 @@ describe('the lesson path of a learner', () => {
 		expect(nodeByKey(path, `unit:${before[0]}:chest`)?.state).toBe('done');
 	});
 
+	it('holds one skill per place of a unit', async () => {
+		const [first] = await listUnitsOf();
+		// The first unit has its skill at place 1: a second skill there is refused.
+		await expect(
+			db.insert(schema.unitSkill).values({ unitId: first, skillId: skillIds.adding, position: 1 })
+		).rejects.toThrow();
+	});
+
 	const listUnitsOf = async () =>
 		(await loadPath(db, learnerId, courseId)).units.map((unit) => unit.id);
 });

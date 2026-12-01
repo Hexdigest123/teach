@@ -42,8 +42,9 @@ export const unit = pgTable(
 );
 
 /**
- * A skill of a unit, at its place in the path (`position` from 1). A skill is in at most one unit
- * of its course; `replaceUnits` enforces that, the index finds the unit of a skill.
+ * A skill of a unit, at its place in the path (`position` from 1, one skill per place). A skill is
+ * in at most one unit of its course: the table cannot say so (the course is on the unit), so
+ * `replaceUnits`, the only writer, refuses a skill named twice. The index finds the unit of a skill.
  */
 export const unitSkill = pgTable(
 	'unit_skill',
@@ -58,6 +59,7 @@ export const unitSkill = pgTable(
 	},
 	(table) => [
 		primaryKey({ columns: [table.unitId, table.skillId] }),
+		unique('unit_skill_unit_position_unique').on(table.unitId, table.position),
 		check('unit_skill_position', sql`${table.position} >= 1`),
 		index('unit_skill_skill_idx').on(table.skillId)
 	]
