@@ -1,6 +1,7 @@
 import type { Command } from '../command';
 import { adminDemote, adminInvite, adminPromote } from './admin';
 import { auditTail } from './audit';
+import { factoryBackfill } from './factory';
 import { backupCreate, backupDrill, backupList, backupPrune, backupRestore } from './backup';
 import { dbExport, dbMigrate, dbRestore } from './database';
 import { invitationsList, invitationsRevoke } from './invitations';
@@ -35,5 +36,6 @@ export const commands: readonly Command[] = [
 	monitor,
 	seedM2,
 	seedProofs,
-	skillsRecompute
+	skillsRecompute,
+	factoryBackfill
 ];

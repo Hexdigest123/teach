@@ -221,6 +221,29 @@ describe('the practice pool and the order of kinds (T3, T8, T9)', () => {
 		);
 	});
 
+	it('takes a seen check item before an unseen one, and leaves the last unseen ones for checks', () => {
+		const checks = [
+			candidate('a-unseen', { purpose: 'check' }),
+			candidate('b-unseen', { purpose: 'check' }),
+			candidate('z-seen', { purpose: 'check', seen: true })
+		];
+		expect(pickPracticeItem(checks, { direction: 0, keepUnseenChecks: 1 })).toBe('z-seen');
+		const unseen = checks.slice(0, 2);
+		expect(pickPracticeItem(unseen, { direction: 0, keepUnseenChecks: 1 })).not.toBeNull();
+		expect(pickPracticeItem(unseen.slice(0, 1), { direction: 0, keepUnseenChecks: 1 })).toBeNull();
+		expect(pickPracticeItem(unseen, { direction: 0, keepUnseenChecks: 2 })).toBeNull();
+		// A practice item is taken whatever the reserve.
+		expect(
+			pickPracticeItem(
+				[...unseen.slice(0, 1), candidate('p', { purpose: 'practice', seen: true })],
+				{
+					direction: 0,
+					keepUnseenChecks: 1
+				}
+			)
+		).toBe('p');
+	});
+
 	it('reads the kind of the item, then of the skill, and the answer type only as the fallback', () => {
 		expect(
 			kindOfTask({ declaredKind: 'conceptual', skillKind: 'procedural', answerType: 'math' })

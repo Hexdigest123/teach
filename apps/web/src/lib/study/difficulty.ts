@@ -186,6 +186,11 @@ export interface PickOptions {
 	lastKind?: TaskKind | null;
 	/** After a revealed solution: another variant, of this template where one is left. */
 	sameTemplateAs?: string | null;
+	/**
+	 * How many of the learner's unseen check variants practice leaves for checks: an unseen check
+	 * item is a candidate only while more than this many are left.
+	 */
+	keepUnseenChecks?: number;
 }
 
 const kindOf = (candidate: PracticeCandidate): TaskKind =>
@@ -193,8 +198,11 @@ const kindOf = (candidate: PracticeCandidate): TaskKind =>
 
 /**
  * The next practice task among the items of a skill. The candidates are taken in tiers:
- * unseen practice items, seen practice items, unseen check items, seen check items, so that
- * practice spends a check variant only when no practice item is left.
+ * unseen practice items, seen practice items, seen check items, unseen check items, so that
+ * practice spends a check variant only when no practice item is left, and then one the learner
+ * has seen before a new one. The last `keepUnseenChecks` unseen check variants are never taken:
+ * they stay for checks (a course made before practice templates draws practice and relearning
+ * from check items).
  *
  * Within the tier, where learners have answered tasks of the skill, the item whose estimated
  * success for this learner is nearest the middle of the band is taken (the top of the band for
@@ -204,12 +212,19 @@ const kindOf = (candidate: PracticeCandidate): TaskKind =>
  * another variant of the same template comes first. Deterministic: ties go to the smaller id.
  */
 export function pickPracticeItem(
-	candidates: readonly PracticeCandidate[],
+	all: readonly PracticeCandidate[],
 	options: PickOptions
 ): string | null {
+	let candidates = all;
+	const unseenCheck = (candidate: PracticeCandidate) =>
+		candidate.purpose === 'check' && !candidate.seen;
+	const reserve = options.keepUnseenChecks ?? 0;
+	if (reserve > 0 && all.filter(unseenCheck).length <= reserve) {
+		candidates = all.filter((candidate) => !unseenCheck(candidate));
+	}
 	if (candidates.length === 0) return null;
 	const tierOf = (candidate: PracticeCandidate) =>
-		(candidate.purpose === 'check' ? 2 : 0) + (candidate.seen ? 1 : 0);
+		candidate.purpose === 'check' ? (candidate.seen ? 2 : 3) : candidate.seen ? 1 : 0;
 	const tier = Math.min(...candidates.map(tierOf));
 	const ranked = candidates
 		.filter((candidate) => tierOf(candidate) === tier)

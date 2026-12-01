@@ -1,3 +1,5 @@
+export { backfillPlan, enqueueBackfill } from './backfill';
+export type { BackfillPurpose, BackfillSkill } from './backfill';
 export { modelContext } from './context';
 export type { FactoryContext } from './context';
 export { coverageReport, evaluatePublication } from './coverage';

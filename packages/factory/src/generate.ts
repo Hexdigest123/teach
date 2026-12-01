@@ -107,7 +107,10 @@ interface Material {
 	misconceptions: FactoryMisconception[];
 }
 
-async function loadMaterial(ctx: FactoryContext, skillId: string): Promise<Material | undefined> {
+async function loadMaterial(
+	ctx: Pick<FactoryContext, 'db' | 'courseId'>,
+	skillId: string
+): Promise<Material | undefined> {
 	const skill = (await factorySkills(ctx.db, ctx.courseId)).find((s) => s.id === skillId);
 	if (skill === undefined) return undefined;
 	const [tasks, chunks, misconceptions] = await Promise.all([
@@ -120,7 +123,7 @@ async function loadMaterial(ctx: FactoryContext, skillId: string): Promise<Mater
 
 /** The hash of the material of a skill and the templates it has: the input hash of its generation job. */
 export async function skillMaterialHash(
-	ctx: FactoryContext,
+	ctx: Pick<FactoryContext, 'db' | 'courseId'>,
 	skillId: string
 ): Promise<string | undefined> {
 	const material = await loadMaterial(ctx, skillId);

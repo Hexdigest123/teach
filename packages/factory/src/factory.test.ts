@@ -91,6 +91,52 @@ describe('planUnits', () => {
 	});
 });
 
+describe('planUnits for a course made before practice templates and worked steps', () => {
+	const old = [
+		template({ id: 'c', purpose: 'check', originSourceTaskId: 'a' }),
+		template({ id: 'p', purpose: 'probe' }),
+		template({ id: 'w', purpose: 'worked_example', hasWorkedSteps: false })
+	];
+
+	it('plans a practice template and a worked example with steps', () => {
+		expect(planUnits({ tasks: [task('a')], templates: old }).map((u) => u.purpose)).toEqual([
+			'practice',
+			'worked_example'
+		]);
+	});
+
+	it('plans no worked example once one has steps, and no third when the second has none', () => {
+		const stepped = template({ id: 'w2', purpose: 'worked_example', hasWorkedSteps: true });
+		const without = template({ id: 'w3', purpose: 'worked_example', hasWorkedSteps: false });
+		const practice = template({ id: 'q', purpose: 'practice' });
+		expect(planUnits({ tasks: [task('a')], templates: [...old, practice, stepped] })).toEqual([]);
+		expect(planUnits({ tasks: [task('a')], templates: [...old, practice, without] })).toEqual([]);
+	});
+
+	it('changes the hash of the skill when the planner newly asks for a unit', () => {
+		const material = {
+			skill: {
+				id: 's',
+				slug: 's',
+				name: 'Skill',
+				descriptionMd: '',
+				kind: 'procedural' as const,
+				targetLevel: 'apply' as const,
+				examWeight: 0.5,
+				chunkIds: []
+			},
+			tasks: [task('a')],
+			chunks: [],
+			misconceptions: [] as FactoryMisconception[],
+			promptVersion: 'factory.template@2'
+		};
+		const stepped = old.map((t) => (t.id === 'w' ? { ...t, hasWorkedSteps: true } : t));
+		expect(materialHash({ ...material, templates: old })).not.toBe(
+			materialHash({ ...material, templates: stepped })
+		);
+	});
+});
+
 describe('materialHash and the job inputs', () => {
 	const skill: FactorySkill = {
 		id: 's',

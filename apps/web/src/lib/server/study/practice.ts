@@ -31,6 +31,12 @@ import type { StudyDeps } from './service.ts';
 /** How many tasks a practice session has when the learner starts one by choice. */
 export const PRACTICE_TASKS = 5;
 
+/**
+ * How many unseen check variants of a skill practice and relearning leave for checks (a planning
+ * figure, not policy): the last one is never spent on practice.
+ */
+export const UNSEEN_CHECKS_KEPT = 1;
+
 /** The practice band of the course's own policy; a course whose policy is missing is an error, never a default. */
 export async function practiceBandOf(db: Db, courseId: string): Promise<PracticeBand> {
 	const found = await findCourse(db, courseId);
@@ -40,7 +46,8 @@ export async function practiceBandOf(db: Db, courseId: string): Promise<Practice
 }
 
 /**
- * The next practice task of a skill: practice items before check items, unseen variants first,
+ * The next practice task of a skill: practice items before check items, unseen practice variants
+ * first and seen check variants before unseen ones, never the last unseen check variant,
  * at the success rate the course's policy aims for (estimated from how all learners did on the
  * items, `empiricalSuccess`), kinds alternating. Right after a revealed solution another variant
  * of the same template comes first, of the same kind. Null when the skill has no task that is not
@@ -100,7 +107,8 @@ export async function nextPracticeItem(
 		offset,
 		// After a revealed solution the next task is like it: same template, same kind.
 		lastKind: last && !revealed ? kindOfTask(last) : null,
-		sameTemplateAs: revealed ? last.templateId : null
+		sameTemplateAs: revealed ? last.templateId : null,
+		keepUnseenChecks: UNSEEN_CHECKS_KEPT
 	});
 }
 

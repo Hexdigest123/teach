@@ -156,6 +156,8 @@ export interface SkillTemplate {
 	solverCode: string | null;
 	originSourceTaskId: string | null;
 	createdBy: string;
+	/** A worked example with structured steps (`worked_steps`); absent where it was not read. */
+	hasWorkedSteps?: boolean;
 }
 
 /** The templates that train a skill (any role), the retired ones left out. */
@@ -169,7 +171,8 @@ export async function skillTemplates(db: Executor, skillId: string): Promise<Ski
 			promptTemplateMd: itemTemplate.promptTemplateMd,
 			solverCode: itemTemplate.solverCode,
 			originSourceTaskId: itemTemplate.originSourceTaskId,
-			createdBy: itemTemplate.createdBy
+			createdBy: itemTemplate.createdBy,
+			hasWorkedSteps: sql<boolean>`${itemTemplate.workedSteps} is not null`
 		})
 		.from(templateSkill)
 		.innerJoin(itemTemplate, eq(itemTemplate.id, templateSkill.templateId))

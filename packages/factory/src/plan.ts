@@ -22,9 +22,12 @@ export const MAX_TASK_UNITS = 6;
 /**
  * What is still missing for a skill (docs/06 stage 7): one template per source task that has
  * none, a template from the lecture when the skill has no task and no check template, one probe,
- * one practice template and one worked example when it has none. The practice template keeps
- * practice and introductions from spending the variants of the checks. What exists is not made
- * again, so adding a document adds templates for its tasks and leaves the rest as it is.
+ * one practice template when it has none, and one worked example when it has none with
+ * structured steps (an example written before steps existed gets one with steps; a skill with two
+ * worked examples gets no third, so a model that writes no steps is not asked again and again).
+ * The practice template keeps practice and introductions from spending the variants of the
+ * checks. What exists is not made again, so adding a document adds templates for its tasks and
+ * leaves the rest as it is.
  */
 export function planUnits(input: {
 	tasks: readonly FactoryTask[];
@@ -47,15 +50,20 @@ export function planUnits(input: {
 	const example = input.tasks.find((task) => task.solutionMd !== null) ?? input.tasks[0] ?? null;
 	if (!has('probe')) units.push({ purpose: 'probe', task: example, origin: false });
 	if (!has('practice')) units.push({ purpose: 'practice', task: example, origin: false });
-	if (!has('worked_example'))
+	const examples = input.templates.filter((template) => template.purpose === 'worked_example');
+	// A template read without the flag is taken to have steps (the planner of older callers).
+	const stepped = examples.some((template) => template.hasWorkedSteps !== false);
+	if (!stepped && examples.length < 2)
 		units.push({ purpose: 'worked_example', task: example, origin: false });
 	return units;
 }
 
 /**
  * The hash that keys the generation job of a skill: the skill, its tasks, its lecture material,
- * its misconceptions and the templates that exist. Unchanged material gives the same hash, so
- * the job is skipped; a new task, a changed solution or a new template gives another.
+ * its misconceptions, the templates that exist and the units the planner would write now.
+ * Unchanged material gives the same hash, so the job is skipped; a new task, a changed solution,
+ * a new template, or a unit the planner newly asks for (a practice template, a worked example
+ * with steps) gives another.
  */
 export function materialHash(input: {
 	skill: FactorySkill;
@@ -76,6 +84,10 @@ export function materialHash(input: {
 			chunks: input.chunks.map((chunk) => [chunk.id, sha256(chunk.contentMd)]),
 			misconceptions: input.misconceptions.map((entry) => [entry.id, entry.label]),
 			templates: input.templates.map((template) => [template.id, template.purpose]),
+			planned: planUnits({ tasks: input.tasks, templates: input.templates }).map((unit) => [
+				unit.purpose,
+				unit.task?.id ?? null
+			]),
 			promptVersion: input.promptVersion
 		})
 	);
