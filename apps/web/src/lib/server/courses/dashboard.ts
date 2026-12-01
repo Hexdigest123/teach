@@ -7,6 +7,7 @@ import { loadGameView } from '../game/view.ts';
 import { loadPath } from '../path/load.ts';
 import type { SkillView } from '../progress/assemble.ts';
 import { loadSkills, type ProgressDeps } from '../progress/progress.ts';
+import { dueReview } from '../study/compose.ts';
 import { requireCourseAction, requireMember, type CourseEvent } from './access.ts';
 
 /** How far the processing of the course has come, while it runs; null when nothing runs. */
@@ -66,10 +67,11 @@ export function pathNotice(path: PathView): 'complete' | 'preparing' | null {
 export async function loadDashboard(deps: ProgressDeps, event: CourseEvent, courseId: string) {
 	const { user, role } = await requireMember(deps.db, event, courseId);
 	const now = (deps.now ?? (() => new Date()))();
-	const [path, { forecasts }, setting] = await Promise.all([
+	const [path, { forecasts }, setting, due] = await Promise.all([
 		loadPath(deps.db, user.id, courseId, now),
 		loadForecasts(deps, user.id, user.timeZone, [courseId], now),
-		loadSetting(deps, event)
+		loadSetting(deps, event),
+		dueReview(deps.db, user, courseId, now.getTime())
 	]);
 	const forecast = forecasts[0];
 	const [game, processing] = await Promise.all([
@@ -97,7 +99,8 @@ export async function loadDashboard(deps: ProgressDeps, event: CourseEvent, cour
 		path,
 		notice: pathNotice(path),
 		progress: pathProgress(path),
-		dueCount: forecast.dueCount,
+		/** As the practice hub counts them: the checks its session would serve. */
+		dueCount: due.itemIds.length,
 		streak: game === null ? null : { days: game.streak.days, litToday: game.streak.litToday },
 		processing,
 		/** The processing page is open to the role: the notice of lessons in preparation links to it. */
@@ -155,20 +158,24 @@ export function strengthenSkills(
 
 /**
  * The practice hub of a course: the skills due for review and the minutes they take, for one
- * session over all of them, and the skills that are done, to practise one of them again.
+ * session over all of them, counted as that session chooses its tasks (`dueReview`), and the
+ * skills that are done, to practise one of them again.
  */
 export async function loadPracticeHub(deps: ProgressDeps, event: CourseEvent, courseId: string) {
 	const { user } = await requireCourseAction(deps.db, event, courseId, 'study');
 	const now = (deps.now ?? (() => new Date()))();
-	const [path, { forecasts }, { skills }] = await Promise.all([
+	const [path, { forecasts }, { skills }, due] = await Promise.all([
 		loadPath(deps.db, user.id, courseId, now),
 		loadForecasts(deps, user.id, user.timeZone, [courseId], now),
-		loadSkills(deps, event, courseId, 'list')
+		loadSkills(deps, event, courseId, 'list'),
+		dueReview(deps.db, user, courseId, now.getTime())
 	]);
 	const forecast = forecasts[0];
 	return {
-		dueCount: forecast.dueCount,
-		dueMinutes: forecast.dueMinutes,
+		dueCount: due.itemIds.length,
+		dueMinutes: Math.round(due.minutes),
+		/** The session over the due skills was asked for when nothing was due any more. */
+		nothingDue: event.url.searchParams.get('notice') === 'nothing-due',
 		nextInDays: forecast.nextInDays,
 		strengthen: strengthenSkills(path, skills)
 	};

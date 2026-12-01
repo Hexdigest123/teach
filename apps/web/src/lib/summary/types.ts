@@ -83,6 +83,9 @@ export type SessionSummary =
 			game: SummaryGame | null;
 			/** The lesson of the path the session passed, replayed or tested out of; null for any other. */
 			lesson: SummaryLesson | null;
-			/** Where the main button leads: the course home (its path) after a session of the path. */
-			returnTo: 'course' | 'home';
+			/**
+			 * Where the main button leads: the course home (its path) after a session of the path, the
+			 * practice hub after its session over the due skills.
+			 */
+			returnTo: 'course' | 'practice' | 'home';
 	  };

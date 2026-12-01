@@ -27,6 +27,11 @@ describe('the practice hub', () => {
 		await expect.element(button).toHaveAccessibleDescription(/Nothing is due right now/);
 	});
 
+	it('says so when the session was asked for after nothing was due any more', async () => {
+		const screen = await render(Page, { data: { ...data(0), nothingDue: true } } as never);
+		await expect.element(screen.getByText(/nothing left to review/)).toBeVisible();
+	});
+
 	it('leads from each done skill to its page, where its practice starts', async () => {
 		const screen = await render(Page, {
 			data: data(0, [{ id: 's1', name: 'Fractions' }])

@@ -316,7 +316,7 @@ export async function loadSessionSummary(
 		returns,
 		keepGoing: dueNow > 0,
 		lesson: await lessonOf(db, session, plan, attempts),
-		returnTo: plan.lesson || plan.testOut || plan.hub ? 'course' : 'home',
+		returnTo: plan.hub ? 'practice' : plan.lesson || plan.testOut ? 'course' : 'home',
 		game:
 			setting.mode === 'off'
 				? null

@@ -76,6 +76,8 @@ export const actions: Actions = {
 		}
 		if (kind === 'review-due') {
 			const session = await startReviewDueSession(deps, user, courseId);
+			// Nothing is due any more: back to the hub, which says so.
+			if (session === null) redirect(303, `/courses/${courseId}/practice?notice=nothing-due`);
 			redirect(303, opened(courseId, session.id));
 		}
 		if (kind === 'practice') {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib/brand.ts';
+	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -35,6 +36,9 @@
 	<section class="due" aria-labelledby="due-heading">
 		<h2 id="due-heading" class="text-heading">{m.home_practice_due_heading()}</h2>
 		<p class="intro">{m.home_practice_intro()}</p>
+		{#if data.nothingDue}
+			<Alert>{m.fix_practice_nothing_left()}</Alert>
+		{/if}
 		{#if nothingDue}
 			<p class="line" id="due-none">
 				<Icon name="check" size="sm" />

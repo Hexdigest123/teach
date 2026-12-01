@@ -345,6 +345,10 @@
 			<Button href={resolve('/courses/[id]', { id: summary.course.id })}>
 				{m.lesson_summary_back()}
 			</Button>
+		{:else if summary.returnTo === 'practice'}
+			<Button href={resolve('/courses/[id]/practice', { id: summary.course.id })}>
+				{m.fix_summary_back_practice()}
+			</Button>
 		{:else}
 			<Button href={resolve('/')}>{m.summary_done()}</Button>
 		{/if}

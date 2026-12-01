@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadPath, nodeByKey } from '../path/load.ts';
 import { loadSessionSummary } from '../summary/service.ts';
 import { advanceFrom } from './advance.ts';
+import { dueReview, startReviewDueSession } from './compose.ts';
 import { nextLessonRound, startNode } from './lesson.ts';
 import { parsePlan } from './plan.ts';
 import { completeSession, loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
@@ -254,6 +255,22 @@ describe('the lessons of the lesson path', () => {
 		if (again.kind !== 'session') throw new Error('expected a session');
 		expect(parsePlan(again.session.plan).lesson).toMatchObject({ replay: true });
 		expect(nodeByKey(await loadPath(db, learner.id, courseId), chest)?.state).toBe('done');
+	});
+
+	it('serves on the practice hub what it counts as due, and leads back to the hub', async () => {
+		const now = Date.now();
+		// Right after the check nothing is due: the hub counts none and its session does not start.
+		expect((await dueReview(db, learner, courseId, now)).itemIds).toEqual([]);
+		expect(await startReviewDueSession(deps, learner, courseId, now)).toBeNull();
+		// A year on, the checked skill is due: the session serves exactly the tasks counted.
+		const later = now + 365 * 86_400_000;
+		const due = await dueReview(db, learner, courseId, later);
+		expect(due.itemIds.length).toBeGreaterThan(0);
+		const session = await startReviewDueSession(deps, learner, courseId, later);
+		expect(parsePlan(session!.plan)).toMatchObject({ itemIds: due.itemIds, hub: true });
+		expect(await play(session!.id)).toBeNull();
+		const summary = await loadSessionSummary(db, learner, courseId, session!.id);
+		expect(summary).toMatchObject({ state: 'done', returnTo: 'practice' });
 	});
 
 	it('lets a task the learner flagged drop out of the next rounds', async () => {

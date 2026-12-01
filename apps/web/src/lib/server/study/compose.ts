@@ -19,6 +19,7 @@ import {
 	loadComposerState,
 	loadStudySettings,
 	startStudySession,
+	type Db,
 	type StudySession
 } from '@teach/db';
 import { studiedCourse } from './access.ts';
@@ -54,13 +55,7 @@ export const examIsNear = (examDate: string | null, now: number): boolean => {
  * What the composer plans for this learner now (due checks first, then the introductions that
  * fit, each with its practice), and the check variant it would serve for each skill.
  */
-async function composeNow(
-	deps: StudyDeps,
-	user: { id: string } | null,
-	courseId: string,
-	now: number
-) {
-	const { db } = deps;
+async function composeNow(db: Db, user: { id: string } | null, courseId: string, now: number) {
 	const course = await studiedCourse(db, user, courseId);
 	const [settings, edges, items] = await Promise.all([
 		loadStudySettings(db, user!.id, course.id),
@@ -120,7 +115,7 @@ export async function startTodaySession(
 	now = Date.now()
 ): Promise<StudySession> {
 	const { db } = deps;
-	const { course, plan, checkItemFor } = await composeNow(deps, user, courseId, now);
+	const { course, plan, checkItemFor } = await composeNow(db, user, courseId, now);
 	const [first, ...rest] = segmentsOf(plan.tasks, checkItemFor);
 	if (!first) {
 		// A day of checks whose tasks are proofs has no session: the proof is answered on its own screen.
@@ -141,29 +136,58 @@ export async function startTodaySession(
 	});
 }
 
+/** What the practice hub offers: the checks of the skills due now, one task per skill. */
+export interface DueReview {
+	/** The check items of the due skills, in the order the composer plans them. */
+	itemIds: string[];
+	/** The minutes the composer expects them to take. */
+	minutes: number;
+}
+
 /**
- * The practice hub: the checks the composer plans for the skills that are due, as one check
- * session, without introductions and without relearning after it. It changes nothing on the
- * lesson path. A 409 when nothing is due.
+ * The checks the composer plans now for the skills that are due, those that have a check task to
+ * serve: what the practice hub counts and what its session serves, so that a hub that offers the
+ * session never ends in having nothing to start.
+ */
+export async function dueReview(
+	db: Db,
+	user: { id: string } | null,
+	courseId: string,
+	now = Date.now()
+): Promise<DueReview> {
+	const { plan, checkItemFor } = await composeNow(db, user, courseId, now);
+	const itemIds: string[] = [];
+	let minutes = 0;
+	for (const task of plan.tasks) {
+		if (task.kind !== 'check') continue;
+		const itemId = checkItemFor(task.skillId);
+		if (itemId === null) continue;
+		itemIds.push(itemId);
+		minutes += task.minutes;
+	}
+	return { itemIds, minutes };
+}
+
+/**
+ * The practice hub: the checks of `dueReview` as one check session, without introductions and
+ * without relearning after it. It changes nothing on the lesson path. Null when nothing is due
+ * (any more, since the hub was shown).
  */
 export async function startReviewDueSession(
 	deps: StudyDeps,
 	user: { id: string } | null,
 	courseId: string,
 	now = Date.now()
-): Promise<StudySession> {
+): Promise<StudySession | null> {
 	const { db } = deps;
-	const { course, plan, checkItemFor } = await composeNow(deps, user, courseId, now);
-	const checks = segmentsOf(
-		plan.tasks.filter((task) => task.kind === 'check'),
-		checkItemFor
-	).flatMap((segment) => segment.itemIds);
-	if (checks.length === 0) error(409, 'Nothing is due');
+	const course = await studiedCourse(db, user, courseId);
+	const { itemIds } = await dueReview(db, user, course.id, now);
+	if (itemIds.length === 0) return null;
 	return startStudySession(db, {
 		userId: user!.id,
 		courseId: course.id,
 		mode: 'check',
-		plan: planJson({ itemIds: checks, composed: false, hub: true })
+		plan: planJson({ itemIds, composed: false, hub: true })
 	});
 }
 

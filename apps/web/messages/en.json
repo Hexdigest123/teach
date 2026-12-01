@@ -2523,5 +2523,7 @@
 	"home_practice_strengthen_text": "Practise one skill you have learned again, the weakest first.",
 	"home_practice_strengthen_empty": "The skills you pass on the path appear here.",
 	"home_practice_to_path": "Back to the path",
-	"fix_lesson_report_hint": "A task seems wrong to you? After your answer, use “{action}”. A task you report does not come back in this lesson."
+	"fix_lesson_report_hint": "A task seems wrong to you? After your answer, use “{action}”. A task you report does not come back in this lesson.",
+	"fix_practice_nothing_left": "There was nothing left to review just now.",
+	"fix_summary_back_practice": "Back to practice"
 }

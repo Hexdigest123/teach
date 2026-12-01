@@ -2523,5 +2523,7 @@
 	"home_practice_strengthen_text": "Übe eine gelernte Fähigkeit noch einmal, die schwächsten zuerst.",
 	"home_practice_strengthen_empty": "Hier erscheinen die Fähigkeiten, die du auf dem Pfad bestehst.",
 	"home_practice_to_path": "Zurück zum Lernpfad",
-	"fix_lesson_report_hint": "Kommt dir eine Aufgabe fehlerhaft vor? Nutze nach deiner Antwort „{action}“. Eine gemeldete Aufgabe kommt in dieser Lektion nicht wieder."
+	"fix_lesson_report_hint": "Kommt dir eine Aufgabe fehlerhaft vor? Nutze nach deiner Antwort „{action}“. Eine gemeldete Aufgabe kommt in dieser Lektion nicht wieder.",
+	"fix_practice_nothing_left": "Gerade gab es nichts mehr zu wiederholen.",
+	"fix_summary_back_practice": "Zurück zum Üben"
 }

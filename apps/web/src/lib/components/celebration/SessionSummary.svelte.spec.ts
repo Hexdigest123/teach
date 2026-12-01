@@ -91,6 +91,16 @@ describe('SessionSummary', () => {
 		await expect.element(screen.getByRole('link', { name: m.summary_keep_going() })).toBeVisible();
 	});
 
+	it('leads back to the practice hub after its session over the due skills', async () => {
+		const screen = await render(SessionSummaryView, {
+			summary: summary({ returnTo: 'practice', keepGoing: false }),
+			effects: noopEffects
+		});
+		const back = screen.getByRole('link', { name: m.fix_summary_back_practice() });
+		await expect.element(back).toHaveAttribute('href', expect.stringMatching(/\/practice$/));
+		expect(screen.getByRole('link', { name: m.summary_done() }).elements()).toHaveLength(0);
+	});
+
 	it('offers Keep going only when more work is due', async () => {
 		const screen = await render(SessionSummaryView, {
 			summary: summary({ keepGoing: false }),
