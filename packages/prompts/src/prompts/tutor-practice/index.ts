@@ -6,7 +6,7 @@ import ladder from './02-ladder';
 /** The tutor of practice mode, written by the tutor slot and streamed to the learner. */
 export const tutorPractice = definePrompt({
 	id: 'tutor.practice',
-	version: 1,
+	version: 2,
 	role: 'tutor',
 	fragments: [role, ladder, untrustedDataRule],
 	// Streamed text, not an object: the schema only states that the reply is plain Markdown.
@@ -30,6 +30,8 @@ export interface TutorMessageInput {
 	firstStepMd: string | null;
 	/** Only at rung 4. */
 	solutionMd: string | null;
+	/** After a wrong answer: the learner's first wrong step as a verifier found it, numbered from 1. */
+	wrongStep?: { line: number; textMd: string } | null;
 	/** `hint`: write the hint of the rung. `chat`: answer the learner's message. */
 	request: 'hint' | 'chat';
 	history: readonly TutorTurn[];
@@ -55,6 +57,12 @@ export function tutorMessages(
 	}
 	if (input.firstStepMd !== null) lines.push(untrusted('first step', input.firstStepMd));
 	if (input.solutionMd !== null) lines.push(untrusted('reference solution', input.solutionMd));
+	if (input.wrongStep) {
+		lines.push(
+			`First wrong step of the learner, found by the verifier: step ${input.wrongStep.line}`
+		);
+		lines.push(untrusted('wrong step', input.wrongStep.textMd));
+	}
 	lines.push(
 		input.request === 'hint'
 			? `Write the hint of rung ${input.rung} now.`

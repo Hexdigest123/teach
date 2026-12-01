@@ -148,6 +148,45 @@ export function intermediateResultsOf(referenceSolutionMd: string | null): strin
 	return [...found];
 }
 
+/** The step of the learner's answer where it first went wrong, numbered from 1, with its text. */
+export interface WrongStep {
+	line: number;
+	textMd: string;
+}
+
+/** The sources that check an answer step by step; a model's guess at the wrong step is not one. */
+const stepVerifiers = new Set(['cas', 'tests', 'lean', 'key']);
+
+/**
+ * The first wrong step of a practice answer, as the verifier found it: only for an answer that
+ * was wrong or partly wrong, only from the verdict that decided it when its source is a
+ * verifier, and only when the stored answer has that line.
+ */
+export function firstWrongStepOf(
+	attempt: { outcome: string; outcomeSource: string | null; answer: unknown },
+	verdicts: readonly { source: string; firstErrorStep: number | null }[]
+): WrongStep | null {
+	if (attempt.outcome !== 'incorrect' && attempt.outcome !== 'partial') return null;
+	const deciding =
+		verdicts.findLast((verdict) => verdict.source === attempt.outcomeSource) ?? verdicts.at(-1);
+	const step = deciding?.firstErrorStep;
+	if (!deciding || !stepVerifiers.has(deciding.source) || typeof step !== 'number' || step < 1) {
+		return null;
+	}
+	const display = (attempt.answer as { display?: unknown } | null)?.display;
+	const line = Array.isArray(display) ? (display[step - 1] as unknown) : undefined;
+	const { kind, latex, text } = (line ?? {}) as { kind?: unknown; latex?: unknown; text?: unknown };
+	const shown =
+		kind === 'math' && typeof latex === 'string'
+			? `$${latex.replaceAll('$', '')}$`
+			: (kind === 'text' || kind === 'code') && typeof text === 'string'
+				? text
+				: null;
+	return shown === null || shown.trim() === ''
+		? null
+		: { line: step, textMd: shown.trim().slice(0, 1000) };
+}
+
 export interface TutorContext {
 	rung: number;
 	taskMd: string;

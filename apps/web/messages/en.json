@@ -2055,6 +2055,7 @@
 	"practice_tutor_refused": "The tutor is not available for this task.",
 	"practice_tutor_stopped": "The tutor stopped before it gave away the answer. Take the next rung of the ladder if you want more.",
 	"practice_tutor_interrupted": "The answer was interrupted.",
+	"practice_tutor_from_step": "From your line {line}",
 	"practice_verdict_no_count": "In practice this task does not count toward your skill level.",
 	"practice_finished_title": "Practice done",
 	"practice_finished_line": "{total} tasks practised.",

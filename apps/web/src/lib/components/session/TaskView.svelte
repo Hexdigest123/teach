@@ -293,6 +293,16 @@
 			busy={advancing}
 			onnext={next}
 		/>
+		{#if practice && !attempt.verdict.skipped && (attempt.verdict.outcome === 'incorrect' || attempt.verdict.outcome === 'partial')}
+			<!-- After a wrong answer the tutor works from the line the verifier found wrong. -->
+			<TutorPanel
+				{courseId}
+				{sessionId}
+				itemId={task.item.id}
+				{lang}
+				fromStep={attempt.verdict.source === null ? null : attempt.verdict.firstErrorStep}
+			/>
+		{/if}
 	{/if}
 </div>
 

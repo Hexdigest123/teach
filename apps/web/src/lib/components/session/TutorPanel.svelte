@@ -20,9 +20,11 @@
 		sessionId: string;
 		itemId: string;
 		lang?: string;
+		/** After a wrong answer: the line of the answer the verifier found wrong, where the tutor starts. */
+		fromStep?: number | null;
 	}
 
-	let { courseId, sessionId, itemId, lang }: Props = $props();
+	let { courseId, sessionId, itemId, lang, fromStep = null }: Props = $props();
 
 	interface Turn {
 		role: 'learner' | 'tutor';
@@ -165,6 +167,7 @@
 		<span>{m.practice_tutor_label()}</span>
 		<span class="ai">{m.study_explanation_ai()}</span>
 	</h3>
+	{#if fromStep}<p class="from">{m.practice_tutor_from_step({ line: fromStep })}</p>{/if}
 
 	{#if turns.length > 0}
 		<div class="log" bind:this={log} role="log" aria-live="polite" aria-relevant="additions text">
@@ -226,6 +229,11 @@
 		font-size: 0.875rem;
 		font-weight: 700;
 		color: var(--practice-text);
+	}
+
+	.from {
+		margin: 0;
+		font-weight: 700;
 	}
 
 	.ai {

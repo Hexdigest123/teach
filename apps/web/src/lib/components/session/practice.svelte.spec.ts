@@ -5,6 +5,7 @@ import type { SafeHtml } from '#lib/safe-html.ts';
 import type { HintState } from '#lib/study/types.ts';
 import Citations from './Citations.svelte';
 import HintLadder from './HintLadder.svelte';
+import TutorPanel from './TutorPanel.svelte';
 
 const html = (text: string) => `<p>${text}</p>` as SafeHtml;
 
@@ -35,6 +36,17 @@ describe('HintLadder', () => {
 		await expect.element(screen.getByText('the whole solution')).toBeVisible();
 		await expect.element(screen.getByText(/Keine weiteren Hinweise|No more hints/)).toBeVisible();
 		expect(screen.getByRole('button').elements()).toHaveLength(0);
+	});
+});
+
+describe('TutorPanel after a wrong answer', () => {
+	it('names the line of the answer it starts from, and nothing when there is none', async () => {
+		const props = { courseId: 'c1', sessionId: 's1', itemId: 'i1' };
+		const screen = await render(TutorPanel, { ...props, fromStep: 2 });
+		await expect.element(screen.getByText(/Ab deiner Zeile 2|From your line 2/)).toBeVisible();
+		screen.unmount();
+		const plain = await render(TutorPanel, props);
+		expect(plain.getByText(/Ab deiner Zeile|From your line/).elements()).toHaveLength(0);
 	});
 });
 

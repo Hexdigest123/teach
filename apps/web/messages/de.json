@@ -2055,6 +2055,7 @@
 	"practice_tutor_refused": "Der Tutor ist für diese Aufgabe nicht verfügbar.",
 	"practice_tutor_stopped": "Der Tutor hat aufgehört, bevor er die Antwort verraten hat. Nimm die nächste Stufe der Leiter, wenn du mehr möchtest.",
 	"practice_tutor_interrupted": "Die Antwort wurde unterbrochen.",
+	"practice_tutor_from_step": "Ab deiner Zeile {line}",
 	"practice_verdict_no_count": "Beim Üben zählt diese Aufgabe nicht für deinen Kenntnisstand.",
 	"practice_finished_title": "Üben beendet",
 	"practice_finished_line": "{total} Aufgaben geübt.",

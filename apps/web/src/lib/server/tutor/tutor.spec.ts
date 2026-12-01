@@ -1,8 +1,10 @@
 import type { ServerItem } from '@teach/core';
+import { tutorMessages } from '@teach/prompts';
 import { describe, expect, it } from 'vitest';
 import {
 	authoredHintsOf,
 	firstStepOf,
+	firstWrongStepOf,
 	intermediateResultsOf,
 	normalised,
 	secretsOf,
@@ -200,6 +202,53 @@ describe('the intermediate results the rung does not give (T6)', () => {
 		);
 		expect(tutorContext(stated, 1).secrets).not.toContain('20');
 		expect(tutorContext(stated, 1).secrets).toContain('60');
+	});
+});
+
+describe('the step the tutor works from after a wrong answer (T7)', () => {
+	const answer = {
+		schema_version: 1,
+		display: [
+			{ kind: 'math', latex: '3 \\cdot 4 = 12' },
+			{ kind: 'math', latex: '12 - 5 = 8' }
+		]
+	};
+	const wrong = { outcome: 'incorrect', outcomeSource: 'cas', answer };
+
+	it('is the line the verifier found wrong, from the verdict that decided', () => {
+		expect(firstWrongStepOf(wrong, [{ source: 'cas', firstErrorStep: 2 }])).toEqual({
+			line: 2,
+			textMd: '$12 - 5 = 8$'
+		});
+	});
+
+	it('is none for a correct answer, a model\'s guess, or a line the answer does not have', () => {
+		expect(
+			firstWrongStepOf({ ...wrong, outcome: 'correct' }, [{ source: 'cas', firstErrorStep: 2 }])
+		).toBeNull();
+		expect(
+			firstWrongStepOf({ ...wrong, outcomeSource: 'ai' }, [{ source: 'ai', firstErrorStep: 1 }])
+		).toBeNull();
+		expect(firstWrongStepOf(wrong, [{ source: 'cas', firstErrorStep: 5 }])).toBeNull();
+		expect(firstWrongStepOf(wrong, [{ source: 'cas', firstErrorStep: null }])).toBeNull();
+	});
+
+	it('goes to the model as data, with the instruction to start there', () => {
+		const [message] = tutorMessages({
+			locale: 'en',
+			rung: 4,
+			taskMd: 'Compute.',
+			skillName: null,
+			authoredHints: [],
+			firstStepMd: null,
+			solutionMd: 'x',
+			wrongStep: { line: 2, textMd: '$12 - 5 = 8$' },
+			request: 'chat',
+			history: [],
+			message: 'Where did I go wrong?'
+		});
+		expect(message.content).toContain('found by the verifier: step 2');
+		expect(message.content).toContain('<<<DATA wrong step>>>\n$12 - 5 = 8$');
 	});
 });
 

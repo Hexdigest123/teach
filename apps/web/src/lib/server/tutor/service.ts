@@ -1,5 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { findServerItem, findSessionItemAttempt, listSkills, markTutored } from '@teach/db';
+import {
+	findServerItem,
+	findSessionItemAttempt,
+	listSkills,
+	listVerdicts,
+	markTutored
+} from '@teach/db';
 import { MAX_TUTOR_TEXT, MAX_TUTOR_TURNS, tutorMessages, tutorPractice } from '@teach/prompts';
 import { z } from 'zod';
 import { MAX_HINT_RUNG } from '@teach/core';
@@ -7,7 +13,7 @@ import { contentLanguage, ownedSession, studiedCourse } from '../study/access.ts
 import { hintRungIn, parsePlan } from '../study/plan.ts';
 import type { StudyDeps } from '../study/service.ts';
 import { renderMarkdown } from '../markdown.ts';
-import { tutorContext } from './context.ts';
+import { firstWrongStepOf, tutorContext } from './context.ts';
 import { guardStream, holdBackFor, leaks } from './guard.ts';
 
 const text = z.string().min(1).max(MAX_TUTOR_TEXT);
@@ -77,7 +83,13 @@ export async function streamTutor(
 	if (!item || item.courseId !== course.id) error(404, 'Not found');
 
 	// With a verdict the solution is shown anyway; before it, the rung the server has counted.
-	const answered = (await findSessionItemAttempt(db, session.id, item.id)) !== undefined;
+	const attempt = await findSessionItemAttempt(db, session.id, item.id);
+	const answered = attempt !== undefined;
+	// After a wrong answer the tutor works from the step the verifier found wrong (T7).
+	const wrongStep =
+		attempt && attempt.outcome !== 'pending'
+			? firstWrongStepOf(attempt, await listVerdicts(db, attempt.id))
+			: null;
 	const rung = answered ? MAX_HINT_RUNG : hintRungIn(plan, item.id);
 	if (body.kind === 'hint') {
 		if (rung === 0) error(409, 'Take a rung of the ladder first');
@@ -100,6 +112,7 @@ export async function streamTutor(
 			authoredHints: context.authoredHints,
 			firstStepMd: context.firstStepMd,
 			solutionMd: context.solutionMd,
+			wrongStep,
 			request: body.kind,
 			history: body.history ?? [],
 			message: body.message ?? null
