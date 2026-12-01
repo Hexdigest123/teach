@@ -6,6 +6,7 @@
 	import Link from '#lib/components/Link.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Table from '#lib/components/Table.svelte';
+	import ValidityReports from '#lib/components/quality/ValidityReports.svelte';
 	import type { TableColumn } from '#lib/components/types.ts';
 	import type { CalibrationRow } from '#lib/mock/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -84,3 +85,9 @@
 		</Table>
 	{/if}
 </div>
+
+{#if data.validity}
+	<div class="mt-10">
+		<ValidityReports report={data.validity} />
+	</div>
+{/if}

@@ -678,3 +678,10 @@ export {
 	requestAccountExport
 } from './queries/account-export';
 export type { AccountExport } from './queries/account-export';
+export {
+	listCourseLearnerIds,
+	listReviewOutcomes,
+	listSittingOutcomes,
+	loadCourseTraces
+} from './queries/quality';
+export type { CourseTraces } from './queries/quality';
