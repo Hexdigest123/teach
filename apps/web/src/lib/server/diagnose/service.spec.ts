@@ -1,5 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
-import { effectiveStatuses, makeGraph, POLICY_V2 } from '@teach/core';
+import { effectiveStatuses, makeGraph, POLICY_V1, POLICY_V2 } from '@teach/core';
 import {
 	checkSkillStates,
 	diagnosisValidationByKind,
@@ -200,7 +200,8 @@ describe('the diagnosis on the seeded course under policy version 1', () => {
 			{ from: skillIds.algebra, to: skillIds.matrices }
 		];
 		const graph = makeGraph(Object.values(skillIds), chain);
-		const effective = effectiveStatuses(folds, graph, POLICY_V2);
+		// This course runs under version 1 (see beforeAll).
+		const effective = effectiveStatuses(folds, graph, POLICY_V1);
 		expect(effective.get(skillIds.arithmetic)?.status).toBe('provisional');
 		expect(effective.get(skillIds.algebra)?.status).toBe('provisional');
 		expect(effective.get(skillIds.sets)?.status).toBe('unseen');
@@ -487,7 +488,8 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 		const rows = await listSkillStates(db, owner.id, courseId);
 		const effective = effectiveStatuses(
 			new Map(rows.map((row) => [row.skillId, row.counters])),
-			makeGraph(Object.values(skillIds), chain())
+			makeGraph(Object.values(skillIds), chain()),
+			POLICY_V2
 		);
 		expect(effective.get(skillIds.arithmetic)?.status).toBe('provisional');
 		const report = await checkSkillStates(db, {
