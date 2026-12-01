@@ -35,6 +35,8 @@ export interface NewAttempt {
 	/** The tutor was asked about the item before the answer was sent. */
 	tutored?: boolean;
 	durationMs?: number;
+	/** A validation probe of the diagnosis: kept out of the skill's log. */
+	validation?: boolean;
 	/** Defaults to the policy of the course. */
 	policyVersion?: number;
 }

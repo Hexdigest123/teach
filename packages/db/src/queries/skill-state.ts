@@ -238,13 +238,16 @@ export interface LogFilter {
 /**
  * The attempt log of a learner in a course in the form status derivation reads it: each attempt
  * with the facts of its item, the primary skill and the learner's calendar day. Attempts whose
- * item has no primary skill are not part of any skill's log.
+ * item has no primary skill, and validation probes of the diagnosis, are not part of any skill's
+ * log.
  */
 export async function loadSkillLog(db: Executor, filter: LogFilter): Promise<LogAttempt[]> {
 	const conditions = [eq(attempt.userId, filter.userId), eq(attempt.courseId, filter.courseId)];
 	if (filter.skillId) conditions.push(eq(itemSkill.skillId, filter.skillId));
 	if (filter.attemptId) conditions.push(eq(attempt.id, filter.attemptId));
 	if (!filter.includePending) conditions.push(ne(attempt.outcome, 'pending'));
+	// A validation probe of the diagnosis measures the inferences and must change nothing.
+	conditions.push(eq(attempt.validation, false));
 	const rows = await db
 		.select({
 			id: attempt.id,

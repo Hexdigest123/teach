@@ -107,6 +107,11 @@ export const attempt = pgTable(
 		revealed: boolean('revealed').notNull().default(false),
 		/** The tutor was asked before the answer was sent: help outside the hint ladder. */
 		tutored: boolean('tutored').notNull().default(false),
+		/**
+		 * A validation probe of the diagnosis: asked after the diagnosis settled, to measure its
+		 * inferences. It is not part of the skill's log and changes no status or schedule.
+		 */
+		validation: boolean('validation').notNull().default(false),
 		durationMs: integer('duration_ms'),
 		submittedAt: timestamptz('submitted_at').notNull().defaultNow(),
 		policyVersion: integer('policy_version')

@@ -54,6 +54,10 @@ export interface DiagnosisOptions {
 	wrongToBlock: number;
 	/** A confident wrong answer blocks at once: `diagnosis.block_on_confident_wrong`. */
 	blockOnConfidentWrong: boolean;
+	/** Probes on settled skills after the diagnosis: `diagnosis.validation_probes`. */
+	validationProbes: number;
+	/** Show the answered probes with solutions at the end: `diagnosis.review_at_end`. */
+	reviewAtEnd: boolean;
 }
 
 /** The values of policy version 1. */
@@ -61,7 +65,9 @@ export const defaultDiagnosisOptions: DiagnosisOptions = {
 	highConfidence: 3,
 	maxProbes: MAX_PROBES,
 	wrongToBlock: 1,
-	blockOnConfidentWrong: true
+	blockOnConfidentWrong: true,
+	validationProbes: 0,
+	reviewAtEnd: false
 };
 
 /** The options of a diagnosis under a policy: its `diagnosis` section and the confidence rule. */
@@ -72,7 +78,9 @@ export function diagnosisOptionsOf(
 		highConfidence: policy.mastery.high_confidence,
 		maxProbes: policy.diagnosis.max_probes,
 		wrongToBlock: Math.max(1, policy.diagnosis.wrong_to_block),
-		blockOnConfidentWrong: policy.diagnosis.block_on_confident_wrong
+		blockOnConfidentWrong: policy.diagnosis.block_on_confident_wrong,
+		validationProbes: Math.max(0, policy.diagnosis.validation_probes),
+		reviewAtEnd: policy.diagnosis.review_at_end
 	};
 }
 

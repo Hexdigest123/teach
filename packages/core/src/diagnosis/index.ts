@@ -9,6 +9,8 @@ export {
 } from './engine';
 export type { ProbeChoice, SelectionInput } from './engine';
 export { chosenMisconceptions } from './misconception';
+export { chooseValidationProbes, seedOfText, validationKinds } from './validation';
+export type { ValidationKind, ValidationTarget } from './validation';
 export { defaultDiagnosisOptions, diagnosisOptionsOf, MAX_PROBES } from './types';
 export type {
 	DiagnosisOptions,

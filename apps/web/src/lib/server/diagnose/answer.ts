@@ -33,8 +33,8 @@ export async function ownedSession(
 }
 
 /**
- * Stores the answer to one task as an attempt of the given mode and checks it. The check of the
- * request has two seconds; when it cannot decide in them the check is queued. Answering the same
+ * Stores the answer to one task as an attempt of the given mode and checks it; a validation probe
+ * of the diagnosis is marked as such (`options.validation`). The check of the request has two seconds; when it cannot decide in them the check is queued. Answering the same
  * task twice in a mode with one answer per task returns the first attempt.
  */
 export async function storeAnswer(
@@ -45,7 +45,8 @@ export async function storeAnswer(
 	item: ServerItem,
 	body: AnswerBody,
 	mode: 'diagnose' | 'introduce',
-	existing: Attempt | undefined
+	existing: Attempt | undefined,
+	options: { validation?: boolean } = {}
 ): Promise<Attempt> {
 	const { db } = deps;
 	if (existing) return existing;
@@ -77,7 +78,8 @@ export async function storeAnswer(
 			modality: modalityOf[item.answerType],
 			// "I don't know" is an honest answer: incorrect, with confidence "guessing".
 			confidence: skipped ? 1 : body.confidence,
-			durationMs: body.durationMs
+			durationMs: body.durationMs,
+			validation: options.validation === true
 		});
 	} catch (caught) {
 		if (caught instanceof LearningError && caught.code === 'already_answered') {

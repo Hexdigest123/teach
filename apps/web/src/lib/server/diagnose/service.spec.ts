@@ -2,6 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { effectiveStatuses, makeGraph, POLICY_V2 } from '@teach/core';
 import {
 	checkSkillStates,
+	diagnosisValidationByKind,
 	listSessionAttempts,
 	listSkillStates,
 	listSkills,
@@ -358,5 +359,134 @@ describe('skipping the diagnosis', () => {
 		expect(await listSkillStates(db, owner.id, courseId)).toEqual([]);
 		await startDiagnosis(deps, owner, courseId);
 		expect((await loadDiagnosePage(deps, owner, courseId)).state).toBe('probe');
+	});
+});
+
+describe('the diagnosis under policy version 2 (integration)', () => {
+	let database: TestDatabase;
+	let db: Db;
+	let deps: DiagnoseDeps;
+	let owner: { id: string };
+	let courseId: string;
+	let itemIds: string[];
+	let skillIds: Record<string, string>;
+	const idOf = (key: string) => itemIds[m2Items.findIndex((entry) => entry.key === key)];
+	const keyOf = (itemId: string) => m2Items[itemIds.indexOf(itemId)];
+	const chain = () => [
+		{ from: skillIds.arithmetic, to: skillIds.algebra },
+		{ from: skillIds.algebra, to: skillIds.matrices }
+	];
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+		db = database.db;
+		[owner] = await db
+			.insert(schema.user)
+			.values({ name: 'Owner', email: 'owner@example.org' })
+			.returning();
+		const seeded = await seedM2Course(db, owner.id);
+		courseId = seeded.course.id;
+		itemIds = seeded.itemIds;
+		const skills = await listSkills(db, courseId);
+		skillIds = Object.fromEntries(skills.map((skill) => [skill.slug, skill.id]));
+		// The choice about invertible matrices comes first among the matrix tasks, and its wrong
+		// option "b" names a misconception of the skill.
+		const [named] = await db
+			.insert(schema.misconception)
+			.values({ skillId: skillIds.matrices, label: 'Symmetric means invertible' })
+			.returning();
+		await db.$client.query(
+			`update item set created_at = '2000-01-01', choices = jsonb_set(choices, '{options,1,misconception_id}', to_jsonb($2::text)) where id = $1`,
+			[idOf('choice-invertible'), named.id]
+		);
+		// A held-out task is never a probe nor a confirmation.
+		await db.$client.query('update item set heldout = true where id = $1', [
+			idOf('function-derivative')
+		]);
+		deps = {
+			db,
+			check: { verifier },
+			enqueueCheck: () => Promise.resolve(),
+			enqueueExplanation: () => Promise.resolve(),
+			edges: () => Promise.resolve(chain())
+		};
+	});
+	afterAll(async () => {
+		await database.drop();
+	});
+
+	it('keeps an unsure wrong answer uncertain, names a misconception, asks a validation probe that changes nothing, and confirms with new tasks', async () => {
+		const session = await startDiagnosis(deps, owner, courseId);
+		const asked: { skill: string; itemId: string }[] = [];
+		let page = await loadDiagnosePage(deps, owner, courseId);
+		for (let guard = 0; page.state === 'probe' && guard < 12; guard += 1) {
+			const itemId = page.current.item.id;
+			const { skill, key } = keyOf(itemId);
+			asked.push({ skill, itemId });
+			const validating = asked.filter((entry) => entry.skill === 'arithmetic').length > 0;
+			const base = { sessionId: session.id, itemId };
+			const body =
+				skill === 'python'
+					? { ...base, confidence: 1 as const, skipped: true }
+					: skill === 'sets'
+						? { ...base, confidence: 2 as const, answer: rawAnswer(key, false) }
+						: skill === 'matrices'
+							? { ...base, confidence: 4 as const, answer: rawAnswer(key, false) }
+							: { ...base, confidence: 4 as const, answer: rawAnswer(key, !validating) };
+			expect(await submitProbe(deps, owner, courseId, body)).toEqual({ saved: true });
+			page = await loadDiagnosePage(deps, owner, courseId);
+		}
+		if (page.state !== 'result') throw new Error(`expected the result, got ${page.state}`);
+
+		// Sets was answered wrongly without confidence: probed again with another task.
+		const sets = asked.filter((entry) => entry.skill === 'sets');
+		expect(sets).toHaveLength(2);
+		expect(sets[0].itemId).not.toBe(sets[1].itemId);
+		// The held-out task was never asked.
+		expect(asked.map((entry) => entry.itemId)).not.toContain(idOf('function-derivative'));
+		// Arithmetic was concluded from algebra and asked once more as the validation probe, last.
+		expect(asked.at(-1)?.skill).toBe('arithmetic');
+		expect(asked.filter((entry) => entry.skill === 'arithmetic')).toHaveLength(1);
+		const attempts = await listSessionAttempts(db, session.id);
+		expect(attempts.filter((attempt) => attempt.validation).map((a) => a.itemId)).toEqual([
+			asked.at(-1)?.itemId
+		]);
+
+		expect(page.probes).toBe(asked.length - 1);
+		const byName = (list: { name: string }[]) => list.map((skill) => skill.name).sort();
+		expect(byName(page.known)).toEqual([
+			'Algebra and derivatives',
+			'Arithmetic and probability'
+		]);
+		const matrices = page.notKnown.find((skill) => skill.name.startsWith('Matrices'));
+		expect(matrices?.misconceptionNames).toEqual(['Symmetric means invertible']);
+		expect(page.notKnown.find((skill) => skill.name === 'Solution sets')?.uncertain).toBe(false);
+
+		// The wrong validation answer changed nothing: arithmetic is still provisional by inference.
+		const rows = await listSkillStates(db, owner.id, courseId);
+		const effective = effectiveStatuses(
+			new Map(rows.map((row) => [row.skillId, row.counters])),
+			makeGraph(Object.values(skillIds), chain())
+		);
+		expect(effective.get(skillIds.arithmetic)?.status).toBe('provisional');
+		const report = await checkSkillStates(db, {
+			userId: owner.id,
+			courseId,
+			settings: { edges: chain() }
+		});
+		expect(report.differences).toEqual([]);
+		expect(await diagnosisValidationByKind(db, courseId)).toEqual([
+			{ kind: 'inferred_known', asked: 1, correct: 0 },
+			{ kind: 'blocked', asked: 0, correct: 0 }
+		]);
+
+		// The confirmation asks neither a probe of the diagnosis nor a held-out or old exam task.
+		const check = await startConfirmation(deps, owner, courseId);
+		const planned = (check.plan as { itemIds: string[] }).itemIds;
+		expect(planned).toHaveLength(2);
+		for (const itemId of planned) {
+			expect(attempts.map((attempt) => attempt.itemId)).not.toContain(itemId);
+			expect(itemId).not.toBe(idOf('function-derivative'));
+		}
 	});
 });

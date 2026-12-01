@@ -12,6 +12,7 @@ import {
 } from './engine';
 import { isUsablePlan, planIntroduction } from './introduction';
 import { chosenMisconceptions } from './misconception';
+import { chooseValidationProbes, seedOfText } from './validation';
 import { POLICY_V1, POLICY_V2 } from '../policy';
 import {
 	defaultDiagnosisOptions,
@@ -611,5 +612,46 @@ describe('the misconception of a chosen option', () => {
 		expect(chosenMisconceptions(choices, 'z')).toEqual([]);
 		expect(chosenMisconceptions(choices, { value: 'b' })).toEqual([]);
 		expect(chosenMisconceptions(null, 'b')).toEqual([]);
+	});
+});
+
+describe('validation probes', () => {
+	// s00 <- s01 <- s02 <- s03, and s04 alone.
+	const graph = makeGraph(ids(5), [
+		{ from: 's00', to: 's01' },
+		{ from: 's01', to: 's02' },
+		{ from: 's02', to: 's03' }
+	]);
+	const state = replayDiagnosis(graph, [
+		{ skillId: 's02', ...sure(true) },
+		{ skillId: 's03', ...sure(false) },
+		{ skillId: 's04', ...sure(false) }
+	]);
+	// Settled without being asked: s00 and s01 inferred known; nothing blocked behind s03 or s04.
+
+	it('asks only skills settled without an answer, seeded and replayable', () => {
+		const all = new Set(graph.skills);
+		const picks = chooseValidationProbes(graph, state, all, 1, seedOfText('session-a'));
+		expect(picks).toHaveLength(1);
+		expect(['s00', 's01']).toContain(picks[0]!.skillId);
+		expect(picks[0]!.kind).toBe('inferred_known');
+		expect(chooseValidationProbes(graph, state, all, 1, seedOfText('session-a'))).toEqual(picks);
+		expect(chooseValidationProbes(graph, state, all, 5, 7)).toHaveLength(2);
+		expect(chooseValidationProbes(graph, state, new Set(['s00']), 5, 7)).toEqual([
+			{ skillId: 's00', kind: 'inferred_known' }
+		]);
+		expect(chooseValidationProbes(graph, state, all, 0, 7)).toEqual([]);
+	});
+
+	it('tests blocked skills too, and draws differently for other seeds', () => {
+		const blocked = replayDiagnosis(chain(6), [{ skillId: 's00', ...sure(false) }]);
+		const all = new Set(chain(6).skills);
+		const seen = new Set<string>();
+		for (let seed = 0; seed < 40; seed += 1) {
+			const [pick] = chooseValidationProbes(chain(6), blocked, all, 1, seed);
+			expect(pick?.kind).toBe('blocked');
+			seen.add(pick!.skillId);
+		}
+		expect(seen.size).toBeGreaterThan(1);
 	});
 });

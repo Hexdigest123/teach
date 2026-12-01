@@ -1,0 +1,1 @@
+ALTER TABLE "attempt" ADD COLUMN "validation" boolean DEFAULT false NOT NULL;

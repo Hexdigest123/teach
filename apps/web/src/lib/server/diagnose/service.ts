@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import {
+	chooseValidationProbes,
 	chosenMisconceptions,
 	confirmationOrder,
 	diagnosisOptionsOf,
@@ -8,18 +9,21 @@ import {
 	replayDiagnosis,
 	selectProbe,
 	stopReason,
+	seedOfText,
 	summariseDiagnosis,
 	type DiagnosisOptions,
 	type ProbeAnswer,
 	type RequiresEdge,
 	type SkillGraph,
-	type StopReason
+	type StopReason,
+	type ValidationKind
 } from '@teach/core';
 import {
 	endStudySession,
 	findLatestSessionOfMode,
 	findServerItem,
 	findSessionItemAttempt,
+	findStudySession,
 	listApprovedRequires,
 	listMisconceptionLabels,
 	listAttemptedItemIds,
@@ -64,6 +68,17 @@ interface NamedMisconception {
 	misconception_id: string;
 }
 
+/**
+ * A validation probe: a skill the diagnosis settled without asking, asked after it settled.
+ * `outcome` is filled in when the diagnosis ends; the attempt (`validation`) stays the source.
+ */
+interface ValidationEntry {
+	skill_id: string;
+	item_id: string;
+	kind: ValidationKind;
+	outcome?: Attempt['outcome'];
+}
+
 /** What a diagnosis session keeps in its plan: what it asked and why it ended. */
 interface DiagnosisPlan {
 	schema_version: 1;
@@ -71,6 +86,8 @@ interface DiagnosisPlan {
 	skipped?: boolean;
 	stop?: StopReason | 'learner';
 	misconceptions?: NamedMisconception[];
+	/** Planned when the diagnosis settles; absent before, and under a policy without them. */
+	validation?: ValidationEntry[];
 }
 
 /** Everything about a course that the diagnosis reads, in one place. */
@@ -210,6 +227,69 @@ async function namedMisconceptions(
 	return named;
 }
 
+/** The answers that make the diagnosis: everything but its validation probes. */
+const mainAttempts = (attempts: readonly Attempt[]) =>
+	attempts.filter((attempt) => !attempt.validation);
+
+/** What the session asks for now. */
+type Step =
+	| { kind: 'probe'; itemId: string; validation: boolean; max: number }
+	| { kind: 'waiting'; attemptId: string; max: number }
+	| { kind: 'finish'; stop: StopReason };
+
+/**
+ * The step of an open diagnosis. While it is not settled: the next probe, or a wait for an
+ * answer that is being checked. Once it is settled, the validation probes of the policy are
+ * drawn (seeded by the session, so asking twice gives the same) and written to the plan; they
+ * are asked one after the other, and then the diagnosis ends.
+ */
+async function stepOf(
+	db: DiagnoseDeps['db'],
+	context: Context,
+	session: StudySession,
+	attempts: readonly Attempt[]
+): Promise<Step> {
+	const main = mainAttempts(attempts);
+	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
+	let plan = planOf(session);
+	if (plan.validation === undefined) {
+		const { stop, itemId, state } = nextProbe(context, main);
+		if (stop === null && itemId !== undefined) {
+			return { kind: 'probe', itemId, validation: false, max: maxProbes(context) };
+		}
+		if (pending) return { kind: 'waiting', attemptId: pending.id, max: maxProbes(context) };
+		const asked = new Set(attempts.map((attempt) => attempt.itemId));
+		const available = new Set(
+			[...context.probes.keys()].filter((id) => probeItemOf(context, id, asked) !== undefined)
+		);
+		const targets = chooseValidationProbes(
+			context.graph,
+			state,
+			available,
+			context.options.validationProbes,
+			seedOfText(session.id)
+		);
+		if (targets.length === 0) return { kind: 'finish', stop: stop ?? 'settled' };
+		plan = {
+			...plan,
+			stop: stop ?? 'settled',
+			validation: targets.map((target) => ({
+				skill_id: target.skillId,
+				item_id: probeItemOf(context, target.skillId, asked)!,
+				kind: target.kind
+			}))
+		};
+		await setSessionPlan(db, session.id, plan as never);
+	}
+	const validation = plan.validation ?? [];
+	const max = main.length + validation.length;
+	const answered = new Set(attempts.map((attempt) => attempt.itemId));
+	const next = validation.find((entry) => !answered.has(entry.item_id));
+	if (next) return { kind: 'probe', itemId: next.item_id, validation: true, max };
+	if (pending) return { kind: 'waiting', attemptId: pending.id, max };
+	return { kind: 'finish', stop: plan.stop === 'limit' ? 'limit' : 'settled' };
+}
+
 /** Ends the session with its result and brings the stored skill states up to date. */
 async function finish(
 	deps: DiagnoseDeps,
@@ -226,11 +306,20 @@ async function finish(
 		await endStudySession(db, session.id, { finished: false });
 		return;
 	}
+	const outcomeOf = new Map(
+		attempts.filter((attempt) => attempt.validation).map((a) => [a.itemId, a.outcome])
+	);
+	const current = (await findStudySession(db, session.id)) ?? session;
 	const plan: DiagnosisPlan = {
 		schema_version: 1,
 		itemIds: attempts.map((attempt) => attempt.itemId),
 		stop,
-		misconceptions: await namedMisconceptions(db, context, attempts)
+		misconceptions: await namedMisconceptions(db, context, mainAttempts(attempts)),
+		// A validation probe that was not answered (the learner stopped) is left out.
+		validation: (planOf(current).validation ?? []).flatMap((entry) => {
+			const outcome = outcomeOf.get(entry.item_id);
+			return outcome === undefined ? [] : [{ ...entry, outcome }];
+		})
 	};
 	await setSessionPlan(db, session.id, plan as never);
 	await endStudySession(db, session.id, { finished: true });
@@ -282,31 +371,30 @@ export async function loadDiagnosePage(
 	const attempts = await listSessionAttempts(db, latest.id);
 	if (latest.endedAt !== null) return resultPage(deps, user!, context, latest, attempts);
 
-	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
-	const { stop, itemId } = nextProbe(context, attempts);
-	if (stop !== null || itemId === undefined) {
-		if (pending) {
-			return {
-				state: 'waiting',
-				course: context.course,
-				sessionId: latest.id,
-				answered: attempts.length,
-				max: maxProbes(context),
-				attemptId: pending.id
-			};
-		}
-		await finish(deps, user!, context, latest, attempts, stop ?? 'settled');
-		const ended = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
-		return resultPage(deps, user!, context, ended ?? latest, attempts);
+	const step = await stepOf(db, context, latest, attempts);
+	if (step.kind === 'waiting') {
+		return {
+			state: 'waiting',
+			course: context.course,
+			sessionId: latest.id,
+			answered: attempts.length,
+			max: step.max,
+			attemptId: step.attemptId
+		};
 	}
-	const item = await findServerItem(db, itemId);
+	if (step.kind === 'finish') {
+		await finish(deps, user!, context, latest, attempts, step.stop);
+		const ended = (await findStudySession(db, latest.id)) ?? latest;
+		return resultPage(deps, user!, context, ended, attempts);
+	}
+	const item = await findServerItem(db, step.itemId);
 	if (!item) error(404, 'Not found');
 	return {
 		state: 'probe',
 		course: context.course,
 		sessionId: latest.id,
 		answered: attempts.length,
-		max: maxProbes(context),
+		max: Math.max(step.max, attempts.length + 1),
 		current: taskOf(item, attempts.length + 1, language(context.course), null)
 	};
 }
@@ -318,7 +406,7 @@ async function resultPage(
 	session: StudySession,
 	attempts: readonly Attempt[]
 ): Promise<DiagnosePage> {
-	const answers = answersOf(context, attempts);
+	const answers = answersOf(context, mainAttempts(attempts));
 	const named = planOf(session).misconceptions ?? [];
 	const labels = await listMisconceptionLabels(
 		deps.db,
@@ -420,7 +508,10 @@ export async function stopDiagnosis(deps: DiagnoseDeps, user: User, courseId: st
 	if (!latest) error(409, 'No diagnosis is open');
 	const context = await loadContext(deps, user!, course.id);
 	const attempts = await listSessionAttempts(db, latest.id);
-	await finish(deps, user!, context, latest, attempts, 'learner');
+	// A stop among the validation probes keeps the reason the diagnosis itself ended for.
+	const planned = planOf(latest);
+	const stop = planned.validation !== undefined && planned.stop ? planned.stop : 'learner';
+	await finish(deps, user!, context, latest, attempts, stop);
 }
 
 /**
@@ -440,15 +531,18 @@ export async function submitProbe(
 	if (session.mode !== 'diagnose' || session.endedAt !== null) error(409, 'The diagnosis is over');
 	const context = await loadContext(deps, user!, course.id);
 	const existing = await findSessionItemAttempt(db, session.id, body.itemId);
+	let validation = false;
 	if (!existing) {
 		const attempts = await listSessionAttempts(db, session.id);
-		if (nextProbe(context, attempts).itemId !== body.itemId) {
-			error(404, 'Not found');
-		}
+		const step = await stepOf(db, context, session, attempts);
+		if (step.kind !== 'probe' || step.itemId !== body.itemId) error(404, 'Not found');
+		validation = step.validation;
 	}
 	const item = await findServerItem(db, body.itemId);
 	if (!item || item.courseId !== course.id) error(404, 'Not found');
-	await storeAnswer(deps, user!, course, session, item, body, 'diagnose', existing);
+	await storeAnswer(deps, user!, course, session, item, body, 'diagnose', existing, {
+		validation
+	});
 	return { saved: true };
 }
 
@@ -504,7 +598,7 @@ export async function startConfirmation(
 		error(409, 'There is no diagnosis to confirm');
 	}
 	const attempts = await listSessionAttempts(db, latest.id);
-	const answers = answersOf(context, attempts);
+	const answers = answersOf(context, mainAttempts(attempts));
 	const summary = summariseDiagnosis(
 		context.graph,
 		replayDiagnosis(context.graph, answers, context.options)

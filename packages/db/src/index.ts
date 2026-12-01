@@ -189,7 +189,8 @@ export {
 	setSessionPlan
 } from './queries/diagnosis';
 export type { ItemUse } from './queries/diagnosis';
-export { listMisconceptionLabels } from './queries/diagnosis-result';
+export { diagnosisValidationByKind, listMisconceptionLabels } from './queries/diagnosis-result';
+export type { ValidationTally } from './queries/diagnosis-result';
 export {
 	endStudySession,
 	findStudySession,
