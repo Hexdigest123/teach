@@ -25,6 +25,8 @@ export {
 	taskRoles
 } from './ingest';
 export { invitation } from './invitation';
+export { exposureKinds, itemExposure } from './exposure';
+export type { ExposureKind } from './exposure';
 export { itemFlag, templateBulkReview } from './flag';
 export { item, itemSkill, itemTemplate, templateSkill } from './item';
 export { attempt, feedback, studySession, verdict } from './learning';

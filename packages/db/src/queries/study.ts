@@ -17,6 +17,7 @@ import {
 	studySession,
 	xpEvent
 } from '../schema';
+import { lastExposureTimes } from './item-exposure';
 import { getPolicy } from './policy';
 import { listSkillStates, loadCourseSnapshot } from './skill-state';
 
@@ -310,7 +311,11 @@ export async function listActiveProofItems(
 		.orderBy(asc(item.createdAt), asc(item.id));
 }
 
-/** When the learner last attempted each item, in milliseconds. */
+/**
+ * When the learner last saw each item, in milliseconds: the last attempt, or the last time it was
+ * read as a worked example in an introduction (`item_exposure`), whichever is later. Variant
+ * selection treats a read example like an answered task.
+ */
 export async function lastAttemptTimes(
 	db: Executor,
 	userId: string,
@@ -321,7 +326,12 @@ export async function lastAttemptTimes(
 		.from(attempt)
 		.where(and(eq(attempt.userId, userId), eq(attempt.courseId, courseId)))
 		.groupBy(attempt.itemId);
-	return new Map(rows.map((row) => [row.itemId, new Date(row.at).getTime()]));
+	const seen = await lastExposureTimes(db, userId, courseId);
+	for (const row of rows) {
+		const at = new Date(row.at).getTime();
+		seen.set(row.itemId, Math.max(at, seen.get(row.itemId) ?? at));
+	}
+	return seen;
 }
 
 export interface StudySettings {

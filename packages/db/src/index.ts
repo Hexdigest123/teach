@@ -146,6 +146,7 @@ export type {
 export { LearningError } from './queries/learning-error';
 export type { LearningErrorCode } from './queries/learning-error';
 export { getLatestPolicy, getPolicy, insertPolicy } from './queries/policy';
+export { lastExposureTimes, listSeenItemIds, recordExposure } from './queries/item-exposure';
 export type { NewPolicy, Policy } from './queries/policy';
 export {
 	assertSkillsInCourse,

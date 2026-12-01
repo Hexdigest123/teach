@@ -63,6 +63,7 @@ export const accountDataPlan = {
 	passkey: { ...own(), omit: ['public_key'] },
 	account_export: own(),
 	attempt: own(),
+	item_exposure: own(),
 	attempt_asset: own(),
 	study_session: own(),
 	review_log: own(),
