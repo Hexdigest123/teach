@@ -70,6 +70,12 @@ export const itemTemplate = pgTable(
 		hints: jsonb('hints').$type<VersionedJson>(),
 		/** The worked solution with placeholders; `{{answer}}` stands for the solver's answer. */
 		solutionTemplateMd: text('solution_template_md'),
+		/**
+		 * The worked solution as steps, each with the principle that justifies it:
+		 * `{ schema_version, steps: [{ text_md, principle }] }`, with placeholders like the solution.
+		 * Worked examples have it; the faded and completion items of an introduction are cut from it.
+		 */
+		workedSteps: jsonb('worked_steps').$type<VersionedJson>(),
 		expectedSeconds: integer('expected_seconds').notNull().default(120),
 		originSourceTaskId: uuid('origin_source_task_id'),
 		/**
@@ -100,6 +106,7 @@ export const itemTemplate = pgTable(
 		check('item_template_distractors', hasSchemaVersionOrNull(table.distractors)),
 		check('item_template_rubric', hasSchemaVersionOrNull(table.rubric)),
 		check('item_template_hints', hasSchemaVersionOrNull(table.hints)),
+		check('item_template_worked_steps', hasSchemaVersionOrNull(table.workedSteps)),
 		check('item_template_origin_extract', hasSchemaVersionOrNull(table.originExtract)),
 		check('item_template_validation_report', hasSchemaVersionOrNull(table.validationReport)),
 		index('item_template_course_status_idx').on(table.courseId, table.status)
@@ -156,6 +163,8 @@ export const item = pgTable(
 		checkerSpec: jsonb('checker_spec').$type<CheckerSpec>().notNull(),
 		referenceSolutionMd: text('reference_solution_md'),
 		hints: jsonb('hints').$type<VersionedJson>(),
+		/** The template's worked steps for this variant's parameters; server only, like the solution. */
+		workedSteps: jsonb('worked_steps').$type<VersionedJson>(),
 		choices: jsonb('choices').$type<ItemChoices>(),
 		tests: jsonb('tests').$type<ItemTests>(),
 		expectedSeconds: integer('expected_seconds').notNull().default(120),
@@ -184,6 +193,7 @@ export const item = pgTable(
 		check('item_expected_schema_version', hasSchemaVersionOrNull(table.expected)),
 		check('item_checker_spec_schema_version', hasSchemaVersion(table.checkerSpec)),
 		check('item_hints_schema_version', hasSchemaVersionOrNull(table.hints)),
+		check('item_worked_steps_schema_version', hasSchemaVersionOrNull(table.workedSteps)),
 		check('item_choices_schema_version', hasSchemaVersionOrNull(table.choices)),
 		check('item_tests_schema_version', hasSchemaVersionOrNull(table.tests)),
 		index('item_course_status_idx').on(table.courseId, table.status)

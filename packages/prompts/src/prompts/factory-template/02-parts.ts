@@ -5,6 +5,7 @@ export default `The parts of a template.
 - "solver_code": Python source that defines solve(p), where p is the dict that generate returned, and returns {"answer": value}. The value has the form of the answer primitive (see the checker part). The solver computes; it does not look anything up or guess. Never change p.
 - "hints": up to three hints, from a nudge towards the method to nearly the whole step, none of them the answer itself. Hints may use {{name}} placeholders.
 - "solution_template_md": the worked solution in the language of the course, with {{name}} placeholders for parameters and {{answer}} for the solver's answer.
+- "worked_steps": for a worked example, the same solution cut into its steps, in order, at least two; for every other purpose an empty list. Each step has "text_md", what is done in that step with {{name}} and {{answer}} placeholders like the solution, and "principle", the rule, theorem or definition that justifies it, named in a few words without the numbers of the task (for example "Eigenvalues are the roots of the characteristic polynomial"). The last step reaches the answer. Steps that rest on the same principle name it with the same words.
 - "expected_seconds": how long a prepared student needs, a whole number of seconds between 20 and 900.
 - "target_level": recall, apply or analyse.
 

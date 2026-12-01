@@ -89,6 +89,11 @@ export interface ItemKey {
 	/** The hint ladder. Each rung reveals more than the one before, so none is public. */
 	hints: VersionedJson | null;
 	referenceSolutionMd: string | null;
+	/**
+	 * The worked solution as steps with the principle of each: `{ schema_version, steps: [{
+	 * text_md, principle }] }`. Worked examples have it; it reveals the answer like the solution.
+	 */
+	workedSteps?: VersionedJson | null;
 	/** The generator's parameters can reveal the solution. */
 	params: VersionedJson;
 	/** The hidden tests of a code item. */

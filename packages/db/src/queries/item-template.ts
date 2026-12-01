@@ -35,6 +35,7 @@ export interface NewItemTemplate {
 	rubric?: VersionedJson;
 	hints?: VersionedJson;
 	solutionTemplateMd?: string;
+	workedSteps?: VersionedJson;
 	originSourceTaskId?: string;
 	originExtract?: VersionedJson;
 	expectedSeconds?: number;

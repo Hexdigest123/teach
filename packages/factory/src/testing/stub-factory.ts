@@ -59,6 +59,7 @@ interface TemplateAnswer {
 	distractors: { misconception_id: string; solver_code: string }[];
 	hints: string[];
 	solution_template_md: string;
+	worked_steps: { text_md: string; principle: string }[];
 	expected_seconds: number;
 }
 
@@ -84,7 +85,7 @@ function eigenvalueIds(body: string): string | undefined {
 
 /** A skill the stub does not know how to write a solver for: its answer is code, which the factory does not make. */
 function unsupported(
-	base: Pick<TemplateAnswer, 'target_level' | 'hints' | 'expected_seconds'>
+	base: Pick<TemplateAnswer, 'target_level' | 'hints' | 'expected_seconds' | 'worked_steps'>
 ): TemplateAnswer {
 	return {
 		...base,
@@ -125,7 +126,29 @@ function template(body: string, request: ModelRequest): TemplateAnswer {
 				'Solve the equation step by step.'
 			)
 		],
-		expected_seconds: 180
+		expected_seconds: 180,
+		// A worked example comes in steps, each with its principle; other purposes have none.
+		worked_steps:
+			purpose === 'worked_example'
+				? [
+						{
+							text_md: pick(
+								locale,
+								'Wir lesen ab, was gegeben ist und was gesucht wird.',
+								'We read off what is given and what is asked for.'
+							),
+							principle: pick(locale, 'Definition des Begriffs', 'Definition of the concept')
+						},
+						{
+							text_md: pick(
+								locale,
+								'Wir wenden das Verfahren an und erhalten {{answer}}.',
+								'We apply the method and obtain {{answer}}.'
+							),
+							principle: pick(locale, 'Satz des Verfahrens', 'Theorem behind the method')
+						}
+					]
+				: []
 	};
 	void request;
 

@@ -10,7 +10,7 @@ import { createGateModels } from './models';
 import { materialHash, planUnits } from './plan';
 import { readTemplateOutput, type TemplateOutput } from './template-output';
 import { stubFactoryAdapter } from './testing';
-import { choicesFromParams, hintRungsOf, renderWith } from './variants';
+import { choicesFromParams, hintRungsOf, renderSteps, renderWith } from './variants';
 
 const task = (id: string, solution: string | null = 'the solution'): FactoryTask => ({
 	id,
@@ -167,6 +167,7 @@ const output = (overrides: Partial<TemplateOutput> = {}): TemplateOutput => ({
 	distractors: [],
 	hints: ['one', 'two'],
 	solution_template_md: 'It is {{answer}}.',
+	worked_steps: [],
 	expected_seconds: 120,
 	...overrides
 });
@@ -267,6 +268,40 @@ describe('readTemplateOutput', () => {
 });
 
 describe('variants helpers', () => {
+	it('keeps the worked steps of an example with their principles, two at least', () => {
+		const steps = [
+			{ text_md: ' Set up $p(x)$. ', principle: 'Characteristic polynomial' },
+			{ text_md: 'The roots are {{answer}}.', principle: 'Eigenvalues are its roots' },
+			{ text_md: 'No principle', principle: ' ' }
+		];
+		const read = readTemplateOutput(output({ worked_steps: steps }), {
+			skillLevel: 'apply',
+			misconceptions: []
+		});
+		expect(read).toMatchObject({
+			ok: true,
+			draft: {
+				workedSteps: {
+					schema_version: 1,
+					steps: [
+						{ text_md: 'Set up $p(x)$.', principle: 'Characteristic polynomial' },
+						{ text_md: 'The roots are {{answer}}.', principle: 'Eigenvalues are its roots' }
+					]
+				}
+			}
+		});
+		const one = readTemplateOutput(output({ worked_steps: steps.slice(0, 1) }), {
+			skillLevel: 'apply',
+			misconceptions: []
+		});
+		expect(one).toMatchObject({ ok: true, draft: { workedSteps: null } });
+		expect(renderSteps({ steps: steps.slice(1, 2) }, {}, 3)).toEqual({
+			schema_version: 1,
+			steps: [{ text_md: 'The roots are 3.', principle: 'Eigenvalues are its roots' }]
+		});
+		expect(renderSteps(null, {}, 3)).toBeNull();
+	});
+
 	it('reads the hints of a template in both shapes as rungs from 1', () => {
 		expect(hintRungsOf({ schema_version: 1, rungs: ['a', 'b'] })).toEqual([
 			{ rung: 1, text_md: 'a' },

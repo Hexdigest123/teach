@@ -10,7 +10,8 @@ import {
 	type CheckerSpec,
 	type GatePorts,
 	type ItemChoices,
-	type Json
+	type Json,
+	type VersionedJson
 } from '@teach/core';
 import {
 	existingVariants,
@@ -80,6 +81,23 @@ export function hintRungsOf(hints: unknown): { rung: number; text_md: string }[]
 		const { rung, text_md } = (entry ?? {}) as { rung?: unknown; text_md?: unknown };
 		return typeof rung === 'number' && typeof text_md === 'string' ? [{ rung, text_md }] : [];
 	});
+}
+
+/** The worked steps of a template for one set of parameters, or null when it has none. */
+export function renderSteps(
+	workedSteps: unknown,
+	params: Json,
+	answer: Json
+): VersionedJson | null {
+	const steps = (workedSteps as { steps?: unknown } | null)?.steps;
+	if (!Array.isArray(steps)) return null;
+	const rendered = steps.flatMap((entry: unknown) => {
+		const { text_md, principle } = (entry ?? {}) as { text_md?: unknown; principle?: unknown };
+		return typeof text_md === 'string' && typeof principle === 'string'
+			? [{ text_md: renderWith(text_md, params, answer), principle }]
+			: [];
+	});
+	return rendered.length === 0 ? null : { schema_version: 1, steps: rendered };
 }
 
 /** The text of a template for one set of parameters: `{{answer}}` is the solver's answer. */
@@ -234,6 +252,7 @@ export async function generateVariants(
 								}))
 							}
 						: null,
+				workedSteps: renderSteps(row.workedSteps, draw.output.params, draw.output.answer),
 				choices: choicesFromParams(row.answerType, draw.output.params),
 				expectedSeconds: row.expectedSeconds
 			});

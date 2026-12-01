@@ -35,6 +35,7 @@ export interface NewItem {
 	checkerSpec: CheckerSpec;
 	referenceSolutionMd?: string | null;
 	hints?: VersionedJson | null;
+	workedSteps?: VersionedJson | null;
 	choices?: ItemChoices | null;
 	tests?: ItemTests | null;
 	/** Defaults to the template's estimate. */
@@ -106,6 +107,7 @@ export function toServerItem(row: ItemRow, skillIds: string[]): ServerItem {
 			checkerSpec: row.checkerSpec,
 			hints: row.hints,
 			referenceSolutionMd: row.referenceSolutionMd,
+			workedSteps: row.workedSteps,
 			params: row.params,
 			hiddenTests: Array.isArray(row.tests?.hidden) ? row.tests.hidden : []
 		},

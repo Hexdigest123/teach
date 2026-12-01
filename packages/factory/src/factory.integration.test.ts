@@ -213,7 +213,7 @@ describe.skipIf(!servicesAvailable())('the item factory on the fixture course', 
 
 		const templates = await listItemTemplates(database.db, courseId);
 		expect(templates.every((t) => t.status === 'draft' && t.createdBy === 'model')).toBe(true);
-		expect(templates.every((t) => t.promptVersion === 'factory.template@1')).toBe(true);
+		expect(templates.every((t) => t.promptVersion === 'factory.template@2')).toBe(true);
 		// Templates made from a source task remember it; the lecturer's answer could be read for two.
 		const fromTasks = templates.filter((t) => t.originSourceTaskId !== null);
 		expect(fromTasks.length).toBeGreaterThanOrEqual(3);

@@ -241,6 +241,8 @@ export interface NewVariant {
 	checkerSpec: CheckerSpec;
 	referenceSolutionMd: string | null;
 	hints: VersionedJson | null;
+	/** The worked steps of the template, rendered for this variant; null when it has none. */
+	workedSteps?: VersionedJson | null;
 	choices: ItemChoices | null;
 	expectedSeconds: number;
 }

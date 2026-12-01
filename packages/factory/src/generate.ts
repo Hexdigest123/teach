@@ -237,6 +237,7 @@ export async function generateSkillTemplates(
 			distractors: draft.distractors,
 			...(draft.hints === null ? {} : { hints: draft.hints }),
 			solutionTemplateMd: draft.solutionTemplateMd,
+			...(draft.workedSteps === null ? {} : { workedSteps: draft.workedSteps }),
 			expectedSeconds: draft.expectedSeconds,
 			...(unit.origin && unit.task !== null ? { originSourceTaskId: unit.task.id } : {}),
 			...(origin === null

@@ -21,6 +21,7 @@ export interface TemplateOutput {
 	distractors: { misconception_id: string; solver_code: string }[];
 	hints: string[];
 	solution_template_md: string;
+	worked_steps: { text_md: string; principle: string }[];
 	expected_seconds: number;
 }
 
@@ -35,6 +36,8 @@ export interface DraftTemplate {
 	distractors: VersionedJson;
 	hints: VersionedJson | null;
 	solutionTemplateMd: string;
+	/** `{ schema_version, steps: [{ text_md, principle }] }`, or null without at least two steps. */
+	workedSteps: VersionedJson | null;
 	expectedSeconds: number;
 	/** Wrong-answer solvers that named a misconception that is not in the catalogue, and were left out. */
 	droppedDistractors: number;
@@ -99,6 +102,10 @@ export function readTemplateOutput(
 		.filter((hint) => hint !== '')
 		.slice(0, 3)
 		.map((text_md, index) => ({ rung: index + 1, text_md }));
+	// A worked example is read step by step: each step names the principle that justifies it.
+	const steps = (output.worked_steps ?? [])
+		.map((step) => ({ text_md: step.text_md.trim(), principle: step.principle.trim() }))
+		.filter((step) => step.text_md !== '' && step.principle !== '');
 	const seconds = Math.round(output.expected_seconds);
 	return {
 		ok: true,
@@ -117,6 +124,7 @@ export function readTemplateOutput(
 			distractors: { schema_version: 1, items },
 			hints: rungs.length === 0 ? null : { schema_version: 1, rungs },
 			solutionTemplateMd: output.solution_template_md,
+			workedSteps: steps.length < 2 ? null : { schema_version: 1, steps },
 			expectedSeconds: Math.min(
 				MAX_SECONDS,
 				Math.max(MIN_SECONDS, Number.isFinite(seconds) ? seconds : 120)
