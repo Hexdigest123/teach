@@ -6,6 +6,8 @@ docs/
 
 # uploaded files of the development server
 data/
+# course snapshots of `teach seed export`: the text of course material
+/seeds/
 # The settings page of a person's data is source, not storage.
 !apps/web/src/routes/settings/data/
 

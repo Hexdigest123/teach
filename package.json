@@ -34,6 +34,7 @@
 		"test:e2e:isolation": "bun run --filter @teach/web test:e2e:isolation",
 		"ci": "bun run lint && bun run check && bun run test && bun run build",
 		"teach": "bun --env-file=.env apps/cli/src/main.ts",
+		"seed:learners": "bun --env-file=.env apps/web/scripts/seed-learners.ts",
 		"runner:dev": "REQUIRE_SANDBOX=false RUNNER_PORT=${RUNNER_PORT:-8002} uv run --project services/runner python -m runner",
 		"lean:dev": "REQUIRE_SANDBOX=false LEAN_PORT=${LEAN_PORT:-8003} uv run --project services/lean python -m lean_service",
 		"lean:golden": "bun --env-file=.env apps/worker/src/lean-cli.ts golden",
