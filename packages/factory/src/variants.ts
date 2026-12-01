@@ -100,6 +100,47 @@ export function renderSteps(
 	return rendered.length === 0 ? null : { schema_version: 1, steps: rendered };
 }
 
+/**
+ * The options of a choice item with the misconception each wrong option stands for. A wrong-answer
+ * solver of the template names a misconception of the skill's catalogue (`misconception_id` in
+ * the template's distractors, in the order the program runs them); the option it picks for this
+ * draw carries that id, which the diagnosis records when the option is chosen with confidence.
+ * An option that is part of the right answer is never tagged, and the first tag wins.
+ */
+export function tagMisconceptions(
+	choices: ItemChoices | null,
+	distractors: unknown,
+	outputs: CaseOutput['distractors'],
+	answer: Json
+): ItemChoices | null {
+	if (choices?.options === undefined) return choices;
+	const items = (distractors as { items?: unknown } | null)?.items;
+	if (!Array.isArray(items)) return choices;
+	const ids = (value: Json | undefined): string[] =>
+		(Array.isArray(value) ? value : [value]).flatMap((entry) =>
+			typeof entry === 'string' ? [entry] : []
+		);
+	const right = new Set(ids(answer));
+	const tags = new Map<string, string>();
+	outputs.forEach((output, index) => {
+		const misconception = (items[index] as { misconception_id?: unknown } | undefined)
+			?.misconception_id;
+		if (typeof misconception !== 'string' || misconception === '') return;
+		for (const picked of ids(output.answer))
+			if (!right.has(picked) && !tags.has(picked)) tags.set(picked, misconception);
+	});
+	if (tags.size === 0) return choices;
+	return {
+		...choices,
+		options: choices.options.map((option) => {
+			const tag = tags.get(option.id);
+			return tag === undefined || option.misconception_id !== undefined
+				? option
+				: { ...option, misconception_id: tag };
+		})
+	};
+}
+
 /** The text of a template for one set of parameters: `{{answer}}` is the solver's answer. */
 export function renderWith(text: string, params: Json, answer: Json): string {
 	const named =
@@ -258,7 +299,12 @@ export async function generateVariants(
 							}
 						: null,
 				workedSteps: renderSteps(row.workedSteps, draw.output.params, draw.output.answer),
-				choices: choicesFromParams(row.answerType, draw.output.params),
+				choices: tagMisconceptions(
+					choicesFromParams(row.answerType, draw.output.params),
+					row.distractors,
+					draw.output.distractors,
+					draw.output.answer
+				),
 				expectedSeconds: row.expectedSeconds
 			});
 		});

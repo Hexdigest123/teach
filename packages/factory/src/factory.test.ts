@@ -10,7 +10,13 @@ import { createGateModels } from './models';
 import { materialHash, planUnits } from './plan';
 import { readTemplateOutput, taskKindOf, type TemplateOutput } from './template-output';
 import { stubFactoryAdapter } from './testing';
-import { choicesFromParams, hintRungsOf, renderSteps, renderWith } from './variants';
+import {
+	choicesFromParams,
+	hintRungsOf,
+	renderSteps,
+	renderWith,
+	tagMisconceptions
+} from './variants';
 
 const task = (id: string, solution: string | null = 'the solution'): FactoryTask => ({
 	id,
@@ -315,6 +321,44 @@ describe('variants helpers', () => {
 			steps: [{ text_md: 'The roots are 3.', principle: 'Eigenvalues are its roots' }]
 		});
 		expect(renderSteps(null, {}, 3)).toBeNull();
+	});
+
+	it('tags the option a wrong-answer solver picks with the misconception of the catalogue it stands for', () => {
+		const choices = {
+			schema_version: 1,
+			multiple: false,
+			options: [
+				{ id: 'a', text_md: 'right' },
+				{ id: 'b', text_md: 'swapped' },
+				{ id: 'c', text_md: 'other' }
+			]
+		};
+		const distractors = {
+			schema_version: 1,
+			items: [
+				{ misconception: 'Swaps the condition', misconception_id: 'm1', solver: '' },
+				{ misconception: 'Not in the catalogue', solver: '' },
+				{ misconception: 'Picks the right one', misconception_id: 'm3', solver: '' }
+			]
+		};
+		const tagged = tagMisconceptions(
+			choices,
+			distractors,
+			[
+				{ misconception: 'Swaps the condition', answer: 'b' },
+				{ misconception: 'Not in the catalogue', answer: 'c' },
+				{ misconception: 'Picks the right one', answer: 'a' }
+			],
+			'a'
+		);
+		expect(tagged?.options).toEqual([
+			{ id: 'a', text_md: 'right' },
+			{ id: 'b', text_md: 'swapped', misconception_id: 'm1' },
+			{ id: 'c', text_md: 'other' }
+		]);
+		// Not a choice item, or no distractors: nothing changes.
+		expect(tagMisconceptions(null, distractors, [], 'a')).toBeNull();
+		expect(tagMisconceptions(choices, null, [], 'a')).toBe(choices);
 	});
 
 	it('reads the hints of a template in both shapes as rungs from 1', () => {
