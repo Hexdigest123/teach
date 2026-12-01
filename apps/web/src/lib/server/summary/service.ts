@@ -15,7 +15,7 @@ import {
 	findUserById,
 	getGameSetting,
 	getGameState,
-	getLatestPolicy,
+	getPolicy,
 	isFirstFinishedOfDay,
 	listBadges,
 	listDueDays,
@@ -39,7 +39,7 @@ import type {
 	SummaryQuest,
 	XpPart
 } from '#lib/summary/types.ts';
-import { currentRules } from '../game/view.ts';
+import { rulesOfPolicy } from '../game/view.ts';
 import { memberMayDo } from '../courses/access.ts';
 
 type User = { id: string } | null;
@@ -84,10 +84,12 @@ async function movedSkills(
 	db: Db,
 	session: { userId: string; courseId: string },
 	attemptIds: ReadonlySet<string>,
-	examDate: string | null
+	course: { examDate: string | null; policyVersion: number }
 ): Promise<{ moved: MovedSkill[]; mastered: GameStatusChange[] }> {
-	const policy = await getLatestPolicy(db);
-	if (!policy) return { moved: [], mastered: [] };
+	// The course's policy, as the status fold of the course reads it; never the newest one.
+	const policy = await getPolicy(db, course.policyVersion);
+	if (!policy) throw new Error(`policy version ${course.policyVersion} is not stored`);
+	const examDate = course.examDate;
 	const params = policy.params as unknown as PolicyParams;
 	const snapshot = await loadCourseSnapshot(db, session.courseId, { examDate });
 	const log = await loadSkillLog(db, { userId: session.userId, courseId: session.courseId });
@@ -159,9 +161,11 @@ async function gameOf(
 	db: Db,
 	session: { id: string; userId: string; startedAt: Date; finishedAt: Date },
 	attemptIds: ReadonlySet<string>,
-	timeZone: string
+	timeZone: string,
+	policyVersion: number
 ): Promise<SummaryGame> {
-	const rules = await currentRules(db);
+	// The session belongs to one course: its game rules are that course's policy.
+	const rules = await rulesOfPolicy(db, policyVersion);
 	const events = (await listXpEvents(db, session.userId, 5000)).filter(
 		(event) =>
 			(event.attemptId !== null && attemptIds.has(event.attemptId)) ||
@@ -237,7 +241,10 @@ export async function loadSessionSummary(
 	const attempts = await listSessionAttempts(db, session.id);
 	const attemptIds = new Set(attempts.map((attempt) => attempt.id));
 
-	const { moved, mastered } = await movedSkills(db, session, attemptIds, membership.examDate);
+	const { moved, mastered } = await movedSkills(db, session, attemptIds, {
+		examDate: membership.examDate,
+		policyVersion: membership.course.policyVersion
+	});
 	await countSession(
 		db,
 		{ id: session.id, userId: user.id, courseId: session.courseId, finishedAt },
@@ -277,7 +284,8 @@ export async function loadSessionSummary(
 						db,
 						{ id: session.id, userId: user.id, startedAt: session.startedAt, finishedAt },
 						attemptIds,
-						timeZone
+						timeZone,
+						membership.course.policyVersion
 					)
 	};
 }

@@ -26,12 +26,13 @@ import {
 	type SkillLast,
 	type XpEvent
 } from '@teach/core';
-import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
 import {
 	attempt,
 	badgeAward,
 	course,
+	courseMember,
 	gameState,
 	itemSkill,
 	studySession,
@@ -61,6 +62,24 @@ async function personOf(db: Executor, userId: string) {
 		.limit(1);
 	if (!row) throw new Error('user not found');
 	return row;
+}
+
+/**
+ * The policy version whose game rules a person's game stands under. The game runs across courses,
+ * so no single course decides: it is the version of the stored game state, which a rebuild sets to
+ * the newest version among the person's attempts, sessions and milestones (the version their XP,
+ * streak and badges were last derived under). Without a game state, the newest version among the
+ * courses the person is a member of, which their first event will carry; null when they have neither.
+ */
+export async function gamePolicyVersion(db: Executor, userId: string): Promise<number | null> {
+	const state = await getGameState(db, userId);
+	if (state) return state.policyVersion;
+	const [row] = await db
+		.select({ version: sql<number | null>`max(${course.policyVersion})` })
+		.from(courseMember)
+		.innerJoin(course, eq(course.id, courseMember.courseId))
+		.where(and(eq(courseMember.userId, userId), isNull(course.deletedAt)));
+	return row?.version ?? null;
 }
 
 /** The game rules of each policy version in use, read from the policy table. */

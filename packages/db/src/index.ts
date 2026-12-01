@@ -289,6 +289,7 @@ export {
 export {
 	applyAttemptXp,
 	applyFinishedSession,
+	gamePolicyVersion,
 	getGameState,
 	listBadges,
 	listXpEvents,

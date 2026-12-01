@@ -19,8 +19,10 @@ import {
 	type StreakState
 } from '@teach/core';
 import {
+	gamePolicyVersion,
 	getGameState,
 	getLatestPolicy,
+	getPolicy,
 	listBadges,
 	listDueDays,
 	listGoalDays,
@@ -79,11 +81,25 @@ export interface GameViewInput {
 	introducibleToday: boolean;
 }
 
-/** The rules of the newest policy. */
-export async function currentRules(db: Executor): Promise<GameRules> {
-	const policy = await getLatestPolicy(db);
-	if (!policy) throw new Error('no policy');
+/** The game rules of one policy version; a version that is not stored is an error, not a fallback. */
+export async function rulesOfPolicy(db: Executor, version: number): Promise<GameRules> {
+	const policy = await getPolicy(db, version);
+	if (!policy) throw new Error(`policy version ${version} is not stored`);
 	return gameRules(policy.params as unknown as PolicyParams);
+}
+
+/**
+ * The game rules of a person. The game runs across courses, so it reads the policy its own state
+ * stands under (`gamePolicyVersion`: the version the last rebuild derived XP, streak and badges
+ * with, else the newest among the person's courses). Only a person with neither a game nor a
+ * course reads the newest policy; nothing of theirs is counted under it.
+ */
+export async function personRules(db: Executor, userId: string): Promise<GameRules> {
+	const version = await gamePolicyVersion(db, userId);
+	if (version !== null) return rulesOfPolicy(db, version);
+	const latest = await getLatestPolicy(db);
+	if (!latest) throw new Error('no policy is stored');
+	return gameRules(latest.params as unknown as PolicyParams);
 }
 
 const STRIP_DAYS = 7;
@@ -128,7 +144,7 @@ export async function loadGameView(
 ): Promise<GameView> {
 	const { userId, timeZone, now } = input;
 	const today = localDay(now, timeZone);
-	const rules = await currentRules(db);
+	const rules = await personRules(db, userId);
 	const state = await getGameState(db, userId);
 	const week = weekStart(today);
 
