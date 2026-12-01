@@ -6,6 +6,7 @@ import {
 	listSessionAttempts,
 	listSkillStates,
 	recordPathPasses,
+	startFollowerSession,
 	startStudySession,
 	type Db,
 	type StudySession
@@ -263,7 +264,7 @@ export async function nextLessonRound(
 	lesson: LessonPlan
 ): Promise<StudySession | null> {
 	const next = (mode: 'practice' | 'check', itemIds: string[], round: number) =>
-		startStudySession(db, {
+		startFollowerSession(db, session, {
 			userId: session.userId,
 			courseId: session.courseId,
 			mode,

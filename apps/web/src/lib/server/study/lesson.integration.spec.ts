@@ -4,7 +4,9 @@ import {
 	createItem,
 	createItemTemplate,
 	createSkill,
+	findCourse,
 	findStudySession,
+	listStudySessions,
 	listXpEvents,
 	schema,
 	type Db
@@ -14,7 +16,8 @@ import { VerifierUnavailableError, type CheckResult, type VerifierClient } from 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadPath, nodeByKey } from '../path/load.ts';
 import { loadSessionSummary } from '../summary/service.ts';
-import { startNode } from './lesson.ts';
+import { advanceFrom } from './advance.ts';
+import { nextLessonRound, startNode } from './lesson.ts';
 import { parsePlan } from './plan.ts';
 import { completeSession, loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
 
@@ -143,6 +146,26 @@ describe('the lessons of the lesson path', () => {
 		throw new Error('the session did not end');
 	}
 
+	/**
+	 * Answers every task of a session, wrongly the ones at the positions in `wrong`, without opening
+	 * the page once more after the last: nothing has moved on to what follows yet.
+	 */
+	async function answerAll(sessionId: string, wrong: number[] = []): Promise<void> {
+		for (let turn = 0; turn < 20; turn++) {
+			const page = await loadStudyPage(deps, learner, courseId, sessionId);
+			if (page.state !== 'session' || page.finished) throw new Error('expected an open task');
+			const task = page.current!;
+			await submitAnswer(deps, learner, courseId, {
+				sessionId,
+				itemId: task.item.id,
+				answer: [wrong.includes(task.position) ? 'no' : 'yes'],
+				...(page.mode === 'check' ? { confidence: 3 as const } : {})
+			});
+			if (page.answered + 1 >= page.total) return;
+		}
+		throw new Error('the session did not end');
+	}
+
 	const key = (skillId: string, step: string) => `skill:${skillId}:${step}`;
 	const current = async () => (await loadPath(db, learner.id, courseId)).current;
 
@@ -229,5 +252,27 @@ describe('the lessons of the lesson path', () => {
 		if (again.kind !== 'session') throw new Error('expected a session');
 		expect(parsePlan(again.session.plan).lesson).toMatchObject({ replay: true });
 		expect(nodeByKey(await loadPath(db, learner.id, courseId), chest)?.state).toBe('done');
+	});
+
+	it('starts one next round when a round is finished twice at once', async () => {
+		const replay = await startNode(deps, learner, courseId, key(first, 'practice-1'));
+		if (replay.kind !== 'session') throw new Error('expected a session');
+		await answerAll(replay.session.id, [1]);
+		const finished = (await findStudySession(db, replay.session.id))!;
+		const plan = parsePlan(finished.plan);
+		// A double submit, or a second tab: both decide on the next round before either started it.
+		const [one, two] = await Promise.all([
+			nextLessonRound(db, finished, plan, plan.lesson!),
+			nextLessonRound(db, finished, plan, plan.lesson!)
+		]);
+		expect(parsePlan(one!.plan).lesson).toMatchObject({ round: 2 });
+		const course = (await findCourse(db, courseId))!;
+		expect((await advanceFrom(db, course, finished))?.id).toBe(one?.id);
+		expect(one).not.toBeNull();
+		expect(two?.id).toBe(one?.id);
+		const followers = (await listStudySessions(db, learner.id, courseId)).filter(
+			(other) => parsePlan(other.plan).parent === replay.session.id
+		);
+		expect(followers).toHaveLength(1);
 	});
 });

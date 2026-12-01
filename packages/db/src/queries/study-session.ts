@@ -1,5 +1,5 @@
 import type { AttemptMode } from '@teach/core';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
 import { studySession } from '../schema';
 import type { Versioned } from '../schema';
@@ -20,6 +20,49 @@ export async function startStudySession(
 ): Promise<StudySession> {
 	const [row] = await db.insert(studySession).values(input).returning();
 	return row!;
+}
+
+/**
+ * The session that follows another: the one whose plan names it as its `parent`, the first if
+ * there were ever two. Undefined when none was started.
+ */
+export async function findFollowerSession(
+	db: Executor,
+	parent: Pick<StudySession, 'id' | 'userId' | 'courseId'>
+): Promise<StudySession | undefined> {
+	const [row] = await db
+		.select()
+		.from(studySession)
+		.where(
+			and(
+				eq(studySession.userId, parent.userId),
+				eq(studySession.courseId, parent.courseId),
+				sql`${studySession.plan}->>'parent' = ${parent.id}`
+			)
+		)
+		.orderBy(studySession.startedAt, studySession.id)
+		.limit(1);
+	return row;
+}
+
+/**
+ * Starts the session that follows `parent` (its plan names the parent), once: the parent's row is
+ * locked for the transaction, so that two requests finishing the same session at once (a double
+ * submit, two tabs) start one follower, and the later one gets the follower the first started.
+ */
+export async function startFollowerSession(
+	db: Executor,
+	parent: Pick<StudySession, 'id' | 'userId' | 'courseId'>,
+	input: NewStudySession
+): Promise<StudySession> {
+	return db.transaction(async (tx) => {
+		await tx
+			.select({ id: studySession.id })
+			.from(studySession)
+			.where(eq(studySession.id, parent.id))
+			.for('update');
+		return (await findFollowerSession(tx, parent)) ?? startStudySession(tx, input);
+	});
 }
 
 export async function findStudySession(

@@ -1,8 +1,8 @@
 import {
 	endStudySession,
+	findFollowerSession,
 	listSessionAttempts,
-	listStudySessions,
-	startStudySession,
+	startFollowerSession,
 	type Course,
 	type Db,
 	type StudySession
@@ -21,7 +21,8 @@ export const summaryPath = (courseId: string, sessionId: string): string =>
 
 /**
  * Ends a session whose tasks are done and opens the one that follows in a composed day, if
- * there is one. Asking again gives the same session: the follower is found by its `parent`.
+ * there is one. Asking again gives the same session: the follower is found by its `parent`, and
+ * started under a lock on the session, so that two requests at once start one.
  * A check session of a composed day is followed first by relearning on the skills whose check
  * failed, then by the rest of the day. A session ended here is counted in the game layer (its
  * goal day, streak and quests), so a session in the middle of a day counts without a summary.
@@ -43,8 +44,7 @@ export async function advanceFrom(
 		);
 	}
 	const plan = parsePlan(session.plan);
-	const recent = await listStudySessions(db, session.userId, course.id, 8);
-	const existing = recent.find((other) => parsePlan(other.plan).parent === session.id);
+	const existing = await findFollowerSession(db, session);
 	if (existing) return existing;
 	// The lesson path: a test-out ends as it is; a lesson goes on with its next round, if any.
 	if (plan.testOut) {
@@ -55,7 +55,7 @@ export async function advanceFrom(
 	const segments = [...(await relearningAfter(db, course, session)), ...plan.rest];
 	if (segments.length === 0) return null;
 	const [segment, ...rest] = segments;
-	return startStudySession(db, {
+	return startFollowerSession(db, session, {
 		userId: session.userId,
 		courseId: course.id,
 		mode: segment.mode,

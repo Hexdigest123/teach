@@ -195,8 +195,10 @@ export { diagnosisValidationByKind, listMisconceptionLabels } from './queries/di
 export type { ValidationTally } from './queries/diagnosis-result';
 export {
 	endStudySession,
+	findFollowerSession,
 	findStudySession,
 	listStudySessions,
+	startFollowerSession,
 	startStudySession
 } from './queries/study-session';
 export type { NewStudySession, StudySession } from './queries/study-session';
