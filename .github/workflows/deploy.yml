@@ -6,7 +6,8 @@ name: Deploy
 #
 # The runner needs the labels self-hosted and production, a user in the docker group that owns DEPLOY_DIR,
 # and an instance that is already running: update.sh makes a backup through the web container first, so the
-# first install is done by hand (compose.prod.yaml).
+# first install is done by hand (compose.prod.yaml). The GitHub Actions secrets MISTRAL_API_KEY and
+# SMTP_PASS are required, ANTHROPIC_API_KEY is optional (deploy/set-secrets.sh).
 on:
   workflow_run:
     workflows: [CI]
@@ -45,6 +46,28 @@ jobs:
           test "$(git -C "$DEPLOY_DIR" rev-parse FETCH_HEAD)" = "$SHA"
           git -C "$DEPLOY_DIR" checkout --quiet --detach "$SHA"
 
+      # The keys of the model providers and the mail password come from the GitHub Actions secrets of
+      # the same names; the generated secrets stay as deploy/init-secrets.sh made them on the server.
+      - name: Write the secrets
+        id: secrets
+        working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+        run: |
+          changed=$(sh deploy/set-secrets.sh)
+          echo "changed=$(printf '%s' "$changed" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
       - name: Update
         working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
-        run: deploy/update.sh
+        run: sh deploy/update.sh
+
+      # A container reads its secrets when it starts, and update.sh recreates web and worker only when
+      # their image changed: a deploy of the same commit with a new key would keep the old one.
+      - name: Restart web and worker with the new secrets
+        if: steps.secrets.outputs.changed != ''
+        working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
+        run: |
+          TEACH_TAG=$(git rev-parse --short HEAD) docker compose --env-file .env.production \
+            -f compose.prod.yaml up -d --wait --no-deps --force-recreate web worker

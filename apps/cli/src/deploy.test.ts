@@ -132,6 +132,50 @@ describe('deploy/init-secrets.sh', () => {
 	});
 });
 
+describe('deploy/set-secrets.sh', () => {
+	const script = join(deploy, 'set-secrets.sh');
+	const directory = join(scratch, 'set-secrets');
+	const read = (name: string) => readFileSync(join(directory, name), 'utf8');
+	const keys = { MISTRAL_API_KEY: 'mistral-key-1', SMTP_PASS: 'smtp-pass-1' };
+
+	it('writes the keys, names only the files it changed, and prints no value', () => {
+		expect(sh(join(deploy, 'init-secrets.sh'), [directory]).status).toBe(0);
+		const before = read('better_auth_secret');
+
+		const first = sh(script, [directory], { ...keys, ANTHROPIC_API_KEY: 'anthropic-key-1' });
+		expect(first.status).toBe(0);
+		expect(first.out.split('\n').filter(Boolean)).toEqual([
+			'mistral_api_key',
+			'anthropic_api_key',
+			'smtp_pass'
+		]);
+		expect(read('mistral_api_key')).toBe('mistral-key-1');
+		expect(read('anthropic_api_key')).toBe('anthropic-key-1');
+		expect(read('smtp_pass')).toBe('smtp-pass-1');
+		expect(statSync(join(directory, 'mistral_api_key')).mode & 0o777).toBe(0o444);
+		expect(read('better_auth_secret')).toBe(before);
+
+		const same = sh(script, [directory], { ...keys, ANTHROPIC_API_KEY: 'anthropic-key-1' });
+		expect(same.out).toBe('');
+
+		const dropped = sh(script, [directory], keys);
+		expect(dropped.out.trim()).toBe('anthropic_api_key');
+		expect(read('anthropic_api_key')).toBe('');
+		for (const result of [first, same, dropped]) {
+			expect(result.out + result.err).not.toMatch(/mistral-key|smtp-pass|anthropic-key/);
+		}
+	});
+
+	it('refuses an empty Mistral key or mail password, and a missing directory', () => {
+		const empty = sh(script, [directory], { ...keys, MISTRAL_API_KEY: '' });
+		expect(empty.status).toBe(1);
+		expect(empty.err).toContain('MISTRAL_API_KEY is empty');
+		expect(read('mistral_api_key')).toBe('mistral-key-1');
+		expect(sh(script, [directory], { MISTRAL_API_KEY: 'x' }).err).toContain('SMTP_PASS');
+		expect(sh(script, [join(scratch, 'none')], keys).err).toContain('init-secrets.sh');
+	});
+});
+
 /** A `docker` that records how it was called and answers as the test says. */
 function fakeDocker(name: string, answer: { status: number; output: string }) {
 	const bin = join(scratch, `${name}-bin`);
