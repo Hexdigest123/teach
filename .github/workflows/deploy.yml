@@ -1,0 +1,50 @@
+name: Deploy
+
+# Every push to main that passes CI is deployed by deploy/update.sh, on the self-hosted runner that runs on
+# the production server. The runner moves the production checkout (DEPLOY_DIR, default /opt/teach) to the
+# commit and runs the script there, where .env.production and ./secrets are.
+#
+# The runner needs the labels self-hosted and production, a user in the docker group that owns DEPLOY_DIR,
+# and an instance that is already running: update.sh makes a backup through the web container first, so the
+# first install is done by hand (compose.prod.yaml).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A deploy is never cancelled: it may be in the middle of a migration. A newer commit waits for it.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: [self-hosted, production]
+    timeout-minutes: 60
+    environment: production
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Move the production checkout to the commit
+        env:
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git -C "$DEPLOY_DIR" fetch --quiet "$GITHUB_WORKSPACE" HEAD
+          test "$(git -C "$DEPLOY_DIR" rev-parse FETCH_HEAD)" = "$SHA"
+          git -C "$DEPLOY_DIR" checkout --quiet --detach "$SHA"
+
+      - name: Update
+        working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
+        run: deploy/update.sh
