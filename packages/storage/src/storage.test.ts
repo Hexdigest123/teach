@@ -137,7 +137,12 @@ describe('sniffing by magic bytes', () => {
 			['a.tex', text('\\documentclass{article}'), 'tex'],
 			['a.md', text('# Heading\nÜbung'), 'md'],
 			['a.py', text('print(1)'), 'py'],
-			['a.ipynb', notebook, 'ipynb']
+			['a.ipynb', notebook, 'ipynb'],
+			['README.txt', text('Erst conda installieren.'), 'txt'],
+			['data.csv', text('x,y\n1,2\n'), 'csv'],
+			['conda_environment.yml', text('name: ml\ndependencies:\n  - numpy\n'), 'yml'],
+			['config.yaml', text('a: 1'), 'yml'],
+			['components.json', text('[{"name": "numpy"}]'), 'json']
 		];
 		for (const [name, bytes, extension] of cases) {
 			const result = sniffFile(name, bytes);
@@ -182,6 +187,11 @@ describe('sniffing by magic bytes', () => {
 			problem: 'invalid_file'
 		});
 		expect(sniffFile('a.ipynb', text('not json'))).toEqual({ ok: false, problem: 'invalid_file' });
+		expect(sniffFile('a.json', text('{"cut": '))).toEqual({ ok: false, problem: 'invalid_file' });
+		expect(sniffFile('a.csv', bytesOf(0x61, 0xe4, 0x3b))).toEqual({
+			ok: false,
+			problem: 'type_mismatch'
+		});
 	});
 
 	it('lists the extensions for the file picker', () => {
@@ -195,7 +205,12 @@ describe('sniffing by magic bytes', () => {
 				'.md',
 				'.ipynb',
 				'.py',
-				'.zip'
+				'.zip',
+				'.txt',
+				'.csv',
+				'.yml',
+				'.yaml',
+				'.json'
 			])
 		);
 	});

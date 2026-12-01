@@ -1,7 +1,8 @@
 /** The kinds of file a course accepts (docs 06, stage 1). */
 export interface FileType {
 	/** The extension that the stored file gets. It comes from here, never from the filename. */
-	extension: 'pdf' | 'png' | 'jpg' | 'tex' | 'md' | 'ipynb' | 'py' | 'zip';
+	extension:
+		'pdf' | 'png' | 'jpg' | 'tex' | 'md' | 'ipynb' | 'py' | 'zip' | 'txt' | 'csv' | 'yml' | 'json';
 	mime: string;
 	/** The extensions a filename may have for this type. */
 	names: readonly string[];
@@ -21,7 +22,11 @@ const types = {
 		names: ['ipynb'],
 		image: false
 	},
-	py: { extension: 'py', mime: 'text/x-python', names: ['py'], image: false }
+	py: { extension: 'py', mime: 'text/x-python', names: ['py'], image: false },
+	txt: { extension: 'txt', mime: 'text/plain', names: ['txt'], image: false },
+	csv: { extension: 'csv', mime: 'text/csv', names: ['csv'], image: false },
+	yml: { extension: 'yml', mime: 'application/yaml', names: ['yml', 'yaml'], image: false },
+	json: { extension: 'json', mime: 'application/json', names: ['json'], image: false }
 } as const satisfies Record<string, FileType>;
 
 /** The extensions of the accepted types, for the `accept` attribute of a file input. */
@@ -53,19 +58,23 @@ function isText(bytes: Uint8Array): boolean {
 	}
 }
 
+function parseJson(bytes: Uint8Array): unknown {
+	try {
+		return JSON.parse(new TextDecoder().decode(bytes));
+	} catch {
+		return undefined;
+	}
+}
+
 /** A notebook is a JSON document with a list of cells. */
 function isNotebook(bytes: Uint8Array): boolean {
-	try {
-		const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-		return (
-			typeof parsed === 'object' &&
-			parsed !== null &&
-			'cells' in parsed &&
-			Array.isArray(parsed.cells)
-		);
-	} catch {
-		return false;
-	}
+	const parsed = parseJson(bytes);
+	return (
+		typeof parsed === 'object' &&
+		parsed !== null &&
+		'cells' in parsed &&
+		Array.isArray(parsed.cells)
+	);
 }
 
 /**
@@ -106,6 +115,8 @@ export function sniffFile(filename: string, bytes: Uint8Array): Sniffed {
 	}
 	if (!isText(bytes)) return { ok: false, problem: 'type_mismatch' };
 	if (byName.extension === 'ipynb' && !isNotebook(bytes))
+		return { ok: false, problem: 'invalid_file' };
+	if (byName.extension === 'json' && parseJson(bytes) === undefined)
 		return { ok: false, problem: 'invalid_file' };
 	return { ok: true, type: byName };
 }

@@ -10,3 +10,5 @@ export { stripJpeg, stripPng } from './strip';
 export { cleanFilename, prepareUpload } from './upload';
 export type { Prepared, PreparedFile, PrepareOptions, UploadProblem } from './upload';
 export { crc32, ZipBuilder, ZipError } from './zip';
+export { isArchiveClutter, readZip } from './unzip';
+export type { ZipLimits, ZipMember, ZipRead } from './unzip';
