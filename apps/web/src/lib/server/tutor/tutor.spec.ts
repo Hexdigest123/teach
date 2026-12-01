@@ -115,7 +115,10 @@ describe('what the tutor may know at each rung', () => {
 
 	it('reads the older plain strings too, the position giving the rung (T4)', () => {
 		const legacy = item({
-			hints: { schema_version: 1, rungs: ['  Look at the operations.', 'Order of operations.', '', 'x'] }
+			hints: {
+				schema_version: 1,
+				rungs: ['  Look at the operations.', 'Order of operations.', '', 'x']
+			}
 		});
 		expect(authoredHintsOf(legacy.key)).toEqual([
 			{ rung: 1, textMd: 'Look at the operations.' },
@@ -222,7 +225,7 @@ describe('the step the tutor works from after a wrong answer (T7)', () => {
 		});
 	});
 
-	it('is none for a correct answer, a model\'s guess, or a line the answer does not have', () => {
+	it("is none for a correct answer, a model's guess, or a line the answer does not have", () => {
 		expect(
 			firstWrongStepOf({ ...wrong, outcome: 'correct' }, [{ source: 'cas', firstErrorStep: 2 }])
 		).toBeNull();

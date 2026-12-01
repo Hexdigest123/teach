@@ -136,9 +136,7 @@ export function intermediateResultsOf(referenceSolutionMd: string | null): strin
 	const found = new Set<string>();
 	for (const line of text.split(/\n/)) {
 		for (const part of line.split(/&?=|\\approx/).slice(1)) {
-			const value = (
-				part.split(/\$|,\s|;|\\\\|\\quad|\\text|\s(?=[A-Za-zÄÖÜäöüß]{3,})/)[0] ?? ''
-			)
+			const value = (part.split(/\$|,\s|;|\\\\|\\quad|\\text|\s(?=[A-Za-zÄÖÜäöüß]{3,})/)[0] ?? '')
 				.replace(/[.\s]+$/g, '')
 				.trim();
 			const plain = normalised(value);

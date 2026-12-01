@@ -222,7 +222,8 @@ export function pickPracticeItem(
 		ranked.some((entry) => entry.templateId === options.sameTemplateAs) &&
 		candidate.templateId !== options.sameTemplateAs;
 
-	const empirical = options.band && ranked.some((candidate) => (candidate.success?.evidence ?? 0) > 0);
+	const empirical =
+		options.band && ranked.some((candidate) => (candidate.success?.evidence ?? 0) > 0);
 	let score: (candidate: PracticeCandidate, rank: number) => number;
 	if (empirical) {
 		const band = options.band!;

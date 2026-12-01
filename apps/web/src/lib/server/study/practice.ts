@@ -112,7 +112,10 @@ export const extraAfterReveals = (
 	target: number,
 	attempts: readonly Pick<Attempt, 'revealed' | 'outcome'>[]
 ): number =>
-	Math.min(attempts.filter((entry) => entry.revealed && entry.outcome !== 'pending').length, target);
+	Math.min(
+		attempts.filter((entry) => entry.revealed && entry.outcome !== 'pending').length,
+		target
+	);
 
 /** Starts a practice session on one skill of the course. */
 export async function startPracticeSession(

@@ -231,7 +231,10 @@ describe('practice with hints and a tutor against the stub provider', () => {
 		expect(second.skill).toBe('arithmetic');
 		// The learner climbs to the solution of the last task and skips it, without the tutor.
 		for (let rung = 1; rung <= MAX_HINT_RUNG; rung += 1) {
-			await takeHint(deps, owner, courseId, { sessionId: session.id, itemId: next.current.item.id });
+			await takeHint(deps, owner, courseId, {
+				sessionId: session.id,
+				itemId: next.current.item.id
+			});
 		}
 		await submitAnswer(deps, owner, courseId, {
 			sessionId: session.id,

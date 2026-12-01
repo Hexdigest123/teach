@@ -222,9 +222,9 @@ describe('the practice pool and the order of kinds (T3, T8, T9)', () => {
 	});
 
 	it('reads the kind of the item, then of the skill, and the answer type only as the fallback', () => {
-		expect(kindOfTask({ declaredKind: 'conceptual', skillKind: 'procedural', answerType: 'math' })).toBe(
-			'conceptual'
-		);
+		expect(
+			kindOfTask({ declaredKind: 'conceptual', skillKind: 'procedural', answerType: 'math' })
+		).toBe('conceptual');
 		expect(kindOfTask({ declaredKind: null, skillKind: 'conceptual', answerType: 'math' })).toBe(
 			'conceptual'
 		);
@@ -256,6 +256,8 @@ describe('the practice pool and the order of kinds (T3, T8, T9)', () => {
 			.slice(0, 2)
 			.map((entry) => ({ ...entry, success: estimates.get(entry.itemId) }));
 		expect(pickPracticeItem(measured, { direction: 0, band: v2 })).toBe('a');
-		expect(pickPracticeItem(measured, { direction: 0, band: v2, sameTemplateAs: 'same' })).toBe('b');
+		expect(pickPracticeItem(measured, { direction: 0, band: v2, sameTemplateAs: 'same' })).toBe(
+			'b'
+		);
 	});
 });
