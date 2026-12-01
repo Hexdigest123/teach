@@ -6,12 +6,14 @@ import {
 	diagnosisOptionsOf,
 	makeGraph,
 	MAX_PROBES,
+	probeAnswerOf,
 	replayDiagnosis,
 	selectProbe,
 	stopReason,
 	seedOfText,
 	summariseDiagnosis,
 	type DiagnosisOptions,
+	type PolicyParams,
 	type ProbeAnswer,
 	type RequiresEdge,
 	type SkillGraph,
@@ -31,6 +33,7 @@ import {
 	listSessionAttempts,
 	listSkillStates,
 	listSkills,
+	loadCourseSnapshot,
 	rebuildSkillStates,
 	setSessionPlan,
 	startStudySession,
@@ -109,6 +112,10 @@ interface Context {
 	probes: Map<string, string[]>;
 	weights: Map<string, number>;
 	options: DiagnosisOptions;
+	/** The course's policy, which decides which probe verdicts count (as in the status fold). */
+	policy: PolicyParams;
+	/** Skills without a deterministic checker, whose `ai+self` verdicts count. */
+	selfAssessed: Set<string>;
 	examDate: string | null;
 }
 
@@ -129,6 +136,7 @@ async function loadContext(deps: DiagnoseDeps, user: { id: string }, courseId: s
 	const pools = buildPools(uses, seen);
 	const policy = await loadPolicyParams(db, course.policyVersion);
 	const options: DiagnosisOptions = diagnosisOptionsOf(policy);
+	const snapshot = await loadCourseSnapshot(db, course.id);
 	const context: Context = {
 		course: { id: course.id, title: course.title, locale: course.locale },
 		graph,
@@ -139,24 +147,37 @@ async function loadContext(deps: DiagnoseDeps, user: { id: string }, courseId: s
 		probes: pools.probes,
 		weights: new Map(skills.map((skill) => [skill.id, skill.examWeight])),
 		options,
+		policy,
+		selfAssessed: new Set(
+			snapshot.skills.filter((skill) => skill.selfAssessed).map((skill) => skill.id)
+		),
 		examDate: membership.examDate
 	};
 	return context;
 }
 
-/** The answers of a diagnosis session, in order, as the pure logic reads them. */
+/**
+ * The answers of a diagnosis session, in order, as the pure logic reads them. A verdict the status
+ * fold would not count as a probe (status rules 2: an AI verdict) is inconclusive here too, so the
+ * diagnosis never concludes more than the skill status does.
+ */
 function answersOf(context: Context, attempts: readonly Attempt[]): ProbeAnswer[] {
 	return attempts.flatMap((attempt) => {
 		const skillId = context.itemSkill.get(attempt.itemId);
 		if (skillId === undefined) return [];
 		const skipped = (attempt.answer as { skipped?: unknown }).skipped === true;
 		return [
-			{
+			probeAnswerOf(
+				{
+					outcome: attempt.outcome,
+					outcomeSource: attempt.outcomeSource,
+					confidence: attempt.confidence,
+					skipped
+				},
 				skillId,
-				outcome: attempt.outcome,
-				confidence: skipped ? null : attempt.confidence,
-				skipped
-			}
+				context.policy,
+				context.selfAssessed.has(skillId)
+			)
 		];
 	});
 }

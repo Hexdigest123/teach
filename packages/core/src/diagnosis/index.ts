@@ -8,6 +8,8 @@ export {
 	summariseDiagnosis
 } from './engine';
 export type { ProbeChoice, SelectionInput } from './engine';
+export { probeAnswerOf } from './answer';
+export type { ProbeAttempt } from './answer';
 export { chosenMisconceptions } from './misconception';
 export { chooseValidationProbes, seedOfText, validationKinds } from './validation';
 export type { ValidationKind, ValidationTarget } from './validation';
