@@ -4,7 +4,6 @@ import type { Db } from '@teach/db';
 import {
 	DraftBusy,
 	ModelFailure,
-	courseChunkSetHash,
 	createPdfiumReader,
 	runDraftGraph,
 	runExtractTasks,
@@ -93,33 +92,29 @@ export function createIngestHandlers(
 				commit: (effect) => context.commit(effect)
 			};
 			try {
-				const result = await run(stage, context.input);
+				let result: unknown;
+				try {
+					result = await run(stage, context.input);
+				} catch (error) {
+					// Another draft of the course runs. It queues a draft of whatever came in while it
+					// ran when it ends, so this one has nothing to do and is not a failure.
+					if (kind === 'ingest.draft-graph' && error instanceof DraftBusy) return;
+					throw error;
+				}
 				// A draft that added something is the end of a run: the owner is told, once the
 				// other steps are done (NTF-1). Nothing new drafted, nothing to tell.
-				if (kind === 'ingest.draft-graph') {
+				// Material that came in while it ran is queued by the draft itself (runDraftGraph).
+				if (kind === 'ingest.draft-graph' && result !== undefined) {
 					const { chunkSetHash } = context.input as { chunkSetHash: string };
-					if (result !== undefined)
-						await tellOwner(enqueue, courseId, context.run.userId, 'drafted', chunkSetHash);
-					// Material that arrived while this draft ran was waiting for the lock, and its
-					// job may have given up retrying. The draft of what is there now is queued
-					// again; a draft that gave up is put back, one that waits is left waiting.
-					const current = await courseChunkSetHash(context.db, courseId);
-					if (current !== chunkSetHash)
-						await enqueue(
-							'ingest.draft-graph',
-							{ courseId, chunkSetHash: current },
-							{ entityId: courseId, courseId, userId: context.run.userId }
-						);
+					await tellOwner(enqueue, courseId, context.run.userId, 'drafted', chunkSetHash);
 				}
 			} catch (error) {
 				const failure = translate(error);
 				const last =
 					failure instanceof UnrecoverableError ||
 					context.attempt >= jobDefinitions[kind].retry.attempts;
-				// A draft that waited in vain for another one is not a failure of the course: the
-				// draft that held the lock queues it again when it ends. A wait for a batch that a
-				// shutdown interrupted goes on after the restart.
-				if (last && !(error instanceof DraftBusy) && !(error instanceof BatchWaitInterrupted))
+				// A wait for a batch that a shutdown interrupted goes on after the restart.
+				if (last && !(error instanceof BatchWaitInterrupted))
 					await tellOwner(enqueue, courseId, context.run.userId, 'failed', context.run.id);
 				throw failure;
 			}

@@ -19,6 +19,7 @@ import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import {
 	applyGraphEdit,
 	approveAll,
+	courseChunkSetHash,
 	runDraftGraph,
 	runExtractTasks,
 	runMapTasks,
@@ -173,7 +174,9 @@ describe.skipIf(!servicesAvailable())('the item factory on the fixture course', 
 			const file = text(name);
 			await upload(name, file.bytes, file.kind, file.examRole, file.mime);
 		}
-		await runDraftGraph(stage);
+		await runDraftGraph(stage, {
+			chunkSetHash: await courseChunkSetHash(database.db, courseId)
+		});
 		const approved = await applyGraphEdit(database.db, courseId, approveAll);
 		expect(approved.ok).toBe(true);
 		await runMapTasks(stage);

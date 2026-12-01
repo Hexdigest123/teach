@@ -26,6 +26,7 @@ import {
 	takeLease,
 	tasksForMapping,
 	type Db,
+	type Executor,
 	type NewTask,
 	type Tx
 } from '@teach/db';
@@ -112,7 +113,7 @@ function embedderOf(ctx: StageContext): Embedder {
 // ------------------------------------------------------------------ hashes and queuing
 
 /** A hash of the text of every chunk the graph can be drafted from. */
-export async function courseChunkSetHash(db: Db, courseId: string): Promise<string> {
+export async function courseChunkSetHash(db: Executor, courseId: string): Promise<string> {
 	const chunks = await chunksForDrafting(db, courseId);
 	return sha(
 		chunks.map((chunk) => `${chunk.documentId}:${chunk.ordinal}:${chunk.contentHash}`).join('\n')
@@ -401,8 +402,18 @@ export const DRAFT_LEASE_MS = 10 * 60_000;
  * snapshot that long. The lease is renewed while the draft runs and runs out by itself when its
  * worker dies; the job that runs again (the same job run) takes it back at once. The commit
  * writes only while the lease is still held.
+ *
+ * A draft that finds the lease taken ends without drafting (DraftBusy, which the worker takes
+ * for done). The draft that holds it hands over in its commit: it lets the lease go and queues
+ * the draft of material that came in meanwhile, in the transaction that marks it done. A draft
+ * that asks for the lease after that sees the material itself; one that asked before was busy
+ * and its material is in the hash compared here. There is never a moment with the course's
+ * drafting done and its new material neither drafted nor queued.
  */
-export async function runDraftGraph(ctx: StageContext): Promise<DraftResult | undefined> {
+export async function runDraftGraph(
+	ctx: StageContext,
+	input: { chunkSetHash: string }
+): Promise<DraftResult | undefined> {
 	const { db, courseId } = ctx;
 	const name = `draft:${courseId}`;
 	const holder = ctx.jobRunId;
@@ -411,10 +422,24 @@ export async function runDraftGraph(ctx: StageContext): Promise<DraftResult | un
 		renewLease(db, name, holder, DRAFT_LEASE_MS).catch(() => {});
 	}, DRAFT_LEASE_MS / 4);
 	let interrupted = false;
+	const handOver = async (tx: Tx) => {
+		await releaseLease(tx, name, holder);
+		const current = await courseChunkSetHash(tx, courseId);
+		if (current !== input.chunkSetHash)
+			await ctx.enqueue(
+				'ingest.draft-graph',
+				{ courseId, chunkSetHash: current, after: holder },
+				{ entityId: courseId, courseId, userId: ctx.userId }
+			);
+	};
 	try {
-		return await draftPending(ctx, async (tx) => {
-			if (!(await holdsLease(tx, name, holder))) throw new DraftBusy();
-		});
+		return await draftPending(
+			ctx,
+			async (tx) => {
+				if (!(await holdsLease(tx, name, holder))) throw new DraftBusy();
+			},
+			handOver
+		);
 	} catch (error) {
 		// A draft whose wait for a batch a shutdown cut short keeps its lease: it goes on after
 		// the restart, and the lease runs out if it does not.
@@ -428,7 +453,8 @@ export async function runDraftGraph(ctx: StageContext): Promise<DraftResult | un
 
 async function draftPending(
 	ctx: StageContext,
-	stillHeld: (tx: Tx) => Promise<void>
+	stillHeld: (tx: Tx) => Promise<void>,
+	handOver: (tx: Tx) => Promise<void>
 ): Promise<DraftResult | undefined> {
 	const { db, courseId } = ctx;
 	const { chunks, hashes } = await chunkHashOfDocuments(db, courseId);
@@ -439,7 +465,7 @@ async function draftPending(
 	);
 	const pending = [...hashes].filter(([id, hash]) => done.get(id) !== hash).map(([id]) => id);
 	if (pending.length === 0) {
-		await ctx.commit();
+		await ctx.commit(handOver);
 		return undefined;
 	}
 	const existing = await loadGraph(db, courseId);
@@ -479,6 +505,7 @@ async function draftPending(
 		const course = await findCourse(tx, courseId);
 		if (course && (course.status === 'draft' || course.status === 'processing'))
 			await setCourseStatus(tx, courseId, 'review');
+		await handOver(tx);
 	});
 	return result;
 }

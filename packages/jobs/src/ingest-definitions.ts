@@ -42,9 +42,11 @@ export const ingestDraftGraph = defineJob({
 	kind: 'ingest.draft-graph',
 	queue: 'ingest',
 	entityType: 'course',
-	input: z.object({ courseId: uuid, chunkSetHash: sha256 }),
-	// Two drafts of one course do not run together; the second waits, by retrying.
-	retry: { attempts: 8, delayMs: 5_000 }
+	// `after`: the draft that queued this one when it ended, for material that came in meanwhile.
+	input: z.object({ courseId: uuid, chunkSetHash: sha256, after: uuid.optional() }),
+	// Two drafts of one course do not run together: a draft that finds another one running ends
+	// without drafting, and the running one queues the draft of the new material when it ends.
+	retry: { attempts: 3, delayMs: 5_000 }
 });
 
 /** `skillSetHash` covers the approved skills, `taskSetHash` the tasks and their text. */

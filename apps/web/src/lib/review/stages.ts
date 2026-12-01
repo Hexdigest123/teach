@@ -51,9 +51,26 @@ export interface Stage {
 	failures: StageFailure[];
 }
 
+/**
+ * The job that says how a step stands for one document, or for the course: the latest one. A
+ * step that ran again supersedes the run before it, so a draft of the course that waited in vain
+ * while another one ran, or a parse redone after a correction, does not stay a failure. Job ids
+ * are UUIDv7, ordered by the time they were made.
+ */
+function latestPerTarget(jobs: readonly JobLite[]): JobLite[] {
+	const latest = new Map<string, JobLite>();
+	for (const job of jobs) {
+		const key = `${job.kind}|${job.entityId}`;
+		const known = latest.get(key);
+		if (known === undefined || job.id > known.id) latest.set(key, job);
+	}
+	return [...latest.values()];
+}
+
 export function stagesOf(jobs: readonly JobLite[]): Stage[] {
+	const current = latestPerTarget(jobs);
 	return stageKinds.map((kind) => {
-		const own = jobs.filter((job) => job.kind === kind);
+		const own = current.filter((job) => job.kind === kind);
 		const count = (status: JobStatus) => own.filter((job) => job.status === status).length;
 		const succeeded = count('succeeded');
 		const running = count('running');

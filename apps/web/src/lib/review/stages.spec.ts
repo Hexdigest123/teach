@@ -32,6 +32,25 @@ describe('the stages of the processing view', () => {
 		expect(isBusy(stages)).toBe(false);
 	});
 
+	it('counts only the latest run of a step for each document and for the course', () => {
+		const course = { entityId: 'course-1' };
+		const stages = stagesOf([
+			job('01a1', 'ingest.draft-graph', 'failed', { ...course, error: 'DraftBusy' }),
+			job('01a2', 'ingest.draft-graph', 'failed', { ...course, error: 'DraftBusy' }),
+			job('01a3', 'ingest.draft-graph', 'running', course),
+			job('01b1', 'ingest.parse', 'failed', { entityId: 'doc-a', error: 'boom' }),
+			job('01b2', 'ingest.parse', 'succeeded', { entityId: 'doc-a' })
+		]);
+		const draft = stages.find((stage) => stage.kind === 'ingest.draft-graph')!;
+		expect(draft).toMatchObject({ state: 'running', total: 1, running: 1, failed: 0 });
+		expect(draft.failures).toEqual([]);
+		expect(stages.find((stage) => stage.kind === 'ingest.parse')).toMatchObject({
+			state: 'done',
+			total: 1,
+			failed: 0
+		});
+	});
+
 	it('runs while a job runs or while some are queued after others finished, and averages the progress', () => {
 		const stages = stagesOf([
 			job('1', 'ingest.parse', 'succeeded'),
