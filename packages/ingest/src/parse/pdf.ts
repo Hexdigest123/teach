@@ -5,7 +5,8 @@ import {
 	type PageTranscriber,
 	type ParsedDocument,
 	type ParsedPage,
-	type PdfReader
+	type PdfReader,
+	type RasterPage
 } from './types';
 
 export interface PdfParseOptions {
@@ -29,66 +30,62 @@ export interface PdfParseOptions {
  */
 export async function parsePdf(pdf: Uint8Array, options: PdfParseOptions): Promise<ParsedDocument> {
 	const raster = await options.reader.read(pdf);
-	const pages: ParsedPage[] = [];
-	for (const page of raster) {
-		const imageKey = await options.storeImage(page.number, page.image);
-		const assessment = assessTextLayer(page.text);
-		const layer = textLayerToMarkdown(page.text);
-		let parsed: ParsedPage;
-		if (!assessment.needsVision) {
-			parsed = {
-				number: page.number,
-				markdown: layer,
-				confidence: 0.9,
-				method: 'text-layer',
-				textLayer: page.text,
-				needsReview: false,
-				imageKey
-			};
-		} else if (!options.transcriber) {
-			parsed = {
-				number: page.number,
-				markdown: layer,
-				confidence: 0.4,
-				method: 'text-layer',
-				textLayer: page.text,
-				needsReview: true,
-				imageKey
-			};
-		} else {
-			try {
-				const result = await options.transcriber.transcribe({
-					image: page.image,
-					pageNumber: page.number,
-					textLayer: page.text,
-					language: options.language
-				});
-				const confidence = result.legible ? 0.85 : 0.4;
-				parsed = {
-					number: page.number,
-					markdown: result.markdown.trim(),
-					confidence,
-					method: 'vision',
-					textLayer: page.text,
-					needsReview: confidence < REVIEW_THRESHOLD,
-					imageKey
-				};
-			} catch (error) {
-				if (error instanceof ModelFailure && error.kind === 'budget') throw error;
-				if (!(error instanceof ModelFailure)) throw error;
-				parsed = {
-					number: page.number,
-					markdown: layer,
-					confidence: 0.3,
-					method: 'text-layer',
-					textLayer: page.text,
-					needsReview: true,
-					imageKey
-				};
-			}
-		}
-		pages.push(parsed);
-		await options.onPage?.(pages.length, raster.length);
-	}
+	let done = 0;
+	// Every page at once, so that the pages for the vision model go out in one batch; the
+	// pages keep the order of the document whatever order their answers come in.
+	const pages = await Promise.all(
+		raster.map(async (page): Promise<ParsedPage> => {
+			const parsed = await parsePage(
+				page,
+				await options.storeImage(page.number, page.image),
+				options
+			);
+			done += 1;
+			await options.onPage?.(done, raster.length);
+			return parsed;
+		})
+	);
 	return { pages, parser: options.reader.name, parserVersion: options.reader.version };
+}
+
+async function parsePage(
+	page: RasterPage,
+	imageKey: string,
+	options: PdfParseOptions
+): Promise<ParsedPage> {
+	const assessment = assessTextLayer(page.text);
+	const layer = textLayerToMarkdown(page.text);
+	const fromLayer = (confidence: number, needsReview: boolean): ParsedPage => ({
+		number: page.number,
+		markdown: layer,
+		confidence,
+		method: 'text-layer',
+		textLayer: page.text,
+		needsReview,
+		imageKey
+	});
+	if (!assessment.needsVision) return fromLayer(0.9, false);
+	if (!options.transcriber) return fromLayer(0.4, true);
+	try {
+		const result = await options.transcriber.transcribe({
+			image: page.image,
+			pageNumber: page.number,
+			textLayer: page.text,
+			language: options.language
+		});
+		const confidence = result.legible ? 0.85 : 0.4;
+		return {
+			number: page.number,
+			markdown: result.markdown.trim(),
+			confidence,
+			method: 'vision',
+			textLayer: page.text,
+			needsReview: confidence < REVIEW_THRESHOLD,
+			imageKey
+		};
+	} catch (error) {
+		if (error instanceof ModelFailure && error.kind === 'budget') throw error;
+		if (!(error instanceof ModelFailure)) throw error;
+		return fromLayer(0.3, true);
+	}
 }

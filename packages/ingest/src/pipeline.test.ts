@@ -1,5 +1,5 @@
 import { createGateway } from '@teach/llm';
-import { memoryStore } from '@teach/llm/testing';
+import { memoryRequestStore, memoryStore, stubBatchApi } from '@teach/llm/testing';
 import { describe, expect, it } from 'vitest';
 import { fakeEmbedder, gatewayEmbedder } from './embed';
 import { evaluateGraph, evaluateMapping } from './evaluate';
@@ -52,6 +52,46 @@ function chunksOf(): DraftChunk[] {
 		}))
 	);
 }
+
+describe('a draft that runs again', () => {
+	it('sends the very same requests, so that a batch gateway answers it from its store', async () => {
+		const calls = new Map<string, number>();
+		const store = memoryStore({ slots: { author: {}, embed: {} } });
+		const adapter = stubModelAdapter({ calls });
+		const batch = stubBatchApi(adapter);
+		const requests = memoryRequestStore();
+		const gateway = createGateway({
+			store,
+			adapterFor: () => Object.assign(adapter, { batch }),
+			background: {
+				mode: 'batch',
+				requests,
+				transport: { windowMs: 5, pollMs: { first: 1, max: 5 } }
+			}
+		});
+		const draft = (prefix: string) => {
+			let made = 0;
+			return draftGraph({
+				gateway,
+				embed: fakeEmbedder,
+				context: { courseId: 'c1' },
+				chunks: chunksOf(),
+				newId: () => `${prefix}${(made += 1)}`
+			});
+		};
+		const first = await draft('first-');
+		const asked = [...calls.values()].reduce((sum, n) => sum + n, 0);
+		const submitted = batch.submitted.length;
+		// Every section in one batch, then consolidation, then edges and misconceptions together.
+		expect(batch.submitted[0]!.customIds.length).toBeGreaterThan(1);
+		const second = await draft('second-');
+		expect([...calls.values()].reduce((sum, n) => sum + n, 0)).toBe(asked);
+		expect(batch.submitted).toHaveLength(submitted);
+		expect(second.graph.skills.map((s) => s.name)).toEqual(first.graph.skills.map((s) => s.name));
+		expect(second.newSkillIds.every((id) => id.startsWith('second-'))).toBe(true);
+		expect(second.graph.edges.length).toBe(first.graph.edges.length);
+	});
+});
 
 describe('drafting the skill graph', () => {
 	it('drafts, consolidates, connects and checks, and refuses the circle the model proposed', async () => {

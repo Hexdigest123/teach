@@ -52,14 +52,27 @@ export async function extractTaskItems(
 	const first = pages[0]!.number;
 	const last = pages[pages.length - 1]!.number;
 	const items: TaskItem[] = [];
-	for (const window of windows(pages)) {
-		const text = window.map((p) => `[page ${p.number}]\n${p.markdown}`).join('\n\n');
-		const value = await askObject(gateway, {
-			role: 'author',
-			prompt: ingestExtractTasks,
-			context,
-			messages: [{ role: 'user', content: untrusted('document', text) }]
-		});
+	// The windows are read at once, so that their calls share a batch; their items keep the
+	// order of the document.
+	const answers = await Promise.all(
+		windows(pages).map((window) =>
+			askObject(gateway, {
+				role: 'author',
+				prompt: ingestExtractTasks,
+				context,
+				messages: [
+					{
+						role: 'user',
+						content: untrusted(
+							'document',
+							window.map((p) => `[page ${p.number}]\n${p.markdown}`).join('\n\n')
+						)
+					}
+				]
+			})
+		)
+	);
+	for (const value of answers) {
 		for (const item of value.items) {
 			const from = Math.min(Math.max(item.page_from, first), last);
 			const to = Math.min(Math.max(item.page_to, from), last);

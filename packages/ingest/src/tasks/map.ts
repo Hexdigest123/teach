@@ -46,23 +46,32 @@ export async function mapTasksToSkills(
 	const primary = new Map<string, string>();
 	const secondary = new Map<string, string[]>();
 	const batches = Math.ceil(tasks.length / MAP_BATCH);
-	for (let b = 0; b < batches; b += 1) {
-		const batch = tasks.slice(b * MAP_BATCH, (b + 1) * MAP_BATCH);
-		const ids = new Set(batch.map((task) => task.id));
-		const value = await askObject(gateway, {
-			role: 'author',
-			prompt: ingestMapTasks,
-			context: { ...context, entityKind: 'course' },
-			messages: [
-				{
-					role: 'user',
-					content: [
-						untrusted('skills', skillList),
-						untrusted('tasks', batch.map((task) => `${task.id}: ${task.promptMd}`).join('\n\n'))
-					].join('\n\n')
-				}
-			]
-		});
+	let done = 0;
+	// Every group of tasks is asked at once, so that the calls share a model batch; the answers
+	// are read in the order of the groups.
+	const answers = await Promise.all(
+		Array.from({ length: batches }, async (_, b) => {
+			const batch = tasks.slice(b * MAP_BATCH, (b + 1) * MAP_BATCH);
+			const value = await askObject(gateway, {
+				role: 'author',
+				prompt: ingestMapTasks,
+				context: { ...context, entityKind: 'course' },
+				messages: [
+					{
+						role: 'user',
+						content: [
+							untrusted('skills', skillList),
+							untrusted('tasks', batch.map((task) => `${task.id}: ${task.promptMd}`).join('\n\n'))
+						].join('\n\n')
+					}
+				]
+			});
+			done += 1;
+			await onBatch?.(done, batches);
+			return { ids: new Set(batch.map((task) => task.id)), value };
+		})
+	);
+	for (const { ids, value } of answers) {
 		for (const mapping of value.mappings) {
 			if (!ids.has(mapping.task_id) || primary.has(mapping.task_id)) continue;
 			if (skillIds.has(mapping.primary_skill_id))
@@ -74,7 +83,6 @@ export async function mapTasksToSkills(
 				)
 			);
 		}
-		await onBatch?.(b + 1, batches);
 	}
 
 	const fallbacks: string[] = [];

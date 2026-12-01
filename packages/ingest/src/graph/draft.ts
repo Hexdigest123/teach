@@ -95,33 +95,51 @@ interface Candidate {
 	chunkIds: string[];
 }
 
+/**
+ * The candidates of every section. The sections are asked at once, so that their calls share a
+ * batch; the candidates keep the order of the sections.
+ */
 async function draftCandidates(options: DraftOptions): Promise<Candidate[]> {
-	const out: Candidate[] = [];
 	const parts = sections(options.chunks, options.maxSectionCharacters);
-	for (const [index, section] of parts.entries()) {
-		const known = new Set(section.map((chunk) => chunk.id));
-		const text = section
-			.map((chunk) => `[chunk ${chunk.id}] (${chunk.kind})\n${chunk.contentMd}`)
-			.join('\n\n');
-		const value = await askObject(options.gateway, {
-			role: 'author',
-			prompt: ingestSkillCandidates,
-			context: { ...options.context, entityKind: 'section', entityId: String(index + 1) },
-			messages: [{ role: 'user', content: untrusted('section', text) }]
+	let done = 0;
+	const perSection = await Promise.all(
+		parts.map(async (section, index) => {
+			const found = await sectionCandidates(options, section, index);
+			done += 1;
+			await options.onStep?.(done, parts.length + 3);
+			return found;
+		})
+	);
+	return perSection.flat();
+}
+
+async function sectionCandidates(
+	options: DraftOptions,
+	section: DraftChunk[],
+	index: number
+): Promise<Candidate[]> {
+	const out: Candidate[] = [];
+	const known = new Set(section.map((chunk) => chunk.id));
+	const text = section
+		.map((chunk) => `[chunk ${chunk.id}] (${chunk.kind})\n${chunk.contentMd}`)
+		.join('\n\n');
+	const value = await askObject(options.gateway, {
+		role: 'author',
+		prompt: ingestSkillCandidates,
+		context: { ...options.context, entityKind: 'section', entityId: String(index + 1) },
+		messages: [{ role: 'user', content: untrusted('section', text) }]
+	});
+	for (const skill of value.skills) {
+		const refs = [...new Set(skill.chunk_refs.filter((ref) => known.has(ref)))];
+		if (skill.name.trim() === '') continue;
+		out.push({
+			name: skill.name.trim().replace(/\s+/g, ' '),
+			descriptionMd: skill.description_md.trim(),
+			kind: skill.kind,
+			targetLevel: skill.target_level,
+			// A skill that names no passage of its section points to the section's first.
+			chunkIds: refs.length > 0 ? refs : [section[0]!.id]
 		});
-		for (const skill of value.skills) {
-			const refs = [...new Set(skill.chunk_refs.filter((ref) => known.has(ref)))];
-			if (skill.name.trim() === '') continue;
-			out.push({
-				name: skill.name.trim().replace(/\s+/g, ' '),
-				descriptionMd: skill.description_md.trim(),
-				kind: skill.kind,
-				targetLevel: skill.target_level,
-				// A skill that names no passage of its section points to the section's first.
-				chunkIds: refs.length > 0 ? refs : [section[0]!.id]
-			});
-		}
-		await options.onStep?.(index + 1, parts.length + 3);
 	}
 	return out;
 }
@@ -259,7 +277,11 @@ function describeSkills(graph: Graph): string {
 export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 	const existing: Graph = options.existing ?? { skills: [], edges: [] };
 	const candidates = await draftCandidates(options);
-	const { graph: base, newIds } = toGraph(candidates, existing, options.newId);
+	// New skills carry provisional ids while the model sees them, numbered in the order they are
+	// made: a draft that runs again sends the very same requests and gets the stored answers.
+	// They become real ids at the end.
+	let made = 0;
+	const { graph: base, newIds } = toGraph(candidates, existing, () => `new-${(made += 1)}`);
 	const steps = sections(options.chunks, options.maxSectionCharacters).length + 3;
 	const range = skillRangeFor(options.totalChunkCount ?? options.chunks.length);
 
@@ -273,15 +295,30 @@ export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 	}
 	const survivors = new Set(graph.skills.filter((skill) => newIds.has(skill.id)).map((s) => s.id));
 
+	// Edges and misconceptions both read the skills as they are now, so they are asked at once.
+	const added = { skills: graph.skills.filter((skill) => survivors.has(skill.id)), edges: [] };
+	const [proposedEdges, proposedMisconceptions] = await Promise.all([
+		graph.skills.length >= 2 && survivors.size > 0
+			? askObject(options.gateway, {
+					role: 'author',
+					prompt: ingestSkillEdges,
+					context: { ...options.context, entityKind: 'course' },
+					messages: [{ role: 'user', content: untrusted('skills', describeSkills(graph)) }]
+				})
+			: undefined,
+		survivors.size > 0
+			? askObject(options.gateway, {
+					role: 'author',
+					prompt: ingestSkillMisconceptions,
+					context: { ...options.context, entityKind: 'course' },
+					messages: [{ role: 'user', content: untrusted('skills', describeSkills(added)) }]
+				})
+			: undefined
+	]);
+
 	const refusedEdges: DraftResult['refusedEdges'] = [];
-	if (graph.skills.length >= 2 && survivors.size > 0) {
-		const value = await askObject(options.gateway, {
-			role: 'author',
-			prompt: ingestSkillEdges,
-			context: { ...options.context, entityKind: 'course' },
-			messages: [{ role: 'user', content: untrusted('skills', describeSkills(graph)) }]
-		});
-		for (const edge of value.edges) {
+	if (proposedEdges) {
+		for (const edge of proposedEdges.edges) {
 			if (!survivors.has(edge.from_id) && !survivors.has(edge.to_id)) continue;
 			const result = addEdge(graph, {
 				from: edge.from_id,
@@ -297,16 +334,9 @@ export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 	await options.onStep?.(steps - 1, steps);
 
 	const misconceptions: DraftMisconception[] = [];
-	if (survivors.size > 0) {
-		const added = { skills: graph.skills.filter((skill) => survivors.has(skill.id)), edges: [] };
-		const value = await askObject(options.gateway, {
-			role: 'author',
-			prompt: ingestSkillMisconceptions,
-			context: { ...options.context, entityKind: 'course' },
-			messages: [{ role: 'user', content: untrusted('skills', describeSkills(added)) }]
-		});
+	if (proposedMisconceptions) {
 		const perSkill = new Map<string, number>();
-		for (const item of value.items) {
+		for (const item of proposedMisconceptions.items) {
 			const count = perSkill.get(item.skill_id) ?? 0;
 			if (!survivors.has(item.skill_id) || count >= MAX_MISCONCEPTIONS || item.label.trim() === '')
 				continue;
@@ -320,12 +350,23 @@ export async function draftGraph(options: DraftOptions): Promise<DraftResult> {
 	}
 	await options.onStep?.(steps, steps);
 
+	// The provisional ids become real ones, in the order the skills were made.
+	const real = new Map([...newIds].map((id) => [id, options.newId()]));
+	const named = (id: string) => real.get(id) ?? id;
+	const final: Graph = {
+		skills: graph.skills.map((skill) => ({ ...skill, id: named(skill.id) })),
+		edges: graph.edges.map((edge) => ({ ...edge, from: named(edge.from), to: named(edge.to) }))
+	};
 	return {
-		graph,
-		newSkillIds: [...survivors],
-		misconceptions,
-		report: checkGraph(graph, { skillRange: range }),
-		refusedEdges,
+		graph: final,
+		newSkillIds: [...survivors].map(named),
+		misconceptions: misconceptions.map((item) => ({ ...item, skillId: named(item.skillId) })),
+		report: checkGraph(final, { skillRange: range }),
+		refusedEdges: refusedEdges.map((edge) => ({
+			...edge,
+			from: named(edge.from),
+			to: named(edge.to)
+		})),
 		reruns
 	};
 }

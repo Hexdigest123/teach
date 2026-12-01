@@ -6,12 +6,15 @@ import {
 	draftableDocumentIds,
 	findCourse,
 	findSourceDocument,
+	holdsLease,
 	listSkills,
 	markParseFailed,
 	markParsed,
 	markParsing,
 	pagesForPipeline,
 	primaryTaskCounts,
+	releaseLease,
+	renewLease,
 	rowsForPairing,
 	saveChunks,
 	saveMappingAndWeights,
@@ -20,6 +23,7 @@ import {
 	saveTasks,
 	setChunkEmbeddings,
 	setCourseStatus,
+	takeLease,
 	tasksForMapping,
 	type Db,
 	type NewTask,
@@ -388,25 +392,44 @@ export class DraftBusy extends Error {
 	}
 }
 
+/** How long the lease of a draft lasts without renewal; it is renewed four times as often. */
+export const DRAFT_LEASE_MS = 10 * 60_000;
+
+/**
+ * One draft per course at a time. The draft holds a lease row, not a transaction: its model
+ * calls may wait hours for a batch, and an open transaction would hold a connection and a
+ * snapshot that long. The lease is renewed while the draft runs and runs out by itself when its
+ * worker dies; the job that runs again (the same job run) takes it back at once. The commit
+ * writes only while the lease is still held.
+ */
 export async function runDraftGraph(ctx: StageContext): Promise<DraftResult | undefined> {
 	const { db, courseId } = ctx;
-	let result: DraftResult | undefined;
-	let busy = false;
-	await db.transaction(async (lock) => {
-		const taken = await lock.execute<{ locked: boolean }>(
-			sql`select pg_try_advisory_xact_lock(hashtextextended(${`draft:${courseId}`}, 0)) as locked`
-		);
-		if (!taken.rows[0]?.locked) {
-			busy = true;
-			return;
-		}
-		result = await draftPending(ctx);
-	});
-	if (busy) throw new DraftBusy();
-	return result;
+	const name = `draft:${courseId}`;
+	const holder = ctx.jobRunId;
+	if (!(await takeLease(db, name, holder, DRAFT_LEASE_MS))) throw new DraftBusy();
+	const renewal = setInterval(() => {
+		renewLease(db, name, holder, DRAFT_LEASE_MS).catch(() => {});
+	}, DRAFT_LEASE_MS / 4);
+	let interrupted = false;
+	try {
+		return await draftPending(ctx, async (tx) => {
+			if (!(await holdsLease(tx, name, holder))) throw new DraftBusy();
+		});
+	} catch (error) {
+		// A draft whose wait for a batch a shutdown cut short keeps its lease: it goes on after
+		// the restart, and the lease runs out if it does not.
+		interrupted = error instanceof Error && error.name === 'BatchWaitInterrupted';
+		throw error;
+	} finally {
+		clearInterval(renewal);
+		if (!interrupted) await releaseLease(db, name, holder).catch(() => {});
+	}
 }
 
-async function draftPending(ctx: StageContext): Promise<DraftResult | undefined> {
+async function draftPending(
+	ctx: StageContext,
+	stillHeld: (tx: Tx) => Promise<void>
+): Promise<DraftResult | undefined> {
 	const { db, courseId } = ctx;
 	const { chunks, hashes } = await chunkHashOfDocuments(db, courseId);
 	const done = new Map(
@@ -434,6 +457,7 @@ async function draftPending(ctx: StageContext): Promise<DraftResult | undefined>
 	});
 	const version = `${ingestSkillCandidates.id}@${ingestSkillCandidates.version}`;
 	await ctx.commit(async (tx) => {
+		await stillHeld(tx);
 		await lockGraph(tx, courseId);
 		const current = await loadGraph(tx, courseId);
 		const merged = mergeDraft(current, existing, result);
