@@ -32,8 +32,8 @@ x-app-environment: &app-environment
   REDIS_URL: redis://redis:6379
   DATABASE_URL_FILE: /run/secrets/database_url
   BETTER_AUTH_SECRET_FILE: /run/secrets/better_auth_secret
-  MASTER_KEY_FILE: /run/secrets/master_key
-  MASTER_KEY_RETIRED_FILE: /run/secrets/master_key_retired
+  MISTRAL_API_KEY_FILE: /run/secrets/mistral_api_key
+  ANTHROPIC_API_KEY_FILE: /run/secrets/anthropic_api_key
   SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env.production}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -90,8 +90,8 @@ services:
     secrets:
       - database_url
       - better_auth_secret
-      - master_key
-      - master_key_retired
+      - mistral_api_key
+      - anthropic_api_key
       - smtp_user
       - smtp_pass
       - health_token
@@ -127,8 +127,8 @@ services:
     secrets:
       - database_url
       - better_auth_secret
-      - master_key
-      - master_key_retired
+      - mistral_api_key
+      - anthropic_api_key
       - smtp_user
       - smtp_pass
     volumes:
@@ -297,10 +297,10 @@ secrets:
     file: ./secrets/database_url
   better_auth_secret:
     file: ./secrets/better_auth_secret
-  master_key:
-    file: ./secrets/master_key
-  master_key_retired:
-    file: ./secrets/master_key_retired
+  mistral_api_key:
+    file: ./secrets/mistral_api_key
+  anthropic_api_key:
+    file: ./secrets/anthropic_api_key
   backup_passphrase:
     file: ./secrets/backup_passphrase
   health_token:

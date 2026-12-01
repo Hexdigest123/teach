@@ -3,7 +3,6 @@ import { adminDemote, adminInvite, adminPromote } from './admin';
 import { auditTail } from './audit';
 import { backupCreate, backupDrill, backupList, backupPrune, backupRestore } from './backup';
 import { dbExport, dbMigrate, dbRestore } from './database';
-import { keysGenerate, keysRotate, keysStatus } from './keys';
 import { invitationsList, invitationsRevoke } from './invitations';
 import { monitor } from './monitor';
 import { seedM2 } from './seed';
@@ -33,9 +32,6 @@ export const commands: readonly Command[] = [
 	backupPrune,
 	backupDrill,
 	backupRestore,
-	keysStatus,
-	keysRotate,
-	keysGenerate,
 	monitor,
 	seedM2,
 	seedProofs,

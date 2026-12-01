@@ -140,8 +140,7 @@ export const routeAccess = {
 	'/admin': 'admin',
 	'/admin/invitations': 'admin',
 	'/admin/audit': 'admin',
-	// Model providers, slots, budgets, usage and jobs. Changes of keys and budgets also need a step-up.
-	'/admin/providers': 'admin',
+	// Model slots, budgets, usage and jobs. Changes of budgets also need a step-up.
 	'/admin/slots': 'admin',
 	'/admin/budgets': 'admin',
 	'/admin/usage': 'admin',

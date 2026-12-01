@@ -6,6 +6,7 @@ import { DiscoveryError, type SafeFetchOptions } from './net';
 
 export interface DiscoveryRequest {
 	kind: ProviderKind;
+	/** Null for the hosted address of the kind; tests point it at a local mock. */
 	baseUrl: string | null;
 	apiKey: string;
 	/** Empty: only the list of models is wanted. */
@@ -70,7 +71,7 @@ export async function discoverModel(
 	let modelsDev: DiscoveryResult['modelsDev'] = { status: 'not_needed' };
 	let fromCatalogue: RawFacts | undefined;
 	if (missing.length > 0) {
-		const result = await services.modelsDev.lookup(request.kind, request.baseUrl, request.model);
+		const result = await services.modelsDev.lookup(request.kind, request.model);
 		if (result.status === 'found') {
 			fromCatalogue = result.facts;
 			modelsDev = { status: 'used' };

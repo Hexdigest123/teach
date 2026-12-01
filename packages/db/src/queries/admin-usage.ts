@@ -1,13 +1,12 @@
 import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { course, llmCall, provider, user, type ModelRole } from '../schema';
+import { course, llmCall, user, type ModelRole, type ProviderKind } from '../schema';
 
 export interface UsageDayRow {
 	/** The day in UTC, `YYYY-MM-DD`. */
 	day: string;
 	role: ModelRole;
-	providerId: string | null;
-	providerLabel: string | null;
+	provider: ProviderKind | null;
 	model: string;
 	calls: number;
 	failedCalls: number;
@@ -29,8 +28,7 @@ export async function usageByDay(
 		.select({
 			day,
 			role: llmCall.role,
-			providerId: llmCall.providerId,
-			providerLabel: provider.label,
+			provider: llmCall.provider,
 			model: llmCall.model,
 			calls: sql<string>`count(*)`,
 			failedCalls: sql<string>`count(*) filter (where ${llmCall.status} <> 'ok')`,
@@ -39,9 +37,8 @@ export async function usageByDay(
 			costMicroUsd: sql<string>`coalesce(sum(${llmCall.costMicroUsd}), 0)`
 		})
 		.from(llmCall)
-		.leftJoin(provider, eq(provider.id, llmCall.providerId))
 		.where(and(gte(llmCall.createdAt, range.from), lt(llmCall.createdAt, range.to)))
-		.groupBy(day, llmCall.role, llmCall.providerId, provider.label, llmCall.model)
+		.groupBy(day, llmCall.role, llmCall.provider, llmCall.model)
 		.orderBy(desc(day), asc(llmCall.role), asc(llmCall.model));
 	return rows.map((row) => ({
 		...row,

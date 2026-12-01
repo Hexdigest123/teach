@@ -1,19 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	budgetStandings,
-	createProvider,
-	deleteProvider,
 	getModelSlot,
 	insertLlmCall,
 	listLlmCalls,
-	listProviders,
-	listProvidersWithKey,
-	LlmQueryError,
 	removeBudget,
 	setBudget,
 	setModelSlot,
 	spentInMonth,
-	updateProvider,
 	usageInMonth,
 	type NewLlmCall
 } from './queries/llm';
@@ -21,7 +15,7 @@ import { createTestDatabase, type TestDatabase } from './testing';
 
 const call = (overrides: Partial<NewLlmCall> = {}): NewLlmCall => ({
 	role: 'author',
-	providerId: null,
+	provider: null,
 	model: 'm',
 	promptId: 'p',
 	promptVersion: 1,
@@ -44,70 +38,21 @@ describe('model gateway queries', () => {
 	});
 	afterAll(() => database.drop());
 
-	it('lists providers without their key and refuses a second label', async () => {
-		const created = await createProvider(database.db, {
-			kind: 'mistral',
-			label: 'Mistral EU',
-			apiKeyCiphertext: 'ciphertext',
-			keyVersion: 1
+	it('keeps one slot per role with its provider kind, and refuses an unknown kind', async () => {
+		await setModelSlot(database.db, { role: 'tutor', provider: 'mistral', model: 'a' });
+		await setModelSlot(database.db, { role: 'tutor', provider: 'anthropic', model: 'b' });
+		expect(await getModelSlot(database.db, 'tutor')).toMatchObject({
+			model: 'b',
+			provider: 'anthropic'
 		});
-		const listed = await listProviders(database.db);
-		expect(listed.map((row) => row.label)).toEqual(['Mistral EU']);
-		expect(JSON.stringify(listed)).not.toContain('ciphertext');
-		expect((await listProvidersWithKey(database.db))[0]?.apiKeyCiphertext).toBe('ciphertext');
-
-		await expect(
-			createProvider(database.db, {
-				kind: 'anthropic',
-				label: 'Mistral EU',
-				apiKeyCiphertext: 'x',
-				keyVersion: 1
-			})
-		).rejects.toMatchObject({ code: 'label_taken' });
-
-		const changed = await updateProvider(database.db, created.id, {
-			apiKey: { ciphertext: 'next', keyVersion: 2 },
-			enabled: false
-		});
-		expect(changed).toMatchObject({ keyVersion: 2, enabled: false });
-	});
-
-	it('requires a base URL for an OpenAI-compatible provider', async () => {
-		await expect(
-			createProvider(database.db, {
-				kind: 'openai_compatible',
-				label: 'Local',
-				apiKeyCiphertext: 'x',
-				keyVersion: 1
-			})
-		).rejects.toThrow();
-	});
-
-	it('keeps one slot per role, and keeps a provider that a slot uses', async () => {
-		const [first] = await listProviders(database.db);
-		const second = await createProvider(database.db, {
-			kind: 'openai_compatible',
-			label: 'Router',
-			baseUrl: 'http://localhost:1/v1',
-			apiKeyCiphertext: 'k',
-			keyVersion: 1
-		});
-		await setModelSlot(database.db, { role: 'tutor', providerId: first!.id, model: 'a' });
-		await setModelSlot(database.db, { role: 'tutor', providerId: second.id, model: 'b' });
-		const slot = await getModelSlot(database.db, 'tutor');
-		expect(slot).toMatchObject({ model: 'b', provider: { label: 'Router' } });
 		expect(await getModelSlot(database.db, 'author')).toBeUndefined();
-
-		await expect(deleteProvider(database.db, second.id)).rejects.toMatchObject({
-			code: 'provider_in_use'
-		});
 		await expect(
 			setModelSlot(database.db, {
 				role: 'author',
-				providerId: '0197a0a0-0000-7000-8000-0000000000ff',
+				provider: 'openai_compatible' as 'mistral',
 				model: 'x'
 			})
-		).rejects.toBeInstanceOf(LlmQueryError);
+		).rejects.toThrow();
 	});
 
 	it('sums spending of the month per scope, and ignores other months', async () => {

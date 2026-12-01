@@ -36,14 +36,13 @@ export const variables = defineEnvVars({
 		schema: shared('ADMIN_EMAIL'),
 		description: 'Address invited as the first admin when no admin exists'
 	},
-	MASTER_KEY: {
-		schema: shared('MASTER_KEY'),
-		description:
-			'Current master key for provider keys, as <version>:<base64>; optional until a provider is added'
+	MISTRAL_API_KEY: {
+		schema: shared('MISTRAL_API_KEY'),
+		description: 'API key of Mistral, the default model provider; required'
 	},
-	MASTER_KEY_RETIRED: {
-		schema: shared('MASTER_KEY_RETIRED'),
-		description: 'Earlier master keys, comma separated, only to decrypt until the keys are rotated'
+	ANTHROPIC_API_KEY: {
+		schema: shared('ANTHROPIC_API_KEY'),
+		description: 'API key of Anthropic; optional, enables its models for the roles'
 	},
 	WORKER_CONCURRENCY: {
 		schema: shared('WORKER_CONCURRENCY'),

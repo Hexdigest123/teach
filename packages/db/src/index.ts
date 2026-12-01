@@ -252,23 +252,17 @@ export type { JobStatus, ProofAssessor, Versioned } from './schema';
 export {
 	budgetStandings,
 	clearModelSlot,
-	createProvider,
-	deleteProvider,
-	findProvider,
 	getModelSlot,
 	insertLlmCall,
 	listBudgets,
 	listLlmCalls,
 	listModelSlots,
-	listProviders,
-	listProvidersWithKey,
 	LlmQueryError,
 	monthBounds,
 	removeBudget,
 	setBudget,
 	setModelSlot,
 	spentInMonth,
-	updateProvider,
 	usageInMonth
 } from './queries/llm';
 export type {
@@ -277,12 +271,7 @@ export type {
 	LlmCallRow,
 	LlmErrorCode,
 	ModelSlot,
-	ModelSlotWithProvider,
 	NewLlmCall,
-	NewProvider,
-	ProviderChanges,
-	ProviderSummary,
-	ProviderWithKey,
 	SpendScope,
 	UsageRow
 } from './queries/llm';

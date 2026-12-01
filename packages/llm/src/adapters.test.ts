@@ -14,7 +14,7 @@ const request: ModelRequest = {
 	}
 };
 const key = 'sk-test-0123456789abcdef';
-const kinds: ProviderKind[] = ['mistral', 'anthropic', 'openai_compatible'];
+const kinds: ProviderKind[] = ['mistral', 'anthropic'];
 
 describe.each(kinds)('the %s wire format', (kind) => {
 	let mock: MockProvider;
@@ -84,11 +84,7 @@ describe.each(kinds)('the %s wire format', (kind) => {
 			finishReason: 'stop'
 		});
 		expect(last().body.stream).toBe(true);
-		if (kind === 'openai_compatible') {
-			expect(last().body.stream_options).toEqual({ include_usage: true });
-		} else {
-			expect(last().body.stream_options).toBeUndefined();
-		}
+		expect(last().body.stream_options).toBeUndefined();
 	});
 
 	it('sends an image in the shape of the provider', async () => {
@@ -161,10 +157,7 @@ describe.each(kinds)('the %s wire format', (kind) => {
 });
 
 describe('createAdapter', () => {
-	it('needs a base URL for an OpenAI-compatible provider, and has defaults for the other two', () => {
-		expect(() =>
-			createAdapter({ kind: 'openai_compatible', baseUrl: null, apiKey: key })
-		).toThrow();
+	it('uses the hosted address of each provider by default', () => {
 		expect(createAdapter({ kind: 'mistral', baseUrl: null, apiKey: key }).kind).toBe('mistral');
 		expect(createAdapter({ kind: 'anthropic', baseUrl: null, apiKey: key }).kind).toBe('anthropic');
 	});

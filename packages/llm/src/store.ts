@@ -10,18 +10,18 @@ import {
 	type NewLlmCall,
 	type ProviderKind
 } from '@teach/db';
-import type { Keyring } from './crypto';
+import { effectiveSlot, type ProviderKeys, type SlotSource } from './providers';
 import type { ModelRole } from './types';
 
 /** A slot with its provider and the key in the clear. It lives for one call and is never logged. */
 export interface ResolvedSlot {
 	role: ModelRole;
-	providerId: string;
-	providerLabel: string;
 	kind: ProviderKind;
+	/** Null for the hosted address of the kind; tests point it at a local mock. */
 	baseUrl: string | null;
-	enabled: boolean;
 	model: string;
+	/** Whether the admin's slot or the built-in default serves the role. */
+	source?: SlotSource;
 	/** The raw `params` of the slot; the gateway validates it. */
 	params: unknown;
 	apiKey: string;
@@ -34,7 +34,7 @@ export interface CallSubject {
 
 /** What the gateway needs from storage. The database implements it; tests use a memory one. */
 export interface GatewayStore {
-	/** Undefined when no slot is set for the role. Throws a KeyringError when the key cannot be read. */
+	/** Undefined when no model serves the role. */
 	resolveSlot(role: ModelRole): Promise<ResolvedSlot | undefined>;
 	standings(subject: CallSubject, now: Date): Promise<BudgetStanding[]>;
 	record(call: NewLlmCall): Promise<string | undefined>;
@@ -103,27 +103,27 @@ function counterKey(now: Date, scope: BudgetScope, scopeId: string | null): stri
  */
 export function createDbStore(options: {
 	db: Executor;
-	keyring: Keyring;
+	/** The provider keys of the environment. */
+	keys: ProviderKeys;
 	cache?: SpendCache;
 	now?: () => Date;
+	/** Replaces the hosted addresses, for tests against a local mock provider. */
+	baseUrls?: Partial<Record<ProviderKind, string>>;
 }): GatewayStore {
-	const { db, keyring, cache } = options;
+	const { db, keys, cache } = options;
 	const clock = options.now ?? (() => new Date());
 
 	return {
 		async resolveSlot(role) {
-			const slot = await getModelSlot(db, role);
-			if (!slot) return undefined;
+			const slot = effectiveSlot(role, await getModelSlot(db, role), keys);
 			return {
 				role,
-				providerId: slot.provider.id,
-				providerLabel: slot.provider.label,
-				kind: slot.provider.kind,
-				baseUrl: slot.provider.baseUrl,
-				enabled: slot.provider.enabled,
+				kind: slot.provider,
+				baseUrl: options.baseUrls?.[slot.provider] ?? null,
 				model: slot.model,
+				source: slot.source,
 				params: slot.params,
-				apiKey: keyring.decrypt(slot.provider.apiKeyCiphertext, slot.provider.keyVersion)
+				apiKey: (slot.provider === 'mistral' ? keys.mistral : keys.anthropic) ?? ''
 			};
 		},
 

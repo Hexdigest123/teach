@@ -5,19 +5,17 @@ import {
 	insertLlmCall,
 	listAuditEntries,
 	listBudgets,
-	listProviders,
-	listProvidersWithKey,
+	listModelSlots,
 	markJobRunFailed,
 	schema,
 	type JobRun
 } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
-import { createDbStore, createGateway, Keyring, type ModelResponse } from '@teach/llm';
+import { createDbStore, createGateway, type ModelResponse, type ProviderKeys } from '@teach/llm';
 import { stubProvider } from '@teach/llm/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as budgetsRoute from '../../../routes/admin/budgets/+page.server.ts';
 import * as jobsRoute from '../../../routes/admin/jobs/+page.server.ts';
-import * as providersRoute from '../../../routes/admin/providers/+page.server.ts';
 import * as slotsRoute from '../../../routes/admin/slots/+page.server.ts';
 import * as usageRoute from '../../../routes/admin/usage/+page.server.ts';
 import { STEP_UP_REQUIRED } from '../../step-up.ts';
@@ -27,31 +25,20 @@ import { loadBudgets, removeBudgetAction, setBudgetAction } from './budgets.ts';
 import { loadJobs, retryJobAction } from './jobs.ts';
 import type { LlmAdminDeps, LlmAdminEvent } from './llm-shared.ts';
 import {
-	checkBaseUrl,
-	createProviderAction,
-	deleteProviderAction,
-	isPrivateHost,
-	loadProviders,
-	rotateKeysAction,
-	updateProviderAction
-} from './providers.ts';
-import {
-	applyPresetAction,
 	clearSlotAction,
 	discoverSlotAction,
 	loadSlots,
-	previewPresetAction,
 	saveSlotAction,
 	testSlotAction
 } from './slots.ts';
 import { loadUsage } from './usage.ts';
 
 // Authorisation of every route of the model and job screens: a visitor is sent to sign in, a
-// member is refused with 403, an admin who has not confirmed it is them cannot change a key or
-// a budget, and an admin who has can use everything. The rest checks what the screens promise.
+// member is refused with 403, an admin who has not confirmed it is them cannot change a budget,
+// and an admin who has can use everything. The rest checks what the screens promise.
 
-const keyring = new Keyring([{ version: 1, key: Buffer.alloc(32, 7) }], 1);
-const secretKey = 'sk-live-0123456789abcdefWXYZ';
+const mistralOnly: ProviderKeys = { mistral: 'mk-live-0123456789abcdefWXYZ' };
+const bothKeys: ProviderKeys = { ...mistralOnly, anthropic: 'ak-live-0123456789abcdefWXYZ' };
 
 const reply = (value: unknown): ModelResponse => ({
 	text: JSON.stringify(value),
@@ -75,10 +62,10 @@ describe('the admin screens for models and jobs', () => {
 	function deps(overrides: Partial<LlmAdminDeps> = {}): LlmAdminDeps {
 		return {
 			db: database.db,
-			keyring: () => keyring,
+			keys: () => mistralOnly,
 			gateway: () =>
 				createGateway({
-					store: createDbStore({ db: database.db, keyring }),
+					store: createDbStore({ db: database.db, keys: mistralOnly }),
 					adapterFor: () => stub
 				}),
 			jobs: () => ({
@@ -147,29 +134,15 @@ describe('the admin screens for models and jobs', () => {
 
 	/** Every handler of the five routes, called with the dependencies of the test. */
 	const handlers: Record<string, (user: SessionUser | null) => unknown> = {
-		'providers load': (user) => loadProviders(deps(), eventFor(user)),
-		'providers create': (user) =>
-			createProviderAction(
-				deps(),
-				eventFor(user, { kind: 'mistral', label: `p-${Math.random()}`, apiKey: secretKey })
-			),
-		'providers update': (user) =>
-			updateProviderAction(deps(), eventFor(user, { id: crypto.randomUUID(), label: 'x' })),
-		'providers delete': (user) =>
-			deleteProviderAction(deps(), eventFor(user, { id: crypto.randomUUID() })),
-		'providers rotate': (user) => rotateKeysAction(deps(), eventFor(user)),
 		'slots load': (user) => loadSlots(deps(), eventFor(user)),
 		'slots save': (user) => saveSlotAction(deps(), eventFor(user, { role: 'tutor' })),
 		'slots clear': (user) => clearSlotAction(deps(), eventFor(user, { role: 'tutor' })),
 		'slots test': (user) => testSlotAction(deps(), eventFor(user, { role: 'tutor' })),
+		// Without its key the provider is refused before any request leaves the server.
 		'slots discover': (user) =>
-			discoverSlotAction(deps(), eventFor(user, { providerId: crypto.randomUUID(), model: 'x' })),
-		'slots preview': (user) =>
-			previewPresetAction(deps(), eventFor(user, { providerId: crypto.randomUUID() })),
-		'slots apply': (user) =>
-			applyPresetAction(
+			discoverSlotAction(
 				deps(),
-				eventFor(user, { providerId: crypto.randomUUID(), role: 'author' })
+				eventFor(user, { role: 'tutor', provider: 'anthropic', model: 'x' })
 			),
 		'budgets load': (user) => loadBudgets(deps(), eventFor(user)),
 		'budgets set': (user) =>
@@ -180,18 +153,11 @@ describe('the admin screens for models and jobs', () => {
 		'jobs load': (user) => loadJobs(deps(), eventFor(user)),
 		'jobs retry': (user) => retryJobAction(deps(), eventFor(user, { id: crypto.randomUUID() }))
 	};
-	const stepUpHandlers = [
-		'providers create',
-		'providers update',
-		'providers delete',
-		'providers rotate',
-		'budgets set',
-		'budgets remove'
-	];
+	const stepUpHandlers = ['budgets set', 'budgets remove'];
 
 	describe('who may use them', () => {
 		it('lists every route as admin only', () => {
-			for (const route of ['providers', 'slots', 'budgets', 'usage', 'jobs']) {
+			for (const route of ['slots', 'budgets', 'usage', 'jobs']) {
 				expect(accessFor(`/admin/${route}`)).toBe('admin');
 			}
 		});
@@ -209,16 +175,15 @@ describe('the admin screens for models and jobs', () => {
 				const thrown = await thrownBy(() => run(member));
 				expect(isHttpError(thrown) && thrown.status, name).toBe(403);
 			}
-			expect(await listProviders(database.db)).toEqual([]);
+			expect(await listModelSlots(database.db)).toEqual([]);
 			expect(await listBudgets(database.db)).toEqual([]);
-			expect((await listAuditEntries(database.db, { actionPrefix: 'provider.' })).items).toEqual(
+			expect((await listAuditEntries(database.db, { actionPrefix: 'model_slot.' })).items).toEqual(
 				[]
 			);
 		});
 
 		it('does the same through the route files, where the dependencies are not injected', async () => {
 			const routes = [
-				['providers', providersRoute],
 				['slots', slotsRoute],
 				['budgets', budgetsRoute],
 				['usage', usageRoute],
@@ -239,7 +204,7 @@ describe('the admin screens for models and jobs', () => {
 			}
 		});
 
-		it('refuses an admin without a step-up the changes of keys and budgets, and changes nothing', async () => {
+		it('refuses an admin without a step-up the changes of budgets, and changes nothing', async () => {
 			fresh = false;
 			for (const name of stepUpHandlers) {
 				const run = handlers[name];
@@ -249,11 +214,7 @@ describe('the admin screens for models and jobs', () => {
 					STEP_UP_REQUIRED
 				);
 			}
-			expect(await listProviders(database.db)).toEqual([]);
 			expect(await listBudgets(database.db)).toEqual([]);
-			expect((await listAuditEntries(database.db, { actionPrefix: 'provider.' })).items).toEqual(
-				[]
-			);
 			expect((await listAuditEntries(database.db, { actionPrefix: 'budget.' })).items).toEqual([]);
 		});
 
@@ -266,144 +227,24 @@ describe('the admin screens for models and jobs', () => {
 		});
 	});
 
-	describe('provider keys', () => {
-		it('are write-only: stored encrypted, shown as their last four characters, audited without them', async () => {
-			fresh = true;
-			const created = await createProviderAction(
-				deps(),
-				eventFor(admin, { kind: 'anthropic', label: 'Anthropic main', apiKey: secretKey })
-			);
-			expect(created).toMatchObject({ form: 'create', done: true, label: 'Anthropic main' });
-
-			const [stored] = (await listProvidersWithKey(database.db)).filter(
-				(row) => row.label === 'Anthropic main'
-			);
-			expect(stored?.apiKeyCiphertext).not.toContain(secretKey);
-			expect(keyring.decrypt(stored?.apiKeyCiphertext ?? '', stored?.keyVersion ?? 0)).toBe(
-				secretKey
-			);
-
-			const page = await loadProviders(deps(), eventFor(admin));
-			const shown = page.providers.find((row) => row.label === 'Anthropic main');
-			expect(shown).toMatchObject({ keyEnd: 'WXYZ', keyReadable: true, keyVersion: 1 });
-			expect(JSON.stringify(page)).not.toContain(secretKey);
-			expect(JSON.stringify(page)).not.toContain(stored?.apiKeyCiphertext ?? 'x');
-
-			const { items: entries } = await listAuditEntries(database.db, { action: 'provider.create' });
-			const items = entries.filter((entry) => JSON.stringify(entry).includes('Anthropic main'));
-			expect(items).toHaveLength(1);
-			expect(JSON.stringify(items)).not.toContain(secretKey);
-			expect(JSON.stringify(items)).not.toContain(stored?.apiKeyCiphertext ?? 'x');
-			expect(items[0]?.actor?.email).toBe('ada@example.org');
-		});
-
-		it('are replaced only when a new one is typed, and the change is audited as a change', async () => {
-			fresh = true;
-			const [row] = (await listProvidersWithKey(database.db)).filter(
-				(provider) => provider.label === 'Anthropic main'
-			);
-			if (!row) throw new Error('provider');
-			await updateProviderAction(
-				deps(),
-				eventFor(admin, { id: row.id, label: 'Anthropic main', enabled: 'on' })
-			);
-			const unchanged = (await listProvidersWithKey(database.db)).find((p) => p.id === row.id);
-			expect(unchanged?.apiKeyCiphertext).toBe(row.apiKeyCiphertext);
-
-			await updateProviderAction(
-				deps(),
-				eventFor(admin, {
-					id: row.id,
-					label: 'Anthropic main',
-					enabled: 'on',
-					apiKey: 'sk-new-key-000000AAAA'
-				})
-			);
-			const changed = (await listProvidersWithKey(database.db)).find((p) => p.id === row.id);
-			expect(keyring.decrypt(changed?.apiKeyCiphertext ?? '', 1)).toBe('sk-new-key-000000AAAA');
-			const { items } = await listAuditEntries(database.db, { action: 'provider.update' });
-			expect(items.map((entry) => JSON.stringify(entry))).toHaveLength(2);
-			expect(JSON.stringify(items)).not.toContain('sk-new-key');
-			expect(JSON.stringify(items)).toContain('keyChanged');
-		});
-
-		it('are rotated to the current master key and the rotation is audited', async () => {
-			fresh = true;
-			const next = new Keyring(
-				[
-					{ version: 1, key: Buffer.alloc(32, 7) },
-					{ version: 2, key: Buffer.alloc(32, 9) }
-				],
-				2
-			);
-			const rotations = async () =>
-				(await listAuditEntries(database.db, { action: 'provider.rotate_keys' })).items.length;
-			const before = await rotations();
-			const result = await rotateKeysAction(deps({ keyring: () => next }), eventFor(admin));
-			expect(result).toMatchObject({ form: 'rotate', done: true, rotated: 2 });
-			const rows = await listProvidersWithKey(database.db);
-			expect(rows.every((row) => row.keyVersion === 2)).toBe(true);
-			expect(next.decrypt(rows[0]?.apiKeyCiphertext ?? '', 2).length).toBeGreaterThan(8);
-			expect(await rotations()).toBe(before + 1);
-			// The page now says that the key is readable only with the new keyring.
-			const withOld = await loadProviders(deps(), eventFor(admin));
-			expect(withOld.providers.every((row) => !row.keyReadable)).toBe(true);
-		});
-
-		it('refuse a private address unless a local server is meant, and a login in the address', () => {
-			expect(isPrivateHost('127.0.0.1')).toBe(true);
-			expect(isPrivateHost('192.168.1.20')).toBe(true);
-			expect(isPrivateHost('172.20.0.1')).toBe(true);
-			expect(isPrivateHost('ollama')).toBe(true);
-			expect(isPrivateHost('::1')).toBe(true);
-			expect(isPrivateHost('api.mistral.ai')).toBe(false);
-			expect(isPrivateHost('172.32.0.1')).toBe(false);
-			expect(checkBaseUrl('http://127.0.0.1:11434/v1', false)).toEqual({
-				ok: false,
-				problem: 'base_url_private'
-			});
-			expect(checkBaseUrl('http://127.0.0.1:11434/v1/', true)).toEqual({
-				ok: true,
-				url: 'http://127.0.0.1:11434/v1'
-			});
-			expect(checkBaseUrl('https://user:pw@openrouter.ai/api/v1', false)).toMatchObject({
-				ok: false
-			});
-			expect(checkBaseUrl('ftp://openrouter.ai', false)).toMatchObject({ ok: false });
-			expect(checkBaseUrl('https://openrouter.ai/api/v1', false)).toEqual({
-				ok: true,
-				url: 'https://openrouter.ai/api/v1'
-			});
-		});
-	});
-
 	describe('slots', () => {
 		it('are saved and cleared with an audit entry, and tested through the gateway', async () => {
 			fresh = true;
-			const [provider] = await listProviders(database.db);
-			if (!provider) throw new Error('provider');
-			// The rotation above left the key readable only with the new keyring.
-			const next = new Keyring(
-				[
-					{ version: 1, key: Buffer.alloc(32, 7) },
-					{ version: 2, key: Buffer.alloc(32, 9) }
-				],
-				2
-			);
-			const live = deps({
-				keyring: () => next,
-				gateway: () =>
-					createGateway({
-						store: createDbStore({ db: database.db, keyring: next }),
-						adapterFor: () => stub
-					})
-			});
+			const live = (keys: ProviderKeys) =>
+				deps({
+					keys: () => keys,
+					gateway: () =>
+						createGateway({
+							store: createDbStore({ db: database.db, keys }),
+							adapterFor: () => stub
+						})
+				});
 
 			const saved = await saveSlotAction(
-				live,
+				live(bothKeys),
 				eventFor(admin, {
 					role: 'explainer',
-					providerId: provider.id,
+					provider: 'anthropic',
 					model: 'claude-sonnet-5-5',
 					temperature: '0,2',
 					maxTokens: '800',
@@ -411,27 +252,68 @@ describe('the admin screens for models and jobs', () => {
 				})
 			);
 			expect(saved).toMatchObject({ form: 'save', done: true, role: 'explainer' });
-			const page = await loadSlots(live, eventFor(admin));
+			const page = await loadSlots(live(bothKeys), eventFor(admin));
+			expect(page.keys).toEqual({ mistral: true, anthropic: true });
 			expect(page.slots.find((slot) => slot.role === 'explainer')).toMatchObject({
-				set: true,
+				source: 'stored',
+				provider: 'anthropic',
 				model: 'claude-sonnet-5-5',
 				temperature: 0.2,
 				maxTokens: 800,
 				reasoningEffort: 'low'
 			});
-			expect(page.slots.find((slot) => slot.role === 'tutor')).toEqual({
-				role: 'tutor',
-				set: false
+			expect(page.slots.find((slot) => slot.role === 'tutor')).toMatchObject({
+				source: 'default',
+				provider: 'mistral',
+				model: 'mistral-small-2603',
+				stored: null
 			});
+			expect(page.slots.find((slot) => slot.role === 'embed')?.providers).toEqual([
+				{ value: 'mistral', label: 'Mistral' }
+			]);
 
-			const tested = await testSlotAction(live, eventFor(admin, { role: 'explainer' }));
+			// The Anthropic key is gone: the Mistral default serves the role, and the page says so.
+			const without = await loadSlots(live(mistralOnly), eventFor(admin));
+			expect(without.keys).toEqual({ mistral: true, anthropic: false });
+			expect(without.slots.find((slot) => slot.role === 'explainer')).toMatchObject({
+				source: 'fallback',
+				provider: 'mistral',
+				model: 'mistral-small-2603',
+				stored: { providerLabel: 'Anthropic', model: 'claude-sonnet-5-5' },
+				providers: [{ value: 'mistral', label: 'Mistral' }]
+			});
+			expect(JSON.stringify([page, without])).not.toContain('live-0123456789');
+			expect(
+				await saveSlotAction(
+					live(mistralOnly),
+					eventFor(admin, { role: 'tutor', provider: 'anthropic', model: 'claude' })
+				)
+			).toMatchObject({ status: 409, data: { problem: 'provider_unavailable' } });
+			expect(
+				await saveSlotAction(
+					live(bothKeys),
+					eventFor(admin, { role: 'embed', provider: 'anthropic', model: 'claude' })
+				)
+			).toMatchObject({ status: 409 });
+
+			const tested = await testSlotAction(live(bothKeys), eventFor(admin, { role: 'explainer' }));
 			expect(tested).toMatchObject({ form: 'test', done: true, outcome: { ok: true } });
-			const untested = await testSlotAction(live, eventFor(admin, { role: 'grader' }));
-			expect(untested).toMatchObject({
-				outcome: { ok: false, reason: 'slot_unconfigured' }
-			});
+			// A role nobody set is served by its default.
+			const byDefault = await testSlotAction(
+				live(mistralOnly),
+				eventFor(admin, { role: 'grader' })
+			);
+			expect(byDefault).toMatchObject({ outcome: { ok: true, model: 'mistral-large-4' } });
 
-			await clearSlotAction(live, eventFor(admin, { role: 'explainer' }));
+			await clearSlotAction(live(bothKeys), eventFor(admin, { role: 'explainer' }));
+			expect(
+				(await loadSlots(live(bothKeys), eventFor(admin))).slots.find(
+					(slot) => slot.role === 'explainer'
+				)
+			).toMatchObject({ source: 'default', model: 'mistral-small-2603' });
+			expect(
+				await clearSlotAction(live(bothKeys), eventFor(admin, { role: 'explainer' }))
+			).toMatchObject({ status: 404 });
 			const actions = (
 				await listAuditEntries(database.db, { actionPrefix: 'model_slot.' })
 			).items.map((entry) => entry.action);
@@ -443,18 +325,21 @@ describe('the admin screens for models and jobs', () => {
 			expect(
 				actions.filter((action) => action === 'model_slot.test').length
 			).toBeGreaterThanOrEqual(2);
+			const audited = JSON.stringify(
+				(await listAuditEntries(database.db, { actionPrefix: 'model_slot.' })).items
+			);
+			expect(audited).not.toContain('live-0123456789');
 		});
 
 		it('refuse a form that is not whole and a price with one value only', async () => {
 			fresh = true;
-			const [provider] = await listProviders(database.db);
 			const incomplete = await saveSlotAction(deps(), eventFor(admin, { role: 'tutor' }));
 			expect(incomplete).toMatchObject({ status: 400 });
 			const half = await saveSlotAction(
 				deps(),
 				eventFor(admin, {
 					role: 'tutor',
-					providerId: provider?.id ?? '',
+					provider: 'mistral',
 					model: 'm',
 					inputPerMTok: '1'
 				})
@@ -512,7 +397,7 @@ describe('the admin screens for models and jobs', () => {
 			);
 			await insertLlmCall(database.db, {
 				role: 'tutor',
-				providerId: null,
+				provider: null,
 				model: 'm',
 				promptId: 'p',
 				promptVersion: 1,
@@ -526,7 +411,7 @@ describe('the admin screens for models and jobs', () => {
 			});
 			await insertLlmCall(database.db, {
 				role: 'tutor',
-				providerId: null,
+				provider: null,
 				model: 'm',
 				promptId: 'p',
 				promptVersion: 1,
@@ -560,7 +445,6 @@ describe('the admin screens for models and jobs', () => {
 
 	describe('usage', () => {
 		it('sums tokens and cost per slot, provider and day for the month asked for', async () => {
-			const [provider] = await listProviders(database.db);
 			const at = new Date('2025-03-10T10:00:00Z');
 			for (const [role, cost] of [
 				['author', 400],
@@ -569,7 +453,7 @@ describe('the admin screens for models and jobs', () => {
 			] as const) {
 				await insertLlmCall(database.db, {
 					role,
-					providerId: provider?.id ?? null,
+					provider: 'mistral',
 					model: 'big',
 					promptId: 'p',
 					promptVersion: 1,
@@ -594,7 +478,7 @@ describe('the admin screens for models and jobs', () => {
 				{ role: 'author', calls: 2, costMicroUsd: 500 },
 				{ role: 'tutor', calls: 1, costMicroUsd: 50 }
 			]);
-			expect(page.providers).toMatchObject([{ label: provider?.label, calls: 3 }]);
+			expect(page.providers).toMatchObject([{ label: 'Mistral', calls: 3 }]);
 			expect(page.rows[0]).toMatchObject({ day: '2025-03-10' });
 			const filtered = await loadUsage(
 				deps(),

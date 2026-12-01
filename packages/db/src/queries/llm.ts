@@ -4,17 +4,14 @@ import {
 	budget,
 	llmCall,
 	modelSlot,
-	provider,
 	type BudgetScope,
 	type LlmCallStatus,
 	type ModelRole,
 	type ProviderKind,
 	type Versioned
 } from '../schema';
-import { violatedConstraint } from './errors';
 
-export type LlmErrorCode =
-	'label_taken' | 'provider_not_found' | 'provider_in_use' | 'budget_not_found';
+export type LlmErrorCode = 'budget_not_found';
 
 export class LlmQueryError extends Error {
 	readonly code: LlmErrorCode;
@@ -25,157 +22,31 @@ export class LlmQueryError extends Error {
 	}
 }
 
-// Providers. The ciphertext is only in `ProviderWithKey`, which the gateway reads. Every
-// listing for a screen uses the summary, so a key cannot reach the browser through it.
-
-const summaryColumns = {
-	id: provider.id,
-	kind: provider.kind,
-	label: provider.label,
-	baseUrl: provider.baseUrl,
-	keyVersion: provider.keyVersion,
-	enabled: provider.enabled,
-	createdAt: provider.createdAt,
-	updatedAt: provider.updatedAt
-};
-
-export type ProviderSummary = {
-	id: string;
-	kind: ProviderKind;
-	label: string;
-	baseUrl: string | null;
-	keyVersion: number;
-	enabled: boolean;
-	createdAt: Date;
-	updatedAt: Date;
-};
-export type ProviderWithKey = ProviderSummary & { apiKeyCiphertext: string };
-
-export interface NewProvider {
-	kind: ProviderKind;
-	label: string;
-	baseUrl?: string | null;
-	apiKeyCiphertext: string;
-	keyVersion: number;
-	enabled?: boolean;
-}
-
-export async function createProvider(db: Executor, row: NewProvider): Promise<ProviderSummary> {
-	try {
-		const [created] = await db
-			.insert(provider)
-			.values({ ...row, baseUrl: row.baseUrl ?? null })
-			.returning(summaryColumns);
-		if (!created) throw new Error('The provider was not created');
-		return created;
-	} catch (error) {
-		if (violatedConstraint(error) === 'provider_label_unique')
-			throw new LlmQueryError('label_taken');
-		throw error;
-	}
-}
-
-export async function listProviders(db: Executor): Promise<ProviderSummary[]> {
-	return db.select(summaryColumns).from(provider).orderBy(asc(provider.label));
-}
-
-export async function findProvider(db: Executor, id: string): Promise<ProviderSummary | undefined> {
-	const [row] = await db.select(summaryColumns).from(provider).where(eq(provider.id, id));
-	return row;
-}
-
-export interface ProviderChanges {
-	label?: string;
-	baseUrl?: string | null;
-	enabled?: boolean;
-	/** A new key, already encrypted, with the version of the master key that did it. */
-	apiKey?: { ciphertext: string; keyVersion: number };
-}
-
-export async function updateProvider(
-	db: Executor,
-	id: string,
-	changes: ProviderChanges
-): Promise<ProviderSummary> {
-	const values: Partial<typeof provider.$inferInsert> = {};
-	if (changes.label !== undefined) values.label = changes.label;
-	if (changes.baseUrl !== undefined) values.baseUrl = changes.baseUrl;
-	if (changes.enabled !== undefined) values.enabled = changes.enabled;
-	if (changes.apiKey) {
-		values.apiKeyCiphertext = changes.apiKey.ciphertext;
-		values.keyVersion = changes.apiKey.keyVersion;
-	}
-	try {
-		const [row] = await db
-			.update(provider)
-			.set(values)
-			.where(eq(provider.id, id))
-			.returning(summaryColumns);
-		if (!row) throw new LlmQueryError('provider_not_found');
-		return row;
-	} catch (error) {
-		if (violatedConstraint(error) === 'provider_label_unique')
-			throw new LlmQueryError('label_taken');
-		throw error;
-	}
-}
-
-/** Refused (`provider_in_use`) while a model slot uses the provider. */
-export async function deleteProvider(db: Executor, id: string): Promise<void> {
-	try {
-		const deleted = await db
-			.delete(provider)
-			.where(eq(provider.id, id))
-			.returning({ id: provider.id });
-		if (deleted.length === 0) throw new LlmQueryError('provider_not_found');
-	} catch (error) {
-		if (violatedConstraint(error) === 'model_slot_provider_id_provider_id_fk') {
-			throw new LlmQueryError('provider_in_use');
-		}
-		throw error;
-	}
-}
-
-/** For the gateway and for rotation only. Never pass the result to a screen. */
-export async function listProvidersWithKey(db: Executor): Promise<ProviderWithKey[]> {
-	return db
-		.select({ ...summaryColumns, apiKeyCiphertext: provider.apiKeyCiphertext })
-		.from(provider);
-}
-
 // Model slots.
 
 export type ModelSlot = {
 	role: ModelRole;
-	providerId: string;
+	provider: ProviderKind;
 	model: string;
 	params: Versioned;
 	updatedAt: Date;
 };
-export type ModelSlotWithProvider = ModelSlot & { provider: ProviderWithKey };
 
 export async function setModelSlot(
 	db: Executor,
-	slot: { role: ModelRole; providerId: string; model: string; params?: Versioned }
+	slot: { role: ModelRole; provider: ProviderKind; model: string; params?: Versioned }
 ): Promise<ModelSlot> {
 	const params = slot.params ?? { schema_version: 1 };
-	try {
-		const [row] = await db
-			.insert(modelSlot)
-			.values({ role: slot.role, providerId: slot.providerId, model: slot.model, params })
-			.onConflictDoUpdate({
-				target: modelSlot.role,
-				set: { providerId: slot.providerId, model: slot.model, params, updatedAt: new Date() }
-			})
-			.returning();
-		if (!row) throw new Error('The slot was not saved');
-		return row;
-	} catch (error) {
-		if (violatedConstraint(error) === 'model_slot_provider_id_provider_id_fk') {
-			throw new LlmQueryError('provider_not_found');
-		}
-		throw error;
-	}
+	const [row] = await db
+		.insert(modelSlot)
+		.values({ role: slot.role, provider: slot.provider, model: slot.model, params })
+		.onConflictDoUpdate({
+			target: modelSlot.role,
+			set: { provider: slot.provider, model: slot.model, params, updatedAt: new Date() }
+		})
+		.returning();
+	if (!row) throw new Error('The slot was not saved');
+	return row;
 }
 
 export async function clearModelSlot(db: Executor, role: ModelRole): Promise<void> {
@@ -186,20 +57,10 @@ export async function listModelSlots(db: Executor): Promise<ModelSlot[]> {
 	return db.select().from(modelSlot).orderBy(asc(modelSlot.role));
 }
 
-/** The slot with its provider and the encrypted key, for the gateway. */
-export async function getModelSlot(
-	db: Executor,
-	role: ModelRole
-): Promise<ModelSlotWithProvider | undefined> {
-	const [row] = await db
-		.select({
-			slot: modelSlot,
-			provider: { ...summaryColumns, apiKeyCiphertext: provider.apiKeyCiphertext }
-		})
-		.from(modelSlot)
-		.innerJoin(provider, eq(provider.id, modelSlot.providerId))
-		.where(eq(modelSlot.role, role));
-	return row ? { ...row.slot, provider: row.provider } : undefined;
+/** The stored slot of a role; undefined when the admin left it at the built-in default. */
+export async function getModelSlot(db: Executor, role: ModelRole): Promise<ModelSlot | undefined> {
+	const [row] = await db.select().from(modelSlot).where(eq(modelSlot.role, role));
+	return row;
 }
 
 // Budgets.
@@ -318,7 +179,7 @@ export async function budgetStandings(
 
 export interface NewLlmCall {
 	role: ModelRole;
-	providerId: string | null;
+	provider: ProviderKind | null;
 	model: string;
 	promptId: string;
 	promptVersion: number;

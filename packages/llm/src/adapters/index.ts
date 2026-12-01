@@ -5,12 +5,12 @@ import type { ProviderAdapter, ProviderKind } from '../types';
 
 export const defaultBaseUrls = {
 	mistral: 'https://api.mistral.ai/v1',
-	anthropic: 'https://api.anthropic.com',
-	openai_compatible: undefined
-} as const satisfies Record<ProviderKind, string | undefined>;
+	anthropic: 'https://api.anthropic.com'
+} as const satisfies Record<ProviderKind, string>;
 
 export interface AdapterSettings {
 	kind: ProviderKind;
+	/** Null for the hosted address; only tests point an adapter elsewhere. */
 	baseUrl: string | null;
 	apiKey: string;
 	fetch?: FetchLike;
@@ -24,14 +24,13 @@ export interface AdapterSettings {
  */
 export const defaultTimeoutMs = 600_000;
 
-/** Builds the adapter of a provider kind. An OpenAI-compatible provider needs a base URL. */
+/** Builds the adapter of a provider kind. */
 export function createAdapter(settings: AdapterSettings): ProviderAdapter {
 	const http = {
 		fetch: settings.fetch ?? fetch,
 		timeoutMs: settings.timeoutMs ?? defaultTimeoutMs
 	};
 	const baseUrl = settings.baseUrl ?? defaultBaseUrls[settings.kind];
-	if (!baseUrl) throw new Error('An OpenAI-compatible provider needs a base URL');
 	switch (settings.kind) {
 		case 'anthropic':
 			return new AnthropicAdapter({ baseUrl, apiKey: settings.apiKey, http });
@@ -43,15 +42,6 @@ export function createAdapter(settings: AdapterSettings): ProviderAdapter {
 				http,
 				imageAsString: true,
 				askForStreamUsage: false
-			});
-		case 'openai_compatible':
-			return new ChatCompletionsAdapter({
-				kind: 'openai_compatible',
-				baseUrl,
-				apiKey: settings.apiKey,
-				http,
-				imageAsString: false,
-				askForStreamUsage: true
 			});
 	}
 }

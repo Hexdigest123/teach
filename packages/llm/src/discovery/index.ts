@@ -1,12 +1,6 @@
 export { discoverModel } from './discover';
 export type { DiscoveryRequest, DiscoveryResult, DiscoveryServices } from './discover';
-export {
-	listEndpointModels,
-	modelsUrl,
-	readAnthropicCard,
-	readCompatibleCard,
-	readMistralCard
-} from './endpoints';
+export { listEndpointModels, modelsUrl, readAnthropicCard, readMistralCard } from './endpoints';
 export type { EndpointModel, EndpointSettings } from './endpoints';
 export {
 	factNames,
@@ -32,8 +26,7 @@ export {
 	MODELS_DEV_TTL_SECONDS,
 	MODELS_DEV_URL,
 	compactModelsDev,
-	createModelsDevSource,
-	modelsDevProviderId
+	createModelsDevSource
 } from './models-dev';
 export type {
 	ModelsDevCache,

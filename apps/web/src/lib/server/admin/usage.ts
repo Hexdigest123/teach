@@ -6,6 +6,7 @@ import {
 	type ScopeUsageRow,
 	type UsageDayRow
 } from '@teach/db';
+import { providerLabels } from '@teach/llm';
 import { finishView, readTableState, type TableSpec } from '../../table-query.ts';
 import { requireAdmin } from '../auth/guard.ts';
 import { clock, type LlmAdminDeps, type LlmAdminEvent } from './llm-shared.ts';
@@ -51,6 +52,10 @@ export const usageTable = {
 	}
 } as const satisfies TableSpec<UsageSort, 'month' | 'role'>;
 
+/** The name of the provider of a logged call; null for a provider that no longer exists. */
+const labelOf = (row: UsageDayRow): string | null =>
+	row.provider === null ? null : providerLabels[row.provider];
+
 interface Total {
 	calls: number;
 	failedCalls: number;
@@ -78,7 +83,7 @@ function add(total: Total, row: Total) {
 function sortValue(row: UsageDayRow, sort: UsageSort): string | number {
 	switch (sort) {
 		case 'provider':
-			return (row.providerLabel ?? '').toLowerCase();
+			return (row.provider ?? '').toLowerCase();
 		case 'role':
 			return row.role;
 		case 'model':
@@ -131,8 +136,8 @@ export async function loadUsage(deps: LlmAdminDeps, event: LlmAdminEvent) {
 		const role = byRole.get(row.role) ?? empty();
 		add(role, row);
 		byRole.set(row.role, role);
-		const key = row.providerId ?? '';
-		const provider = byProvider.get(key) ?? { ...empty(), label: row.providerLabel };
+		const key = row.provider ?? '';
+		const provider = byProvider.get(key) ?? { ...empty(), label: labelOf(row) };
 		add(provider, row);
 		byProvider.set(key, provider);
 	}
@@ -143,7 +148,7 @@ export async function loadUsage(deps: LlmAdminDeps, event: LlmAdminEvent) {
 			(state.filters.role === '' || row.role === state.filters.role) &&
 			(needle === '' ||
 				row.model.toLowerCase().includes(needle) ||
-				(row.providerLabel ?? '').toLowerCase().includes(needle))
+				(labelOf(row) ?? '').toLowerCase().includes(needle))
 	);
 	const sign = state.direction === 'asc' ? 1 : -1;
 	matching.sort((a, b) => {
@@ -168,10 +173,10 @@ export async function loadUsage(deps: LlmAdminDeps, event: LlmAdminEvent) {
 		people,
 		courses,
 		rows: shown.map((row) => ({
-			key: `${row.day}|${row.role}|${row.providerId ?? ''}|${row.model}`,
+			key: `${row.day}|${row.role}|${row.provider ?? ''}|${row.model}`,
 			day: row.day,
 			role: row.role,
-			providerLabel: row.providerLabel,
+			providerLabel: labelOf(row),
 			model: row.model,
 			calls: row.calls,
 			failedCalls: row.failedCalls,

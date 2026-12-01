@@ -1,11 +1,11 @@
-import { MASTER_KEY, MASTER_KEY_RETIRED, REDIS_URL } from '$app/env/private';
+import { ANTHROPIC_API_KEY, MISTRAL_API_KEY, REDIS_URL } from '$app/env/private';
 import { jobDefinitions } from '@teach/jobs';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
 import {
 	createDbStore,
 	createGateway,
 	createModelsDevSource,
-	Keyring,
+	providerKeysFromEnv,
 	MODELS_DEV_CACHE_KEY,
 	redisSpendCache,
 	type DiscoveryServices,
@@ -28,19 +28,19 @@ const modelsDevCache = (): ModelsDevCache => ({
 	}
 });
 
-/** The master keys of the environment. Throws a KeyringError when MASTER_KEY is not set. */
-export const getKeyring = (): Keyring => Keyring.fromEnv({ MASTER_KEY, MASTER_KEY_RETIRED });
+/** The provider keys of the environment, checked when the server started. */
+export const providerKeys = () => providerKeysFromEnv({ MISTRAL_API_KEY, ANTHROPIC_API_KEY });
 
 /** The dependencies of the model and job screens. Every service is made when it is first used. */
 export function llmAdminDeps(): LlmAdminDeps {
 	return {
 		db: getDb(),
-		keyring: getKeyring,
+		keys: providerKeys,
 		gateway: () => {
 			gateway ??= createGateway({
 				store: createDbStore({
 					db: getDb(),
-					keyring: getKeyring(),
+					keys: providerKeys(),
 					cache: redisSpendCache(getRedis())
 				})
 			});

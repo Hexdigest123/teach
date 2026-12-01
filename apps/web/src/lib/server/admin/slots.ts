@@ -1,30 +1,27 @@
 import {
 	clearModelSlot,
-	findProvider,
 	listModelSlots,
-	listProviders,
-	listProvidersWithKey,
-	LlmQueryError,
 	modelRoles,
+	providerKinds,
 	setModelSlot,
-	type ModelRole
+	type ModelRole,
+	type ProviderKind
 } from '@teach/db';
 import {
+	availableProviders,
 	createModelsDevSource,
 	discoverModel,
+	effectiveSlot,
 	factNames,
-	isPrivateHost,
-	listEndpointModels,
-	mistralPreset,
+	hasKey,
 	parseFacts,
 	priceFor,
+	providerLabels,
 	reasoningEfforts,
 	reconcileFacts,
-	slotPresets,
 	testSlot,
 	type DiscoveryResult,
 	type DiscoveryServices,
-	type EndpointModel,
 	type ModelFacts,
 	type RawFacts
 } from '@teach/llm';
@@ -40,7 +37,7 @@ import {
 } from './llm-shared.ts';
 
 const roleSchema = z.enum(modelRoles);
-const providerIdSchema = z.uuid();
+const providerSchema = z.enum(providerKinds);
 
 /** The optional settings of a slot that the screen edits: the others are left as they are written. */
 const paramsSchema = z.object({
@@ -72,82 +69,64 @@ function discoveryOf(deps: LlmAdminDeps): DiscoveryServices {
 }
 
 /**
- * The provider with its key read, ready for a call to its own endpoint. A private address is
- * allowed only when the stored base URL is one, which the admin approved when adding it.
+ * The provider of a role with its key, ready for a call to its own endpoint; a problem when the
+ * role cannot use the provider or its key is not set.
  */
-async function providerForDiscovery(deps: LlmAdminDeps, id: string) {
-	const row = (await listProvidersWithKey(deps.db)).find((provider) => provider.id === id);
-	if (!row) return { problem: 'not_found' as Problem };
-	let keyring;
-	try {
-		keyring = deps.keyring();
-	} catch {
-		return { problem: 'no_master_key' as Problem };
+function providerFor(deps: LlmAdminDeps, role: ModelRole, provider: ProviderKind) {
+	const keys = deps.keys();
+	if (!availableProviders(keys, role).includes(provider)) {
+		return { problem: 'provider_unavailable' as Problem };
 	}
-	let apiKey: string;
-	try {
-		apiKey = keyring.decrypt(row.apiKeyCiphertext, row.keyVersion);
-	} catch {
-		return { problem: 'key_unreadable' as Problem };
-	}
-	let allowPrivate: boolean;
-	try {
-		allowPrivate = row.baseUrl !== null && isPrivateHost(new URL(row.baseUrl).hostname);
-	} catch {
-		allowPrivate = false;
-	}
-	return { row, apiKey, allowPrivate };
+	return {
+		provider,
+		apiKey: (provider === 'mistral' ? keys.mistral : keys.anthropic) ?? '',
+		baseUrl: deps.baseUrls?.[provider] ?? null
+	};
 }
 
-function servicesFor(deps: LlmAdminDeps, allowPrivate: boolean): DiscoveryServices {
-	const services = discoveryOf(deps);
-	return { ...services, fetchOptions: { ...services.fetchOptions, allowPrivate } };
-}
-
+/**
+ * Every role with the model that serves it: the admin's slot, or the built-in default when the
+ * role is unset or its provider has no key. Whether a key is set is shown; a key never is.
+ */
 export async function loadSlots(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	requireAdmin(event);
-	const [slots, providers] = await Promise.all([listModelSlots(deps.db), listProviders(deps.db)]);
-	const byRole = new Map(slots.map((slot) => [slot.role, slot]));
-	const providerById = new Map(providers.map((provider) => [provider.id, provider]));
+	const keys = deps.keys();
+	const byRole = new Map((await listModelSlots(deps.db)).map((slot) => [slot.role, slot]));
 	return {
-		providers: providers.map((provider) => ({
-			id: provider.id,
-			label: provider.label,
-			kind: provider.kind,
-			enabled: provider.enabled
-		})),
-		presets: slotPresets.map((preset) => ({
-			id: preset.id,
-			kind: preset.kind,
-			version: preset.version,
-			checked: preset.checked
-		})),
+		keys: { mistral: hasKey(keys, 'mistral'), anthropic: hasKey(keys, 'anthropic') },
 		slots: modelRoles.map((role) => {
-			const slot = byRole.get(role);
-			if (!slot) return { role, set: false as const };
-			const provider = providerById.get(slot.providerId);
+			const stored = byRole.get(role);
+			const slot = effectiveSlot(role, stored, keys);
 			const params = readParams(slot.params);
 			return {
 				role,
-				set: true as const,
-				providerId: slot.providerId,
-				providerLabel: provider?.label ?? null,
-				providerEnabled: provider?.enabled ?? false,
+				source: slot.source,
+				provider: slot.provider,
+				providerLabel: providerLabels[slot.provider],
 				model: slot.model,
+				/** What the admin chose, also when the default serves the role instead. */
+				stored: stored
+					? { providerLabel: providerLabels[stored.provider], model: stored.model }
+					: null,
+				/** The providers the role can be put on now: Anthropic only with its key. */
+				providers: availableProviders(keys, role).map((kind) => ({
+					value: kind,
+					label: providerLabels[kind]
+				})),
 				temperature: params.temperature ?? null,
 				maxTokens: params.maxTokens ?? null,
 				reasoningEffort: params.reasoningEffort ?? null,
 				price: params.price ?? null,
 				facts: params.facts,
 				// A model with no price is logged at cost 0: the screen says so.
-				priced: provider ? priceFor(provider.kind, slot.model, params.price) !== undefined : false,
-				updatedAt: slot.updatedAt.toISOString()
+				priced: priceFor(slot.provider, slot.model, params.price) !== undefined,
+				updatedAt: stored?.updatedAt.toISOString() ?? null
 			};
 		})
 	};
 }
 
-export type SlotForm = 'save' | 'clear' | 'test' | 'discover' | 'preview' | 'apply';
+export type SlotForm = 'save' | 'clear' | 'test' | 'discover';
 
 /** What the page learns of a test call: the words and numbers, never the model's text. */
 export type SlotTestOutcome =
@@ -200,9 +179,12 @@ export async function saveSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	const admin = requireAdmin(event);
 	const data = await event.request.formData();
 	const role = roleSchema.safeParse(text(data, 'role'));
-	const providerId = providerIdSchema.safeParse(text(data, 'providerId'));
+	const provider = providerSchema.safeParse(text(data, 'provider'));
 	const model = text(data, 'model', 200);
-	if (!role.success || !providerId.success || model === '') return refuse('save', 'invalid_form');
+	if (!role.success || !provider.success || model === '') return refuse('save', 'invalid_form');
+	if (providerFor(deps, role.data, provider.data).problem) {
+		return refuse('save', 'provider_unavailable', { role: role.data });
+	}
 
 	const temperature = number(data, 'temperature');
 	const maxTokens = number(data, 'maxTokens');
@@ -242,31 +224,27 @@ export async function saveSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	for (const [name, value] of flags) if (typeof value === 'boolean') typed[name] = value;
 	if (params.data.price) typed.price = params.data.price;
 	const facts = reconcileFacts(shownFacts(data, stored.facts), typed);
-	try {
-		await setModelSlot(deps.db, {
-			role: role.data,
-			providerId: providerId.data,
-			model,
-			params: {
-				schema_version: 1,
-				...params.data,
-				...(stored.anthropicVersion ? { anthropicVersion: stored.anthropicVersion } : {}),
-				facts
-			}
-		});
-	} catch (error) {
-		if (error instanceof LlmQueryError && error.code === 'provider_not_found')
-			return refuse('save', 'not_found', { role: role.data });
-		throw error;
-	}
+	await setModelSlot(deps.db, {
+		role: role.data,
+		provider: provider.data,
+		model,
+		params: {
+			schema_version: 1,
+			...params.data,
+			...(stored.anthropicVersion && provider.data === 'anthropic'
+				? { anthropicVersion: stored.anthropicVersion }
+				: {}),
+			facts
+		}
+	});
 	await audit(deps, event, admin, {
 		action: 'model_slot.set',
 		entityType: 'model_slot',
 		entityId: role.data,
 		detail: {
-			providerId: providerId.data,
+			provider: provider.data,
 			model,
-			previousProviderId: previous?.providerId ?? null,
+			previousProvider: previous?.provider ?? null,
 			previousModel: previous?.model ?? null,
 			params: params.data,
 			factSources: Object.fromEntries(
@@ -277,7 +255,7 @@ export async function saveSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	return { form: 'save', done: true, role: role.data } as const;
 }
 
-/** Leaves a role without a model. Calls for it then stop with `slot_unconfigured`. */
+/** Removes the admin's choice for a role: the built-in default serves it from then on. */
 export async function clearSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	const admin = requireAdmin(event);
 	const data = await event.request.formData();
@@ -290,7 +268,7 @@ export async function clearSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) 
 		action: 'model_slot.clear',
 		entityType: 'model_slot',
 		entityId: role.data,
-		detail: { previousProviderId: previous.providerId, previousModel: previous.model }
+		detail: { previousProvider: previous.provider, previousModel: previous.model }
 	});
 	return { form: 'clear', done: true, role: role.data } as const;
 }
@@ -351,11 +329,12 @@ export type DiscoveryOutcome = Pick<
 export async function discoverSlotAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	const admin = requireAdmin(event);
 	const data = await event.request.formData();
-	const providerId = providerIdSchema.safeParse(text(data, 'providerId'));
+	const role = roleSchema.safeParse(text(data, 'role'));
+	const provider = providerSchema.safeParse(text(data, 'provider'));
 	const model = text(data, 'model', 200);
-	if (!providerId.success) return refuse('discover', 'invalid_form');
-	const ready = await providerForDiscovery(deps, providerId.data);
-	if (!ready.row) return refuse('discover', ready.problem);
+	if (!role.success || !provider.success) return refuse('discover', 'invalid_form');
+	const ready = providerFor(deps, role.data, provider.data);
+	if (ready.problem) return refuse('discover', ready.problem);
 
 	let current: ModelFacts = {};
 	const raw = data.get('facts');
@@ -366,18 +345,19 @@ export async function discoverSlotAction(deps: LlmAdminDeps, event: LlmAdminEven
 			current = {};
 		}
 	}
-	const result = await discoverModel(servicesFor(deps, ready.allowPrivate), {
-		kind: ready.row.kind,
-		baseUrl: ready.row.baseUrl,
+	const result = await discoverModel(discoveryOf(deps), {
+		kind: ready.provider,
+		baseUrl: ready.baseUrl,
 		apiKey: ready.apiKey,
 		model,
 		current
 	});
 	await audit(deps, event, admin, {
 		action: 'model_slot.discover',
-		entityType: 'provider',
-		entityId: providerId.data,
+		entityType: 'model_slot',
+		entityId: role.data,
 		detail: {
+			provider: ready.provider,
 			model,
 			listed: result.listed,
 			models: result.models.length,
@@ -393,177 +373,5 @@ export async function discoverSlotAction(deps: LlmAdminDeps, event: LlmAdminEven
 		modelsDev: result.modelsDev,
 		facts: result.facts
 	};
-	return { form: 'discover', done: true, providerId: providerId.data, model, outcome } as const;
-}
-
-export type PresetRow = {
-	role: ModelRole;
-	model: string;
-	/** What the slot holds now; null when it is empty. */
-	current: { providerLabel: string | null; model: string } | null;
-	/** `same`: the slot already holds this provider and model, so there is nothing to write. */
-	state: 'empty' | 'same' | 'different';
-	/** Whether the provider's own list has the model; null when the list could not be read. */
-	listed: boolean | null;
-};
-
-export type PresetPreview = {
-	preset: string;
-	version: string;
-	checked: 'docs' | 'unverified';
-	providerId: string;
-	providerLabel: string;
-	endpoint: DiscoveryResult['endpoint'];
-	rows: PresetRow[];
-};
-
-function presetFor(id: string) {
-	return slotPresets.find((preset) => preset.id === id);
-}
-
-/** The preset and the provider it would be applied to, or the problem. */
-async function presetTarget(deps: LlmAdminDeps, data: FormData) {
-	const preset = presetFor(text(data, 'preset', 40) || mistralPreset.id);
-	const providerId = providerIdSchema.safeParse(text(data, 'providerId'));
-	if (!preset || !providerId.success) return { problem: 'invalid_form' as Problem };
-	const provider = await findProvider(deps.db, providerId.data);
-	if (!provider) return { problem: 'not_found' as Problem };
-	if (provider.kind !== preset.kind) return { problem: 'invalid_form' as Problem };
-	return { preset, provider };
-}
-
-/**
- * What the preset would change, and nothing saved. Slots that are set are listed and are not
- * ticked; the model ids are checked against the provider's own list when it can be read.
- */
-export async function previewPresetAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
-	requireAdmin(event);
-	const data = await event.request.formData();
-	const target = await presetTarget(deps, data);
-	if (!target.provider) return refuse('preview', target.problem);
-	const { preset, provider } = target;
-
-	const [slots, providers] = await Promise.all([listModelSlots(deps.db), listProviders(deps.db)]);
-	const labelOf = new Map(providers.map((entry) => [entry.id, entry.label]));
-	let listed: Set<string> | null = null;
-	let endpoint: DiscoveryResult['endpoint'];
-	const ready = await providerForDiscovery(deps, provider.id);
-	if (ready.row) {
-		const result = await discoverModel(servicesFor(deps, ready.allowPrivate), {
-			kind: ready.row.kind,
-			baseUrl: ready.row.baseUrl,
-			apiKey: ready.apiKey,
-			model: ''
-		});
-		endpoint = result.endpoint;
-		if (result.endpoint.status === 'ok') listed = new Set(result.models);
-	} else {
-		endpoint = { status: 'failed', code: ready.problem };
-	}
-	const rows: PresetRow[] = modelRoles.map((role) => {
-		const model = preset.slots[role];
-		const slot = slots.find((entry) => entry.role === role);
-		return {
-			role,
-			model,
-			current: slot
-				? { providerLabel: labelOf.get(slot.providerId) ?? null, model: slot.model }
-				: null,
-			state: !slot
-				? 'empty'
-				: slot.providerId === provider.id && slot.model === model
-					? 'same'
-					: 'different',
-			listed: listed ? listed.has(model) : null
-		};
-	});
-	const preview: PresetPreview = {
-		preset: preset.id,
-		version: preset.version,
-		checked: preset.checked,
-		providerId: provider.id,
-		providerLabel: provider.label,
-		endpoint,
-		rows
-	};
-	return { form: 'preview', done: true, preview } as const;
-}
-
-/**
- * Writes the ticked roles of the preset, and nothing else: a slot that is set and not ticked is
- * left as it is. The models come from the preset file, never from the form. Each written slot
- * gets the facts discovery finds, when it finds any; a failing source does not stop the write.
- */
-export async function applyPresetAction(deps: LlmAdminDeps, event: LlmAdminEvent) {
-	const admin = requireAdmin(event);
-	const data = await event.request.formData();
-	const target = await presetTarget(deps, data);
-	if (!target.provider) return refuse('apply', target.problem);
-	const { preset, provider } = target;
-	const roles = [...new Set(data.getAll('role'))]
-		.map((value) => roleSchema.safeParse(value))
-		.flatMap((parsed) => (parsed.success ? [parsed.data] : []));
-	if (roles.length === 0) return refuse('apply', 'invalid_form');
-
-	let list: EndpointModel[] = [];
-	let services: DiscoveryServices | undefined;
-	let apiKey = '';
-	const ready = await providerForDiscovery(deps, provider.id);
-	if (ready.row) {
-		services = servicesFor(deps, ready.allowPrivate);
-		apiKey = ready.apiKey;
-		try {
-			list = await listEndpointModels(
-				{ kind: ready.row.kind, baseUrl: ready.row.baseUrl, apiKey },
-				services.fetchOptions
-			);
-		} catch {
-			list = [];
-		}
-	}
-	const slots = await listModelSlots(deps.db);
-	let withoutFacts = 0;
-	for (const role of roles) {
-		const model = preset.slots[role];
-		let facts: ModelFacts = {};
-		if (services) {
-			try {
-				facts = (
-					await discoverModel(
-						services,
-						{ kind: provider.kind, baseUrl: provider.baseUrl, apiKey, model },
-						list
-					)
-				).facts;
-			} catch {
-				facts = {};
-			}
-		}
-		if (Object.keys(facts).length === 0) withoutFacts += 1;
-		const previous = slots.find((slot) => slot.role === role);
-		await setModelSlot(deps.db, {
-			role,
-			providerId: provider.id,
-			model,
-			params: {
-				schema_version: 1,
-				...(facts.price ? { price: facts.price.value } : {}),
-				...preset.params?.[role],
-				facts
-			}
-		});
-		await audit(deps, event, admin, {
-			action: 'model_slot.set',
-			entityType: 'model_slot',
-			entityId: role,
-			detail: {
-				providerId: provider.id,
-				model,
-				previousProviderId: previous?.providerId ?? null,
-				previousModel: previous?.model ?? null,
-				preset: `${preset.id}@${preset.version}`
-			}
-		});
-	}
-	return { form: 'apply', done: true, applied: roles, withoutFacts } as const;
+	return { form: 'discover', done: true, provider: ready.provider, model, outcome } as const;
 }

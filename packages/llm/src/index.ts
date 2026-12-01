@@ -1,7 +1,5 @@
 export { createAdapter, defaultBaseUrls } from './adapters';
 export type { AdapterSettings, FetchLike } from './adapters';
-export { Keyring, KeyringError } from './crypto';
-export type { KeyringErrorCode } from './crypto';
 export { Gateway, MAX_REPAIR_ROUNDS, createGateway } from './gateway';
 export type {
 	CallArgs,
@@ -22,8 +20,16 @@ export type {
 } from './gateway';
 export { costMicroUsd, defaultPrices, priceFor } from './pricing';
 export type { Price } from './pricing';
-export { keyVersionsInUse, rotateProviderKeys } from './rotate';
-export type { RotationResult } from './rotate';
+export {
+	availableProviders,
+	defaultSlots,
+	effectiveSlot,
+	hasKey,
+	providerKeysFromEnv,
+	providerLabels,
+	providersFor
+} from './providers';
+export type { EffectiveSlot, ProviderKeys, SlotDefault, SlotSource } from './providers';
 export { createDbStore, memorySpendCache, redisSpendCache } from './store';
 export type { CallSubject, GatewayStore, RedisLike, ResolvedSlot, SpendCache } from './store';
 export { testSlot } from './test-call';
@@ -47,5 +53,3 @@ export type {
 	Usage
 } from './types';
 export * from './discovery';
-export { mistralPreset, slotPresets } from './presets';
-export type { SlotPreset } from './presets';

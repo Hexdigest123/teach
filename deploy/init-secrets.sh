@@ -9,7 +9,8 @@
 # only the owner gets as far as the directory.
 #
 # smtp_user is the login of the mail provider (`lettermint`); smtp_pass is left empty for the project
-# API token (docs/13, "Lettermint"). Nothing here is printed except the names of the files.
+# API token (docs/13, "Lettermint"). mistral_api_key (required) and anthropic_api_key (optional) are
+# left empty for the keys of the model providers. Nothing here is printed except the names of the files.
 set -eu
 
 dir=${1:-secrets}
@@ -40,13 +41,12 @@ make() {
 empty() { :; }
 smtp_user() { printf 'lettermint'; }
 database_url() { printf 'postgres://teach:%s@postgres:5432/teach' "$(cat "$dir/postgres_password")"; }
-master_key() { printf '1:%s' "$(random_base64 32)"; }
 
 make postgres_password random_hex 24
 make database_url database_url
 make better_auth_secret random_base64 48
-make master_key master_key
-make master_key_retired empty
+make mistral_api_key empty
+make anthropic_api_key empty
 make backup_passphrase random_base64 32
 make health_token random_base64 32
 make smtp_user smtp_user
@@ -55,8 +55,11 @@ make smtp_pass empty
 case "$made" in
 *backup_passphrase*)
 	echo
-	echo "Copy $dir/backup_passphrase and $dir/master_key to a password manager now."
-	echo "Without the backup passphrase no backup can be read; without the master key the"
-	echo "stored provider keys cannot be decrypted."
+	echo "Copy $dir/backup_passphrase to a password manager now: without it no backup can be read."
 	;;
 esac
+if [ ! -s "$dir/mistral_api_key" ]; then
+	echo
+	echo "Put the Mistral API key into $dir/mistral_api_key before starting: the app needs it."
+	echo "The Anthropic key in $dir/anthropic_api_key is optional."
+fi

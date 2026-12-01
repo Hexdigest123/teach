@@ -14,7 +14,7 @@ describe('pricing', () => {
 	});
 
 	it('does not know a model of another provider kind or an unlisted one', () => {
-		expect(priceFor('openai_compatible', 'claude-opus-5-5')).toBeUndefined();
+		expect(priceFor('mistral', 'claude-opus-5-5')).toBeUndefined();
 		expect(priceFor('mistral', 'something-new')).toBeUndefined();
 	});
 

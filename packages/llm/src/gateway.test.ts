@@ -223,13 +223,10 @@ describe('the budget', () => {
 });
 
 describe('slots and failures', () => {
-	it('returns typed reasons for a missing or disabled slot and for bad parameters', async () => {
+	it('returns typed reasons for a missing slot and for bad parameters', async () => {
 		const missing = setup(() => reply(good), { slots: {} });
 		expect(await ask(missing.gateway)).toMatchObject({ ok: false, reason: 'slot_unconfigured' });
 		expect(missing.store.calls).toHaveLength(0);
-
-		const disabled = setup(() => reply(good), { slots: { author: { enabled: false } } });
-		expect(await ask(disabled.gateway)).toMatchObject({ ok: false, reason: 'provider_disabled' });
 
 		const bad = setup(() => reply(good), { slots: { author: { params: { temperature: 9 } } } });
 		expect(await ask(bad.gateway)).toMatchObject({ ok: false, reason: 'slot_misconfigured' });

@@ -1,11 +1,10 @@
-import { error } from '@sveltejs/kit';
-import { listFeedback, listProviders, schema } from '@teach/db';
+import { listFeedback, schema } from '@teach/db';
 import { createAttemptFixture } from '@teach/db/fixtures';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { jobDefinitions } from '@teach/jobs';
 import { logKey, userChannel } from '@teach/jobs/events';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
-import { createDbStore, createGateway, Keyring } from '@teach/llm';
+import { createDbStore, createGateway } from '@teach/llm';
 import { startMockProvider, type MockProvider } from '@teach/llm/testing';
 import { parseEnv } from '@teach/config';
 import { Redis } from 'ioredis';
@@ -15,16 +14,15 @@ import { silentLogger } from '../../../../../worker/src/log';
 import { startWorker, type RunningWorker } from '../../../../../worker/src/runtime';
 import type { SessionUser } from '../auth/types.ts';
 import type { LlmAdminDeps, LlmAdminEvent } from './llm-shared.ts';
-import { createProviderAction } from './providers.ts';
 import { saveSlotAction, testSlotAction } from './slots.ts';
 
-// M3 integration test. An admin saves a provider (a local mock server speaks the wire format),
-// runs the test call of the explainer slot through the route logic, and a verdict then makes the
+// M3 integration test. An admin puts the explainer slot on a Mistral model (a local mock server
+// speaks the wire format, the key is the one of the environment), runs the test call of the slot
+// through the route logic, and a verdict then makes the
 // explanation job run on a real BullMQ worker, which writes the feedback row and announces it
 // on the event stream of the learner. PostgreSQL and Redis (database 10, keys of its own) are
 // real; only the model provider is a stand-in, because no real key exists here.
 
-const keyring = new Keyring([{ version: 1, key: Buffer.alloc(32, 5) }], 1);
 const apiKey = 'sk-mock-0123456789abcdef-LAST';
 const misconceptionIds = [
 	'0197a0a0-0000-7000-8000-000000000001',
@@ -50,19 +48,21 @@ describe('the model gateway, the admin screens and the worker together', () => {
 
 	const deps = (): LlmAdminDeps => ({
 		db: database.db,
-		keyring: () => keyring,
+		keys: () => ({ mistral: apiKey }),
+		baseUrls: { mistral: mock.url },
 		gateway: () => gateway(),
 		jobs: () => jobs,
-		stepUp: {
-			require: () => {
-				if (!confirmed) error(403, 'Confirm', { code: 'step_up_required' });
-				return Promise.resolve();
-			}
-		},
+		stepUp: { require: () => Promise.resolve() },
 		actorOf: () => ({ id: null })
 	});
-	let confirmed = false;
-	const gateway = () => createGateway({ store: createDbStore({ db: database.db, keyring }) });
+	const gateway = () =>
+		createGateway({
+			store: createDbStore({
+				db: database.db,
+				keys: { mistral: apiKey },
+				baseUrls: { mistral: mock.url }
+			})
+		});
 
 	function eventFor(fields: Record<string, string>): LlmAdminEvent {
 		const body = new FormData();
@@ -78,7 +78,7 @@ describe('the model gateway, the admin screens and the worker together', () => {
 
 	beforeAll(async () => {
 		database = await createTestDatabase();
-		mock = await startMockProvider('openai_compatible');
+		mock = await startMockProvider('mistral');
 		mock.reply((request) => {
 			const sent = JSON.stringify(request.body).replaceAll('\\n', '\n');
 			if (sent.includes('Decision:')) {
@@ -139,39 +139,19 @@ describe('the model gateway, the admin screens and the worker together', () => {
 		await database.drop();
 	});
 
-	it('saves a provider, tests the slot, and writes the explanation of a verdict through the worker', async () => {
-		// The key of a provider needs the step-up check.
-		const refused = await createProviderAction(deps(), eventFor({})).catch(
-			(thrown: unknown) => thrown
-		);
-		expect(refused).toMatchObject({ status: 403 });
-		confirmed = true;
-
-		const created = await createProviderAction(
+	it('saves a slot, tests it, and writes the explanation of a verdict through the worker', async () => {
+		const saved = await saveSlotAction(
 			deps(),
-			eventFor({
-				kind: 'openai_compatible',
-				label: 'Mock',
-				baseUrl: mock.url,
-				apiKey,
-				allowPrivate: 'on'
-			})
+			eventFor({ role: 'explainer', provider: 'mistral', model: 'mock-model' })
 		);
-		expect(created).toMatchObject({ form: 'create', done: true });
-		const [provider] = await listProviders(database.db);
-		if (!provider) throw new Error('provider');
-
-		await saveSlotAction(
-			deps(),
-			eventFor({ role: 'explainer', providerId: provider.id, model: 'mock-model' })
-		);
+		expect(saved).toMatchObject({ form: 'save', done: true });
 		const tested = await testSlotAction(deps(), eventFor({ role: 'explainer' }));
 		expect(tested).toMatchObject({
 			form: 'test',
 			done: true,
 			outcome: { ok: true, model: 'mock-model' }
 		});
-		// The key left the database only to go to the provider, in the header of the call.
+		// The key of the environment went to the provider only, in the header of the call.
 		expect(mock.requests[0]?.headers.authorization).toBe(`Bearer ${apiKey}`);
 
 		const { attempt, learner } = await createAttemptFixture(database.db, {

@@ -50,7 +50,6 @@ export {
 	llmCallStatuses,
 	modelRoles,
 	modelSlot,
-	provider,
 	providerKinds
 } from './llm';
 export type { BudgetScope, LlmCallStatus, ModelRole, ProviderKind } from './llm';

@@ -1,8 +1,6 @@
 import {
-	createProvider,
 	insertLlmCall,
 	listLlmCalls,
-	listProvidersWithKey,
 	setBudget,
 	setModelSlot,
 	type ModelRole,
@@ -13,16 +11,15 @@ import { adminSlotTest, slotTestMessage } from '@teach/prompts';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { Keyring } from './crypto';
 import { createGateway } from './gateway';
-import { keyVersionsInUse, rotateProviderKeys } from './rotate';
 import { createDbStore, redisSpendCache } from './store';
 import { startMockProvider, type MockProvider } from './testing';
 import { testSlot } from './test-call';
 
-// The integration test of M3 for the gateway: one structured call through a slot against a
-// mock server of each wire format, with the call log in the real database. The mock servers
-// stand in for Mistral, Anthropic and an OpenAI-compatible endpoint; no real one is reached.
+// The integration test of the gateway: one structured call through a slot against a mock server
+// of each wire format, with the slots and the call log in the real database and the keys as the
+// environment gives them. The mock servers stand in for Mistral and Anthropic; no real one is
+// reached.
 
 const plan: { kind: ProviderKind; role: ModelRole; model: string; key: string }[] = [
 	{ kind: 'mistral', role: 'author', model: 'mistral-large-latest', key: 'mk-mistral-0123456789' },
@@ -31,44 +28,28 @@ const plan: { kind: ProviderKind; role: ModelRole; model: string; key: string }[
 		role: 'validator',
 		model: 'claude-sonnet-5-5',
 		key: 'ak-anthropic-0123456789'
-	},
-	{
-		kind: 'openai_compatible',
-		role: 'grader',
-		model: 'local-model',
-		key: 'ok-compatible-0123456789'
 	}
 ];
+const keyOf = (kind: ProviderKind) => plan.find((entry) => entry.kind === kind)!.key;
 
-describe('one structured call through a slot, on all three wire formats', () => {
+describe('one structured call through a slot, on both wire formats', () => {
 	let database: TestDatabase;
 	const mocks = new Map<ProviderKind, MockProvider>();
-	const keyring = new Keyring(
-		[
-			{ version: 2, key: new Uint8Array(32).fill(2) },
-			{ version: 1, key: new Uint8Array(32).fill(1) }
-		],
-		2
-	);
-	const oldRing = new Keyring([{ version: 1, key: new Uint8Array(32).fill(1) }], 1);
+	const keys = { mistral: keyOf('mistral'), anthropic: keyOf('anthropic') };
+	const baseUrls = () => ({
+		mistral: mocks.get('mistral')!.url,
+		anthropic: mocks.get('anthropic')!.url
+	});
+	const storeWith = (options: { keys?: { mistral: string; anthropic?: string } } = {}) =>
+		createDbStore({ db: database.db, keys: options.keys ?? keys, baseUrls: baseUrls() });
 
 	beforeAll(async () => {
 		database = await createTestDatabase();
-		for (const { kind, role, model, key } of plan) {
-			const mock = await startMockProvider(kind);
-			mocks.set(kind, mock);
-			// Stored under the old master key, to be rotated later in this file.
-			const encrypted = oldRing.encrypt(key);
-			const created = await createProvider(database.db, {
-				kind,
-				label: kind,
-				baseUrl: mock.url,
-				apiKeyCiphertext: encrypted.ciphertext,
-				keyVersion: encrypted.keyVersion
-			});
+		for (const { kind, role, model } of plan) {
+			mocks.set(kind, await startMockProvider(kind));
 			await setModelSlot(database.db, {
 				role,
-				providerId: created.id,
+				provider: kind,
 				model,
 				params: { schema_version: 1, price: { inputPerMTok: 2, outputPerMTok: 10 } }
 			});
@@ -81,8 +62,8 @@ describe('one structured call through a slot, on all three wire formats', () => 
 
 	const output = z.object({ ok: z.boolean(), echo: z.string() });
 
-	it('succeeds on Mistral, Anthropic and an OpenAI-compatible endpoint, and logs every call', async () => {
-		const gateway = createGateway({ store: createDbStore({ db: database.db, keyring }) });
+	it('succeeds on Mistral and Anthropic, and logs every call', async () => {
+		const gateway = createGateway({ store: storeWith() });
 		for (const { kind, role, model, key } of plan) {
 			const mock = mocks.get(kind)!;
 			mock.reply({ text: '{"ok": true, "echo": "pelican"}', inputTokens: 120, outputTokens: 30 });
@@ -101,7 +82,7 @@ describe('one structured call through a slot, on all three wire formats', () => 
 				repairRounds: 0
 			});
 
-			// The decrypted key reached the provider in the header of its wire format.
+			// The key of the environment reached the provider in the header of its wire format.
 			const sent = mock.requests.at(-1)!;
 			expect(kind === 'anthropic' ? sent.headers['x-api-key'] : sent.headers.authorization).toBe(
 				kind === 'anthropic' ? key : `Bearer ${key}`
@@ -109,8 +90,11 @@ describe('one structured call through a slot, on all three wire formats', () => 
 		}
 
 		const calls = await listLlmCalls(database.db, { limit: 10 });
-		expect(calls).toHaveLength(3);
-		expect(calls.map((call) => call.role).sort()).toEqual(['author', 'grader', 'validator']);
+		expect(calls).toHaveLength(2);
+		expect(calls.map((call) => [call.role, call.provider]).sort()).toEqual([
+			['author', 'mistral'],
+			['validator', 'anthropic']
+		]);
 		for (const call of calls) {
 			expect(call).toMatchObject({
 				status: 'ok',
@@ -122,7 +106,6 @@ describe('one structured call through a slot, on all three wire formats', () => 
 				repairRounds: 0
 			});
 			expect(call.latencyMs).toBeGreaterThanOrEqual(0);
-			expect(call.providerId).not.toBeNull();
 		}
 		// No key and no prompt text anywhere in the log.
 		const dump = JSON.stringify(calls);
@@ -131,7 +114,7 @@ describe('one structured call through a slot, on all three wire formats', () => 
 	});
 
 	it('repairs against a real wire format and logs one row for the repaired call', async () => {
-		const gateway = createGateway({ store: createDbStore({ db: database.db, keyring }) });
+		const gateway = createGateway({ store: storeWith() });
 		const mock = mocks.get('anthropic')!;
 		mock.reply({ text: '{"ok": "yes"}' }, { text: '{"ok": true, "echo": "heron"}' });
 		const before = (await listLlmCalls(database.db, { limit: 50 })).length;
@@ -148,7 +131,7 @@ describe('one structured call through a slot, on all three wire formats', () => 
 	});
 
 	it('runs the test call of the admin screen through the same path', async () => {
-		const gateway = createGateway({ store: createDbStore({ db: database.db, keyring }) });
+		const gateway = createGateway({ store: storeWith() });
 		const mock = mocks.get('mistral')!;
 		mock.reply((request) => {
 			const messages = request.body.messages as { content: string }[];
@@ -166,36 +149,36 @@ describe('one structured call through a slot, on all three wire formats', () => 
 		});
 	});
 
-	it('rotates the master key: every row moves to the current key and calls still work', async () => {
-		expect(await keyVersionsInUse(database.db)).toEqual([1]);
-		expect(await rotateProviderKeys(database.db, keyring)).toEqual({
-			rotated: 3,
-			alreadyCurrent: 0
-		});
-		expect(await keyVersionsInUse(database.db)).toEqual([2]);
-		expect(await rotateProviderKeys(database.db, keyring)).toEqual({
-			rotated: 0,
-			alreadyCurrent: 3
-		});
-
-		// The old key is gone from the environment: only the current one is left.
-		const retired = new Keyring([{ version: 2, key: new Uint8Array(32).fill(2) }], 2);
-		const rows = await listProvidersWithKey(database.db);
-		for (const row of rows) {
-			const plain = retired.decrypt(row.apiKeyCiphertext, row.keyVersion);
-			expect(plan.map((entry) => entry.key)).toContain(plain);
-			expect(row.apiKeyCiphertext).not.toContain(plain);
+	it('serves a role from the built-in default when it is unset or its provider has no key', async () => {
+		// No Anthropic key: the validator slot stored on Anthropic falls back to the Mistral default.
+		const gateway = createGateway({ store: storeWith({ keys: { mistral: keys.mistral } }) });
+		const mistral = mocks.get('mistral')!;
+		const anthropicRequests = mocks.get('anthropic')!.requests.length;
+		for (const role of ['validator', 'grader'] as const) {
+			mistral.reply({ text: '{"ok": true, "echo": "x"}' });
+			expect(
+				await gateway.generateObject({
+					role,
+					prompt: adminSlotTest,
+					schema: output,
+					messages: [{ role: 'user', content: 'x' }]
+				})
+			).toMatchObject({ ok: true, provider: 'mistral', model: 'mistral-large-4' });
+			const sent = mistral.requests.at(-1)!;
+			expect(sent.body).toMatchObject({ model: 'mistral-large-4', reasoning_effort: 'low' });
+			expect(sent.headers.authorization).toBe(`Bearer ${keys.mistral}`);
 		}
-		const gateway = createGateway({ store: createDbStore({ db: database.db, keyring: retired }) });
-		mocks.get('openai_compatible')!.reply({ text: '{"ok": true, "echo": "x"}' });
+		expect(mocks.get('anthropic')!.requests.length).toBe(anthropicRequests);
+		expect(await storeWith().resolveSlot('validator')).toMatchObject({
+			kind: 'anthropic',
+			source: 'stored'
+		});
 		expect(
-			await gateway.generateObject({
-				role: 'grader',
-				prompt: adminSlotTest,
-				schema: output,
-				messages: [{ role: 'user', content: 'x' }]
-			})
-		).toMatchObject({ ok: true });
+			await storeWith({ keys: { mistral: keys.mistral } }).resolveSlot('validator')
+		).toMatchObject({
+			kind: 'mistral',
+			source: 'fallback'
+		});
 	});
 
 	it('stops at the budget with the real log and the redis counter, and says why', async () => {
@@ -203,7 +186,12 @@ describe('one structured call through a slot, on all three wire formats', () => 
 		const key = new Date().toISOString().slice(0, 7);
 		await redis.del(`budget:${key}:instance:-`);
 		try {
-			const store = createDbStore({ db: database.db, keyring, cache: redisSpendCache(redis) });
+			const store = createDbStore({
+				db: database.db,
+				keys,
+				baseUrls: baseUrls(),
+				cache: redisSpendCache(redis)
+			});
 			const gateway = createGateway({ store });
 			// Everything logged so far this month counts; the limit is just above it.
 			const spent = (await listLlmCalls(database.db, { limit: 200 })).reduce(
@@ -249,7 +237,7 @@ describe('one structured call through a slot, on all three wire formats', () => 
 	it('writes a call row for a row inserted by hand just as the gateway does', async () => {
 		const id = await insertLlmCall(database.db, {
 			role: 'tutor',
-			providerId: null,
+			provider: null,
 			model: 'm',
 			promptId: 'p',
 			promptVersion: 1,

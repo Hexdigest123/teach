@@ -1,6 +1,7 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { listPasskeys, recordAudit, type Actor, type Db } from '@teach/db';
-import type { DiscoveryServices, Gateway, Keyring } from '@teach/llm';
+import type { ProviderKind } from '@teach/db';
+import type { DiscoveryServices, Gateway, ProviderKeys } from '@teach/llm';
 import type { JobSystem } from '@teach/jobs/queue';
 import type { SessionUser } from '../auth/types.ts';
 
@@ -12,8 +13,10 @@ export type LlmAdminEvent = Pick<
 
 export interface LlmAdminDeps {
 	db: Db;
-	/** The master keys. Throws a KeyringError when MASTER_KEY is not set. */
-	keyring: () => Keyring;
+	/** The provider keys of the environment. Never sent to a page. */
+	keys: () => ProviderKeys;
+	/** Replaces the hosted addresses of the providers, for tests against a local mock. */
+	baseUrls?: Partial<Record<ProviderKind, string>>;
 	gateway: () => Gateway;
 	/** The catalogue and the fetch settings of model discovery; without it, real ones with no cache. */
 	discovery?: () => DiscoveryServices;
@@ -28,7 +31,7 @@ export interface LlmAdminDeps {
 export const clock = (deps: LlmAdminDeps): Date => (deps.now ?? (() => new Date()))();
 
 /**
- * Writes the audit entry of a change. `detail` never holds a key, a ciphertext or a prompt:
+ * Writes the audit entry of a change. `detail` never holds a key or a prompt:
  * callers pass names, ids and numbers only.
  */
 export async function audit(
@@ -51,11 +54,7 @@ export async function audit(
 export type Problem =
 	| 'invalid_form'
 	| 'not_found'
-	| 'label_taken'
-	| 'provider_in_use'
-	| 'no_master_key'
-	| 'key_unreadable'
-	| 'base_url_private'
+	| 'provider_unavailable'
 	| 'not_failed'
 	| 'unknown_target'
 	| 'failed';
@@ -63,11 +62,7 @@ export type Problem =
 const statuses: Record<Problem, number> = {
 	invalid_form: 400,
 	not_found: 404,
-	label_taken: 409,
-	provider_in_use: 409,
-	no_master_key: 503,
-	key_unreadable: 409,
-	base_url_private: 400,
+	provider_unavailable: 409,
 	not_failed: 409,
 	unknown_target: 400,
 	failed: 500
@@ -84,12 +79,6 @@ export function refuse<Form extends string>(
 export function text(data: FormData, name: string, max = 300): string {
 	const value = data.get(name);
 	return typeof value === 'string' ? value.trim().slice(0, max) : '';
-}
-
-/** The key as typed: not trimmed inside, only at its ends, and as long as a key can be. */
-export function secret(data: FormData, name: string): string {
-	const value = data.get(name);
-	return typeof value === 'string' ? value.trim().slice(0, 600) : '';
 }
 
 /** What the confirmation dialog of a page needs: where the code goes, and whether a passkey can answer. */

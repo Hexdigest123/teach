@@ -7,7 +7,6 @@ import {
 	acceptInvitation,
 	createCourseWithOwner,
 	createInvitation,
-	createProvider,
 	listSkills,
 	listSourceDocuments,
 	reviewPages,
@@ -27,7 +26,7 @@ import {
 import { fixtureFiles, stubModelAdapter } from '@teach/ingest/testing';
 import { jobDefinitions } from '@teach/jobs';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
-import { Keyring, createDbStore, createGateway } from '@teach/llm';
+import { createDbStore, createGateway } from '@teach/llm';
 import { extractCode, waitForMessage } from '@teach/mail/testing';
 import { createFilesystemDriver } from '@teach/storage';
 import { Redis } from 'ioredis';
@@ -50,7 +49,7 @@ const port = Number(process.env.E2E_PORT ?? 4127);
 const origin = `http://localhost:${port}`;
 const webDirectory = fileURLToPath(new URL('../../web', import.meta.url));
 const redisUrl = testRedisUrl();
-const keyring = new Keyring([{ version: 1, key: new Uint8Array(32).fill(7) }], 1);
+const keys = { mistral: 'stub-key-0123456789' };
 const mailpit = 'http://localhost:8025';
 const examText = 'Compute all eigenvalues of';
 const readyMail = /bereit zur Durchsicht|braucht deine Aufmerksamkeit/;
@@ -233,14 +232,6 @@ beforeAll(async () => {
 		await createCourseWithOwner(database.db, { ownerId, title: 'Linear algebra', locale: 'en' })
 	).id;
 
-	const encrypted = keyring.encrypt('stub-key-0123456789');
-	const provider = await createProvider(database.db, {
-		kind: 'openai_compatible',
-		label: 'stub',
-		baseUrl: 'http://stub.invalid/v1',
-		apiKeyCiphertext: encrypted.ciphertext,
-		keyVersion: encrypted.keyVersion
-	});
 	for (const [role, model] of [
 		['author', 'stub-author'],
 		['vision', 'stub-vision'],
@@ -248,7 +239,7 @@ beforeAll(async () => {
 	] as const)
 		await setModelSlot(database.db, {
 			role,
-			providerId: provider.id,
+			provider: 'mistral',
 			model,
 			params: { schema_version: 1, price: { inputPerMTok: 1, outputPerMTok: 1 } }
 		});
@@ -256,7 +247,7 @@ beforeAll(async () => {
 	system = createJobSystem({ db: database.db, redisUrl, definitions: jobDefinitions, prefix });
 	const enqueue: Enqueue = (kind, input, target) => system.enqueue(kind, input, target);
 	const gateway = createGateway({
-		store: createDbStore({ db: database.db, keyring }),
+		store: createDbStore({ db: database.db, keys }),
 		adapterFor: () => stubModelAdapter({ proposeCycle: true })
 	});
 	const pdfReader = await createPdfiumReader();

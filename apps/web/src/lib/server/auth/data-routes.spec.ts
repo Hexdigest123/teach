@@ -198,7 +198,7 @@ const llmAdminStepUp: Proof[] = [
 	...llmAdminReads,
 	{
 		spec: '../admin/llm-admin.spec.ts',
-		test: 'refuses an admin without a step-up the changes of keys and budgets, and changes nothing'
+		test: 'refuses an admin without a step-up the changes of budgets, and changes nothing'
 	}
 ];
 const proofProof: Proof[] = [
@@ -434,21 +434,12 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 	},
 	// The model and job screens. Their proofs are in one spec that calls every handler as a visitor,
 	// a member, an admin without a step-up and an admin with one.
-	'admin/providers/+page.server.ts': {
-		load: { access: 'admin', proof: llmAdminReads },
-		'actions.create': { access: 'admin', proof: llmAdminStepUp },
-		'actions.update': { access: 'admin', proof: llmAdminStepUp },
-		'actions.delete': { access: 'admin', proof: llmAdminStepUp },
-		'actions.rotate': { access: 'admin', proof: llmAdminStepUp }
-	},
 	'admin/slots/+page.server.ts': {
 		load: { access: 'admin', proof: llmAdminReads },
 		'actions.save': { access: 'admin', proof: llmAdminReads },
 		'actions.clear': { access: 'admin', proof: llmAdminReads },
 		'actions.test': { access: 'admin', proof: llmAdminReads },
-		'actions.discover': { access: 'admin', proof: llmAdminReads },
-		'actions.preview': { access: 'admin', proof: llmAdminReads },
-		'actions.apply': { access: 'admin', proof: llmAdminReads }
+		'actions.discover': { access: 'admin', proof: llmAdminReads }
 	},
 	'admin/budgets/+page.server.ts': {
 		load: { access: 'admin', proof: llmAdminReads },

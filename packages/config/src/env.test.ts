@@ -5,7 +5,6 @@ import {
 	assertSecretIsOwn,
 	envKeys,
 	parseEnv,
-	parseMasterKeyEntry,
 	publishedSecret,
 	secretIssue
 } from './env';
@@ -21,7 +20,8 @@ const valid = {
 	SMTP_USER: 'mailer',
 	SMTP_PASS: 'correct-horse-battery-staple',
 	MAIL_FROM: 'teach@example.org',
-	ADMIN_EMAIL: 'admin@example.org'
+	ADMIN_EMAIL: 'admin@example.org',
+	MISTRAL_API_KEY: 'mk-config-tests-0123456789'
 };
 
 /** The variables that may stay unset. */
@@ -30,8 +30,7 @@ const optional = [
 	'SMTP_PASS',
 	'ADMIN_EMAIL',
 	'WORKER_CONCURRENCY',
-	'MASTER_KEY',
-	'MASTER_KEY_RETIRED',
+	'ANTHROPIC_API_KEY',
 	'RUNNER_URL',
 	'VERIFIER_URL',
 	'LEAN_URL',
@@ -205,46 +204,35 @@ describe('.env.example', () => {
 		expect(Object.keys(example).sort()).toEqual([...envKeys].sort());
 	});
 
-	it('is a valid environment', () => {
-		expect(() => parseEnv(example)).not.toThrow();
+	it('is a valid environment once the Mistral key is filled in, and not before', () => {
+		expect(() => parseEnv({ ...example, MISTRAL_API_KEY: 'mk-0123456789' })).not.toThrow();
+		const error = catchEnvError(() => parseEnv(example));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['MISTRAL_API_KEY']);
 	});
 });
 
-describe('the master key', () => {
-	const key = `3:${Buffer.alloc(32, 7).toString('base64')}`;
-
-	it('is optional, and accepts a version with 32 bytes and a list of retired ones', () => {
-		expect(
-			parseEnv({
-				...valid,
-				MASTER_KEY: key,
-				MASTER_KEY_RETIRED: `2:${Buffer.alloc(32, 1).toString('base64')}, 1:${Buffer.alloc(32, 2).toString('base64')}`
-			})
-		).toMatchObject({ MASTER_KEY: key });
-		expect(parseEnv(valid).MASTER_KEY).toBeUndefined();
+describe('the provider keys', () => {
+	it('require the Mistral key and leave the Anthropic key optional', () => {
+		const { MISTRAL_API_KEY: _mistral, ...withoutMistral } = valid;
+		void _mistral;
+		const error = catchEnvError(() => parseEnv(withoutMistral));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['MISTRAL_API_KEY']);
+		expect(parseEnv(valid).ANTHROPIC_API_KEY).toBeUndefined();
+		expect(parseEnv({ ...valid, ANTHROPIC_API_KEY: '' }).ANTHROPIC_API_KEY).toBeUndefined();
+		expect(parseEnv({ ...valid, ANTHROPIC_API_KEY: 'ak-0123' }).ANTHROPIC_API_KEY).toBe('ak-0123');
 	});
 
-	it.each([
-		['a bare key', Buffer.alloc(32, 7).toString('base64')],
-		['16 bytes', `1:${Buffer.alloc(16).toString('base64')}`],
-		['version 0', `0:${Buffer.alloc(32).toString('base64')}`]
-	])('refuses %s without repeating it', (_, value) => {
-		const error = catchEnvError(() => parseEnv({ ...valid, MASTER_KEY: value }));
-		expect(error.issues.map((issue) => issue.variable)).toEqual(['MASTER_KEY']);
-		expect(error.message).not.toContain(value);
-	});
-
-	it('splits into a version and 32 bytes', () => {
-		const entry = parseMasterKeyEntry(key);
-		expect(entry.version).toBe(3);
-		expect(entry.key).toHaveLength(32);
+	it('refuse a key of blanks without repeating it', () => {
+		const error = catchEnvError(() => parseEnv({ ...valid, MISTRAL_API_KEY: '   ' }));
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['MISTRAL_API_KEY']);
 	});
 });
 
 describe('the secret of .env.example', () => {
-	const example = parseDotenv(
-		readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8')
-	);
+	const example: Record<string, string> = {
+		...parseDotenv(readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8')),
+		MISTRAL_API_KEY: 'mk-0123456789'
+	};
 	const placeholder = example.BETTER_AUTH_SECRET ?? '';
 
 	it('is what the check looks for, so changing the file means changing the check', () => {
@@ -256,10 +244,7 @@ describe('the secret of .env.example', () => {
 		const error = catchEnvError(() =>
 			parseEnv({ ...example, ORIGIN: 'https://teach.example.org' })
 		);
-		expect(error.issues.map((issue) => issue.variable)).toEqual([
-			'BETTER_AUTH_SECRET',
-			'MASTER_KEY'
-		]);
+		expect(error.issues.map((issue) => issue.variable)).toEqual(['BETTER_AUTH_SECRET']);
 		expect(error.message).toContain('BETTER_AUTH_SECRET');
 		expect(error.message).not.toContain(placeholder);
 		expect(error.message).not.toContain(publishedSecret);

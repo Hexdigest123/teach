@@ -7,7 +7,6 @@ import { mergeFacts, parseFacts, reconcileFacts, type ModelFacts } from './facts
 import {
 	compactModelsDev,
 	createModelsDevSource,
-	modelsDevProviderId,
 	type ModelsDevCache,
 	type ModelsDevSource
 } from './models-dev';
@@ -224,8 +223,7 @@ describe('the address guard', () => {
 
 describe.each([
 	['mistral', '/v1/models'],
-	['anthropic', '/v1/models'],
-	['openai_compatible', '/v1/models']
+	['anthropic', '/v1/models']
 ] as const)('the model list of %s', (kind, path) => {
 	let mock: MockProvider;
 	beforeAll(async () => {
@@ -278,7 +276,7 @@ describe.each([
 				facts: { contextWindow: 1048576, vision: true, tools: true, embeddings: false }
 			});
 			expect(models[1]!.facts).toEqual({});
-		} else if (kind === 'anthropic') {
+		} else {
 			mock.models({
 				data: [
 					{
@@ -299,32 +297,6 @@ describe.each([
 				maxOutput: 128000,
 				vision: true,
 				structuredOutput: false
-			});
-		} else {
-			mock.models({
-				object: 'list',
-				data: [
-					{ id: 'plain', object: 'model', owned_by: 'me' },
-					{
-						id: 'vendor/full',
-						context_length: 128000,
-						architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] },
-						supported_parameters: ['tools', 'structured_outputs'],
-						top_provider: { max_completion_tokens: 8192 },
-						pricing: { prompt: '0.0000002', completion: '0.0000009' }
-					}
-				]
-			});
-			const models = await list();
-			expect(models[0]!.facts).toEqual({});
-			expect(models[1]!.facts).toEqual({
-				contextWindow: 128000,
-				maxOutput: 8192,
-				vision: true,
-				embeddings: false,
-				tools: true,
-				structuredOutput: true,
-				price: { inputPerMTok: 0.2, outputPerMTok: 0.9 }
 			});
 		}
 	});
@@ -350,7 +322,6 @@ describe('the addresses on the wire', () => {
 	it('uses the same default base URL for the model list and for chat on Mistral', async () => {
 		expect(modelsUrl('mistral', null)).toBe('https://api.mistral.ai/v1/models');
 		expect(modelsUrl('anthropic', null)).toBe('https://api.anthropic.com/v1/models');
-		expect(() => modelsUrl('openai_compatible', null)).toThrow(DiscoveryError);
 		const seen: string[] = [];
 		const adapter = createAdapter({
 			kind: 'mistral',
@@ -392,15 +363,9 @@ describe('models.dev', () => {
 			inputPerMTok: 4,
 			outputPerMTok: 20
 		});
-		expect(index.hosts['openrouter.ai']).toBe('openrouter');
-		expect(index.hosts['api.openai.com']).toBe('openai');
-		expect(modelsDevProviderId('openai_compatible', 'https://openrouter.ai/api/v1', index)).toBe(
-			'openrouter'
-		);
-		expect(
-			modelsDevProviderId('openai_compatible', 'http://localhost:1234/v1', index)
-		).toBeUndefined();
-		expect(compactModelsDev('nonsense').providers).toEqual({});
+		// Only the two providers are kept: the index is cached whole.
+		expect(Object.keys(index.providers)).toEqual(['mistral', 'anthropic']);
+		expect(compactModelsDev('nonsense').providers).toEqual({ mistral: {}, anthropic: {} });
 	});
 
 	it('is fetched without credential or user data, then cached', async () => {
@@ -424,7 +389,7 @@ describe('models.dev', () => {
 			}
 		};
 		const first = createModelsDevSource(options);
-		expect(await first.lookup('mistral', null, 'mistral-large-4')).toMatchObject({
+		expect(await first.lookup('mistral', 'mistral-large-4')).toMatchObject({
 			status: 'found'
 		});
 		expect(requests).toHaveLength(1);
@@ -435,10 +400,10 @@ describe('models.dev', () => {
 		expect(stored.get('k')!.ttl).toBe(86400);
 		// A second instance, as after a restart, reads the cache and does not fetch.
 		const second = createModelsDevSource(options);
-		expect(await second.lookup('anthropic', null, 'claude-opus-5-5')).toMatchObject({
+		expect(await second.lookup('anthropic', 'claude-opus-5-5')).toMatchObject({
 			status: 'found'
 		});
-		expect(await second.lookup('anthropic', null, 'nothing')).toEqual({ status: 'no_match' });
+		expect(await second.lookup('anthropic', 'nothing')).toEqual({ status: 'no_match' });
 		expect(requests).toHaveLength(1);
 	});
 
@@ -446,7 +411,7 @@ describe('models.dev', () => {
 		const down = createModelsDevSource({
 			fetchOptions: { resolve: publicResolver, fetch: () => Promise.reject(new Error('offline')) }
 		});
-		expect(await down.lookup('mistral', null, 'x')).toEqual({ status: 'failed', code: 'network' });
+		expect(await down.lookup('mistral', 'x')).toEqual({ status: 'failed', code: 'network' });
 	});
 });
 
@@ -464,7 +429,7 @@ describe('discovering a model', () => {
 	const asked = () => {
 		const calls: string[] = [];
 		const source: ModelsDevSource = {
-			lookup: (kind, baseUrl, model) => {
+			lookup: (kind, model) => {
 				calls.push(model);
 				return Promise.resolve({
 					status: 'found',
@@ -487,31 +452,37 @@ describe('discovering a model', () => {
 			modelsDev: source,
 			fetchOptions: { allowPrivate: true }
 		};
-		// A mistral card never holds every fact, so use a server that reports them all.
-		const full = await startMockProvider('openai_compatible');
-		full.models({
+		// No card holds every fact; what it lacks was typed by hand, so nothing is left to ask.
+		mock.models({
+			object: 'list',
 			data: [
 				{
 					id: 'all',
-					context_length: 10,
-					architecture: { input_modalities: ['text'], output_modalities: ['text'] },
-					supported_parameters: ['tools'],
-					top_provider: { max_completion_tokens: 3 },
-					pricing: { prompt: '0.000001', completion: '0.000002' }
+					max_context_length: 10,
+					capabilities: {
+						vision: false,
+						function_calling: true,
+						embedding: false,
+						structured_outputs: true
+					}
 				}
 			]
 		});
+		const manual: ModelFacts = {
+			maxOutput: { value: 3, source: 'manual' },
+			price: { value: { inputPerMTok: 1, outputPerMTok: 2 }, source: 'manual' }
+		};
 		const result = await discoverModel(complete, {
-			kind: 'openai_compatible',
-			baseUrl: full.url,
-			apiKey: key,
-			model: 'all'
+			kind: 'mistral',
+			...base,
+			baseUrl: mock.url,
+			model: 'all',
+			current: manual
 		});
-		await full.close();
 		expect(calls).toEqual([]);
 		expect(result.modelsDev).toEqual({ status: 'not_needed' });
-		expect(Object.values(result.facts).every((fact) => fact.source === 'endpoint')).toBe(true);
-		expect(result.facts.price?.value).toEqual({ inputPerMTok: 1, outputPerMTok: 2 });
+		expect(result.facts.contextWindow).toEqual({ value: 10, source: 'endpoint' });
+		expect(result.facts.price).toEqual(manual.price);
 	});
 
 	it('asks models.dev for the gaps only, and marks each source', async () => {

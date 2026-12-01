@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { parseEnv } from '@teach/config';
 import {
 	createCourseWithOwner,
-	createProvider,
 	documentDraft,
 	insertSourceDocument,
 	listSkills,
@@ -57,7 +56,7 @@ import {
 } from '@teach/ingest/testing';
 import { jobDefinitions } from '@teach/jobs';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
-import { Keyring, createDbStore, createGateway } from '@teach/llm';
+import { createDbStore, createGateway } from '@teach/llm';
 import { createFilesystemDriver, sourceKey } from '@teach/storage';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -76,7 +75,7 @@ import { deleteKeys, testPrefix, testRedisUrl, waitFor } from './testing/support
 // nothing that succeeded runs again. Needs the Compose stack and uv. Redis database 10.
 
 const redisUrl = testRedisUrl();
-const keyring = new Keyring([{ version: 1, key: new Uint8Array(32).fill(7) }], 1);
+const keys = { mistral: 'stub-key-0123456789' };
 const secretOfTheExam = 'Compute all eigenvalues of';
 
 let database: TestDatabase;
@@ -150,14 +149,6 @@ beforeAll(async () => {
 	prefix = testPrefix();
 	storageDirectory = await mkdtemp(join(tmpdir(), 'teach-ingest-'));
 
-	const encrypted = keyring.encrypt('stub-key-0123456789');
-	const provider = await createProvider(database.db, {
-		kind: 'openai_compatible',
-		label: 'stub',
-		baseUrl: 'http://stub.invalid/v1',
-		apiKeyCiphertext: encrypted.ciphertext,
-		keyVersion: encrypted.keyVersion
-	});
 	for (const [role, model] of [
 		['author', 'stub-author'],
 		['vision', 'stub-vision'],
@@ -165,7 +156,7 @@ beforeAll(async () => {
 	] as const)
 		await setModelSlot(database.db, {
 			role,
-			providerId: provider.id,
+			provider: 'mistral',
 			model,
 			// A price of one dollar per million tokens, so that a call of 150 tokens costs 150 micro-dollars.
 			params: { schema_version: 1, price: { inputPerMTok: 1, outputPerMTok: 1 } }
@@ -185,7 +176,7 @@ beforeAll(async () => {
 		prefix
 	});
 	const gateway = createGateway({
-		store: createDbStore({ db: database.db, keyring }),
+		store: createDbStore({ db: database.db, keys }),
 		adapterFor: () => stubModelAdapter({ calls, proposeCycle: true })
 	});
 	const pdfReader = await createPdfiumReader();

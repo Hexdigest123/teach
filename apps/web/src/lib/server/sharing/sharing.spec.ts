@@ -1,7 +1,6 @@
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { unsubscribeKey, signUnsubscribeToken } from '@teach/mail';
 import {
-	createProvider,
 	disableDailyReminder,
 	getNotificationSettings,
 	schema,
@@ -502,54 +501,44 @@ describe('sharing: roles, isolation, the board, reminders', () => {
 
 	describe('the provider transparency page', () => {
 		it('names providers, models and what they receive to every signed-in person, and holds no key', async () => {
-			const provider = await createProvider(db, {
-				kind: 'mistral',
-				label: 'Mistral EU',
-				apiKeyCiphertext: 'CIPHERTEXT-THAT-MUST-NOT-APPEAR',
-				keyVersion: 1
-			});
-			await setModelSlot(db, {
-				role: 'explainer',
-				providerId: provider.id,
-				model: 'mistral-large'
-			});
-			await setModelSlot(db, { role: 'vision', providerId: provider.id, model: 'pixtral' });
+			const keys = { mistral: 'MISTRAL-KEY-THAT-MUST-NOT-APPEAR' };
+			await setModelSlot(db, { role: 'explainer', provider: 'mistral', model: 'mistral-large' });
+			// Stored on Anthropic, but without its key the default serves the role.
+			await setModelSlot(db, { role: 'tutor', provider: 'anthropic', model: 'claude' });
 			for (const person of [owner, editor, learner, learnerTwo, stranger]) {
 				const page = await loadTransparency(
 					db,
+					keys,
 					await eventFor(t, { person, path: '/transparency' })
 				);
 				expect(page.none).toBe(false);
 				expect(page.allInEu).toBe(true);
 				const [entry] = page.providers;
-				expect(entry).toMatchObject({ label: 'Mistral EU', region: 'eu' });
-				expect(entry.slots.map((slot) => `${slot.role}:${slot.model}`).sort()).toEqual([
-					'explainer:mistral-large',
-					'vision:pixtral'
-				]);
+				expect(entry).toMatchObject({ label: 'Mistral', region: 'eu', host: 'api.mistral.ai' });
+				const models = Object.fromEntries(entry.slots.map((slot) => [slot.role, slot.model]));
+				expect(models).toMatchObject({
+					explainer: 'mistral-large',
+					tutor: 'mistral-small-2603',
+					vision: 'mistral-large-4'
+				});
 				expect(entry.slots.find((slot) => slot.role === 'vision')!.data).toEqual([
 					'handwriting_photos'
 				]);
-				expect(JSON.stringify(page)).not.toContain('CIPHERTEXT');
+				expect(JSON.stringify(page)).not.toContain('MUST-NOT-APPEAR');
 			}
-			await createProvider(db, {
-				kind: 'anthropic',
-				label: 'Anthropic',
-				apiKeyCiphertext: 'x',
-				keyVersion: 1
-			});
-			const [anthropic] = (await db.select().from(schema.provider)).filter(
-				(row) => row.kind === 'anthropic'
-			);
-			await setModelSlot(db, { role: 'tutor', providerId: anthropic.id, model: 'claude' });
 			const page = await loadTransparency(
 				db,
+				{ ...keys, anthropic: 'ANTHROPIC-KEY-THAT-MUST-NOT-APPEAR' },
 				await eventFor(t, { person: owner, path: '/transparency' })
 			);
 			expect(page.allInEu).toBe(false);
+			expect(page.providers.find((entry) => entry.kind === 'anthropic')?.slots).toEqual([
+				{ role: 'tutor', model: 'claude', data: ['answer_text'] }
+			]);
+			expect(JSON.stringify(page)).not.toContain('MUST-NOT-APPEAR');
 			expect(
 				await outcomeOf(async () =>
-					loadTransparency(db, await eventFor(t, { person: null, path: '/transparency' }))
+					loadTransparency(db, keys, await eventFor(t, { person: null, path: '/transparency' }))
 				)
 			).toBe('redirect');
 		});

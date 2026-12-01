@@ -1,3 +1,4 @@
+import { providerKinds } from '@teach/db';
 import { asRecord } from '../adapters/http';
 import type { ProviderKind } from '../types';
 import { DiscoveryError, safeGetJson, type SafeFetchOptions } from './net';
@@ -13,8 +14,6 @@ export const MODELS_DEV_CACHE_KEY = 'models-dev:index:v1';
 export interface ModelsDevIndex {
 	version: 1;
 	fetchedAt: string;
-	/** Hostname of a provider's API address to its provider id. */
-	hosts: Record<string, string>;
 	providers: Record<string, Record<string, RawFacts>>;
 }
 
@@ -23,13 +22,6 @@ export interface ModelsDevCache {
 	get(): Promise<string | null>;
 	set(value: string, ttlSeconds: number): Promise<void>;
 }
-
-/** Hosts of providers that models.dev lists without an `api` address. */
-const knownHosts: Record<string, string> = {
-	'api.openai.com': 'openai',
-	'api.mistral.ai': 'mistral',
-	'api.anthropic.com': 'anthropic'
-};
 
 const number = (value: unknown): number | undefined =>
 	typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
@@ -60,42 +52,21 @@ function readModel(id: string, raw: Record<string, unknown>): RawFacts {
 	return facts;
 }
 
-/** Reduces the catalogue to what discovery reads. Anything of a different shape is skipped. */
+/**
+ * Reduces the catalogue to what discovery reads: the models of the two providers, whose ids in
+ * models.dev are their kinds. Anything of a different shape is skipped.
+ */
 export function compactModelsDev(raw: unknown, now: Date = new Date()): ModelsDevIndex {
-	const hosts: Record<string, string> = { ...knownHosts };
+	const catalogue = asRecord(raw);
 	const providers: Record<string, Record<string, RawFacts>> = {};
-	for (const [providerId, entry] of Object.entries(asRecord(raw))) {
-		const provider = asRecord(entry);
-		if (typeof provider.api === 'string') {
-			try {
-				hosts[new URL(provider.api).hostname.toLowerCase()] ??= providerId;
-			} catch {
-				// An address with variables in it (${...}) is not a host to match.
-			}
-		}
+	for (const kind of providerKinds) {
 		const models: Record<string, RawFacts> = {};
-		for (const [modelId, model] of Object.entries(asRecord(provider.models))) {
+		for (const [modelId, model] of Object.entries(asRecord(asRecord(catalogue[kind]).models))) {
 			models[modelId] = readModel(modelId, asRecord(model));
 		}
-		providers[providerId] = models;
+		providers[kind] = models;
 	}
-	return { version: 1, fetchedAt: now.toISOString(), hosts, providers };
-}
-
-/** The models.dev provider id of a provider, or undefined when the base URL is not known. */
-export function modelsDevProviderId(
-	kind: ProviderKind,
-	baseUrl: string | null,
-	index: ModelsDevIndex
-): string | undefined {
-	if (kind === 'mistral') return 'mistral';
-	if (kind === 'anthropic') return 'anthropic';
-	if (!baseUrl) return undefined;
-	try {
-		return index.hosts[new URL(baseUrl).hostname.toLowerCase()];
-	} catch {
-		return undefined;
-	}
+	return { version: 1, fetchedAt: now.toISOString(), providers };
 }
 
 export type ModelsDevLookup =
@@ -104,7 +75,7 @@ export type ModelsDevLookup =
 	| { status: 'failed'; code: string };
 
 export interface ModelsDevSource {
-	lookup(kind: ProviderKind, baseUrl: string | null, model: string): Promise<ModelsDevLookup>;
+	lookup(kind: ProviderKind, model: string): Promise<ModelsDevLookup>;
 }
 
 export interface ModelsDevOptions {
@@ -154,14 +125,13 @@ export function createModelsDevSource(options: ModelsDevOptions = {}): ModelsDev
 	}
 
 	return {
-		async lookup(kind, baseUrl, model) {
+		async lookup(kind, model) {
 			try {
 				inflight ??= load().finally(() => {
 					inflight = undefined;
 				});
 				const index = await inflight;
-				const providerId = modelsDevProviderId(kind, baseUrl, index);
-				const models = providerId ? index.providers[providerId] : undefined;
+				const models = index.providers[kind];
 				if (!models) return { status: 'no_match' };
 				const lower = model.toLowerCase();
 				const key =

@@ -58,8 +58,7 @@
 	};
 	const regionName: Record<string, () => string> = {
 		eu: () => m.transparency_region_eu(),
-		outside_eu: () => m.transparency_region_outside_eu(),
-		unknown: () => m.transparency_region_unknown()
+		outside_eu: () => m.transparency_region_outside_eu()
 	};
 </script>
 

@@ -65,6 +65,8 @@ jobs:
       SMTP_PORT: '1025'
       SMTP_SECURE: 'false'
       MAIL_FROM: teach@localhost
+      # A stand-in: no test calls a real model.
+      MISTRAL_API_KEY: fake-mistral-key-for-ci-only
 
     steps:
       # Actions are pinned to commits; the comment names the release.

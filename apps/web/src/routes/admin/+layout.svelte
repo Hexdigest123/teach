@@ -11,7 +11,6 @@
 	const sections = [
 		{ route: '/admin/invitations', label: () => m.admin_nav_invitations(), icon: 'invitation' },
 		{ route: '/admin/audit', label: () => m.admin_nav_audit(), icon: 'audit' },
-		{ route: '/admin/providers', label: () => m.admin_nav_providers(), icon: 'provider' },
 		{ route: '/admin/slots', label: () => m.admin_nav_slots(), icon: 'slots' },
 		{ route: '/admin/budgets', label: () => m.admin_nav_budgets(), icon: 'budget' },
 		{ route: '/admin/usage', label: () => m.admin_nav_usage(), icon: 'usage' },

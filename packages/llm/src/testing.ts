@@ -207,7 +207,7 @@ export async function startMockProvider(kind: ProviderKind): Promise<MockProvide
 /** A provider that answers from a script, for tests of the gateway that need no wire format. */
 export function stubProvider(
 	script: (request: ModelRequest, call: number) => ModelResponse | Error,
-	kind: ProviderKind = 'openai_compatible'
+	kind: ProviderKind = 'mistral'
 ): ProviderAdapter & { requests: ModelRequest[] } {
 	const requests: ModelRequest[] = [];
 	return {
@@ -244,11 +244,8 @@ export function memoryStore(
 			return Promise.resolve(
 				slot && {
 					role,
-					providerId: '0197a0a0-0000-7000-8000-00000000000a',
-					providerLabel: 'stub',
-					kind: 'openai_compatible',
+					kind: 'mistral',
 					baseUrl: 'http://127.0.0.1:1/v1',
-					enabled: true,
 					model: 'stub-model',
 					params: { schema_version: 1 },
 					apiKey: 'sk-test-secret-0123456789',

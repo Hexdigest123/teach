@@ -388,7 +388,7 @@ export interface StubFactoryOptions extends StubModelOptions {
 export function stubFactoryAdapter(options: StubFactoryOptions = {}): ProviderAdapter {
 	const ingest = stubModelAdapter(options);
 	return {
-		kind: 'openai_compatible',
+		kind: 'mistral',
 		complete(request): Promise<ModelResponse> {
 			const name = (request.jsonSchema?.name ?? '').replace(/[.-]/g, '_');
 			if (!name.startsWith('factory_')) return ingest.complete(request);

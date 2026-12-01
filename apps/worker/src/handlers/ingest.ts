@@ -19,7 +19,13 @@ import {
 } from '@teach/ingest';
 import { jobDefinitions, mailCourseProcessed, type InputOf } from '@teach/jobs';
 import { createJobSystem } from '@teach/jobs/queue';
-import { Keyring, createDbStore, createGateway, redisSpendCache } from '@teach/llm';
+import {
+	createDbStore,
+	createGateway,
+	providerKeysFromEnv,
+	redisSpendCache,
+	type ProviderKeys
+} from '@teach/llm';
 import { createFilesystemDriver } from '@teach/storage';
 import { UnrecoverableError } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -135,7 +141,7 @@ export function createIngestHandlers(
 
 /**
  * The runtime of the worker process, made when the first ingestion job runs, so that a worker
- * without a master key or a storage directory still serves the other queues. Files are read
+ * without a storage directory still serves the other queues. Files are read
  * from the directory the web app writes to: STORAGE_DIR, or `apps/web/data/storage`, which is
  * where the web app's default (`data/storage` under its working directory) falls when it is
  * started from `apps/web`.
@@ -145,7 +151,7 @@ export function defaultIngestRuntime(): IngestRuntime {
 		| {
 				storage: FileStore;
 				redis: Redis;
-				keyring: Keyring;
+				keys: ProviderKeys;
 				redisUrl: string;
 		  }
 		| undefined;
@@ -156,8 +162,8 @@ export function defaultIngestRuntime(): IngestRuntime {
 		if (shared) return shared;
 		const env = parseEnv(process.env, [
 			'REDIS_URL',
-			'MASTER_KEY',
-			'MASTER_KEY_RETIRED',
+			'MISTRAL_API_KEY',
+			'ANTHROPIC_API_KEY',
 			'STORAGE_DIR'
 		]);
 		const directory =
@@ -167,7 +173,7 @@ export function defaultIngestRuntime(): IngestRuntime {
 		shared = {
 			storage: createFilesystemDriver(directory),
 			redis,
-			keyring: Keyring.fromEnv(env),
+			keys: providerKeysFromEnv(env),
 			redisUrl: env.REDIS_URL
 		};
 		return shared;
@@ -181,11 +187,11 @@ export function defaultIngestRuntime(): IngestRuntime {
 		forDb(db) {
 			const known = made.get(db);
 			if (known) return known;
-			const { redis, keyring, redisUrl } = open();
+			const { redis, keys, redisUrl } = open();
 			const system = createJobSystem({ db, redisUrl, definitions: jobDefinitions });
 			const created = {
 				gateway: createGateway({
-					store: createDbStore({ db, keyring, cache: redisSpendCache(redis) })
+					store: createDbStore({ db, keys, cache: redisSpendCache(redis) })
 				}),
 				enqueue: ((kind, input, target) => system.enqueue(kind, input, target)) as Enqueue
 			};

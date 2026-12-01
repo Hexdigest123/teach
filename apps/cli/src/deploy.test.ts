@@ -11,7 +11,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Keyring } from '@teach/llm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 // The tests of what `deploy/` and `compose.prod.yaml` hold: the scripts run against a fake `docker`, the
@@ -88,8 +87,8 @@ describe('deploy/init-secrets.sh', () => {
 			'postgres_password',
 			'database_url',
 			'better_auth_secret',
-			'master_key',
-			'master_key_retired',
+			'mistral_api_key',
+			'anthropic_api_key',
 			'backup_passphrase',
 			'health_token',
 			'smtp_user',
@@ -110,8 +109,8 @@ describe('deploy/init-secrets.sh', () => {
 		expect(read('backup_passphrase').length).toBeGreaterThanOrEqual(32);
 		expect(read('smtp_user')).toBe('lettermint');
 		expect(read('smtp_pass')).toBe('');
-		expect(() => Keyring.fromEnv({ MASTER_KEY: read('master_key') })).not.toThrow();
-		expect(Keyring.fromEnv({ MASTER_KEY: read('master_key') }).currentVersion).toBe(1);
+		expect(read('mistral_api_key')).toBe('');
+		expect(first.out).toContain('Put the Mistral API key into');
 		// No two secrets are alike, and none is the published placeholder.
 		expect(
 			new Set([read('better_auth_secret'), read('health_token'), read('backup_passphrase')]).size
@@ -124,12 +123,12 @@ describe('deploy/init-secrets.sh', () => {
 	});
 
 	it('keeps what exists when it runs again', () => {
-		const before = readFileSync(join(directory, 'master_key'), 'utf8');
+		const before = readFileSync(join(directory, 'better_auth_secret'), 'utf8');
 		const again = sh(script, [directory]);
 		expect(again.status).toBe(0);
-		expect(again.out).toContain('kept     master_key');
+		expect(again.out).toContain('kept     better_auth_secret');
 		expect(again.out).not.toContain('made ');
-		expect(readFileSync(join(directory, 'master_key'), 'utf8')).toBe(before);
+		expect(readFileSync(join(directory, 'better_auth_secret'), 'utf8')).toBe(before);
 	});
 });
 
@@ -395,8 +394,7 @@ describe('compose.prod.yaml', () => {
 		'holds no secret in the environment and hardens the application containers',
 		() => {
 			const { services } = JSON.parse(config().out) as Config;
-			const secretNames =
-				/(SECRET|PASS|PASSWORD|MASTER_KEY|TOKEN|DATABASE_URL|SMTP_USER|PASSPHRASE)$/;
+			const secretNames = /(SECRET|PASS|PASSWORD|API_KEY|TOKEN|DATABASE_URL|SMTP_USER|PASSPHRASE)$/;
 			for (const [name, service] of Object.entries(services)) {
 				for (const [variable, value] of Object.entries(service.environment ?? {})) {
 					if (secretNames.test(variable)) {
@@ -408,7 +406,12 @@ describe('compose.prod.yaml', () => {
 			const secretsOf = (name: string) =>
 				(services[name]?.secrets ?? []).map((secret) => secret.source);
 			expect(secretsOf('web')).toEqual(
-				expect.arrayContaining(['database_url', 'master_key', 'backup_passphrase', 'health_token'])
+				expect.arrayContaining([
+					'database_url',
+					'mistral_api_key',
+					'backup_passphrase',
+					'health_token'
+				])
 			);
 			expect(secretsOf('worker')).not.toContain('backup_passphrase');
 			expect(secretsOf('verifier')).toEqual([]);

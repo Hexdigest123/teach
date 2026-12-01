@@ -4,7 +4,6 @@
 	import { pageTitle } from '#lib/brand.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Alert from '#lib/components/Alert.svelte';
-	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Chip from '#lib/components/Chip.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -20,17 +19,12 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { Problem } from '#lib/server/admin/llm-shared.ts';
-	import type {
-		DiscoveryOutcome,
-		PresetPreview,
-		SlotTestOutcome
-	} from '#lib/server/admin/slots.ts';
+	import type { DiscoveryOutcome, SlotTestOutcome } from '#lib/server/admin/slots.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	type Slot = PageProps['data']['slots'][number];
-	type SetSlot = Extract<Slot, { set: true }>;
 
 	const hydrated = useHydrated();
 	const locale = getLocale();
@@ -54,18 +48,10 @@
 		{ id: 'actions', header: m.admin_col_actions(), headerHidden: true, collapse: true }
 	]);
 
-	const providerOptions = $derived(
-		data.providers.map((provider) => ({
-			value: provider.id,
-			label: provider.enabled
-				? provider.label
-				: m.admin_slots_provider_disabled({ label: provider.label })
-		}))
-	);
-
 	const problemText: Partial<Record<Problem, () => string>> = {
 		invalid_form: () => m.admin_slots_problem_invalid_form(),
-		not_found: () => m.admin_slots_problem_not_found()
+		not_found: () => m.admin_slots_problem_not_found(),
+		provider_unavailable: () => m.admin_slots_problem_provider_unavailable()
 	};
 
 	function outcomeText(role: string, outcome: SlotTestOutcome): string {
@@ -88,8 +74,6 @@
 				});
 			case 'slot_unconfigured':
 				return m.admin_slots_test_unconfigured({ role: name });
-			case 'provider_disabled':
-				return m.admin_slots_test_disabled({ role: name });
 			case 'slot_misconfigured':
 				return m.admin_slots_test_misconfigured({ role: name });
 			case 'invalid_output':
@@ -114,8 +98,8 @@
 	let testing = $state<string | null>(null);
 
 	let editOpen = $state(false);
-	let editing = $state<{ role: string; slot: SetSlot | null } | null>(null);
-	let providerId = $state('');
+	let editing = $state<Slot | null>(null);
+	let provider = $state('');
 
 	const flagNames = ['vision', 'tools', 'structuredOutput', 'embeddings'] as const;
 	const emptyTyped = {
@@ -218,12 +202,13 @@
 	 * kind is a line in the dialog: the form still saves.
 	 */
 	async function discover(withModel: boolean) {
-		if (!providerId) return;
+		if (!provider || !editing) return;
 		const seq = ++discoverySeq;
-		const asked = providerId;
+		const asked = provider;
 		discovering = true;
 		const body = new FormData();
-		body.set('providerId', asked);
+		body.set('role', editing.role);
+		body.set('provider', asked);
 		body.set('model', withModel ? modelName.trim() : '');
 		body.set('facts', JSON.stringify(current));
 		try {
@@ -233,7 +218,7 @@
 				headers: { 'x-sveltekit-action': 'true' }
 			});
 			const result = deserialize(await response.text());
-			if (seq !== discoverySeq || asked !== providerId) return;
+			if (seq !== discoverySeq || asked !== provider) return;
 			if (result.type === 'success' && result.data?.form === 'discover') {
 				const outcome = result.data.outcome as DiscoveryOutcome;
 				discovery = outcome;
@@ -268,11 +253,11 @@
 	});
 
 	function edit(slot: Slot) {
-		editing = { role: slot.role, slot: slot.set ? slot : null };
-		providerId = slot.set ? slot.providerId : (data.providers[0]?.id ?? '');
-		modelName = slot.set ? slot.model : '';
-		shown = slot.set ? slot.facts : {};
-		typed = slot.set ? toTyped(slot.facts, slot.price) : { ...emptyTyped };
+		editing = slot;
+		provider = slot.provider;
+		modelName = slot.model;
+		shown = slot.facts;
+		typed = toTyped(slot.facts, slot.price);
 		models = [];
 		discovery = null;
 		editOpen = true;
@@ -280,7 +265,7 @@
 	}
 
 	function chooseProvider(value: string) {
-		providerId = value;
+		provider = value;
 		models = [];
 		void discover(modelName.trim() !== '');
 	}
@@ -294,18 +279,7 @@
 				editOpen = false;
 				await update({ reset: false });
 				const role = String(result.data.role ?? '');
-				if (result.data.form === 'apply') {
-					presetOpen = false;
-					const count = (result.data.applied as string[]).length;
-					const missing = Number(result.data.withoutFacts ?? 0);
-					notice = {
-						tone: 'success',
-						text:
-							missing > 0
-								? m.admin_slots_done_preset_no_data({ count, missing })
-								: m.admin_slots_done_preset({ count })
-					};
-				} else if (result.data.form === 'test') {
+				if (result.data.form === 'test') {
 					const outcome = result.data.outcome as SlotTestOutcome;
 					notice = { tone: outcome.ok ? 'success' : 'error', text: outcomeText(role, outcome) };
 				} else {
@@ -331,63 +305,6 @@
 		};
 	};
 
-	// The preset: a preview that changes nothing, then the roles that were ticked.
-	const preset = $derived(data.presets[0]);
-	const presetProviders = $derived(
-		data.providers.filter((provider) => preset && provider.kind === preset.kind)
-	);
-	let presetOpen = $state(false);
-	let presetProviderId = $state('');
-	let preview = $state<PresetPreview | null>(null);
-	let previewing = $state(false);
-	let previewFailed = $state(false);
-	let ticked = $state<Record<string, boolean>>({});
-
-	async function loadPreview() {
-		preview = null;
-		previewFailed = false;
-		if (!presetProviderId || !preset) return;
-		const asked = presetProviderId;
-		previewing = true;
-		const body = new FormData();
-		body.set('providerId', asked);
-		body.set('preset', preset.id);
-		try {
-			const response = await fetch('?/preview', {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize(await response.text());
-			if (asked !== presetProviderId) return;
-			if (result.type === 'success' && result.data?.form === 'preview') {
-				const loaded = result.data.preview as PresetPreview;
-				preview = loaded;
-				// Empty slots are ticked; a slot that is set is listed and is left alone unless ticked.
-				ticked = Object.fromEntries(loaded.rows.map((row) => [row.role, row.state === 'empty']));
-			} else {
-				previewFailed = true;
-			}
-		} catch {
-			previewFailed = true;
-		} finally {
-			previewing = false;
-		}
-	}
-
-	function openPreset() {
-		presetProviderId = presetProviders[0]?.id ?? '';
-		presetOpen = true;
-		void loadPreview();
-	}
-
-	const anyTicked = $derived(preview?.rows.some((row) => ticked[row.role]) ?? false);
-	const presetColumns: TableColumn[] = $derived([
-		{ id: 'role', header: m.admin_slots_col_role(), rowHeader: true },
-		{ id: 'preset', header: m.admin_slots_preset_col_preset() }
-	]);
-	type PresetRow = PresetPreview['rows'][number];
-
 	const number = (value: number | null) => (value === null ? '' : String(value));
 </script>
 
@@ -399,13 +316,24 @@
 
 <Notices {notice} reveal class="mt-4" />
 
-{#if preset && presetProviders.length > 0}
-	<div class="mt-4">
-		<Button size="dense" variant="secondary" disabled={!hydrated.current} onclick={openPreset}>
-			{m.admin_slots_preset()}
-		</Button>
+<dl class="mt-4 flex flex-wrap gap-x-8 gap-y-2" aria-label={m.admin_slots_keys_label()}>
+	<div class="flex items-center gap-2">
+		<dt>{m.admin_slots_key_mistral()}</dt>
+		<dd>
+			<Chip tone={data.keys.mistral ? 'correct' : 'danger'}>
+				{data.keys.mistral ? m.admin_slots_key_set() : m.admin_slots_key_not_set()}
+			</Chip>
+		</dd>
 	</div>
-{/if}
+	<div class="flex items-center gap-2">
+		<dt>{m.admin_slots_key_anthropic()}</dt>
+		<dd>
+			<Chip tone={data.keys.anthropic ? 'correct' : 'neutral'}>
+				{data.keys.anthropic ? m.admin_slots_key_set() : m.admin_slots_key_optional()}
+			</Chip>
+		</dd>
+	</div>
+</dl>
 
 <section class="mt-6" aria-busy={busy}>
 	<Table
@@ -419,68 +347,69 @@
 			{#if column.id === 'role'}
 				<span class="font-medium">{roleLabel[row.role]?.() ?? row.role}</span>
 			{:else if column.id === 'model'}
-				{#if row.set}
-					<span class="[overflow-wrap:anywhere]">{row.model}</span>
-					<span class="block text-ink-muted">
-						{row.providerLabel ?? m.admin_slots_provider_gone()}
+				<span class="[overflow-wrap:anywhere]">{row.model}</span>
+				<span class="block text-ink-muted">{row.providerLabel}</span>
+				{#if row.source === 'default'}
+					<Chip>{m.admin_slots_default()}</Chip>
+				{:else if row.source === 'fallback' && row.stored}
+					<Chip tone="inconclusive">{m.admin_slots_default()}</Chip>
+					<span class="block [overflow-wrap:anywhere] text-ink-muted">
+						{m.admin_slots_fallback({
+							provider: row.stored.providerLabel,
+							model: row.stored.model
+						})}
 					</span>
-				{:else}
-					<Chip>{m.admin_slots_not_set()}</Chip>
 				{/if}
 			{:else if column.id === 'facts'}
-				{#if row.set}
-					{[
-						row.facts.contextWindow
-							? m.admin_slots_facts_context({
-									tokens: row.facts.contextWindow.value.toLocaleString(locale)
-								})
-							: null,
-						row.facts.vision?.value ? m.admin_slots_cap_vision() : null,
-						row.facts.tools?.value ? m.admin_slots_cap_tools() : null,
-						row.facts.structuredOutput?.value ? m.admin_slots_cap_structured() : null,
-						row.facts.embeddings?.value ? m.admin_slots_cap_embeddings() : null
-					]
-						.filter(Boolean)
-						.join(' · ')}
-				{/if}
+				{[
+					row.facts.contextWindow
+						? m.admin_slots_facts_context({
+								tokens: row.facts.contextWindow.value.toLocaleString(locale)
+							})
+						: null,
+					row.facts.vision?.value ? m.admin_slots_cap_vision() : null,
+					row.facts.tools?.value ? m.admin_slots_cap_tools() : null,
+					row.facts.structuredOutput?.value ? m.admin_slots_cap_structured() : null,
+					row.facts.embeddings?.value ? m.admin_slots_cap_embeddings() : null
+				]
+					.filter(Boolean)
+					.join(' · ')}
 			{:else if column.id === 'price'}
-				{#if row.set}
-					{#if row.priced}
-						{row.price
-							? m.admin_slots_price_own({
-									input: row.price.inputPerMTok,
-									output: row.price.outputPerMTok
-								})
-							: m.admin_slots_price_table()}
-					{:else}
-						<Chip tone="inconclusive">{m.admin_slots_unpriced()}</Chip>
-					{/if}
+				{#if row.priced}
+					{row.price
+						? m.admin_slots_price_own({
+								input: row.price.inputPerMTok,
+								output: row.price.outputPerMTok
+							})
+						: m.admin_slots_price_table()}
+				{:else}
+					<Chip tone="inconclusive">{m.admin_slots_unpriced()}</Chip>
 				{/if}
 			{:else}
 				<Button
 					variant="quiet"
 					size="dense"
-					disabled={!hydrated.current || data.providers.length === 0}
+					disabled={!hydrated.current}
 					aria-label={m.admin_slots_edit_for({ role: roleLabel[row.role]?.() ?? row.role })}
 					onclick={() => edit(row)}
 				>
 					{m.admin_slots_edit()}
 				</Button>
-				{#if row.set}
-					<form method="POST" action="?/test" use:enhance={submit} class="inline">
-						<Input type="hidden" name="role" value={row.role} />
-						<Button
-							type="submit"
-							variant="quiet"
-							size="dense"
-							loading={busy && testing === row.role}
-							disabled={!hydrated.current}
-							aria-label={m.admin_slots_test_for({ role: roleLabel[row.role]?.() ?? row.role })}
-							onclick={() => (testing = row.role)}
-						>
-							{m.admin_slots_test()}
-						</Button>
-					</form>
+				<form method="POST" action="?/test" use:enhance={submit} class="inline">
+					<Input type="hidden" name="role" value={row.role} />
+					<Button
+						type="submit"
+						variant="quiet"
+						size="dense"
+						loading={busy && testing === row.role}
+						disabled={!hydrated.current}
+						aria-label={m.admin_slots_test_for({ role: roleLabel[row.role]?.() ?? row.role })}
+						onclick={() => (testing = row.role)}
+					>
+						{m.admin_slots_test()}
+					</Button>
+				</form>
+				{#if row.stored}
 					<form method="POST" action="?/clear" use:enhance={submit} class="inline">
 						<Input type="hidden" name="role" value={row.role} />
 						<Button
@@ -518,10 +447,10 @@
 			<Input type="hidden" name="role" value={editing.role} />
 			<Field label={m.admin_slots_col_provider()}>
 				<Select
-					name="providerId"
+					name="provider"
 					size="dense"
-					options={providerOptions}
-					bind:value={providerId}
+					options={editing.providers}
+					bind:value={provider}
 					onchange={chooseProvider}
 				/>
 			</Field>
@@ -603,7 +532,7 @@
 						inputmode="decimal"
 						size="dense"
 						maxlength={6}
-						value={number(editing.slot?.temperature ?? null)}
+						value={number(editing.temperature)}
 					/>
 				</Field>
 				<Field label={m.admin_slots_max_tokens()}>
@@ -612,7 +541,7 @@
 						inputmode="numeric"
 						size="dense"
 						maxlength={7}
-						value={number(editing.slot?.maxTokens ?? null)}
+						value={number(editing.maxTokens)}
 					/>
 				</Field>
 				<Field label={m.admin_slots_reasoning()}>
@@ -620,96 +549,10 @@
 						name="reasoningEffort"
 						size="dense"
 						options={reasoningOptions}
-						value={editing.slot?.reasoningEffort ?? ''}
+						value={editing.reasoningEffort ?? ''}
 					/>
 				</Field>
 			</div>
-		</form>
-	{/if}
-</Dialog>
-
-<Dialog
-	bind:open={presetOpen}
-	title={m.admin_slots_preset_title()}
-	confirmLabel={m.admin_slots_preset_confirm()}
-	cancelLabel={m.admin_cancel()}
-	confirmForm="apply-preset"
-	size="dense"
-	busy={busy || previewing}
->
-	{#if preset}
-		<form id="apply-preset" method="POST" action="?/apply" use:enhance={submit} class="grid gap-4">
-			<Input type="hidden" name="preset" value={preset.id} />
-			<Field label={m.admin_slots_preset_provider()}>
-				<Select
-					name="providerId"
-					size="dense"
-					options={presetProviders.map((provider) => ({
-						value: provider.id,
-						label: provider.label
-					}))}
-					bind:value={presetProviderId}
-					onchange={() => void loadPreview()}
-				/>
-			</Field>
-			<Alert tone="info">
-				{preset.checked === 'docs'
-					? m.admin_slots_preset_docs({ date: preset.version })
-					: m.admin_slots_preset_unverified()}
-			</Alert>
-			{#if preview && preview.endpoint.status === 'failed'}
-				<Alert tone="warning">
-					{m.admin_slots_preset_list_failed({ code: preview.endpoint.code })}
-				</Alert>
-			{/if}
-			{#if preview && !anyTicked}
-				<Alert tone="info">{m.admin_slots_preset_nothing()}</Alert>
-			{/if}
-			{#if previewFailed}
-				<Alert tone="error">{m.admin_slots_problem_failed()}</Alert>
-			{/if}
-			{#if preview}
-				<Table
-					caption={m.admin_slots_preset_caption()}
-					columns={presetColumns}
-					rows={preview.rows}
-					rowKey={(row: PresetRow) => row.role}
-					density="dense"
-				>
-					{#snippet cell(row: PresetRow, column: TableColumn)}
-						{#if column.id === 'role'}
-							<Checkbox
-								size="dense"
-								name="role"
-								value={row.role}
-								label={roleLabel[row.role]?.() ?? row.role}
-								bind:checked={ticked[row.role]}
-								disabled={row.state === 'same'}
-							/>
-						{:else}
-							<span class="[overflow-wrap:anywhere]">{row.model}</span>
-							{#if row.current && row.state !== 'same'}
-								<span class="block [overflow-wrap:anywhere] text-ink-muted">
-									{m.admin_slots_preset_now({
-										model: row.current.providerLabel
-											? `${row.current.model} (${row.current.providerLabel})`
-											: row.current.model
-									})}
-								</span>
-							{:else if row.state === 'same'}
-								<span class="block text-ink-muted">{m.admin_slots_preset_same()}</span>
-							{:else}
-								<span class="block text-ink-muted">{m.admin_slots_preset_empty()}</span>
-							{/if}
-							{#if row.listed === false}
-								<Chip tone="inconclusive">{m.admin_slots_preset_not_listed()}</Chip>
-							{/if}
-						{/if}
-					{/snippet}
-				</Table>
-			{:else if previewing}
-				<p aria-live="polite">{m.admin_slots_preset_loading()}</p>
-			{/if}
 		</form>
 	{/if}
 </Dialog>

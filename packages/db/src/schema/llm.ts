@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
 	bigint,
-	boolean,
 	check,
 	index,
 	integer,
@@ -14,7 +13,8 @@ import {
 import { createdAt, hasSchemaVersion, id, isOneOf, updatedAt, type Versioned } from './columns';
 import { user } from './user';
 
-export const providerKinds = ['mistral', 'anthropic', 'openai_compatible'] as const;
+/** The two hosted providers. Their keys come from the environment, never from the database. */
+export const providerKinds = ['mistral', 'anthropic'] as const;
 export type ProviderKind = (typeof providerKinds)[number];
 
 /** The roles of docs/04: code asks for a role, the admin maps it to a model. */
@@ -36,48 +36,19 @@ export type BudgetScope = (typeof budgetScopes)[number];
 export const llmCallStatuses = ['ok', 'error', 'invalid_output', 'budget_reached'] as const;
 export type LlmCallStatus = (typeof llmCallStatuses)[number];
 
-/**
- * A model provider the admin configured. The key is stored encrypted with the master
- * key whose number is `key_version`; it never leaves the server.
- */
-export const provider = pgTable(
-	'provider',
-	{
-		id: id(),
-		kind: text('kind').$type<ProviderKind>().notNull(),
-		label: text('label').notNull().unique(),
-		/** Empty for the hosted default of the kind; required for `openai_compatible`. */
-		baseUrl: text('base_url'),
-		apiKeyCiphertext: text('api_key_ciphertext').notNull(),
-		keyVersion: integer('key_version').notNull(),
-		enabled: boolean('enabled').notNull().default(true),
-		createdAt: createdAt(),
-		updatedAt: updatedAt()
-	},
-	(table) => [
-		check('provider_kind', isOneOf(table.kind, providerKinds)),
-		check('provider_key_version_positive', sql`${table.keyVersion} >= 1`),
-		check(
-			'provider_base_url_for_compatible',
-			sql`${table.kind} <> 'openai_compatible' or ${table.baseUrl} is not null`
-		)
-	]
-);
-
-/** One row per role. A provider that a slot uses cannot be deleted. */
+/** One row per role the admin set; a role without a row uses the built-in default. */
 export const modelSlot = pgTable(
 	'model_slot',
 	{
 		role: text('role').$type<ModelRole>().primaryKey(),
-		providerId: uuid('provider_id')
-			.notNull()
-			.references(() => provider.id, { onDelete: 'restrict' }),
+		provider: text('provider').$type<ProviderKind>().notNull(),
 		model: text('model').notNull(),
 		params: jsonb('params').$type<Versioned>().notNull().default({ schema_version: 1 }),
 		updatedAt: updatedAt()
 	},
 	(table) => [
 		check('model_slot_role', isOneOf(table.role, modelRoles)),
+		check('model_slot_provider', isOneOf(table.provider, providerKinds)),
 		check('model_slot_params_schema_version', hasSchemaVersion(table.params))
 	]
 );
@@ -118,7 +89,8 @@ export const llmCall = pgTable(
 		id: id(),
 		createdAt: createdAt(),
 		role: text('role').$type<ModelRole>().notNull(),
-		providerId: uuid('provider_id').references(() => provider.id, { onDelete: 'set null' }),
+		/** Empty for calls logged through a provider that no longer exists. */
+		provider: text('provider').$type<ProviderKind>(),
 		model: text('model').notNull(),
 		promptId: text('prompt_id').notNull(),
 		promptVersion: integer('prompt_version').notNull(),
@@ -140,6 +112,7 @@ export const llmCall = pgTable(
 		index('llm_call_user_created_at_idx').on(table.userId, table.createdAt),
 		index('llm_call_course_created_at_idx').on(table.courseId, table.createdAt),
 		check('llm_call_role', isOneOf(table.role, modelRoles)),
+		check('llm_call_provider', isOneOf(table.provider, providerKinds)),
 		check('llm_call_status', isOneOf(table.status, llmCallStatuses))
 	]
 );

@@ -15,7 +15,7 @@ import { createTestDatabase, type TestDatabase } from './testing';
 
 const call = (overrides: Partial<NewLlmCall> = {}): NewLlmCall => ({
 	role: 'explainer',
-	providerId: null,
+	provider: null,
 	model: 'm',
 	promptId: 'p',
 	promptVersion: 1,

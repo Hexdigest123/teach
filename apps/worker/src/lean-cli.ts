@@ -18,7 +18,8 @@ import {
 import {
 	createDbStore,
 	createGateway,
-	Keyring,
+	effectiveSlot,
+	providerKeysFromEnv,
 	redisSpendCache,
 	type Gateway,
 	type GatewayStore
@@ -56,13 +57,24 @@ function readJson(path: string | undefined): unknown {
 	return JSON.parse(readFileSync(path, 'utf8')) as unknown;
 }
 
+const providerKeys = () =>
+	providerKeysFromEnv(parseEnv(process.env, ['MISTRAL_API_KEY', 'ANTHROPIC_API_KEY']));
+
+/** The model that serves a role: the admin's slot, or the built-in default. */
+async function modelOf(db: Db, role: 'formaliser' | 'validator'): Promise<string> {
+	return effectiveSlot(role, await getModelSlot(db, role), providerKeys()).model;
+}
+
 function gatewayFor(
 	db: Db,
 	redis: Redis,
 	override?: { role: 'formaliser'; model: string }
 ): Gateway {
-	const env = parseEnv(process.env, ['MASTER_KEY', 'MASTER_KEY_RETIRED']);
-	const store = createDbStore({ db, keyring: Keyring.fromEnv(env), cache: redisSpendCache(redis) });
+	const store = createDbStore({
+		db,
+		keys: providerKeys(),
+		cache: redisSpendCache(redis)
+	});
 	const wrapped: GatewayStore = override
 		? {
 				...store,
@@ -83,16 +95,16 @@ async function fingerprintOf(
 ): Promise<Fingerprint> {
 	const [engine, formaliser, validator] = await Promise.all([
 		lean.version(),
-		getModelSlot(db, 'formaliser'),
-		getModelSlot(db, 'validator')
+		modelOf(db, 'formaliser'),
+		modelOf(db, 'validator')
 	]);
 	return {
 		protocol: PROTOCOL_VERSION,
 		lean: engine.lean,
 		mathlib: engine.mathlib,
 		tactics: tacticSetHash(),
-		formaliserModel: formaliser?.model ?? 'unset',
-		validatorModel: validator?.model ?? 'unset',
+		formaliserModel: formaliser,
+		validatorModel: validator,
 		prompts: Object.fromEntries(
 			Object.values(prompts)
 				.filter((prompt) => prompt.id.startsWith('lean.'))
@@ -150,10 +162,7 @@ async function main(argv: string[]): Promise<number> {
 			return decision.passes ? 0 : 1;
 		}
 		const parsed = candidatesSchema.parse(readJson(file));
-		const slot = await getModelSlot(handle.db, 'formaliser');
-		const names = [
-			...new Set([slot?.model, ...parsed.models].filter((m): m is string => Boolean(m)))
-		];
+		const names = [...new Set([await modelOf(handle.db, 'formaliser'), ...parsed.models])];
 		const candidates: Candidate[] = names.map((model) => ({
 			name: model,
 			models: createLeanModels(gatewayFor(handle.db, redis, { role: 'formaliser', model }), {

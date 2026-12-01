@@ -55,6 +55,9 @@ export default defineConfig({
 			VERIFIER_URL: services.verifier,
 			RUNNER_URL: services.runner,
 			ADMIN_EMAIL: '',
+			// No browser test calls a model: a stand-in key, so a real one is never spent.
+			MISTRAL_API_KEY: 'fake-mistral-key-for-e2e-only',
+			ANTHROPIC_API_KEY: '',
 			SHUTDOWN_TIMEOUT: '5'
 		},
 		// The server has to end before its database is dropped.

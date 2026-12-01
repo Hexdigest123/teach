@@ -1,7 +1,6 @@
 import type { BudgetScope, BudgetStanding, NewLlmCall } from '@teach/db';
 import { z } from 'zod';
 import { createAdapter, type FetchLike } from './adapters';
-import { KeyringError } from './crypto';
 import { costMicroUsd, priceFor, type Price } from './pricing';
 import type { CallSubject, GatewayStore, ResolvedSlot } from './store';
 import {
@@ -12,6 +11,7 @@ import {
 	type ModelRequest,
 	type ModelRole,
 	type ProviderAdapter,
+	type ProviderKind,
 	type Usage
 } from './types';
 
@@ -58,7 +58,7 @@ export interface CallMeta {
 	/** The id of the `llm_call` row, when it could be written. */
 	callId: string | undefined;
 	role: ModelRole;
-	providerId: string;
+	provider: ProviderKind;
 	model: string;
 	usage: Usage;
 	costMicroUsd: number;
@@ -79,7 +79,7 @@ export type Failure =
 	| { reason: 'invalid_output'; issues: string[] }
 	| { reason: 'provider_error'; code: string; status: number | undefined; message: string }
 	| {
-			reason: 'slot_unconfigured' | 'provider_disabled' | 'slot_misconfigured' | 'aborted';
+			reason: 'slot_unconfigured' | 'slot_misconfigured' | 'aborted';
 			message: string;
 	  };
 
@@ -204,26 +204,11 @@ export class Gateway {
 	): Promise<
 		{ ok: true; prepared: Prepared } | { ok: false; failure: Failure; slot?: ResolvedSlot }
 	> {
-		let slot: ResolvedSlot | undefined;
-		try {
-			slot = await this.#store.resolveSlot(args.role);
-		} catch (error) {
-			if (error instanceof KeyringError) {
-				return { ok: false, failure: { reason: 'slot_misconfigured', message: error.message } };
-			}
-			throw error;
-		}
+		const slot = await this.#store.resolveSlot(args.role);
 		if (!slot) {
 			return {
 				ok: false,
 				failure: { reason: 'slot_unconfigured', message: `No model is set for ${args.role}` }
-			};
-		}
-		if (!slot.enabled) {
-			return {
-				ok: false,
-				slot,
-				failure: { reason: 'provider_disabled', message: `${slot.providerLabel} is disabled` }
 			};
 		}
 		const parsed = slotParamsSchema.safeParse(slot.params);
@@ -299,7 +284,7 @@ export class Gateway {
 		try {
 			return await this.#store.record({
 				role: args.role,
-				providerId: slot.providerId,
+				provider: slot.kind,
 				model: slot.model,
 				promptId: args.prompt.id,
 				promptVersion: args.prompt.version,
@@ -358,7 +343,7 @@ export class Gateway {
 		return {
 			callId: fields.callId,
 			role: args.role,
-			providerId: prepared.slot.providerId,
+			provider: prepared.slot.kind,
 			model: prepared.slot.model,
 			usage: fields.usage,
 			costMicroUsd: fields.cost,

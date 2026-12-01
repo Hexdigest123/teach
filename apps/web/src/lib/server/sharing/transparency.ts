@@ -1,4 +1,5 @@
-import { listModelSlots, listProviders, type Db, type ProviderSummary } from '@teach/db';
+import { listModelSlots, modelRoles, type Db, type ProviderKind } from '@teach/db';
+import { defaultBaseUrls, effectiveSlot, providerLabels, type ProviderKeys } from '@teach/llm';
 import { requireUser, type GuardEvent } from '../auth/guard.ts';
 
 /** The kinds of data a provider can receive, named for the page. */
@@ -16,38 +17,33 @@ const slotData: Record<string, readonly DataKind[]> = {
 	vision: ['handwriting_photos']
 };
 
-export type Region = 'eu' | 'outside_eu' | 'unknown';
+export type Region = 'eu' | 'outside_eu';
 
-/** Where a provider of this kind processes data: Mistral in the EU, Anthropic outside, a router is not known. */
-export function regionOf(kind: ProviderSummary['kind']): Region {
-	if (kind === 'mistral') return 'eu';
-	if (kind === 'anthropic') return 'outside_eu';
-	return 'unknown';
-}
-
-function hostOf(baseUrl: string | null): string | null {
-	if (baseUrl === null || !URL.canParse(baseUrl)) return null;
-	return new URL(baseUrl).host;
+/** Where a provider processes data: Mistral in the EU, Anthropic outside. */
+export function regionOf(kind: ProviderKind): Region {
+	return kind === 'mistral' ? 'eu' : 'outside_eu';
 }
 
 /**
- * Which providers and models process what, read from the provider and slot tables of the
- * instance. Visible to every signed-in person. No key, no ciphertext and no address with
- * credentials leaves this function: the summary has no key, and the host of a base address is
- * shown without anything else.
+ * Which providers and models process what: the model that serves each role, the admin's slot or
+ * the built-in default. Visible to every signed-in person. No key leaves this function: only the
+ * host of the fixed address of each provider is shown.
  */
-export async function loadTransparency(db: Db, event: GuardEvent) {
+export async function loadTransparency(db: Db, keys: ProviderKeys, event: GuardEvent) {
 	requireUser(event);
-	const [providers, slots] = await Promise.all([listProviders(db), listModelSlots(db)]);
-	const entries = providers
-		.filter((provider) => provider.enabled)
-		.map((provider) => ({
-			label: provider.label,
-			kind: provider.kind,
-			region: regionOf(provider.kind),
-			host: hostOf(provider.baseUrl),
+	const stored = new Map((await listModelSlots(db)).map((slot) => [slot.role, slot]));
+	const slots = modelRoles.map((role) => ({
+		role,
+		...effectiveSlot(role, stored.get(role), keys)
+	}));
+	const entries = (['mistral', 'anthropic'] as const)
+		.map((kind) => ({
+			label: providerLabels[kind],
+			kind,
+			region: regionOf(kind),
+			host: new URL(defaultBaseUrls[kind]).host,
 			slots: slots
-				.filter((slot) => slot.providerId === provider.id)
+				.filter((slot) => slot.provider === kind)
 				.map((slot) => ({
 					role: slot.role,
 					model: slot.model,

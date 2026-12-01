@@ -26,7 +26,8 @@ function validEnv(port: number) {
 		SMTP_HOST: 'localhost',
 		SMTP_PORT: '1025',
 		SMTP_SECURE: 'false',
-		MAIL_FROM: 'teach@localhost'
+		MAIL_FROM: 'teach@localhost',
+		MISTRAL_API_KEY: 'fake-mistral-key-for-e2e-only'
 	};
 }
 

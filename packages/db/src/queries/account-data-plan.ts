@@ -189,8 +189,7 @@ export const accountDataPlan = {
 	template_skill: { kind: 'course' },
 	budget: { kind: 'system' },
 	model_slot: { kind: 'system' },
-	policy: { kind: 'system' },
-	provider: { kind: 'system' }
+	policy: { kind: 'system' }
 } as const satisfies Record<string, AccountTablePlan>;
 
 export type AccountTableName = keyof typeof accountDataPlan;

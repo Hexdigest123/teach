@@ -274,7 +274,7 @@ export function stubModelAdapter(options: StubModelOptions = {}): ProviderAdapte
 		}
 	};
 	return {
-		kind: 'openai_compatible',
+		kind: 'mistral',
 		complete(request): Promise<ModelResponse> {
 			const name = request.jsonSchema?.name ?? 'text';
 			options.calls?.set(name, (options.calls.get(name) ?? 0) + 1);
