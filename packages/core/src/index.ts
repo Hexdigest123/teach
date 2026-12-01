@@ -115,6 +115,7 @@ export {
 	canReadSource,
 	courseMemberRoles,
 	examRoles,
+	guessArchiveMemberKind,
 	guessSourceKind,
 	isExamRole,
 	isSourceKind,

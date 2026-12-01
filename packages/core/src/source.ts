@@ -29,7 +29,9 @@ export const UPLOAD_LIMITS = {
 	/** The most bytes in one upload request. The server of the app must accept a body this large. */
 	maxRequestBytes: 200 * 1024 * 1024,
 	/** The most bytes of all sources of one course. */
-	maxCourseBytes: 500 * 1024 * 1024
+	maxCourseBytes: 500 * 1024 * 1024,
+	/** The most entries of one zip archive, folders included. Each file of it becomes a source. */
+	maxArchiveEntries: 1000
 } as const;
 
 export function isSourceKind(value: unknown): value is SourceKind {
@@ -63,6 +65,18 @@ const patterns: readonly [RegExp, SourceKind][] = [
 export function guessSourceKind(filename: string): SourceKind {
 	for (const [pattern, kind] of patterns) if (pattern.test(filename)) return kind;
 	return 'lecture';
+}
+
+/**
+ * The kind of a file inside a zip archive: what its path inside the archive says when it says
+ * exam, solution or sheet (`solution/run.py`, `Aufgabenstellung.pdf`), else the kind of the
+ * archive. A Python file of a solution archive is a solution, not just code.
+ */
+export function guessArchiveMemberKind(path: string, archiveKind: SourceKind): SourceKind {
+	const guessed = guessSourceKind(path);
+	return guessed === 'exam' || guessed === 'solution' || guessed === 'sheet'
+		? guessed
+		: archiveKind;
 }
 
 /** What decides whether a source may be read: the two columns the owner set. */

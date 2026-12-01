@@ -5,6 +5,7 @@ import {
 	canReadSource,
 	courseMemberRoles,
 	examRoles,
+	guessArchiveMemberKind,
 	guessSourceKind,
 	recommendExamRole,
 	sourceKinds,
@@ -33,6 +34,16 @@ describe('guessSourceKind', () => {
 		expect(guessSourceKind('uebung04.pdf')).toBe('sheet');
 		expect(guessSourceKind('helpers.py')).toBe('code');
 		expect(guessSourceKind('Skript Kapitel 2.pdf')).toBe('lecture');
+	});
+
+	it('reads the kind of a file in an archive from its path, else from the archive', () => {
+		expect(guessArchiveMemberKind('solution/run_kmeans.py', 'sheet')).toBe('solution');
+		expect(guessArchiveMemberKind('exercise/run.py', 'solution')).toBe('sheet');
+		expect(guessArchiveMemberKind('Aufgabenstellung_SVM.pdf', 'lecture')).toBe('sheet');
+		expect(guessArchiveMemberKind('solution_SVM/utility.py', 'solution')).toBe('solution');
+		expect(guessArchiveMemberKind('Iris_dataset_CART.ipynb', 'solution')).toBe('solution');
+		expect(guessArchiveMemberKind('data/data.csv', 'sheet')).toBe('sheet');
+		expect(guessArchiveMemberKind('README.md', 'lecture')).toBe('lecture');
 	});
 });
 

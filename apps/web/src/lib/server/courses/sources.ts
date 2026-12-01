@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import {
 	canReadSource,
+	guessArchiveMemberKind,
 	guessSourceKind,
 	isExamRole,
 	isSourceKind,
@@ -20,9 +21,13 @@ import {
 } from '@teach/db';
 import {
 	acceptedExtensions,
+	cleanFilename,
+	isArchiveClutter,
 	noopScanner,
 	prepareUpload,
+	readZip,
 	sourceKey,
+	type PreparedFile,
 	type StorageDriver,
 	type UploadProblem,
 	type VirusScanner
@@ -88,10 +93,14 @@ export async function loadSources(deps: SourceDeps, event: CourseEvent, courseId
 export type UploadRefusal =
 	'no_files' | 'too_many_files' | 'request_too_large' | 'course_full' | 'unreadable';
 
+/** Why one file was not stored: a problem of the file, or a course without room for it. */
+export type FileProblem = UploadProblem | 'course_full';
+
+/** What became of one file. A zip archive gives one outcome per file in it. */
 export type FileOutcome =
 	| { name: string; status: 'stored'; kind: SourceKind; examRole: ExamRole | null }
 	| { name: string; status: 'duplicate' }
-	| { name: string; status: 'refused'; problem: UploadProblem }
+	| { name: string; status: 'refused'; problem: FileProblem }
 	| { name: string; status: 'failed' };
 
 /** A text field of a form, or an empty string when it is missing or is a file. */
@@ -105,8 +114,9 @@ const hasFileBody = (value: FormDataEntryValue): value is File => typeof value !
 /**
  * Stores the files of one upload and records each as a source in state `uploaded`. Every file is
  * checked on its own (size, type by its bytes, scan): one that fails does not stop the others.
- * The form carries three lists of the same length, in the same order: `file`, `kind` and
- * `examRole`.
+ * A zip archive is unpacked into one source per file in it; its `kind` is what those files are
+ * unless their path says otherwise. The form carries three lists of the same length, in the
+ * same order: `file`, `kind` and `examRole`.
  */
 export async function uploadSourcesAction(deps: SourceDeps, event: CourseEvent, courseId: string) {
 	const { user } = await requireSourceManager(deps.db, event, courseId);
@@ -143,6 +153,117 @@ export async function uploadSourcesAction(deps: SourceDeps, event: CourseEvent, 
 		document.examRole === null ? [] : [document.examRole]
 	);
 	const outcomes: FileOutcome[] = [];
+	const check = (filename: string, bytes: Uint8Array) =>
+		prepareUpload(
+			{ filename, bytes },
+			{ maxBytes: UPLOAD_LIMITS.maxFileBytes, scanner: deps.scanner ?? noopScanner }
+		);
+
+	/** Stores one checked file as a source, unless the course has it already or has no room. */
+	async function store(
+		name: string,
+		upload: PreparedFile,
+		kind: SourceKind,
+		examRole: ExamRole | null
+	): Promise<void> {
+		if (knownHashes.has(upload.sha256)) {
+			outcomes.push({ name, status: 'duplicate' });
+			return;
+		}
+		if (used + upload.bytes.length > UPLOAD_LIMITS.maxCourseBytes) {
+			outcomes.push({ name, status: 'refused', problem: 'course_full' });
+			return;
+		}
+		const key = sourceKey(courseId, upload.sha256, upload.type.extension);
+		await deps.storage.put(key, upload.bytes);
+		try {
+			const { document, created } = await insertSourceDocument(deps.db, {
+				courseId,
+				kind,
+				examRole,
+				filename: upload.filename,
+				mime: upload.type.mime,
+				bytes: upload.bytes.length,
+				sha256: upload.sha256,
+				storageKey: key,
+				uploadedBy: user.id
+			});
+			if (!created) {
+				outcomes.push({ name, status: 'duplicate' });
+				return;
+			}
+			knownHashes.add(upload.sha256);
+			used += upload.bytes.length;
+			if (examRole !== null) examRoles.push(examRole);
+			outcomes.push({ name, status: 'stored', kind, examRole });
+			await notifySourceUploaded({
+				courseId,
+				documentId: document.id,
+				kind,
+				mime: document.mime,
+				storageKey: key
+			});
+		} catch (error) {
+			await deps.storage.delete(key).catch(() => undefined);
+			throw error;
+		}
+	}
+
+	/**
+	 * Stores each file of a zip archive as a source of its own, named by its path in the archive
+	 * and checked like a file that came alone. The archive itself is not kept. What the archive
+	 * carries by accident (macOS metadata, compiled Python) is left out without a word. An
+	 * archive inside it is unpacked too, one level deep. The exams of one archive share a role.
+	 */
+	async function storeArchive(
+		archive: PreparedFile,
+		name: string,
+		kind: SourceKind,
+		chosenRole: ExamRole | undefined,
+		depth: number
+	): Promise<void> {
+		const read = readZip(archive.bytes, {
+			maxEntries: UPLOAD_LIMITS.maxArchiveEntries,
+			maxTotalBytes: UPLOAD_LIMITS.maxRequestBytes
+		});
+		if (!read.ok) {
+			outcomes.push({ name, status: 'refused', problem: read.problem });
+			return;
+		}
+		const members = read.members.filter((member) => !isArchiveClutter(member.path));
+		if (members.length === 0) {
+			outcomes.push({ name, status: 'refused', problem: 'empty' });
+			return;
+		}
+		const folder = name.replace(/\.zip$/i, '');
+		let role = chosenRole;
+		for (const member of members) {
+			const path = member.path.split('/').map(cleanFilename).join('/');
+			const memberName = `${folder}/${path}`;
+			if (member.size > UPLOAD_LIMITS.maxFileBytes) {
+				outcomes.push({ name: memberName, status: 'refused', problem: 'too_large' });
+				continue;
+			}
+			try {
+				const prepared = await check(path, member.read());
+				if (!prepared.ok) {
+					outcomes.push({ name: memberName, status: 'refused', problem: prepared.problem });
+					continue;
+				}
+				const memberKind = guessArchiveMemberKind(path, kind);
+				if (prepared.file.type.extension === 'zip') {
+					if (depth > 0)
+						outcomes.push({ name: memberName, status: 'refused', problem: 'unsupported_type' });
+					else await storeArchive(prepared.file, memberName, memberKind, role, depth + 1);
+					continue;
+				}
+				const examRole = memberKind === 'exam' ? (role ??= recommendExamRole(examRoles)) : null;
+				await store(memberName, { ...prepared.file, filename: memberName }, memberKind, examRole);
+			} catch {
+				outcomes.push({ name: memberName, status: 'failed' });
+			}
+		}
+	}
 
 	for (const [index, file] of files.entries()) {
 		const name = file.name;
@@ -151,61 +272,20 @@ export async function uploadSourcesAction(deps: SourceDeps, event: CourseEvent, 
 			continue;
 		}
 		try {
-			const prepared = await prepareUpload(
-				{ filename: name, bytes: new Uint8Array(await file.arrayBuffer()) },
-				{ maxBytes: UPLOAD_LIMITS.maxFileBytes, scanner: deps.scanner ?? noopScanner }
-			);
+			const prepared = await check(name, new Uint8Array(await file.arrayBuffer()));
 			if (!prepared.ok) {
 				outcomes.push({ name, status: 'refused', problem: prepared.problem });
 				continue;
 			}
 			const upload = prepared.file;
-			if (knownHashes.has(upload.sha256)) {
-				outcomes.push({ name, status: 'duplicate' });
+			const kind = isSourceKind(kinds[index]) ? kinds[index] : guessSourceKind(upload.filename);
+			const chosenRole = isExamRole(roles[index]) ? roles[index] : undefined;
+			if (upload.type.extension === 'zip') {
+				await storeArchive(upload, upload.filename, kind, chosenRole, 0);
 				continue;
 			}
-
-			const kind = isSourceKind(kinds[index]) ? kinds[index] : guessSourceKind(upload.filename);
-			const examRole =
-				kind === 'exam'
-					? isExamRole(roles[index])
-						? roles[index]
-						: recommendExamRole(examRoles)
-					: null;
-
-			const key = sourceKey(courseId, upload.sha256, upload.type.extension);
-			await deps.storage.put(key, upload.bytes);
-			try {
-				const { document, created } = await insertSourceDocument(deps.db, {
-					courseId,
-					kind,
-					examRole,
-					filename: upload.filename,
-					mime: upload.type.mime,
-					bytes: upload.bytes.length,
-					sha256: upload.sha256,
-					storageKey: key,
-					uploadedBy: user.id
-				});
-				if (!created) {
-					outcomes.push({ name, status: 'duplicate' });
-					continue;
-				}
-				knownHashes.add(upload.sha256);
-				used += upload.bytes.length;
-				if (examRole !== null) examRoles.push(examRole);
-				outcomes.push({ name, status: 'stored', kind, examRole });
-				await notifySourceUploaded({
-					courseId,
-					documentId: document.id,
-					kind,
-					mime: document.mime,
-					storageKey: key
-				});
-			} catch (error) {
-				await deps.storage.delete(key).catch(() => undefined);
-				throw error;
-			}
+			const examRole = kind === 'exam' ? (chosenRole ?? recommendExamRole(examRoles)) : null;
+			await store(name, upload, kind, examRole);
 		} catch {
 			outcomes.push({ name, status: 'failed' });
 		}

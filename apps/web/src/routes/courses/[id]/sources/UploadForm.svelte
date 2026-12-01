@@ -46,7 +46,8 @@
 		examRole: ExamRole | '';
 		state: State;
 		percent: number;
-		outcome?: FileOutcome;
+		/** What the server said: one outcome for a file, one per file in it for a zip archive. */
+		outcomes: FileOutcome[];
 	}
 
 	const hydrated = useHydrated();
@@ -95,7 +96,8 @@
 				kind: guessSourceKind(file.name),
 				examRole: '',
 				state: 'ready',
-				percent: 0
+				percent: 0,
+				outcomes: []
 			});
 		}
 		// The list holds the files now; the picker is empty again, so the same file can be chosen twice.
@@ -111,7 +113,7 @@
 	}
 
 	/** One file, as one request, so that the bar says how far the upload is. */
-	function send(entry: Entry): Promise<FileOutcome | 'network'> {
+	function send(entry: Entry): Promise<FileOutcome[] | 'network'> {
 		return new Promise((resolve) => {
 			const body = new FormData();
 			body.append('file', entry.file);
@@ -135,13 +137,24 @@
 					}
 					const data = (result.type === 'error' ? undefined : result.data) as
 						{ outcomes?: FileOutcome[] } | undefined;
-					resolve(data?.outcomes?.[0] ?? { name: entry.file.name, status: 'failed' });
+					const outcomes = data?.outcomes ?? [];
+					resolve(outcomes.length > 0 ? outcomes : [{ name: entry.file.name, status: 'failed' }]);
 				} catch {
-					resolve({ name: entry.file.name, status: 'failed' });
+					resolve([{ name: entry.file.name, status: 'failed' }]);
 				}
 			};
 			request.send(body);
 		});
+	}
+
+	/**
+	 * The state of a file after the server answered. An archive stays in the list as long as one
+	 * of its files was refused or failed, so that the person can read which.
+	 */
+	function settle(outcomes: FileOutcome[]): State {
+		if (outcomes.some((outcome) => outcome.status === 'failed')) return 'failed';
+		if (outcomes.some((outcome) => outcome.status === 'refused')) return 'refused';
+		return outcomes.some((outcome) => outcome.status === 'stored') ? 'stored' : 'duplicate';
 	}
 
 	async function upload(event: SubmitEvent) {
@@ -156,14 +169,14 @@
 		for (const entry of queue) {
 			entry.state = 'sending';
 			entry.percent = 0;
-			const outcome = await send(entry);
-			if (outcome === 'network') {
+			const outcomes = await send(entry);
+			if (outcomes === 'network') {
 				entry.state = 'failed';
 				lost = true;
 				break;
 			}
-			entry.outcome = outcome;
-			entry.state = outcome.status;
+			entry.outcomes = outcomes;
+			entry.state = settle(outcomes);
 			finished += 1;
 		}
 		entries = entries.filter((entry) => entry.state !== 'stored');
@@ -192,6 +205,8 @@
 						return m.courses_upload_invalid_file({ name: outcome.name });
 					case 'infected':
 						return m.courses_upload_infected({ name: outcome.name });
+					case 'course_full':
+						return m.courses_upload_course_full({ name: outcome.name });
 				}
 				return null;
 			default:
@@ -214,12 +229,25 @@
 		}
 	};
 
+	/** The lines for one file of the list. The files of an archive that the course has are one line. */
+	function entryProblems(entry: Entry): string[] {
+		const duplicates = entry.outcomes.filter((outcome) => outcome.status === 'duplicate');
+		const summed = duplicates.length > 1;
+		return [
+			...(summed
+				? [m.courses_upload_archive_duplicates({ count: duplicates.length, name: entry.file.name })]
+				: []),
+			...entry.outcomes.flatMap((outcome) => {
+				if (summed && outcome.status === 'duplicate') return [];
+				const text = problemText(outcome);
+				return text === null ? [] : [text];
+			})
+		];
+	}
+
 	// What the person has to read after an upload: a line per file that did not go through.
 	const problems = $derived([
-		...entries.flatMap((entry) => {
-			const text = entry.outcome === undefined ? null : problemText(entry.outcome);
-			return text === null ? [] : [text];
-		}),
+		...entries.flatMap(entryProblems),
 		...(posted?.outcomes ?? []).flatMap((outcome) => {
 			const text = problemText(outcome);
 			return text === null ? [] : [text];

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { UPLOAD_LIMITS } from '@teach/core';
 import { addCourseMember, createSkill, insertSourceDocument, listSourceDocuments } from '@teach/db';
-import { createFilesystemDriver, sourceKey, type StorageDriver } from '@teach/storage';
+import { createFilesystemDriver, sourceKey, ZipBuilder, type StorageDriver } from '@teach/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPerson, createTestAuth, type TestAuth, type TestPerson } from '../auth/testing.ts';
 import { eventFor, thrownBy, type TestEvent } from '../settings/testing.ts';
@@ -24,6 +24,7 @@ import {
 	loadSources,
 	removeSourceAction,
 	uploadSourcesAction,
+	type FileOutcome,
 	type SourceDeps
 } from './sources.ts';
 
@@ -565,6 +566,90 @@ describe('courses, sources and the file route', () => {
 				{ name: 'good.md', bytes: text('# A note\n'), kind: 'lecture' }
 			])) as { outcomes: { status: string }[] };
 			expect(result.outcomes.map((outcome) => outcome.status)).toEqual(['refused', 'stored']);
+		});
+
+		it('unpacks a zip archive into one source per file, kinds by path, without its clutter', async () => {
+			parsed.length = 0;
+			const inner = new ZipBuilder();
+			inner.add('notes.md', text('# Notes on clustering\n'));
+			const zip = new ZipBuilder();
+			zip.add('Aufgabenstellung_Clustering.pdf', pdfBytes('clustering'));
+			zip.add('exercise/run_kmeans.py', text('# TODO: implement k-means\n'));
+			zip.add('solution/run_kmeans.py', text('def kmeans(x):\n    return x\n'));
+			zip.add('data/data.csv', text('x,y\n1,2\n'));
+			zip.add('__MACOSX/._data.csv', new Uint8Array([0, 5, 22, 7]));
+			zip.add('exercise/.DS_Store', new Uint8Array([0, 0, 0, 1]));
+			zip.add('solution/__pycache__/run.cpython-39.pyc', new Uint8Array([0x61, 0x0d]));
+			zip.add('extra/more.zip', inner.finish());
+			zip.add('tool.exe', new Uint8Array([0x4d, 0x5a]));
+
+			const result = (await upload(owner, [
+				{ name: 'Clustering.zip', bytes: zip.finish(), kind: 'lecture' }
+			])) as { outcomes: FileOutcome[] };
+			const stored = (name: string, kind: string) => ({
+				name: `Clustering/${name}`,
+				status: 'stored',
+				kind,
+				examRole: null
+			});
+			expect(result.outcomes).toEqual([
+				stored('Aufgabenstellung_Clustering.pdf', 'sheet'),
+				stored('exercise/run_kmeans.py', 'sheet'),
+				stored('solution/run_kmeans.py', 'solution'),
+				stored('data/data.csv', 'lecture'),
+				stored('extra/more/notes.md', 'lecture'),
+				{ name: 'Clustering/tool.exe', status: 'refused', problem: 'unsupported_type' }
+			]);
+
+			const documents = await listSourceDocuments(t.database.db, courseId);
+			const solution = documents.find(
+				(document) => document.filename === 'Clustering/solution/run_kmeans.py'
+			);
+			expect(solution).toMatchObject({
+				kind: 'solution',
+				mime: 'text/x-python',
+				parseStatus: 'uploaded'
+			});
+			expect(
+				documents.filter(
+					(document) => document.filename.endsWith('.zip') || document.filename.includes('MACOSX')
+				)
+			).toEqual([]);
+			expect(parsed).toHaveLength(5);
+		});
+
+		it('gives the exams of one archive one role, and refuses an archive that holds nothing or is broken', async () => {
+			const fresh = await createCourseFor(owner, 'Archived exams');
+			const exams = new ZipBuilder();
+			exams.add('Klausur 2023/Aufgaben.pdf', pdfBytes('exam tasks'));
+			exams.add('Klausur 2023/Lösung.pdf', pdfBytes('exam solution'));
+			const clutter = new ZipBuilder();
+			clutter.add('__MACOSX/._a.pdf', new Uint8Array([1]));
+			const result = (await upload(
+				owner,
+				[
+					{ name: 'Altklausuren.zip', bytes: exams.finish(), kind: 'exam' },
+					{ name: 'clutter.zip', bytes: clutter.finish() },
+					{ name: 'broken.zip', bytes: new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]) }
+				],
+				fresh
+			)) as { outcomes: FileOutcome[] };
+			expect(result.outcomes).toEqual([
+				{
+					name: 'Altklausuren/Klausur 2023/Aufgaben.pdf',
+					status: 'stored',
+					kind: 'exam',
+					examRole: 'mock'
+				},
+				{
+					name: 'Altklausuren/Klausur 2023/Lösung.pdf',
+					status: 'stored',
+					kind: 'exam',
+					examRole: 'mock'
+				},
+				{ name: 'clutter.zip', status: 'refused', problem: 'empty' },
+				{ name: 'broken.zip', status: 'refused', problem: 'invalid_file' }
+			]);
 		});
 
 		it('refuses too many files at once, and an upload without files', async () => {
