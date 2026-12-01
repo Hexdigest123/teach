@@ -136,7 +136,7 @@ export async function streamTutor(
 
 	const guarded = guardStream(
 		result.text,
-		(written) => leaks(written, context.secrets, context.taskMd),
+		(written) => leaks(written, context.secrets, context.taskMd, context.resultSecrets),
 		holdBackFor(context.secrets)
 	);
 	let whole = '';

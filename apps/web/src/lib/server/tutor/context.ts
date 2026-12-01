@@ -124,24 +124,68 @@ const balanced = (value: string): boolean => {
 	return depth === 0;
 };
 
+/** Words that state a result: "is 7", "gives 7", "ergibt 7". Only for digits: "is a" is ordinary text. */
+const RESULT_WORDS =
+	'is|are|equals?|equal to|gives?(?: us| you)?|makes?|becomes?|yields?|comes to|ist|sind|ergibt(?: sich)?|gleich|macht|wird(?: zu)?';
+
 /**
- * The intermediate results of a reference solution: what stands after each `=` (or `\approx`) of
- * each line, up to where the formula or the clause ends. A value of a single character is left
- * out ("1" or "x" would stop every message), and so is one with unbalanced brackets, which was
- * cut in the middle. The final answer is `secretsOf`'s.
+ * Whether a text states the one-character value `value` as a result: after `=`, `\approx`, `≈`,
+ * `→` or `⇒` (`x = 7`, `= x`), or, for a digit, after a word that states one ("is 7", "gives 7",
+ * "ergibt 7"). The value must stand as a token of its own: `= 72` and `is 7.5` do not state `7`.
+ * Every other occurrence of the character, as in "3 + 4" or "is a", is ordinary text.
  */
-export function intermediateResultsOf(referenceSolutionMd: string | null): string[] {
-	const text = referenceSolutionMd?.trim();
-	if (!text) return [];
-	const found = new Set<string>();
+export function statesResult(text: string, value: string): boolean {
+	const spaced = text.toLowerCase().replace(/[$\\{}]/g, ' ');
+	const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const after = `(?:\\(\\s*)?${escaped}(?![0-9a-zäöüß]|[.,][0-9])`;
+	const symbols = `(?:(?<![<>!=])=(?!=)|≈|→|⇒|\\bapprox\\b)\\s*${after}`;
+	const words = `(?<![a-zäöüß])(?:${RESULT_WORDS})\\s+(?:now\\s+|then\\s+|just\\s+|nun\\s+|dann\\s+)?${after}`;
+	return new RegExp(/[0-9]/.test(value) ? `${symbols}|${words}` : symbols, 'u').test(spaced);
+}
+
+/** What stands after each `=` (or `\approx`) of each line, up to where the formula or the clause ends. */
+function valuesAfterEquals(text: string): string[] {
+	const values: string[] = [];
 	for (const line of text.split(/\n/)) {
 		for (const part of line.split(/&?=|\\approx/).slice(1)) {
 			const value = (part.split(/\$|,\s|;|\\\\|\\quad|\\text|\s(?=[A-Za-zÄÖÜäöüß]{3,})/)[0] ?? '')
 				.replace(/[.\s]+$/g, '')
 				.trim();
-			const plain = normalised(value);
-			if (plain.length >= 2 && value.length <= 40 && balanced(value)) found.add(value);
+			values.push(value);
 		}
+	}
+	return values;
+}
+
+/**
+ * The intermediate results of a reference solution: what stands after each `=` (or `\approx`) of
+ * each line, up to where the formula or the clause ends. A value of a single character is left
+ * out here ("1" or "x" would stop every message; `shortResultsOf` has those), and so is one with
+ * unbalanced brackets, which was cut in the middle. The final answer is `secretsOf`'s.
+ */
+export function intermediateResultsOf(referenceSolutionMd: string | null): string[] {
+	const text = referenceSolutionMd?.trim();
+	if (!text) return [];
+	const found = new Set<string>();
+	for (const value of valuesAfterEquals(text)) {
+		const plain = normalised(value);
+		if (plain.length >= 2 && value.length <= 40 && balanced(value)) found.add(value);
+	}
+	return [...found];
+}
+
+/**
+ * The intermediate results of a reference solution that are a single character (`= 7`, `= x`).
+ * They are held back only where a text states them as a result (`statesResult`), never wherever
+ * the character occurs.
+ */
+export function shortResultsOf(referenceSolutionMd: string | null): string[] {
+	const text = referenceSolutionMd?.trim();
+	if (!text) return [];
+	const found = new Set<string>();
+	for (const value of valuesAfterEquals(text)) {
+		const plain = normalised(value);
+		if (plain.length === 1 && /[0-9a-zäöü]/.test(plain)) found.add(plain);
 	}
 	return [...found];
 }
@@ -192,6 +236,8 @@ export interface TutorContext {
 	firstStepMd: string | null;
 	solutionMd: string | null;
 	secrets: string[];
+	/** Intermediate results of one character, held back only where stated as a result. */
+	resultSecrets: string[];
 }
 
 /** The task, and of the key only what the rung allows: the author's hints up to it, the first step from rung 3, the solution at 4. */
@@ -216,12 +262,23 @@ export function tutorContext(item: ServerItem, reached: number): TutorContext {
 		rung >= 4
 			? []
 			: intermediateResultsOf(solution).filter((value) => !given.includes(normalised(value)));
+	// One character: given only where the task, a hint or the first step states it as a result.
+	const givenText = [item.promptMd, ...authoredHints, firstStepMd ?? ''].join('\n');
+	const short =
+		rung >= 4
+			? []
+			: shortResultsOf(solution).filter(
+					(value) =>
+						!finals.some((secret) => normalised(secret) === value) &&
+						!statesResult(givenText, value)
+				);
 	return {
 		rung,
 		taskMd: item.promptMd,
 		authoredHints,
 		firstStepMd,
 		solutionMd: rung >= 4 ? (solution ?? null) : null,
-		secrets: [...new Set([...finals, ...intermediate])]
+		secrets: [...new Set([...finals, ...intermediate])],
+		resultSecrets: short
 	};
 }

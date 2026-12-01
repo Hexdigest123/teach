@@ -6,6 +6,8 @@ import {
 	firstStepOf,
 	firstWrongStepOf,
 	intermediateResultsOf,
+	shortResultsOf,
+	statesResult,
 	normalised,
 	secretsOf,
 	tutorContext
@@ -205,6 +207,52 @@ describe('the intermediate results the rung does not give (T6)', () => {
 		);
 		expect(tutorContext(stated, 1).secrets).not.toContain('20');
 		expect(tutorContext(stated, 1).secrets).toContain('60');
+	});
+});
+
+describe('intermediate results of one character', () => {
+	it('are what stands alone after an equals sign', () => {
+		expect(shortResultsOf('$3 \\cdot 4 = 12$, $12 - 5 = 7$, so $x = 7$ and $y = b$.')).toEqual([
+			'7',
+			'b'
+		]);
+		expect(shortResultsOf(null)).toEqual([]);
+	});
+
+	it('are stated only as an assignment or a result, not wherever the character stands', () => {
+		expect(statesResult('So $x = 7$.', '7')).toBe(true);
+		expect(statesResult('The difference is 7.', '7')).toBe(true);
+		expect(statesResult('That gives 7 in the end.', '7')).toBe(true);
+		expect(statesResult('Das ergibt 7.', '7')).toBe(true);
+		expect(statesResult('$x \\approx 7$', '7')).toBe(true);
+		expect(statesResult('Add 7 to both sides.', '7')).toBe(false);
+		expect(statesResult('It is 72 or 7.5.', '7')).toBe(false);
+		expect(statesResult('Check whether $x <= 7$ holds.', '7')).toBe(false);
+		expect(statesResult('Then $y = b$.', 'b')).toBe(true);
+		expect(statesResult('This is b, the second term.', 'b')).toBe(false);
+		expect(statesResult('There is a step missing.', 'a')).toBe(false);
+	});
+
+	it('are held back by the guard below rung 4 unless the task or the first step states them', () => {
+		const checkerSpec = { schema_version: 1 as const, primitive: 'number', expected: 35 };
+		const solved = item({
+			referenceSolutionMd: '$12 - 5 = 7$.\n\n$7 \\cdot 5 = 35$.',
+			hints: null,
+			checkerSpec
+		});
+		const one = tutorContext(solved, 1);
+		expect(one.resultSecrets).toEqual(['7']);
+		expect(leaks('Subtract: that gives 7.', one.secrets, one.taskMd, one.resultSecrets)).toBe(true);
+		expect(leaks('Take 7 away from 12 first.', one.secrets, one.taskMd, one.resultSecrets)).toBe(
+			false
+		);
+		expect(tutorContext(solved, 3).resultSecrets).toEqual([]);
+		expect(tutorContext(solved, 4).resultSecrets).toEqual([]);
+		const stated = item(
+			{ referenceSolutionMd: '$n = 7$.\n\n$7 \\cdot 5 = 35$.', hints: null, checkerSpec },
+			'Take $n = 7$.'
+		);
+		expect(tutorContext(stated, 1).resultSecrets).toEqual([]);
 	});
 });
 

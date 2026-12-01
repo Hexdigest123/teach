@@ -1,12 +1,21 @@
-import { normalised } from './context.ts';
+import { normalised, statesResult } from './context.ts';
 
 /**
  * Whether a tutor text states a secret: the final answer of the task, or an intermediate result
  * of the reference solution that the rung reached does not give (`tutorContext`). Short secrets such as a
  * single digit are compared as whole tokens, and only when the task does not contain them
- * itself: "3" in "3 + 4" is not a leak.
+ * itself: "3" in "3 + 4" is not a leak. Intermediate results of one character (`results`) count
+ * only where the text states them as a result ("= 7", "is 7", "gives 7") and the task does not.
  */
-export function leaks(text: string, secrets: readonly string[], taskMd: string): boolean {
+export function leaks(
+	text: string,
+	secrets: readonly string[],
+	taskMd: string,
+	results: readonly string[] = []
+): boolean {
+	if (results.some((value) => statesResult(text, value) && !statesResult(taskMd, value))) {
+		return true;
+	}
 	if (secrets.length === 0) return false;
 	const haystack = normalised(text);
 	return secrets.some((secret) => {
