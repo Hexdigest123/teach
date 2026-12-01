@@ -2,7 +2,9 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from '@teach/config';
 import type { Db } from '@teach/db';
 import {
+	DraftBusy,
 	ModelFailure,
+	courseChunkSetHash,
 	createPdfiumReader,
 	runDraftGraph,
 	runExtractTasks,
@@ -94,20 +96,30 @@ export function createIngestHandlers(
 				const result = await run(stage, context.input);
 				// A draft that added something is the end of a run: the owner is told, once the
 				// other steps are done (NTF-1). Nothing new drafted, nothing to tell.
-				if (kind === 'ingest.draft-graph' && result !== undefined)
-					await tellOwner(
-						enqueue,
-						courseId,
-						context.run.userId,
-						'drafted',
-						(context.input as { chunkSetHash: string }).chunkSetHash
-					);
+				if (kind === 'ingest.draft-graph') {
+					const { chunkSetHash } = context.input as { chunkSetHash: string };
+					if (result !== undefined)
+						await tellOwner(enqueue, courseId, context.run.userId, 'drafted', chunkSetHash);
+					// Material that arrived while this draft ran was waiting for the lock, and its
+					// job may have given up retrying. The draft of what is there now is queued
+					// again; a draft that gave up is put back, one that waits is left waiting.
+					const current = await courseChunkSetHash(context.db, courseId);
+					if (current !== chunkSetHash)
+						await enqueue(
+							'ingest.draft-graph',
+							{ courseId, chunkSetHash: current },
+							{ entityId: courseId, courseId, userId: context.run.userId }
+						);
+				}
 			} catch (error) {
 				const failure = translate(error);
 				const last =
 					failure instanceof UnrecoverableError ||
 					context.attempt >= jobDefinitions[kind].retry.attempts;
-				if (last) await tellOwner(enqueue, courseId, context.run.userId, 'failed', context.run.id);
+				// A draft that waited in vain for another one is not a failure of the course: the
+				// draft that held the lock queues it again when it ends.
+				if (last && !(error instanceof DraftBusy))
+					await tellOwner(enqueue, courseId, context.run.userId, 'failed', context.run.id);
 				throw failure;
 			}
 		};
