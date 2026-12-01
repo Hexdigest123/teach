@@ -5,7 +5,7 @@ name: Deploy
 # commit, writes ./secrets and .env.production from the GitHub Actions secrets and variables
 # (deploy/configure.sh lists them), and runs the script there. The first deploy installs the instance.
 #
-# The runner needs the labels self-hosted and production and a user in the docker group that owns
+# The runner needs a user in the docker group that owns
 # DEPLOY_DIR. The host needs gVisor registered with Docker (compose.prod.yaml, runner) and the backup
 # directory (BACKUP_PATH, default /var/backups/teach) owned by uid 1000, the user of the application image.
 on:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to production
-    runs-on: [self-hosted, production]
+    runs-on: self-hosted
     timeout-minutes: 60
     environment: production
 
