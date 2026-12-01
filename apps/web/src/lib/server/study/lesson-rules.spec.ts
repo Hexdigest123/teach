@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	afterRound,
 	rankItems,
+	introductionReady,
 	readyNodeKeys,
 	retryItems,
 	reviewGroups,
@@ -186,6 +187,25 @@ describe('which lessons of the path can be taken', () => {
 			].sort()
 		);
 		expect(skillLessonItems('intro', 's1', pool, new Map())).toEqual([]);
+	});
+
+	it('makes an introduction ready by its own steps, without a task for a round', () => {
+		// An old exam task as a worked example with two steps and its solution: no lesson serves
+		// it as a task, but the faded example of an intermediate learner is cut from it.
+		const example = candidate('exam-example', 'worked_example', {
+			skillId: 's3',
+			source: 'exam',
+			workedSteps: 2,
+			hasSolution: true
+		});
+		expect(skillLessonItems('intro', 's3', [example], new Map())).toEqual([]);
+		expect(introductionReady('s3', [example])).toBe(true);
+		expect([...readyNodeKeys([{ id: 'u1', skillIds: ['s3'] }], [example])]).toEqual([
+			'skill:s3:intro'
+		]);
+		// Without its steps, or held out for a mock, it introduces nothing.
+		expect(introductionReady('s3', [{ ...example, workedSteps: 1 }])).toBe(false);
+		expect(introductionReady('s3', [{ ...example, heldout: true }])).toBe(false);
 	});
 
 	it('lets a review fall back to what the check of a skill would take', () => {

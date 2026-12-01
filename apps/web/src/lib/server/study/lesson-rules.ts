@@ -1,4 +1,14 @@
-import { skillNodeKey, unitNodeKey, type TemplatePurpose } from '@teach/core';
+import {
+	expertiseLevels,
+	isUsablePlan,
+	planIntroduction,
+	skillNodeKey,
+	unitNodeKey,
+	type AnswerType,
+	type ItemSource,
+	type TemplatePurpose
+} from '@teach/core';
+import { buildPools } from '../diagnose/pools.ts';
 import type { LessonPlan, TestOutPlan } from './plan.ts';
 
 /*
@@ -90,6 +100,41 @@ export interface LessonCandidate {
 	purpose: TemplatePurpose;
 	heldout: boolean;
 	source: string;
+	/** What the introduction of a skill needs to plan its steps; absent counts as none. */
+	answerType?: string;
+	templateId?: string;
+	workedSteps?: number;
+	hasSolution?: boolean;
+}
+
+/**
+ * Whether the introduction of a skill has its material: its plan has a step the learner answers
+ * (`isUsablePlan`) at some expertise level. The levels differ: a novice reads a worked example
+ * before the completion step cut from another, an intermediate learner gets the faded one at
+ * once, an advanced one a task. Held-out items are never in it.
+ */
+export function introductionReady(
+	skillId: string,
+	candidates: readonly LessonCandidate[]
+): boolean {
+	const uses = candidates
+		.filter((entry) => entry.skillId === skillId && !entry.heldout)
+		.map((entry) => ({
+			itemId: entry.itemId,
+			skillId: entry.skillId,
+			purpose: entry.purpose,
+			source: entry.source as ItemSource,
+			answerType: (entry.answerType ?? 'choice') as AnswerType,
+			expectedSeconds: null,
+			hasSolution: entry.hasSolution === true,
+			templateId: entry.templateId ?? entry.itemId,
+			workedSteps: entry.workedSteps ?? 0
+		}));
+	const pool = buildPools(uses, new Set()).introductions.get(skillId);
+	return (
+		pool !== undefined &&
+		expertiseLevels.some((level) => isUsablePlan(planIntroduction(level, pool)))
+	);
 }
 
 /**
@@ -228,7 +273,9 @@ export function reviewGroups(
 /**
  * The keys of the lesson nodes of the units whose first round would serve at least one task, by
  * the same choice of tasks the lessons make (`skillLessonItems`, `checkLessonItems`,
- * `reviewGroups`): what `buildPath` takes as ready. The others are in preparation.
+ * `reviewGroups`): what `buildPath` takes as ready. An introduction is also ready when its own
+ * steps have their material (`introductionReady`), without a task for a round. The others are
+ * in preparation.
  */
 export function readyNodeKeys(
 	units: readonly { id: string; skillIds: readonly string[] }[],
@@ -245,7 +292,10 @@ export function readyNodeKeys(
 	for (const unit of units) {
 		for (const skillId of unit.skillIds) {
 			const own = bySkill.get(skillId) ?? [];
-			if (skillLessonItems('intro', skillId, own, seen).length > 0) {
+			if (
+				skillLessonItems('intro', skillId, own, seen).length > 0 ||
+				introductionReady(skillId, own)
+			) {
 				ready.add(skillNodeKey(skillId, 'intro'));
 			}
 			if (skillLessonItems('practice', skillId, own, seen).length > 0) {
