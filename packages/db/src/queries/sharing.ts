@@ -27,6 +27,7 @@ import {
 } from '../schema';
 import { recordAudit } from './audit';
 import type { Actor } from './invitation';
+import { rebuildStaleSkillStates } from './skill-state';
 
 type AssignableRole = Exclude<CourseMemberRole, 'owner'>;
 
@@ -592,12 +593,14 @@ export interface ReminderCandidate {
 /**
  * The people with something due, who have the daily reminder on. A check is due when a skill of a
  * course the person belongs to, with reminders on, is in review and its date has passed, and the
- * skill has an active item. The query counts and reads nothing else of the person.
+ * skill has an active item. The query counts and reads nothing else of the person. Skill states of
+ * another policy version than their course's are rebuilt first, as every reader of them does.
  */
 export async function listReminderCandidates(
 	db: Executor,
 	now: Date
 ): Promise<ReminderCandidate[]> {
+	await rebuildStaleSkillStates(db);
 	const due = await db
 		.select({
 			userId: skillState.userId,

@@ -17,7 +17,7 @@ import {
 	type SkillStateRecord,
 	type StateDifference
 } from '@teach/core';
-import { and, asc, eq, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db, Executor } from '../client';
 import {
 	attempt,
@@ -128,6 +128,22 @@ export async function listSkillStates(
 		policyVersion: version
 	});
 	return selectSkillStates(db, userId, courseId);
+}
+
+/**
+ * Rebuilds, for every learner and course, the skill states that stand under another policy version
+ * than the course's (as `listSkillStates` does for one learner), so that a query reading
+ * `skill_state` across learners reads current rows. Returns the number of learner-course pairs
+ * rebuilt.
+ */
+export async function rebuildStaleSkillStates(db: Executor): Promise<number> {
+	const stale = await db
+		.selectDistinct({ userId: skillState.userId, courseId: skillState.courseId })
+		.from(skillState)
+		.innerJoin(course, eq(course.id, skillState.courseId))
+		.where(and(isNull(course.deletedAt), ne(skillState.policyVersion, course.policyVersion)));
+	for (const { userId, courseId } of stale) await listSkillStates(db, userId, courseId);
+	return stale.length;
 }
 
 export async function findSkillState(

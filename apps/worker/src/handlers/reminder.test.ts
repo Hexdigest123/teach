@@ -96,7 +96,8 @@ describe('the reminder sweep', () => {
 				options.due === false ? evening.getTime() + 30 * 24 * hour : evening.getTime() - hour
 			),
 			counters: { schema_version: 1 } as never,
-			policyVersion: 1
+			// The course's own version: a state of another version is rebuilt from the log first.
+			policyVersion: course.policyVersion
 		});
 		if (options.reminders === false) {
 			await database.db

@@ -22,12 +22,14 @@ import {
 	user
 } from '../schema';
 import { applyFinishedSession, rebuildGame, type GameOptions } from './game';
-import { getLatestPolicy, getPolicy } from './policy';
-import { loadCourseSnapshot } from './skill-state';
+import { getPolicy } from './policy';
+import { listSkillStates, loadCourseSnapshot } from './skill-state';
 
 /*
- * What the screens of the game layer read. Everything here only reads: the forecast is the
- * composer's plan for the moment, the rest is read off the log and the stored game rows.
+ * What the screens of the game layer read. Everything here only reads, except that the forecast
+ * rebuilds skill states of another policy version than the course's before it plans (as every
+ * reader of them does): the forecast is the composer's plan for the moment, the rest is read off
+ * the log and the stored game rows.
  */
 
 /** What a course has waiting for a person, as the Today screen says it. */
@@ -89,8 +91,8 @@ export async function forecastCourse(
 		.where(and(eq(course.id, courseId), isNull(course.deletedAt)))
 		.limit(1);
 	if (!row || row.status === 'archived') return EMPTY;
-	const policy = (await getPolicy(db, row.policyVersion)) ?? (await getLatestPolicy(db));
-	if (!policy) return EMPTY;
+	const policy = await getPolicy(db, row.policyVersion);
+	if (!policy) throw new Error(`policy version ${row.policyVersion} is not stored`);
 	const params = policy.params as unknown as PolicyParams;
 
 	const snapshot = await loadCourseSnapshot(db, courseId, {
@@ -98,11 +100,8 @@ export async function forecastCourse(
 		targetRetention: row.targetRetention ?? null
 	});
 	if (snapshot.skills.length === 0) return EMPTY;
-	const states = await db
-		.select()
-		.from(skillState)
-		.where(and(eq(skillState.userId, userId), eq(skillState.courseId, courseId)))
-		.orderBy(asc(skillState.skillId));
+	// Through the reader that rebuilds rows of another policy version than the course's.
+	const states = await listSkillStates(db, userId, courseId);
 	const availableRows = await db
 		.selectDistinct({ skillId: itemSkill.skillId })
 		.from(itemSkill)

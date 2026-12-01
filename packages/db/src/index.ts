@@ -167,6 +167,7 @@ export {
 	loadCourseSnapshot,
 	loadSkillLog,
 	rebuildSkillStates,
+	rebuildStaleSkillStates,
 	resolveAttemptAndUpdateState,
 	runRecomputeJob,
 	saveSkillStates
