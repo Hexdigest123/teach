@@ -469,7 +469,8 @@ describe('model discovery and the Mistral preset', () => {
 			model: 'mistral-small-2603',
 			params: { reasoningEffort: 'none' }
 		});
-		expect((await slotOf('author'))!.params).not.toHaveProperty('reasoningEffort');
+		expect((await slotOf('author'))!.params).toMatchObject({ reasoningEffort: 'low' });
+		expect((await slotOf('tutor'))!.params).not.toHaveProperty('reasoningEffort');
 
 		// A provider of another kind and an empty selection are refused, and nothing is written.
 		expect(

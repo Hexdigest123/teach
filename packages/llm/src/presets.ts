@@ -55,6 +55,11 @@ export const mistralPreset: SlotPreset = {
 		embed: 'mistral-embed'
 	},
 	params: {
+		// Large 4 at its default depth thought for up to ten minutes per call while drafting a
+		// course, and the provider dropped such calls; low still reasons, about four times shorter.
+		author: { reasoningEffort: 'low' },
+		validator: { reasoningEffort: 'low' },
+		grader: { reasoningEffort: 'low' },
 		vision: { reasoningEffort: 'none' }
 	}
 };
