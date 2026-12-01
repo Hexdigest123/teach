@@ -18,6 +18,8 @@ export interface ResultSkill {
 	inferred: boolean;
 	/** Answered wrongly with confidence: a likely misconception. */
 	misconception: boolean;
+	/** The misconceptions the chosen options of such answers name, by their names. */
+	misconceptionNames: string[];
 	/** Answered wrongly too few times to count as not known for certain. */
 	uncertain: boolean;
 }

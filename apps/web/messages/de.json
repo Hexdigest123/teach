@@ -1965,6 +1965,7 @@
 	"diagnose_tag_inferred": "aus einer schwereren Fertigkeit geschlossen",
 	"diagnose_tag_fragile": "ohne Sicherheit beantwortet",
 	"diagnose_tag_misconception": "sicher, aber falsch: wohl ein Missverständnis",
+	"diagnose_tag_misconception_named": "sicher, aber falsch: {name}",
 	"diagnose_tag_uncertain": "falsch, aber noch nicht sicher",
 	"diagnose_confirm_action": "Mit einer Prüfung bestätigen ({count})",
 	"diagnose_done_action": "Zurück zum Kurs",

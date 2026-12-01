@@ -199,9 +199,13 @@
 										{#if skill.uncertain}
 											<Chip>{m.diagnose_tag_uncertain()}</Chip>
 										{/if}
-										{#if skill.misconception}
-											<Chip>{m.diagnose_tag_misconception()}</Chip>
-										{/if}
+										{#each skill.misconceptionNames as name (name)}
+											<Chip>{m.diagnose_tag_misconception_named({ name })}</Chip>
+										{:else}
+											{#if skill.misconception}
+												<Chip>{m.diagnose_tag_misconception()}</Chip>
+											{/if}
+										{/each}
 									</li>
 								{/each}
 							</ul>

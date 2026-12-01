@@ -11,6 +11,7 @@ import {
 	summariseDiagnosis
 } from './engine';
 import { isUsablePlan, planIntroduction } from './introduction';
+import { chosenMisconceptions } from './misconception';
 import { POLICY_V1, POLICY_V2 } from '../policy';
 import {
 	defaultDiagnosisOptions,
@@ -586,5 +587,29 @@ describe('introduction plan', () => {
 		).toEqual([]);
 		expect(isUsablePlan([{ kind: 'example', itemId: 'e1' }])).toBe(false);
 		expect(isUsablePlan(steps)).toBe(true);
+	});
+});
+
+describe('the misconception of a chosen option', () => {
+	const choices = {
+		schema_version: 1,
+		options: [
+			{ id: 'a', text_md: 'A' },
+			{ id: 'b', text_md: 'B', misconception_id: 'm-swap' },
+			{ id: 'c', text_md: 'C', misconception_id: 'm-sign' },
+			{ id: 'd', text_md: 'D', misconception_id: 'm-swap' }
+		]
+	};
+
+	it('names the misconception the chosen option carries', () => {
+		expect(chosenMisconceptions(choices, 'b')).toEqual(['m-swap']);
+		expect(chosenMisconceptions(choices, ['c', 'd', 'b'])).toEqual(['m-swap', 'm-sign']);
+	});
+
+	it('names nothing for an option without one, an unknown id, or another kind of answer', () => {
+		expect(chosenMisconceptions(choices, 'a')).toEqual([]);
+		expect(chosenMisconceptions(choices, 'z')).toEqual([]);
+		expect(chosenMisconceptions(choices, { value: 'b' })).toEqual([]);
+		expect(chosenMisconceptions(null, 'b')).toEqual([]);
 	});
 });

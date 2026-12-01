@@ -1965,6 +1965,7 @@
 	"diagnose_tag_inferred": "concluded from a harder skill",
 	"diagnose_tag_fragile": "answered without confidence",
 	"diagnose_tag_misconception": "sure, but wrong: a likely misconception",
+	"diagnose_tag_misconception_named": "sure, but wrong: {name}",
 	"diagnose_tag_uncertain": "wrong, but not yet certain",
 	"diagnose_confirm_action": "Confirm with a check ({count})",
 	"diagnose_done_action": "Back to the course",

@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import {
+	chosenMisconceptions,
 	confirmationOrder,
 	diagnosisOptionsOf,
 	makeGraph,
@@ -20,6 +21,7 @@ import {
 	findServerItem,
 	findSessionItemAttempt,
 	listApprovedRequires,
+	listMisconceptionLabels,
 	listAttemptedItemIds,
 	listItemUses,
 	listSessionAttempts,
@@ -55,12 +57,20 @@ const language = (course: { locale: string }): ContentLanguage =>
 
 const planOf = (session: StudySession) => session.plan as unknown as DiagnosisPlan;
 
+/** A misconception named by the chosen option of a wrong, confident probe answer. */
+interface NamedMisconception {
+	attempt_id: string;
+	skill_id: string;
+	misconception_id: string;
+}
+
 /** What a diagnosis session keeps in its plan: what it asked and why it ended. */
 interface DiagnosisPlan {
 	schema_version: 1;
 	itemIds?: string[];
 	skipped?: boolean;
 	stop?: StopReason | 'learner';
+	misconceptions?: NamedMisconception[];
 }
 
 /** Everything about a course that the diagnosis reads, in one place. */
@@ -170,9 +180,34 @@ function resultSkill(context: Context, id: string, extra: Partial<ResultSkill> =
 		fragile: false,
 		inferred: false,
 		misconception: false,
+		misconceptionNames: [],
 		uncertain: false,
 		...extra
 	};
+}
+
+/**
+ * The misconceptions of the wrong, confident answers whose chosen option names one. "I don't
+ * know", a pending or undecided answer and an unsure one name nothing.
+ */
+async function namedMisconceptions(
+	db: DiagnoseDeps['db'],
+	context: Context,
+	attempts: readonly Attempt[]
+): Promise<NamedMisconception[]> {
+	const named: NamedMisconception[] = [];
+	for (const attempt of attempts) {
+		const skillId = context.itemSkill.get(attempt.itemId);
+		const stored = attempt.answer as { skipped?: unknown; value?: unknown };
+		if (skillId === undefined || stored.skipped === true) continue;
+		if (attempt.outcome !== 'incorrect' && attempt.outcome !== 'partial') continue;
+		if (attempt.confidence === null || attempt.confidence < context.options.highConfidence) continue;
+		const item = await findServerItem(db, attempt.itemId);
+		for (const id of chosenMisconceptions(item?.choices ?? null, stored.value)) {
+			named.push({ attempt_id: attempt.id, skill_id: skillId, misconception_id: id });
+		}
+	}
+	return named;
 }
 
 /** Ends the session with its result and brings the stored skill states up to date. */
@@ -191,11 +226,13 @@ async function finish(
 		await endStudySession(db, session.id, { finished: false });
 		return;
 	}
-	await setSessionPlan(db, session.id, {
+	const plan: DiagnosisPlan = {
 		schema_version: 1,
 		itemIds: attempts.map((attempt) => attempt.itemId),
-		stop
-	});
+		stop,
+		misconceptions: await namedMisconceptions(db, context, attempts)
+	};
+	await setSessionPlan(db, session.id, plan as never);
 	await endStudySession(db, session.id, { finished: true });
 	await rebuildSkillStates(db, {
 		userId: user.id,
@@ -243,7 +280,7 @@ export async function loadDiagnosePage(
 	}
 
 	const attempts = await listSessionAttempts(db, latest.id);
-	if (latest.endedAt !== null) return resultPage(deps, user!, context, attempts);
+	if (latest.endedAt !== null) return resultPage(deps, user!, context, latest, attempts);
 
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
 	const { stop, itemId } = nextProbe(context, attempts);
@@ -259,7 +296,8 @@ export async function loadDiagnosePage(
 			};
 		}
 		await finish(deps, user!, context, latest, attempts, stop ?? 'settled');
-		return resultPage(deps, user!, context, attempts);
+		const ended = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
+		return resultPage(deps, user!, context, ended ?? latest, attempts);
 	}
 	const item = await findServerItem(db, itemId);
 	if (!item) error(404, 'Not found');
@@ -277,9 +315,22 @@ async function resultPage(
 	deps: DiagnoseDeps,
 	user: { id: string },
 	context: Context,
+	session: StudySession,
 	attempts: readonly Attempt[]
 ): Promise<DiagnosePage> {
 	const answers = answersOf(context, attempts);
+	const named = planOf(session).misconceptions ?? [];
+	const labels = await listMisconceptionLabels(
+		deps.db,
+		named.map((entry) => entry.misconception_id)
+	);
+	const namesOf = (skillId: string) => [
+		...new Set(
+			named
+				.filter((entry) => entry.skill_id === skillId)
+				.flatMap((entry) => labels.get(entry.misconception_id) ?? [])
+		)
+	];
 	const state = replayDiagnosis(context.graph, answers, context.options);
 	const summary = summariseDiagnosis(context.graph, state);
 	const fragile = new Set(summary.fragile);
@@ -303,7 +354,8 @@ async function resultPage(
 		),
 		notKnown: summary.notKnown.map((id) =>
 			resultSkill(context, id, {
-				misconception: misconceptions.has(id),
+				misconception: misconceptions.has(id) || namesOf(id).length > 0,
+				misconceptionNames: namesOf(id),
 				uncertain: uncertain.has(id)
 			})
 		),
