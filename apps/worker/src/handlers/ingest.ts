@@ -17,7 +17,13 @@ import {
 	type StageContext
 } from '@teach/ingest';
 import { enqueueCourseGeneration } from '@teach/factory';
-import { jobDefinitions, mailCourseProcessed, type InputOf } from '@teach/jobs';
+import {
+	factoryUnits,
+	factoryUnitsInput,
+	jobDefinitions,
+	mailCourseProcessed,
+	type InputOf
+} from '@teach/jobs';
 import { createJobSystem } from '@teach/jobs/queue';
 import { BatchWaitInterrupted } from '@teach/llm';
 import { createFilesystemDriver } from '@teach/storage';
@@ -96,13 +102,21 @@ export function createIngestHandlers(
 						// The tasks are mapped to the approved skills: the factory writes their templates
 						// (docs/06, stage 7), queued in the mapping's own transaction so that the course
 						// is never done with neither. The job is keyed by the material it hashes here.
-						if (kind === 'ingest.map-tasks')
+						// The approved skills are grouped into units again in the same transaction, so
+						// that approving skills regroups the lesson path (docs/12).
+						if (kind === 'ingest.map-tasks') {
 							await enqueueCourseGeneration({
 								db: tx,
 								courseId,
 								userId: context.run.userId,
 								enqueue
 							});
+							await enqueue(factoryUnits.kind, await factoryUnitsInput(tx, courseId), {
+								entityId: courseId,
+								courseId,
+								userId: context.run.userId
+							});
+						}
 					})
 			};
 			try {

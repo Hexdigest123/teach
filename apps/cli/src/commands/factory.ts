@@ -1,8 +1,8 @@
 import { backfillPlan, enqueueBackfill } from '@teach/factory';
 import type { Enqueue } from '@teach/ingest';
-import { jobDefinitions } from '@teach/jobs';
+import { factoryUnits, factoryUnitsInput, jobDefinitions } from '@teach/jobs';
 import { createJobSystem } from '@teach/jobs/queue';
-import { schema } from '@teach/db';
+import { findCourse, schema } from '@teach/db';
 import { flag, text, yesOption, type Command } from '../command';
 import { confirmChange } from '../confirm';
 import { Failure, UsageError } from '../errors';
@@ -103,6 +103,59 @@ export const factoryBackfill: Command = {
 		ctx.out(
 			`Queued ${totals.queued}, already queued ${totals.pending}, already done ${totals.done}.`
 		);
+		return 0;
+	}
+};
+
+export const factoryUnitsCommand: Command = {
+	path: ['factory', 'units'],
+	summary: 'Queue the grouping of the approved skills of a course into named units.',
+	usage: '<course-id> [--yes]',
+	description: [
+		'Queues the job that groups the approved skills of the course into topic units of the lesson',
+		'path, in prerequisite order, with a title and a summary in the language of the course. The',
+		'worker asks the author model of the course; an answer that breaks the prerequisite order is',
+		'sent back once, and a second one falls back to units derived from the order. A course with',
+		'fewer than 2 approved skills gets derived units without a model call.',
+		'',
+		'The job is keyed by the approved skills and their approved prerequisite edges: running it',
+		'again for an unchanged course queues nothing new.'
+	].join('\n'),
+	options: { yes: yesOption },
+	positionals: ['course-id'],
+	env: ['DATABASE_URL', 'REDIS_URL'],
+	async run(ctx, { values, positionals }) {
+		const courseId = positionals[0]!;
+		if (!uuid.test(courseId)) {
+			throw new UsageError(`<course-id> is a course id, not "${printable(courseId)}".`);
+		}
+		const db = ctx.db();
+		const course = await findCourse(db, courseId);
+		if (course === undefined) throw new Failure(`There is no course ${courseId}.`);
+		await confirmChange(
+			ctx,
+			[`queue the grouping of course ${courseId} into units (the worker asks the author model)`],
+			{ yes: flag(values, 'yes') }
+		);
+		const system = createJobSystem({
+			db,
+			redisUrl: ctx.env.REDIS_URL!,
+			definitions: jobDefinitions
+		});
+		try {
+			const { outcome } = await system.enqueue(
+				factoryUnits.kind,
+				await factoryUnitsInput(db, course.id),
+				{ entityId: course.id, courseId: course.id, userId: course.ownerId }
+			);
+			ctx.out(
+				outcome === 'queued'
+					? `Queued the units of ${course.id}.`
+					: `The units of ${course.id} are already ${outcome === 'done' ? 'grouped for these skills' : 'queued'}.`
+			);
+		} finally {
+			await system.close();
+		}
 		return 0;
 	}
 };

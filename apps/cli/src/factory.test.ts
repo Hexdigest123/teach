@@ -104,4 +104,28 @@ describe('teach factory backfill', () => {
 	it('refuses a course id that is not one', async () => {
 		expect((await h.run(['factory', 'backfill', '--course', 'nope', '--check'])).status).toBe(2);
 	});
+
+	it('queues the grouping of a course into units once, keyed by its approved skills', async () => {
+		const units = async () =>
+			(
+				await h.database.pool.query<{ id: string; input: Record<string, unknown> }>(
+					"select id, input from job_run where kind = 'factory.units'"
+				)
+			).rows;
+		expect((await h.run(['factory', 'units', courseId])).status).toBe(1);
+		expect(await units()).toHaveLength(0);
+		const queued = await h.run(['factory', 'units', courseId, '--yes']);
+		expect(queued.status).toBe(0);
+		expect(queued.out).toMatch(/Queued the units of/);
+		const [run] = await units();
+		jobIds.push(run!.id);
+		expect(run!.input).toMatchObject({ courseId });
+		const again = await h.run(['factory', 'units', courseId, '--yes']);
+		expect(again.out).toMatch(/already queued/);
+		expect(await units()).toHaveLength(1);
+		expect((await h.run(['factory', 'units', 'nope', '--yes'])).status).toBe(2);
+		expect(
+			(await h.run(['factory', 'units', '0197a0a0-0000-7000-8000-0000000000aa', '--yes'])).status
+		).toBe(1);
+	});
 });

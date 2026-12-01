@@ -206,6 +206,7 @@ beforeAll(async () => {
 			...createIngestHandlers(runtime),
 			// The factory has a test of its own; here it only has to be queued after the mapping.
 			'factory.course': (context) => context.commit().then(() => undefined),
+			'factory.units': (context) => context.commit().then(() => undefined),
 			// The mail that tells the owner is sent to nobody here: the review test reads it in Mailpit.
 			'mail.course-processed': createCourseProcessedHandler({
 				mailer: () => ({
@@ -494,7 +495,8 @@ describe('the whole pipeline on the fixture course', () => {
 				'ingest.draft-graph',
 				'ingest.map-tasks',
 				'mail.course-processed',
-				'factory.course'
+				'factory.course',
+				'factory.units'
 			])
 		);
 		expect(

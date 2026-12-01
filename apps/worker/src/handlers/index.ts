@@ -15,6 +15,7 @@ import { leanAttemptHandler, leanStatementHandler } from './lean';
 import { workerMailer } from './mailer';
 import { selftestHandler } from './selftest';
 import { studyCheckHandler } from './study-check';
+import { createUnitsHandler } from './units';
 
 /** The handler of every kind in `jobDefinitions`. A kind without one does not compile. */
 const ingestRuntime = defaultIngestRuntime();
@@ -38,5 +39,6 @@ export const handlers: JobHandlers<typeof jobDefinitions> = {
 		origin: () => parseEnv(process.env, ['ORIGIN']).ORIGIN
 	}),
 	...createIngestHandlers(ingestRuntime),
-	...createFactoryHandlers(defaultFactoryRuntime(ingestRuntime))
+	...createFactoryHandlers(defaultFactoryRuntime(ingestRuntime)),
+	'factory.units': createUnitsHandler(ingestRuntime)
 };

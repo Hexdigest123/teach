@@ -12,6 +12,7 @@ import { factoryBlindSolve } from './prompts/factory-blind-solve';
 import { factoryReviewText } from './prompts/factory-review-text';
 import { adminSlotTest } from './prompts/admin-slot-test';
 import { assessProof } from './prompts/assess-proof';
+import { courseUnits } from './prompts/course-units';
 import { explainAttempt } from './prompts/explain-attempt';
 import { handwritingTranscribe } from './prompts/handwriting-transcribe';
 import {
@@ -32,6 +33,7 @@ import { tutorPractice } from './prompts/tutor-practice';
 export const prompts = {
 	[adminSlotTest.id]: adminSlotTest,
 	[assessProof.id]: assessProof,
+	[courseUnits.id]: courseUnits,
 	[explainAttempt.id]: explainAttempt,
 	[ingestTranscribePage.id]: ingestTranscribePage,
 	[ingestExtractTasks.id]: ingestExtractTasks,

@@ -7,6 +7,10 @@
 		"version": 1,
 		"hash": "cb375a24c4401804"
 	},
+	"course.units": {
+		"version": 1,
+		"hash": "6e1f4821c0bc634d"
+	},
 	"explain.attempt": {
 		"version": 2,
 		"hash": "baa470ad89a966f2"

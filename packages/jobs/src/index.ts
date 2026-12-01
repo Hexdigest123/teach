@@ -28,6 +28,7 @@ export {
 	ingestSegment,
 	mailCourseProcessed
 } from './ingest-definitions';
+export { factoryUnits, factoryUnitsInput, unitSetHash } from './factory-definitions';
 export { flagsRecompute } from './flag-definitions';
 export { accountExportBuild, accountExportSweep } from './account-definitions';
 export type { JobKind } from './definitions';

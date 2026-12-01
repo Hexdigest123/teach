@@ -6,6 +6,7 @@ import {
 	factoryCourse,
 	factoryGenerateSkill,
 	factoryValidateTemplate,
+	factoryUnits,
 	factoryVariants
 } from './factory-definitions';
 import {
@@ -197,6 +198,7 @@ export const jobDefinitions = defineJobs(
 	factoryGenerateSkill,
 	factoryValidateTemplate,
 	factoryVariants,
+	factoryUnits,
 	mailCourseProcessed,
 	flagsRecompute,
 	accountExportBuild,

@@ -1,5 +1,7 @@
+import { listRequiresEdges, listSkills, type Executor } from '@teach/db';
 import { z } from 'zod';
 import { defineJob } from './definition';
+import { inputHash } from './hash';
 
 /**
  * The jobs of the item factory (docs/06, stages 7 to 9). Each is keyed by what it works on and
@@ -55,3 +57,49 @@ export const factoryVariants = defineJob({
 	}),
 	retry: { attempts: 3, delayMs: 5_000 }
 });
+
+/**
+ * Groups the approved skills of a course into named topic units in prerequisite order (docs/12).
+ * `unitSetHash` covers the approved skills and the approved `requires` edges between them, so
+ * that approving or withdrawing a skill or an edge regroups the course and nothing else does.
+ */
+export const factoryUnits = defineJob({
+	kind: 'factory.units',
+	queue: 'generate',
+	entityType: 'course',
+	input: z.object({ courseId: uuid, unitSetHash: hash }),
+	retry: { attempts: 3, delayMs: 5_000 }
+});
+
+/** The hash of a set of skills and the `requires` edges between them, whatever order they are given in. */
+export function unitSetHash(
+	skillIds: readonly string[],
+	requires: readonly { from: string; to: string }[]
+): string {
+	const known = new Set(skillIds);
+	return inputHash({
+		skills: [...known].sort(),
+		requires: requires
+			.filter((edge) => known.has(edge.from) && known.has(edge.to))
+			.map((edge) => `${edge.from}>${edge.to}`)
+			.sort()
+	});
+}
+
+/** The input of `factory.units` for a course as it stands: its approved skills and edges. */
+export async function factoryUnitsInput(
+	db: Executor,
+	courseId: string
+): Promise<{ courseId: string; unitSetHash: string }> {
+	const [skills, requires] = await Promise.all([
+		listSkills(db, courseId, { status: 'approved' }),
+		listRequiresEdges(db, courseId)
+	]);
+	return {
+		courseId,
+		unitSetHash: unitSetHash(
+			skills.map((skill) => skill.id),
+			requires
+		)
+	};
+}
