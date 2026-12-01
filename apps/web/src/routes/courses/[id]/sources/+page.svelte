@@ -12,7 +12,6 @@
 	import Link from '#lib/components/Link.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import BuildNav from '#lib/components/review/BuildNav.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import type { Notice, TableColumn } from '#lib/components/types.ts';
 	import { formatBytes } from '#lib/courses/format-bytes.ts';
@@ -91,7 +90,6 @@
 </svelte:head>
 
 <PageHeader level={2} size="heading" title={m.courses_sources_title()} />
-<BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />
 

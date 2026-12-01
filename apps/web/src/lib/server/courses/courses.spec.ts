@@ -12,10 +12,11 @@ import {
 	archiveCourseAction,
 	createCourseAction,
 	loadCourseList,
-	loadOverview,
+	loadCourseDetails,
 	updateCourseAction,
 	type CourseDeps
 } from './courses.ts';
+import { loadDashboard } from './dashboard.ts';
 import { serveSourceFile } from './files.ts';
 import { setSourceUploadHandler, type UploadedSource } from './parse-hook.ts';
 import {
@@ -211,40 +212,65 @@ describe('courses, sources and the file route', () => {
 		});
 	});
 
-	describe('the overview', () => {
-		it('shows a member the course, and a learner none of what was uploaded', async () => {
+	describe('the course details', () => {
+		it('are for the owner; every other member gets none', async () => {
 			await addSource(courseId, { name: 'script.pdf', kind: 'lecture' });
-			const asOwner = await loadOverview(
+			const asOwner = await loadCourseDetails(
 				courseDeps,
 				await eventFor(t, { person: owner }),
 				courseId
 			);
-			expect(asOwner.role).toBe('owner');
-			expect(asOwner.sources?.total).toBeGreaterThan(0);
-			const asLearner = await loadOverview(
-				courseDeps,
-				await eventFor(t, { person: learner }),
-				courseId
-			);
-			expect(asLearner.role).toBe('learner');
-			expect(asLearner.sources).toBeNull();
+			expect(asOwner).toMatchObject({ title: 'Analysis 1', status: 'draft' });
+			for (const person of [editor, learner]) {
+				expect(
+					await loadCourseDetails(courseDeps, await eventFor(t, { person }), courseId)
+				).toBeNull();
+			}
 		});
 
 		it('is the same 404 for a person who is not a member and for a course that does not exist', async () => {
 			const event = async (person: TestPerson | null) => eventFor(t, { person });
 			const unknown = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 			expect(
-				await statusOf(async () => loadOverview(courseDeps, await event(stranger), courseId))
+				await statusOf(async () => loadCourseDetails(courseDeps, await event(stranger), courseId))
 			).toBe(404);
 			expect(
-				await statusOf(async () => loadOverview(courseDeps, await event(owner), unknown))
+				await statusOf(async () => loadCourseDetails(courseDeps, await event(owner), unknown))
 			).toBe(404);
 			expect(
-				await statusOf(async () => loadOverview(courseDeps, await event(owner), 'not-an-id'))
+				await statusOf(async () => loadCourseDetails(courseDeps, await event(owner), 'not-an-id'))
 			).toBe(404);
 			expect(
-				await statusOf(async () => loadOverview(courseDeps, await event(null), courseId))
+				await statusOf(async () => loadCourseDetails(courseDeps, await event(null), courseId))
 			).toBe('redirect');
+		});
+	});
+
+	describe('the dashboard', () => {
+		it('shows a member the dashboard of the course, a learner without its processing, and is a 404 for a stranger', async () => {
+			const asLearner = await loadDashboard(
+				courseDeps,
+				await eventFor(t, { person: learner }),
+				courseId
+			);
+			expect(asLearner.processing).toBeNull();
+			expect(asLearner.next.dueCount).toBeGreaterThanOrEqual(0);
+			const asOwner = await loadDashboard(
+				courseDeps,
+				await eventFor(t, { person: owner }),
+				courseId
+			);
+			expect(asOwner.progress.skillCount).toBe(asLearner.progress.skillCount);
+			for (const [person, status] of [
+				[stranger, 404],
+				[null, 'redirect']
+			] as const) {
+				expect(
+					await statusOf(async () =>
+						loadDashboard(courseDeps, await eventFor(t, { person }), courseId)
+					)
+				).toBe(status);
+			}
 		});
 	});
 
@@ -278,28 +304,30 @@ describe('courses, sources and the file route', () => {
 					)
 				).toBe(status);
 			}
-			const unchanged = await loadOverview(
+			const unchanged = await loadCourseDetails(
 				courseDeps,
 				await eventFor(t, { person: owner }),
 				courseId
 			);
-			expect(unchanged.course.title).toBe('Analysis 1');
-			expect(unchanged.course.status).toBe('draft');
+			expect(unchanged?.title).toBe('Analysis 1');
+			expect(unchanged?.status).toBe('draft');
 
 			const renamed = await updateCourseAction(
 				courseDeps,
 				await postEvent(t, owner, `/courses/${courseId}`, {
 					title: 'Analysis I',
 					subject: 'Maths',
-					locale: 'en',
-					examDate: ''
+					locale: 'en'
 				}),
 				courseId
 			);
 			expect(renamed).toEqual({ form: 'update', saved: true });
-			const after = await loadOverview(courseDeps, await eventFor(t, { person: owner }), courseId);
-			expect(after.course).toMatchObject({ title: 'Analysis I', subject: 'Maths', locale: 'en' });
-			expect(after.examDate).toBeNull();
+			const after = await loadCourseDetails(
+				courseDeps,
+				await eventFor(t, { person: owner }),
+				courseId
+			);
+			expect(after).toMatchObject({ title: 'Analysis I', subject: 'Maths', locale: 'en' });
 
 			await archiveCourseAction(
 				courseDeps,

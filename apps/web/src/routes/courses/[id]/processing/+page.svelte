@@ -10,7 +10,6 @@
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import BuildNav from '#lib/components/review/BuildNav.svelte';
 	import StageTrail from '#lib/components/review/StageTrail.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import type { Notice } from '#lib/components/types.ts';
@@ -91,7 +90,6 @@
 </svelte:head>
 
 <PageHeader level={2} size="heading" title={m.processing_title()} />
-<BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />
 

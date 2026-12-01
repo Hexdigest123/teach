@@ -209,8 +209,9 @@ describe('theme tokens', () => {
 		['drop zone disc', 'on-deep', 'accent-deep', 3],
 		// Today: the mascot's speech bubble
 		['speech bubble', 'ink', 'accent-tint', 4.5],
-		// CourseBanner and CourseCard draw the course's ink on its fill and its text on raised
-		// surfaces, which every course colour is checked for above; the tags on a cover are ink
+		// CourseHeader, the course dashboard and CourseCard draw the course's ink on its fill and its
+		// text on raised surfaces, which every course colour is checked for above; the tags on a
+		// cover are ink
 		['tag on a course cover', 'ink', 'surface-raised', 4.5],
 		['dialog text', 'ink', 'surface-raised', 4.5],
 		['disclosure', 'ink', 'surface', 4.5],

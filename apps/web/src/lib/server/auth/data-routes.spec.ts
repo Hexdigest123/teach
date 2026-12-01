@@ -687,19 +687,9 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: [
 				{
 					spec: '../courses/courses.spec.ts',
-					test: 'is the same 404 for a person who is not a member and for a course that does not exist'
+					test: 'shows a member the dashboard of the course, a learner without its processing, and is a 404 for a stranger'
 				}
 			]
-		},
-		'actions.update': {
-			access: 'own',
-			identifier: 'the id of a course in the address',
-			proof: [courseOwner]
-		},
-		'actions.archive': {
-			access: 'own',
-			identifier: 'the id of a course in the address',
-			proof: [courseOwner]
 		}
 	},
 	'courses/[id]/sources/+page.server.ts': {
@@ -1071,12 +1061,28 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		load: {
 			access: 'own',
 			identifier: 'the id of a course in the address',
-			proof: progressGuard
+			proof: [
+				...progressGuard,
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'are for the owner; every other member gets none'
+				}
+			]
 		},
 		'actions.save': {
 			access: 'own',
 			identifier: 'the id of a course in the address',
 			proof: progressGuard
+		},
+		'actions.update': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [courseOwner]
+		},
+		'actions.archive': {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [courseOwner]
 		}
 	},
 	// Sharing (M10). Every handler asks `requireCourseAction` for the action of the role, or a
@@ -1474,8 +1480,6 @@ describe('the data routes of the app', () => {
 		);
 		expect(identifiers.sort()).toEqual([
 			'courses/[id]/+layout.server.ts: load',
-			'courses/[id]/+page.server.ts: actions.archive',
-			'courses/[id]/+page.server.ts: actions.update',
 			'courses/[id]/+page.server.ts: load',
 			'courses/[id]/author/+layout.server.ts: load',
 			'courses/[id]/author/+page.server.ts: load',
@@ -1569,7 +1573,9 @@ describe('the data routes of the app', () => {
 			'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts: actions.reject',
 			'courses/[id]/review/templates/bulk/[batchId]/+page.server.ts: load',
 			'courses/[id]/review/weights/+page.server.ts: load',
+			'courses/[id]/settings/+page.server.ts: actions.archive',
 			'courses/[id]/settings/+page.server.ts: actions.save',
+			'courses/[id]/settings/+page.server.ts: actions.update',
 			'courses/[id]/settings/+page.server.ts: load',
 			'courses/[id]/skills/+page.server.ts: load',
 			'courses/[id]/skills/[skillId]/+page.server.ts: load',

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { courseTabs, type CourseTabKey } from '#lib/courses/tabs.ts';
+	import { learnTabs, type LearnTabKey } from '#lib/courses/nav.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import SubNav from './SubNav.svelte';
 	import type { SubNavItem } from './types.ts';
@@ -8,9 +8,9 @@
 	interface Props {
 		courseId: string;
 		/** The tabs the person's role may open, in the order they are shown. */
-		tabs: readonly CourseTabKey[];
+		tabs: readonly LearnTabKey[];
 		/** The tab of the page that is open; none for a page that has no tab. */
-		current: CourseTabKey | null;
+		current: LearnTabKey | null;
 		class?: string;
 	}
 
@@ -19,9 +19,9 @@
 	const items = $derived<SubNavItem[]>(
 		tabs.map((key) => ({
 			// The course routes are all below one id; the tab's own path is appended to it.
-			href: `${resolve('/courses/[id]', { id: courseId })}${courseTabs[key].path}`,
-			label: courseTabs[key].label(),
-			icon: courseTabs[key].icon,
+			href: `${resolve('/courses/[id]', { id: courseId })}${learnTabs[key].path}`,
+			label: learnTabs[key].label(),
+			icon: learnTabs[key].icon,
 			current: key === current
 		}))
 	);
@@ -29,9 +29,8 @@
 
 <!--
 	@component
-	The pages of one course, side by side, for the pages the role of the person may open. One bar
-	for every page of the course, so that nothing is reached only from another page. The tabs come
-	filtered from the central guard table (`visibleCourseTabs`). On a phone the row scrolls and
-	SubNav brings the open tab into view.
+	The pages of learning in a course, side by side: the dashboard, the session, progress, the mock
+	exam and the board. The work of building the course is not here: it has its own area with a
+	sidebar (`ManageNav`). On a phone the row scrolls and SubNav brings the open tab into view.
 -->
 <SubNav label={m.progress_nav_label()} {items} size="dense" scroll class={className} />

@@ -3,12 +3,13 @@ import { requireMember } from '#lib/server/courses/access.ts';
 import { daysUntil } from '#lib/server/courses/dates.ts';
 import { courseDeps } from '#lib/server/courses/services.ts';
 import { actionOfCourseRoute } from '#lib/server/courses/route-actions.ts';
-import { visibleCourseTabs } from '#lib/courses/tabs.ts';
+import { mayManageCourse, visibleLearnTabs, visibleManageGroups } from '#lib/courses/nav.ts';
 import type { LayoutServerLoad } from './$types';
 
 /**
  * What every page of a course shows: the title, the subject, the status, the exam and the days to
- * it, and the tabs the role may open.
+ * it, the tabs of learning the role may open and, for the people who build the course, the
+ * sections of managing it.
  */
 export const load: LayoutServerLoad = async (event) => {
 	const deps = courseDeps();
@@ -28,6 +29,10 @@ export const load: LayoutServerLoad = async (event) => {
 			date: membership.examDate,
 			daysRemaining: daysUntil(membership.examDate, today, user.timeZone)
 		},
-		courseTabs: visibleCourseTabs(role, actionOfCourseRoute)
+		courseNav: {
+			learn: visibleLearnTabs(role, actionOfCourseRoute),
+			manage: visibleManageGroups(role, actionOfCourseRoute),
+			mayManage: mayManageCourse(role)
+		}
 	};
 };

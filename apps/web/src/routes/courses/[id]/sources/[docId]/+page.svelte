@@ -13,7 +13,6 @@
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
 	import Notices from '#lib/components/Notices.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import BuildNav from '#lib/components/review/BuildNav.svelte';
 	import SubNav from '#lib/components/SubNav.svelte';
 	import Textarea from '#lib/components/Textarea.svelte';
 	import type { Notice, SubNavItem } from '#lib/components/types.ts';
@@ -76,7 +75,6 @@
 	{m.courses_sources_title()}
 </Link>
 <PageHeader level={2} size="heading" title={data.document.filename} />
-<BuildNav courseId={data.course.id} class="mt-4" />
 
 <Notices {notice} reveal class="mt-4" />
 

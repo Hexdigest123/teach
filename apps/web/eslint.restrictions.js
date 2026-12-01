@@ -170,7 +170,7 @@ export const restrictions = [
 		// external one that is not resolved at all. The skill map draws its links in SVG, where a
 		// Link component cannot go.
 		name: 'restrictions/links',
-		files: ['src/lib/components/{Button,Link,MenuItem,SubNav,review/SkillMap}.svelte'],
+		files: ['src/lib/components/{Button,Link,ManageNav,MenuItem,SubNav,review/SkillMap}.svelte'],
 		rules: { 'svelte/no-navigation-without-resolve': 'off' }
 	},
 	{ name: 'restrictions/imports', rules: noImports(gsap, icons, providerSdks) },

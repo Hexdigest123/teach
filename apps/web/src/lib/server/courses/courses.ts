@@ -2,18 +2,14 @@ import { fail, redirect } from '@sveltejs/kit';
 import {
 	canDoInCourse,
 	locales,
-	sourceKinds,
 	type CourseMemberRole,
 	type CourseStatus,
-	type Locale,
-	type SourceKind
+	type Locale
 } from '@teach/core';
 import {
 	createCourseWithOwner,
 	listCoursesOf,
-	listSourceDocuments,
 	setCourseArchived,
-	setExamDate,
 	updateCourseDetails,
 	type Db,
 	type EnrollmentAccent
@@ -163,53 +159,23 @@ export async function createCourseAction(deps: CourseDeps, event: CourseEvent) {
 	redirect(303, `/courses/${id}/sources`);
 }
 
-/** The overview of a course for a member. A learner is not told what was uploaded. */
-export async function loadOverview(deps: CourseDeps, event: CourseEvent, courseId: string) {
-	const { user, membership, role } = await requireMember(deps.db, event, courseId);
-	const { course, examDate } = membership;
-
-	let sources: {
-		total: number;
-		bytes: number;
-		waiting: number;
-		byKind: Record<SourceKind, number>;
-	} | null = null;
-	if (canDoInCourse(role, 'manage_sources')) {
-		const documents = await listSourceDocuments(deps.db, courseId);
-		const byKind = Object.fromEntries(sourceKinds.map((kind) => [kind, 0])) as Record<
-			SourceKind,
-			number
-		>;
-		for (const document of documents) byKind[document.kind] += 1;
-		sources = {
-			total: documents.length,
-			bytes: documents.reduce((sum, document) => sum + document.bytes, 0),
-			waiting: documents.filter((document) => document.parseStatus === 'uploaded').length,
-			byKind
-		};
-	}
-
+/**
+ * The details of a course that its owner changes in the settings: title, subject, language and
+ * status. Null for every other member, whose settings are their own study settings only.
+ */
+export async function loadCourseDetails(deps: CourseDeps, event: CourseEvent, courseId: string) {
+	const { membership, role } = await requireMember(deps.db, event, courseId);
+	if (!canDoInCourse(role, 'manage_course')) return null;
+	const { course } = membership;
 	return {
-		course: {
-			id: course.id,
-			title: course.title,
-			subject: course.subject,
-			locale: course.locale,
-			status: course.status
-		},
-		role,
-		can: {
-			members: canDoInCourse(role, 'manage_members'),
-			statistics: canDoInCourse(role, 'view_statistics')
-		},
-		examDate,
-		daysRemaining: daysUntil(examDate, now(deps), user.timeZone),
-		sources,
-		saved: event.url.searchParams.get('saved') === 'course'
+		title: course.title,
+		subject: course.subject,
+		locale: course.locale,
+		status: course.status
 	};
 }
 
-/** Renames the course and changes its subject, language and the owner's exam date. */
+/** Renames the course and changes its subject and language. The exam date is a study setting. */
 export async function updateCourseAction(deps: CourseDeps, event: CourseEvent, courseId: string) {
 	const { user } = await requireOwner(deps.db, event, courseId);
 	let data: FormData;
@@ -231,7 +197,6 @@ export async function updateCourseAction(deps: CourseDeps, event: CourseEvent, c
 			subject: checked.subject,
 			locale: checked.locale
 		});
-		await setExamDate(deps.db, user.id, courseId, checked.examDate);
 	} catch {
 		return refuse('failed', values, 'update');
 	}
