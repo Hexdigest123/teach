@@ -10,7 +10,10 @@ import {
 	findOpenSession,
 	findServerItem,
 	findSessionItemAttempt,
+	findStudySession,
+	findCourse,
 	explanationJobState,
+	listSkillStates,
 	LearningError,
 	listFeedback,
 	listServerItems,
@@ -61,7 +64,8 @@ import { hintStateOf } from './hints.ts';
 import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
 import { hintRungIn, parsePlan } from './plan.ts';
 import { extendPracticePlan } from './practice.ts';
-import { extendRelearningPlan } from './relearning.ts';
+import { nextOf } from './next.ts';
+import { coursePolicy, extendRelearningPlan, relearnsAfter } from './relearning.ts';
 import { revealsSolution } from '#lib/study/hints.ts';
 
 export interface StudyDeps {
@@ -300,6 +304,33 @@ export function citationsOf(stored: unknown): CitationView[] {
 	});
 }
 
+/**
+ * What the feedback says happens next after a check: read from the state the verdict wrote
+ * (`settleAttempt` updates the skill in the same transaction) and from whether relearning
+ * follows in this session's day.
+ */
+async function nextAfterCheck(db: Db, attempt: Attempt, item: ServerItem) {
+	const skillId = item.skillIds[0];
+	if (skillId === undefined) return null;
+	const session = attempt.studySessionId
+		? await findStudySession(db, attempt.studySessionId)
+		: undefined;
+	let relearning = false;
+	if (session && relearnsAfter(session)) {
+		const course = await findCourse(db, attempt.courseId);
+		relearning = course ? (await coursePolicy(db, course)).relearning.max_tasks > 0 : false;
+	}
+	const state = (await listSkillStates(db, attempt.userId, attempt.courseId)).find(
+		(entry) => entry.skillId === skillId
+	);
+	return nextOf({
+		outcome: attempt.outcome,
+		relearning,
+		dueAt: state?.dueAt ? state.dueAt.getTime() : null,
+		now: Date.now()
+	});
+}
+
 /** A verdict that says something about the answer can be explained; a skip and an undecided one cannot. */
 const explainable = (view: VerdictView): boolean =>
 	!view.skipped &&
@@ -320,6 +351,7 @@ async function stateOf(
 	if (attempt.outcome === 'pending') return { status: 'pending', attemptId: attempt.id };
 	const verdict = await verdictViewOf(deps.db, attempt, item, language);
 	verdict.xp = await xpOf(deps.db, attempt.id);
+	if (attempt.mode === 'check') verdict.next = await nextAfterCheck(deps.db, attempt, item);
 	if (verdict.explanation === null && explainable(verdict)) {
 		if ((await explanationJobState(deps.db, attempt.id)) === 'none') {
 			try {

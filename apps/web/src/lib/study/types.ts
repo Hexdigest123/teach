@@ -48,10 +48,15 @@ export interface VerdictView {
 	referenceHtml: SafeHtml | null;
 	/** The XP the verdict earned, as the game layer has counted it. */
 	xp: number;
+	/** Check mode: what happens to the skill now. Absent in practice and for an undecided verdict. */
+	next?: NextView | null;
 	/** The explanation arrives from its own job: absent, expected, or here. */
 	explanation:
 		{ state: 'pending' } | { state: 'ready'; html: SafeHtml; citations: CitationView[] } | null;
 }
+
+/** After a check: practice on the skill follows, it returns in so many days, or in a later session. */
+export type NextView = { kind: 'relearn' } | { kind: 'returns'; days: number } | { kind: 'later' };
 
 /** A passage of the course material an explanation rests on, and the sentence that rests on it. */
 export interface CitationView {

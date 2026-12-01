@@ -124,15 +124,20 @@
 		}
 	});
 
-	const nextText = $derived(
-		practice
-			? m.practice_verdict_no_count()
-			: verdict.outcome === 'correct'
-				? m.study_next_correct()
-				: verdict.outcome === 'inconclusive'
-					? m.study_next_inconclusive()
-					: m.study_next_incorrect()
-	);
+	/** What really happens to the skill: from the state the verdict left, or relearning. */
+	const nextText = $derived.by(() => {
+		if (practice) return m.practice_verdict_no_count();
+		if (verdict.outcome === 'inconclusive') return m.study_next_inconclusive();
+		const next = verdict.next;
+		if (next?.kind === 'relearn') return m.study_next_relearn();
+		if (next?.kind === 'returns') {
+			if (next.days === 0) return m.study_next_today();
+			return next.days === 1
+				? m.study_next_days_one()
+				: m.study_next_days_other({ days: next.days });
+		}
+		return m.study_next_correct();
+	});
 
 	const stepWord = (status: StepStatus): string =>
 		status === 'verified'
