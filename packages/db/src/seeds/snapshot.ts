@@ -8,7 +8,7 @@ export const SNAPSHOT_FORMAT = 1;
 /**
  * The tables that make up the content of a course, parents before children, each with the rows
  * that belong to the course (`$1` is its id). What people did in the course (attempts, states,
- * game), its jobs and its model calls are not content and stay behind.
+ * passes of the lesson path, game), its jobs and its model calls are not content and stay behind.
  */
 export const snapshotPlan = [
 	{ table: 'course', scope: 'id = $1' },
@@ -19,6 +19,8 @@ export const snapshotPlan = [
 	{ table: 'source_task', scope: 'course_id = $1' },
 	{ table: 'skill', scope: 'course_id = $1' },
 	{ table: 'skill_edge', scope: 'course_id = $1' },
+	{ table: 'unit', scope: 'course_id = $1' },
+	{ table: 'unit_skill', scope: 'unit_id in (select id from unit where course_id = $1)' },
 	{ table: 'misconception', scope: 'skill_id in (select id from skill where course_id = $1)' },
 	{ table: 'source_task_skill', scope: 'skill_id in (select id from skill where course_id = $1)' },
 	{ table: 'item_template', scope: 'course_id = $1' },

@@ -183,6 +183,13 @@
       "when": 1796089500378,
       "tag": "0025_llm_batch",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796147434644,
+      "tag": "0026_lesson_path",
+      "breakpoints": true
     }
   ]
 }

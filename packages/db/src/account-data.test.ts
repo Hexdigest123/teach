@@ -283,6 +283,14 @@ describe('account data of a person: export and deletion', () => {
 			kind: 'worked_example'
 		});
 
+		await db.insert(schema.pathPass).values({
+			userId: subject.id,
+			courseId: own.id,
+			nodeKey: `skill:${items[0]!.id}:intro`,
+			kind: 'lesson',
+			sessionId: session.id
+		});
+
 		const photoKey = `users/${subject.id}/attempts/${first.id}/0.jpg`;
 		await insertAttemptAsset(db, {
 			userId: subject.id,

@@ -68,6 +68,7 @@ export const accountDataPlan = {
 	study_session: own(),
 	review_log: own(),
 	skill_state: own(),
+	path_pass: own(),
 	xp_event: own(),
 	game_state: own(),
 	badge_award: own(),
@@ -187,6 +188,8 @@ export const accountDataPlan = {
 	source_task: { kind: 'course' },
 	source_task_skill: { kind: 'course' },
 	template_skill: { kind: 'course' },
+	unit: { kind: 'course' },
+	unit_skill: { kind: 'course' },
 	budget: { kind: 'system' },
 	lease: { kind: 'system' },
 	// Requests of background model calls over course material, with no reference to a person;
