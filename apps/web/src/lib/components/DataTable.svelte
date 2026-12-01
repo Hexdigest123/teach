@@ -381,15 +381,19 @@
 		display: none;
 	}
 
+	/*
+	 * The filters, the order and the size share one grid: equal columns with a clear gutter,
+	 * as many as the table is wide, and wide enough for an order such as "Exam weight,
+	 * descending". A control never grows past its column.
+	 */
 	.controls {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: 0.75rem;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+		align-items: end;
+		gap: 1rem 1.25rem;
 	}
 
 	.controls > :global(*) {
-		flex: 0 1 12rem;
 		min-width: 0;
 	}
 

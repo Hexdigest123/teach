@@ -71,9 +71,12 @@
 </div>
 
 <style>
+	/* One column as wide as the field: a long value is cut inside its control, never pushed past it. */
 	.field {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.375rem;
+		min-width: 0;
 	}
 
 	.label {

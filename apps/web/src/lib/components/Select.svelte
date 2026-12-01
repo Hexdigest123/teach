@@ -275,6 +275,7 @@
 	.select {
 		position: relative;
 		display: block;
+		min-width: 0;
 	}
 
 	.select[data-inline] {
