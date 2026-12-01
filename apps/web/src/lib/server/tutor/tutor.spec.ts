@@ -233,6 +233,31 @@ describe('intermediate results of one character', () => {
 		expect(statesResult('There is a step missing.', 'a')).toBe(false);
 	});
 
+	it('are stated also in emphasis, in code and after a colon', () => {
+		for (const text of [
+			'so x = 7',
+			'that is 7',
+			'the result is **7**',
+			'x = **7**',
+			'x = `7`',
+			'x = _7_',
+			'the value: 7',
+			'and that makes 7.'
+		]) {
+			expect(statesResult(text, '7'), text).toBe(true);
+		}
+		for (const text of [
+			'step 7 of the proof',
+			'which is seven',
+			'mix in the ratio 3:7',
+			'x = 2*7'
+		]) {
+			expect(statesResult(text, '7'), text).toBe(false);
+		}
+		expect(statesResult('The coefficient: **b**.', 'b')).toBe(true);
+		expect(statesResult('Remember: a matrix is square here.', 'a')).toBe(false);
+	});
+
 	it('are held back by the guard below rung 4 unless the task or the first step states them', () => {
 		const checkerSpec = { schema_version: 1 as const, primitive: 'number', expected: 35 };
 		const solved = item({

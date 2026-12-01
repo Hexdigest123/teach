@@ -130,17 +130,27 @@ const RESULT_WORDS =
 
 /**
  * Whether a text states the one-character value `value` as a result: after `=`, `\approx`, `≈`,
- * `→` or `⇒` (`x = 7`, `= x`), or, for a digit, after a word that states one ("is 7", "gives 7",
- * "ergibt 7"). The value must stand as a token of its own: `= 72` and `is 7.5` do not state `7`.
- * Every other occurrence of the character, as in "3 + 4" or "is a", is ordinary text.
+ * `→`, `⇒` or `:` (`x = 7`, `= x`, "the value: 7"), or, for a digit, after a word that states one
+ * ("is 7", "gives 7", "ergibt 7"). Markdown emphasis and code marks (`*`, `_`, backticks) are
+ * removed first, so "is **7**" and "x = `7`" count. The value must stand as a token of its own:
+ * `= 72` and `is 7.5` do not state `7`. After a colon a letter counts only where it ends the clause
+ * ("the variable: b."), since "Remember: a matrix" is ordinary text; a colon between two numbers
+ * is a ratio or a time. Every other occurrence of the
+ * character, as in "3 + 4" or "is a", is ordinary text.
  */
 export function statesResult(text: string, value: string): boolean {
-	const spaced = text.toLowerCase().replace(/[$\\{}]/g, ' ');
+	const spaced = text
+		.toLowerCase()
+		.replace(/[*_`]/g, '')
+		.replace(/[$\\{}]/g, ' ');
 	const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 	const after = `(?:\\(\\s*)?${escaped}(?![0-9a-zäöüß]|[.,][0-9])`;
-	const symbols = `(?:(?<![<>!=])=(?!=)|≈|→|⇒|\\bapprox\\b)\\s*${after}`;
+	const digit = /[0-9]/.test(value);
+	// Not between two numbers: "3:7" is a ratio, "12:30" a time.
+	const colon = `(?<![0-9]\\s*):\\s*${after}${digit ? '' : '(?=\\s*(?:$|[.,;!?)]))'}`;
+	const symbols = `(?:(?<![<>!=])=(?!=)|≈|→|⇒|\\bapprox\\b)\\s*${after}|${colon}`;
 	const words = `(?<![a-zäöüß])(?:${RESULT_WORDS})\\s+(?:now\\s+|then\\s+|just\\s+|nun\\s+|dann\\s+)?${after}`;
-	return new RegExp(/[0-9]/.test(value) ? `${symbols}|${words}` : symbols, 'u').test(spaced);
+	return new RegExp(digit ? `${symbols}|${words}` : symbols, 'u').test(spaced);
 }
 
 /** What stands after each `=` (or `\approx`) of each line, up to where the formula or the clause ends. */
