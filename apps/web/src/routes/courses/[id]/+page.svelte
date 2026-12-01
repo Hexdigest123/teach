@@ -107,66 +107,64 @@
 			</div>
 		</section>
 
-		<div class="cards">
-			<Card as="section" aria-labelledby="progress-heading" class="card">
-				<h2 id="progress-heading" class="text-heading">{m.dashboard_to_progress()}</h2>
-				<p class="mt-2 font-bold">
-					{m.dashboard_skills_of({ count: started, total: data.progress.skillCount })}
-				</p>
-				<ul class="counts">
-					{#each learnerStatuses as status (status)}
-						<li>
-							<StatusNode {status} size="sm" />
-							<span class="grow">{statusLabel[status]()}</span>
-							<span class="tabular-nums">{data.progress.counts[status]}</span>
-						</li>
-					{/each}
-				</ul>
-				<div class="actions">
-					<Button href={`${home}/progress`} variant="secondary" size="dense" icon="forecast">
-						{m.dashboard_to_progress()}
-					</Button>
-					<Button href={`${home}/skills`} variant="secondary" size="dense" icon="view-path">
-						{m.dashboard_to_skills()}
-					</Button>
-				</div>
-			</Card>
+		<Card as="section" aria-labelledby="progress-heading" class="card progress-card">
+			<h2 id="progress-heading" class="text-heading">{m.dashboard_to_progress()}</h2>
+			<p class="mt-2 font-bold">
+				{m.dashboard_skills_of({ count: started, total: data.progress.skillCount })}
+			</p>
+			<ul class="counts">
+				{#each learnerStatuses as status (status)}
+					<li>
+						<StatusNode {status} size="sm" />
+						<span class="grow">{statusLabel[status]()}</span>
+						<span class="tabular-nums">{data.progress.counts[status]}</span>
+					</li>
+				{/each}
+			</ul>
+			<div class="actions">
+				<Button href={`${home}/progress`} variant="secondary" size="dense" icon="forecast">
+					{m.dashboard_to_progress()}
+				</Button>
+				<Button href={`${home}/skills`} variant="secondary" size="dense" icon="view-path">
+					{m.dashboard_to_skills()}
+				</Button>
+			</div>
+		</Card>
 
-			<Card as="section" aria-labelledby="exam-heading" class="card">
-				<h2 id="exam-heading" class="text-heading">{m.dashboard_exam_heading()}</h2>
-				{#if exam.date !== null}
-					{#if countdown !== null}
-						<p class="countdown">
-							<span class="count">{countdown}</span>
-							<span class="unit">{m.courses_days_to_exam()}</span>
-						</p>
-					{/if}
-					<p class="mt-3 flex items-center gap-2 font-bold">
-						<Icon name="calendar" size="sm" />{examDateText(exam.date, locale)}
+		<Card as="section" aria-labelledby="exam-heading" class="card">
+			<h2 id="exam-heading" class="text-heading">{m.dashboard_exam_heading()}</h2>
+			{#if exam.date !== null}
+				{#if countdown !== null}
+					<p class="countdown">
+						<span class="count">{countdown}</span>
+						<span class="unit">{m.courses_days_to_exam()}</span>
 					</p>
-					{#if countdown === null && exam.daysRemaining !== null}
-						<p class="mt-1 text-ink-muted">{daysText(exam.daysRemaining)}</p>
-					{/if}
-				{:else}
-					<p class="mt-2 text-ink-muted">{m.dashboard_exam_none()}</p>
-					<div class="actions">
-						<Button href={`${home}/settings`} variant="secondary" size="dense" icon="calendar">
-							{m.dashboard_exam_set()}
-						</Button>
-					</div>
 				{/if}
-			</Card>
-
-			<Card as="section" aria-labelledby="mock-heading" class="card">
-				<h2 id="mock-heading" class="text-heading">{m.coursenav_mock()}</h2>
-				<span class="mock-icon" aria-hidden="true"><Icon name="exam" /></span>
+				<p class="mt-3 flex items-center gap-2 font-bold">
+					<Icon name="calendar" size="sm" />{examDateText(exam.date, locale)}
+				</p>
+				{#if countdown === null && exam.daysRemaining !== null}
+					<p class="mt-1 text-ink-muted">{daysText(exam.daysRemaining)}</p>
+				{/if}
+			{:else}
+				<p class="mt-2 text-ink-muted">{m.dashboard_exam_none()}</p>
 				<div class="actions">
-					<Button href={`${home}/mock`} variant="secondary" size="dense" icon="exam">
-						{m.dashboard_mock_action()}
+					<Button href={`${home}/settings`} variant="secondary" size="dense" icon="calendar">
+						{m.dashboard_exam_set()}
 					</Button>
 				</div>
-			</Card>
-		</div>
+			{/if}
+		</Card>
+
+		<Card as="section" aria-labelledby="mock-heading" class="card">
+			<h2 id="mock-heading" class="text-heading">{m.coursenav_mock()}</h2>
+			<span class="mock-icon" aria-hidden="true"><Icon name="exam" /></span>
+			<div class="actions">
+				<Button href={`${home}/mock`} variant="secondary" size="dense" icon="exam">
+					{m.dashboard_mock_action()}
+				</Button>
+			</div>
+		</Card>
 	</div>
 {/if}
 
@@ -189,9 +187,49 @@
 		background-color: var(--surface-sunken);
 	}
 
+	/*
+	 * One grid for the whole dashboard that adds columns as the screen grows: one on a phone; two
+	 * on half a screen, with progress beside the exam and the mock exam; three on a laptop, under
+	 * the card of what comes next; five on a wide screen, everything in one row.
+	 */
 	.dashboard {
 		display: grid;
 		gap: 1.5rem;
+		align-items: stretch;
+	}
+
+	.next {
+		grid-column: 1 / -1;
+	}
+
+	@media (min-width: 40rem) {
+		.dashboard {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.dashboard :global(.progress-card) {
+			grid-row: span 2;
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.dashboard {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.dashboard :global(.progress-card) {
+			grid-row: auto;
+		}
+	}
+
+	@media (min-width: 100rem) {
+		.dashboard {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+
+		.next {
+			grid-column: span 2;
+		}
 	}
 
 	/* What comes next, with the main action of the course: a card in the colour of the course. */
@@ -276,19 +314,7 @@
 		font-weight: 700;
 	}
 
-	.cards {
-		display: grid;
-		gap: 1.5rem;
-		align-items: stretch;
-	}
-
-	@media (min-width: 48rem) {
-		.cards {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-	}
-
-	.cards :global(.card) {
+	.dashboard :global(.card) {
 		display: flex;
 		flex-direction: column;
 	}

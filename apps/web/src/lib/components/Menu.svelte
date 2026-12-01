@@ -20,8 +20,11 @@
 		/** The choice or the person that the button shows, such as "Deutsch". It joins the name of the button. */
 		value?: string;
 		icon?: IconName;
-		/** The button shows its icon alone on a phone and its value from the small breakpoint up. */
-		valueFromSmall?: boolean;
+		/**
+		 * The button shows its icon alone below the large breakpoint and its value from it up, so
+		 * that the header fits on a phone and on half a screen.
+		 */
+		valueWhenWide?: boolean;
 		/** The button's own content in place of the icon and the value, such as an avatar. */
 		trigger?: Snippet;
 		align?: 'start' | 'end';
@@ -37,7 +40,7 @@
 		label,
 		value,
 		icon,
-		valueFromSmall = true,
+		valueWhenWide = true,
 		trigger,
 		align = 'end',
 		needsScript = true,
@@ -176,7 +179,7 @@
 		{#if trigger}
 			{@render trigger()}
 		{:else if value}
-			<span class={valueFromSmall ? 'hidden sm:inline' : undefined}>{value}</span>
+			<span class={valueWhenWide ? 'hidden lg:inline' : undefined}>{value}</span>
 		{/if}
 	</Button>
 	<div

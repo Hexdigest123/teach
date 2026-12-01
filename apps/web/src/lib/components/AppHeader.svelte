@@ -49,7 +49,7 @@
 	app (bottom bar and left rail) replaces it, so it is kept in one place.
 -->
 <header class="app-header">
-	<div class="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2 sm:gap-2">
+	<div class="mx-auto flex max-w-[120rem] items-center gap-1 px-4 py-2 sm:gap-2 sm:px-6 xl:px-10">
 		<a href={resolve('/')} class="logo-link rounded-control">
 			<Logo size="sm" />
 		</a>
@@ -71,8 +71,8 @@
 				<Menu label={m.shell_account()} value={who} align="end">
 					{#snippet trigger()}
 						<Avatar name={user.name} email={user.email} size="sm" />
-						<span class="hidden max-w-40 truncate sm:inline">{who}</span>
-						<Icon name="chevron-down" size="sm" class="hidden sm:inline" />
+						<span class="hidden max-w-40 truncate lg:inline">{who}</span>
+						<Icon name="chevron-down" size="sm" class="hidden lg:inline" />
 					{/snippet}
 					<MenuItem href={resolve('/settings/profile')} icon="user">{m.shell_profile()}</MenuItem>
 					<MenuItem href={resolve('/settings')} icon="settings">{m.shell_settings()}</MenuItem>

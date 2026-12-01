@@ -27,6 +27,8 @@
 			/^\/courses\/\[id\]\/(review|author|sources|processing)(\/|$)/.test(page.route.id ?? '')
 	);
 	const courseAccent = $derived((page.data as { courseAccent?: string }).courseAccent);
+	// The pages of a course, the dashboard and managing it, use the width of the screen.
+	const wide = $derived(/^\/courses\/\[id\](\/|$)/.test(page.route.id ?? ''));
 </script>
 
 <svelte:head>
@@ -56,7 +58,10 @@
 		<main
 			id="main"
 			tabindex="-1"
-			class="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:pt-10"
+			class={[
+				'mx-auto px-4 pt-8 pb-16 sm:pt-10',
+				wide ? 'max-w-[120rem] sm:px-6 xl:px-10' : 'max-w-6xl'
+			]}
 			data-game={data.game.mode}
 		>
 			{@render children()}

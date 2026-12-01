@@ -108,9 +108,9 @@
 		align-items: start;
 	}
 
-	@media (min-width: 56.0625rem) {
+	@media (min-width: 64.0625rem) {
 		.manage {
-			grid-template-columns: 14rem minmax(0, 1fr);
+			grid-template-columns: 15rem minmax(0, 1fr);
 		}
 	}
 </style>

@@ -201,7 +201,7 @@
 	}
 
 	/* Below the width of the sidebar the drawer takes its place. */
-	@media (max-width: 56rem) {
+	@media (max-width: 64rem) {
 		.sidebar {
 			display: none;
 		}
