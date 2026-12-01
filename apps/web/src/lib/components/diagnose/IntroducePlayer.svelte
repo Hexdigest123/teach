@@ -95,6 +95,8 @@
 			});
 			if (!response.ok) failed = true;
 			else {
+				// An introduction of the lesson path that is finished is sent on to its summary by the
+				// page's load, which leads back to the path.
 				await invalidateAll();
 				document.getElementById('main')?.focus();
 			}
@@ -162,7 +164,7 @@
 											</p>
 										{/if}
 									</div>
-									{#if skill.material && skill.status !== 'consolidating' && skill.status !== 'mastered'}
+									{#if skill.open && skill.material}
 										<Button
 											href={`${chooseHref}?skill=${skill.id}`}
 											variant="secondary"
@@ -208,7 +210,7 @@
 						{/if}
 						<form
 							method="POST"
-							action={`?/start&skill=${ready.skill.id}${ready.needs.length > 0 ? '&anyway=1' : ''}`}
+							action={`?/start&skill=${ready.skill.id}`}
 							use:enhance={() => {
 								starting = ready.skill.id;
 								return async ({ update }) => {
@@ -218,7 +220,7 @@
 							}}
 						>
 							<Button type="submit" loading={starting === ready.skill.id}>
-								{ready.needs.length > 0 ? m.introduce_anyway() : m.introduce_start_action()}
+								{m.introduce_start_action()}
 							</Button>
 						</form>
 					</div>

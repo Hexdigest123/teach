@@ -159,6 +159,14 @@ export function parsePlan(raw: unknown): StudyPlan {
 	};
 }
 
+/**
+ * Whether a session's plan is an introduction with a screen of its own (`/courses/[id]/introduce`,
+ * `diagnose/introduce.ts`): it holds the steps the learner goes through. An introduction of a
+ * composed day, or of a lesson started before, has none and is a mode screen of the study route.
+ */
+export const isIntroductionPlan = (raw: unknown): boolean =>
+	isRecord(raw) && Array.isArray(raw.steps);
+
 /** The JSON a session is created with. */
 export function planJson(plan: Partial<StudyPlan>): { schema_version: 1; [key: string]: unknown } {
 	return {

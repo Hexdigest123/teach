@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { toClientItem, type AnswerType, type Modality, type ServerItem } from '@teach/core';
 import {
 	applyAttemptXp,
@@ -60,7 +60,7 @@ import { isCheckItem } from './check-pool.ts';
 import { hintStateOf } from './hints.ts';
 import { testOutFailed, testOutMistakes } from './lesson-rules.ts';
 import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
-import { hintRungIn, parsePlan } from './plan.ts';
+import { hintRungIn, isIntroductionPlan, parsePlan } from './plan.ts';
 import { extendPracticePlan } from './practice.ts';
 import { nextOf } from './next.ts';
 import { coursePolicy, extendRelearningPlan, relearnsAfter } from './relearning.ts';
@@ -502,9 +502,15 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 	};
 }
 
-/** A mode with a screen of its own: introduction, diagnosis, mock. The screen is plugged in on the client. */
+/**
+ * A mode with a screen of its own: introduction, diagnosis, mock. The screen is plugged in on the
+ * client. An introduction with steps has a route of its own, which it is sent to.
+ */
 async function loadOtherMode(context: ModeContext): Promise<StudyPage> {
 	const { deps, course, session } = context;
+	if (session.mode === 'introduce' && isIntroductionPlan(session.plan)) {
+		redirect(303, `/courses/${course.id}/introduce?session=${session.id}`);
+	}
 	const plan = parsePlan(session.plan);
 	const skill =
 		plan.skillId === null
@@ -527,8 +533,9 @@ registerModeLoader('diagnose', loadOtherMode);
 registerModeLoader('mock', loadOtherMode);
 
 /**
- * The learner is done with a session that has no tasks of its own (an introduction): it ends
- * and the day goes on with the next session, if there is one.
+ * The learner is done with a session that has no tasks of its own (an introduction screen): it
+ * ends and the day goes on with the next session, if there is one. An introduction with steps
+ * ends only when its last step is done (`advanceIntroduction`), never here.
  */
 export async function completeSession(
 	deps: StudyDeps,
@@ -539,6 +546,7 @@ export async function completeSession(
 	const course = await studiedCourse(deps.db, user, courseId);
 	const session = await ownedSession(deps.db, user!, course, sessionId);
 	if (session.mode === 'check' || session.mode === 'practice') error(409, 'The session has tasks');
+	if (isIntroductionPlan(session.plan)) error(409, 'The introduction has steps');
 	const next = await advanceFrom(deps.db, course, session);
 	return { next: next?.id ?? null, sessionId: session.id };
 }

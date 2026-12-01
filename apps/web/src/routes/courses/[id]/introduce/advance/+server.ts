@@ -5,7 +5,10 @@ import { readJson } from '#lib/server/json.ts';
 import { getStudyDeps } from '#lib/server/study/deps.ts';
 import type { RequestHandler } from './$types';
 
-/** Moves an introduction to its next step; after the last one it is finished. */
+/**
+ * Moves an introduction to its next step; after the last one it is finished. `next`: where the
+ * learner goes then (the summary of an introduction of the lesson path), or null.
+ */
 export const POST: RequestHandler = async (event) => {
 	const user = requireUser(event);
 	const body = (await readJson(event.request)) as { sessionId?: unknown };

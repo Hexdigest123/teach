@@ -13,9 +13,16 @@ import {
 	schema,
 	type Db
 } from '@teach/db';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type CheckResult, type VerifierClient } from '@teach/verify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+	advanceIntroduction,
+	loadIntroducePage,
+	startLessonIntroduction,
+	submitIntroAnswer
+} from '../diagnose/introduce.ts';
 import { loadPath, nodeByKey } from '../path/load.ts';
 import { loadSessionSummary } from '../summary/service.ts';
 import { advanceFrom } from './advance.ts';
@@ -26,9 +33,10 @@ import { completeSession, loadStudyPage, submitAnswer, type StudyDeps } from './
 
 // The one integration test of the lessons of the lesson path. A real database and the real session
 // code; every task is a single choice, checked by a fake verifier against its expected option. A learner walks
-// the first skill of a two-skill course: introduction, practice 1 (with a mistake that comes back
-// in a second round), practice 2 and the check. Then the chest is current, and opening it makes
-// the next skill's introduction current. A locked node cannot be started.
+// the first skill of a two-skill course: the introduction (on its own screen, its steps answered),
+// practice 1 (with a mistake that comes back in a second round), practice 2 and the check. Then
+// the chest is current, and opening it makes the next skill's introduction current. A locked node
+// cannot be started, nor the introduction of a locked skill.
 
 /** A verifier that compares the answer with the expected value of the spec. */
 const verifier: VerifierClient = {
@@ -172,6 +180,18 @@ describe('the lessons of the lesson path', () => {
 	const key = (skillId: string, step: string) => `skill:${skillId}:${step}`;
 	const current = async () => (await loadPath(db, learner.id, courseId)).current;
 
+	/** The HTTP status a call fails with, the location of a redirect, or 0 when it succeeds. */
+	async function outcome(call: Promise<unknown>): Promise<number | string> {
+		try {
+			await call;
+		} catch (caught) {
+			if (isHttpError(caught)) return caught.status;
+			if (isRedirect(caught)) return caught.location;
+			throw caught;
+		}
+		return 0;
+	}
+
 	it('refuses a locked node', async () => {
 		expect(await current()).toBe(key(first, 'intro'));
 		expect(await startNode(deps, learner, courseId, key(first, 'check'))).toEqual({
@@ -184,22 +204,64 @@ describe('the lessons of the lesson path', () => {
 		});
 		// Nor can the skill be practised on its own before its check on the path is passed.
 		expect(await mayPractiseSkill(db, learner, courseId, first)).toBe(false);
+		// Nor can the next skill be introduced on the introduction page: the path holds it locked.
+		expect(await outcome(loadIntroducePage(deps, learner, courseId, second, null))).toBe(403);
+		expect(await outcome(startLessonIntroduction(deps, learner, courseId, second))).toBe(403);
 	});
 
 	it('passes the lessons of the first skill, brings a mistake back, and opens the chest', async () => {
-		// Introduction: its screen, then a round of 3 tasks.
+		// Introduction: the introduction of the skill on its own screen, as the lesson of its node.
 		const intro = await startNode(deps, learner, courseId, key(first, 'intro'));
-		if (intro.kind !== 'session') throw new Error('expected a session');
+		if (intro.kind !== 'introduction') throw new Error('expected an introduction');
+		const sessionId = intro.session.id;
 		expect(intro.session.mode).toBe('introduce');
-		const done = await completeSession(deps, learner, courseId, intro.session.id);
-		const round = await findStudySession(db, done.next!);
-		expect(round?.mode).toBe('practice');
-		expect(parsePlan(round!.plan)).toMatchObject({
-			lesson: { nodeKey: key(first, 'intro'), round: 1, replay: false }
+		expect(parsePlan(intro.session.plan).lesson).toEqual({
+			nodeKey: key(first, 'intro'),
+			kind: 'intro',
+			round: 1,
+			replay: false
 		});
-		expect(parsePlan(round!.plan).itemIds).toHaveLength(3);
-		expect(await play(round!.id)).toBeNull();
+		// Starting it again, there or on the introduction page, returns to it.
+		const reopened = await startNode(deps, learner, courseId, key(first, 'intro'));
+		expect(reopened.kind === 'introduction' && reopened.session.id).toBe(sessionId);
+		expect((await startLessonIntroduction(deps, learner, courseId, first)).id).toBe(sessionId);
+		// The study route sends it to its screen, and cannot end it before its steps are done.
+		expect(await outcome(loadStudyPage(deps, learner, courseId, sessionId))).toBe(
+			`/courses/${courseId}/introduce?session=${sessionId}`
+		);
+		expect(await outcome(completeSession(deps, learner, courseId, sessionId))).toBe(409);
+		let screen = await loadIntroducePage(deps, learner, courseId, first, null);
+		let end: { done: boolean; next: string | null } = { done: false, next: null };
+		for (let guard = 0; screen.state === 'step' && guard < 10; guard++) {
+			expect(screen.sessionId).toBe(sessionId);
+			if (screen.step.kind !== 'example') {
+				await submitIntroAnswer(deps, learner, courseId, {
+					sessionId,
+					itemId: screen.step.task.item.id,
+					answer: ['yes'],
+					confidence: 3
+				});
+			}
+			// Not passed before the last step.
+			expect(await current()).toBe(key(first, 'intro'));
+			end = await advanceIntroduction(deps, learner, courseId, sessionId);
+			if (end.done) break;
+			screen = await loadIntroducePage(deps, learner, courseId, null, sessionId);
+		}
+		// Finished: the node is passed, and the learner goes on to the summary, then the path.
+		expect(end).toEqual({
+			done: true,
+			next: `/courses/${courseId}/study/summary?session=${sessionId}`
+		});
 		expect(await current()).toBe(key(first, 'practice-1'));
+		expect(await outcome(loadIntroducePage(deps, learner, courseId, null, sessionId))).toBe(
+			end.next
+		);
+		expect(await loadSessionSummary(db, learner, courseId, sessionId)).toMatchObject({
+			state: 'done',
+			lesson: { nodeLabel: 'Read fractions', kind: 'intro', outcome: 'passed' },
+			returnTo: 'course'
+		});
 
 		// Practice 1: five tasks, the second answered wrong comes back alone in round 2.
 		const practice = await startNode(deps, learner, courseId, key(first, 'practice-1'));

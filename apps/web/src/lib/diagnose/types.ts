@@ -183,6 +183,11 @@ export interface IntroSkill {
 	needs: string[];
 	/** The skill has material for an introduction. */
 	material: boolean;
+	/**
+	 * The lesson path lets the introduction start: its intro node is current, or done (a replay).
+	 * The path decides which skill comes next; the prerequisite gate above only informs.
+	 */
+	open: boolean;
 }
 
 export interface IntroAnswerBody {

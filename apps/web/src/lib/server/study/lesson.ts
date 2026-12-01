@@ -1,4 +1,11 @@
-import { canDoInCourse, skillNodeKey, testOutNodes, testOutSkills } from '@teach/core';
+import {
+	canDoInCourse,
+	expertiseLevels,
+	skillNodeKey,
+	testOutNodes,
+	testOutSkills,
+	type ExpertiseLevel
+} from '@teach/core';
 import {
 	applyChestXp,
 	lastAttemptTimes,
@@ -14,6 +21,7 @@ import {
 } from '@teach/db';
 import type { PathNodeView, PathView } from '#lib/components/path/types.ts';
 import { memberMayDo } from '../courses/access.ts';
+import { startPathIntroduction } from '../diagnose/intro-start.ts';
 import { loadPath, nodeByKey } from '../path/load.ts';
 import { studiedCourse } from './access.ts';
 import {
@@ -45,6 +53,8 @@ export type StartRefusal =
 
 export type NodeStart =
 	| { kind: 'session'; session: StudySession }
+	/** An intro node: the introduction of its skill, on the screen of its own. */
+	| { kind: 'introduction'; session: StudySession }
 	/** A chest: nothing to answer, it is opened at once. */
 	| { kind: 'chest'; nodeKey: string }
 	| { kind: 'refused'; refusal: StartRefusal };
@@ -141,10 +151,12 @@ async function firstRound(
 /**
  * Starts a node of the learner's lesson path: the current one, or a done one again (a replay,
  * which records nothing). A locked node and one in preparation are refused. An introduction is
- * its introduction screen, then a round of up to 3 tasks; a practice lesson is a practice round
- * of 5; a check is a round in check mode of up to 4, so that the schedule grades it; a review is
- * a check-mode round of up to 8 over the unit's skills, those due or weak first. A chest opens at
- * once and starts no session.
+ * the introduction of its skill (worked steps, the principles, answered steps), planned for the
+ * learner's level; when that plan has no step the learner answers, a practice round of up to 3
+ * tasks instead, and without those the introduction planned for another level, which is what
+ * made the node ready (`readyNodeKeys`). A practice lesson is a practice round of 5; a check is a round in
+ * check mode of up to 4, so that the schedule grades it; a review is a check-mode round of up to
+ * 8 over the unit's skills, those due or weak first. A chest opens at once and starts no session.
  */
 export async function startNode(
 	deps: StudyDeps,
@@ -169,54 +181,30 @@ export async function startNode(
 		if (!replay) await openChest(db, userId, course.id, node.key);
 		return { kind: 'chest', nodeKey: node.key };
 	}
+	const lesson: LessonPlan = { nodeKey: node.key, kind: node.kind, round: 1, replay };
+	const introduce = (level?: ExpertiseLevel) =>
+		startPathIntroduction(deps, user, course.id, node.skillId!, lesson, level);
+	if (node.kind === 'intro') {
+		const introduction = await introduce();
+		if (introduction) return { kind: 'introduction', session: introduction };
+	}
 	const items = await firstRound(db, userId, course.id, path, node, now);
 	// A node is ready only when its lesson has tasks (`readyNodeKeys`); they may have gone since.
 	if (items.length === 0) {
+		// An intro node is also ready when its introduction is usable at another level
+		// (`introductionReady`): then that one.
+		for (const level of node.kind === 'intro' ? expertiseLevels : []) {
+			const introduction = await introduce(level);
+			if (introduction) return { kind: 'introduction', session: introduction };
+		}
 		return { kind: 'refused', refusal: { status: 409, reason: 'empty' } };
-	}
-	const lesson: LessonPlan = {
-		nodeKey: node.key,
-		kind: node.kind,
-		round: node.kind === 'intro' ? 0 : 1,
-		replay
-	};
-	if (node.kind === 'intro') {
-		const state = (await listSkillStates(db, userId, course.id)).find(
-			(entry) => entry.skillId === node.skillId
-		);
-		return {
-			kind: 'session',
-			session: await startStudySession(db, {
-				userId,
-				courseId: course.id,
-				mode: 'introduce',
-				plan: planJson({
-					skillId: node.skillId,
-					expertise: state?.expertise ?? 'novice',
-					lesson,
-					// The first round waits in the plan until the introduction is done.
-					rest:
-						items.length === 0
-							? []
-							: [
-									{
-										mode: 'practice',
-										skillId: node.skillId,
-										itemIds: items,
-										count: items.length,
-										expertise: null
-									}
-								]
-				})
-			})
-		};
 	}
 	return {
 		kind: 'session',
 		session: await startStudySession(db, {
 			userId,
 			courseId: course.id,
-			mode: node.kind === 'practice' ? 'practice' : 'check',
+			mode: node.kind === 'check' || node.kind === 'review' ? 'check' : 'practice',
 			plan: planJson({ itemIds: items, skillId: node.skillId, lesson })
 		})
 	};
@@ -284,8 +272,8 @@ export async function finishTestOut(
 }
 
 /**
- * What follows a finished session of a lesson. After the introduction, the first round. After a
- * round, the tasks not answered correctly come back as a practice round of their own, until none
+ * What follows a finished session of a lesson. After the introduction screen of a lesson started
+ * before introductions had a screen of their own (round 0), the first round. After a round, the tasks not answered correctly come back as a practice round of their own, until none
  * is; then the lesson is passed and its pass recorded (not for a replay), and nothing follows. A
  * task the learner flagged as faulty does not come back.
  */
@@ -314,6 +302,8 @@ export async function nextLessonRound(
 		]);
 		return null;
 	};
+	// Such an older introduction screen. An introduction of its own screen never comes here: it
+	// records its pass itself (`diagnose/introduce.ts`).
 	if (session.mode === 'introduce') {
 		const [first] = plan.rest;
 		if (!first || first.itemIds.length === 0) return pass();

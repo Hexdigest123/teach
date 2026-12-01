@@ -45,8 +45,9 @@ const opened = (courseId: string, sessionId: string) =>
 export const actions: Actions = {
 	/**
 	 * Starts a session and opens it. `kind` says which: from the lesson path a node (`node`, its
-	 * key) or a test-out of a unit (`unit`, its id); from the practice hub the due checks, or
-	 * practice of one skill whose check on the path is passed; exam mode. A check over every task
+	 * key; an intro node opens the introduction of its skill on its own screen) or a test-out of a
+	 * unit (`unit`, its id); from the practice hub the due checks, or practice of one skill whose
+	 * check on the path is passed; exam mode. A check over every task
 	 * of the course is for the people who build it. Introductions start only from the path (422),
 	 * and today's composed session is gone: the path is the way through the course. A chest starts
 	 * nothing: it opens and the path shows it opened.
@@ -66,6 +67,10 @@ export const actions: Actions = {
 			}
 			if (started.kind === 'chest') {
 				redirect(303, `/courses/${courseId}?opened=${encodeURIComponent(started.nodeKey)}`);
+			}
+			// An introduction has a screen of its own; it ends on the summary, as a lesson does.
+			if (started.kind === 'introduction') {
+				redirect(303, `/courses/${courseId}/introduce?session=${started.session.id}`);
 			}
 			redirect(303, opened(courseId, started.session.id));
 		}
