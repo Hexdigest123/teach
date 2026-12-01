@@ -282,6 +282,28 @@ describe('test-out', () => {
 		expect(after.map((unit) => unit.state)).toEqual(['done', 'done', 'current']);
 	});
 
+	it('records no node of a skill without tasks: it was not asked about and stays open', () => {
+		const path = buildPath({
+			units: [unit('u1', 1, ['a', 'x']), unit('u2', 2, ['c'])],
+			passes: new Set(),
+			ready: new Set(['a', 'c'])
+		});
+		const keys = testOutNodes(path, 'u2');
+		expect(keys.filter((key) => key.includes(':x:'))).toEqual([]);
+		expect(keys).toEqual([...keysOf('a'), 'unit:u1:chest', 'unit:u1:review']);
+		const after = buildPath({
+			units: [unit('u1', 1, ['a', 'x']), unit('u2', 2, ['c'])],
+			passes: new Set(keys),
+			ready: new Set(['a', 'c'])
+		});
+		expect(
+			after[0]!.nodes.filter((node) => node.skillId === 'x').map((node) => node.state)
+		).toEqual(Array(4).fill('preparing'));
+		expect(after[1]!.nodes[0]!.state).toBe('current');
+		// Nothing to record for a unit that is not after the current one.
+		expect(testOutNodes(after, 'u1')).toEqual([]);
+	});
+
 	it('asks about the skills from the current unit up to the one before the target', () => {
 		const path = buildPath({ units, passes: new Set(), ready });
 		expect(testOutSkills(path, 'u3')).toEqual(['a', 'b', 'c', 'd']);

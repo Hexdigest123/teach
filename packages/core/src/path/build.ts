@@ -106,15 +106,22 @@ const currentIndex = (path: readonly PathUnit[]) =>
 	path.findIndex((unit) => unit.state === 'current');
 
 /**
- * The nodes a passed test-out for the unit records: every node before the unit that is not done,
- * those in preparation included. Empty when the unit is not in the path.
+ * The nodes a passed test-out for the unit records: those of every unit from the current one up
+ * to the one before the target that are neither done nor in preparation (a node without a task
+ * was not asked about; it stays open and, as ever, does not block). Empty when there is no current
+ * unit or the target does not come after it.
  */
 export function testOutNodes(path: readonly PathUnit[], unitId: string): string[] {
 	const target = path.findIndex((unit) => unit.id === unitId);
-	if (target < 0) return [];
+	const current = currentIndex(path);
+	if (target < 0 || current < 0 || target <= current) return [];
 	return path
-		.slice(0, target)
-		.flatMap((unit) => unit.nodes.filter((node) => node.state !== 'done').map((node) => node.key));
+		.slice(current, target)
+		.flatMap((unit) =>
+			unit.nodes
+				.filter((node) => node.state !== 'done' && node.state !== 'preparing')
+				.map((node) => node.key)
+		);
 }
 
 /**
