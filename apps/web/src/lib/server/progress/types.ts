@@ -62,5 +62,6 @@ export interface SkillPageData {
 	unlocks: { id: string; name: string; status: SkillView['status'] }[];
 	/** Skills that are easily mixed up with this one. */
 	confusable: { id: string; name: string; status: SkillView['status'] }[];
+	/** Practice of the skill on its own is open: its check on the path is passed, or the person builds the course. */
 	canPractise: boolean;
 }

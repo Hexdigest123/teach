@@ -7,7 +7,6 @@ import {
 	learnerStatuses,
 	makeGraph,
 	outcomeSources,
-	prerequisiteStatuses,
 	variantAccuracy,
 	type CountedChecks,
 	type LearnerStatus,
@@ -40,6 +39,7 @@ import type {
 	SkillPageData,
 	ThreeNumbers
 } from './types.ts';
+import { mayPractiseSkill } from '../study/lesson.ts';
 import { unmetRules } from './unmet.ts';
 
 export interface ProgressDeps {
@@ -343,7 +343,6 @@ export async function loadSkillPage(
 				)
 				.map((edge) => (edge.from === skillId ? edge.to : edge.from))
 		),
-		canPractise:
-			skill.status !== 'unseen' || needs.every((need) => prerequisiteStatuses.includes(need.status))
+		canPractise: await mayPractiseSkill(deps.db, learner.access.user, courseId, skillId)
 	};
 }

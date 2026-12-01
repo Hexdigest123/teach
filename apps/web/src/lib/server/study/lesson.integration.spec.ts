@@ -20,7 +20,7 @@ import { loadPath, nodeByKey } from '../path/load.ts';
 import { loadSessionSummary } from '../summary/service.ts';
 import { advanceFrom } from './advance.ts';
 import { dueReview, startReviewDueSession } from './compose.ts';
-import { nextLessonRound, startNode } from './lesson.ts';
+import { mayPractiseSkill, mayStudyFreely, nextLessonRound, startNode } from './lesson.ts';
 import { parsePlan } from './plan.ts';
 import { completeSession, loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
 
@@ -182,6 +182,8 @@ describe('the lessons of the lesson path', () => {
 			kind: 'refused',
 			refusal: { status: 404 }
 		});
+		// Nor can the skill be practised on its own before its check on the path is passed.
+		expect(await mayPractiseSkill(db, learner, courseId, first)).toBe(false);
 	});
 
 	it('passes the lessons of the first skill, brings a mistake back, and opens the chest', async () => {
@@ -255,6 +257,19 @@ describe('the lessons of the lesson path', () => {
 		if (again.kind !== 'session') throw new Error('expected a session');
 		expect(parsePlan(again.session.plan).lesson).toMatchObject({ replay: true });
 		expect(nodeByKey(await loadPath(db, learner.id, courseId), chest)?.state).toBe('done');
+	});
+
+	it('lets a learner practise a skill alone once its check is passed, and the builders always', async () => {
+		expect(await mayPractiseSkill(db, learner, courseId, first)).toBe(true);
+		expect(await mayPractiseSkill(db, learner, courseId, second)).toBe(false);
+		expect(await mayStudyFreely(db, learner, courseId)).toBe(false);
+		const [editor] = await db
+			.insert(schema.user)
+			.values({ name: 'Editor', email: 'lesson-editor@example.org' })
+			.returning();
+		await addCourseMember(db, courseId, editor.id, 'editor');
+		expect(await mayStudyFreely(db, editor, courseId)).toBe(true);
+		expect(await mayPractiseSkill(db, editor, courseId, second)).toBe(true);
 	});
 
 	it('serves on the practice hub what it counts as due, and leads back to the hub', async () => {

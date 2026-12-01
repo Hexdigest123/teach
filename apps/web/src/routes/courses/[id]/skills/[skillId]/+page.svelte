@@ -8,6 +8,7 @@
 	import SelfAssessedMarker from '#lib/components/proof/SelfAssessedMarker.svelte';
 	import DataTable from '#lib/components/DataTable.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import Input from '#lib/components/Input.svelte';
 	import Illustration from '#lib/components/mascot/Illustration.svelte';
 	import {
 		confidenceLabel,
@@ -166,16 +167,21 @@
 					{/each}
 				</dl>
 			{/if}
-			<div class="mt-4 flex flex-wrap gap-3" role="group" aria-label={m.progress_skill_actions()}>
-				<Button href={`${study}?skill=${skill.id}&mode=practice`} icon="edit">
-					{m.progress_skill_practise()}
-				</Button>
-				{#if skill.status === 'unseen' && skill.needs.length > 0}
-					<Button href={`${study}?skill=${skill.id}&mode=introduce&anyway=1`} variant="secondary">
-						{m.progress_skill_introduce()}
-					</Button>
-				{/if}
-			</div>
+			{#if data.canPractise}
+				<form
+					method="POST"
+					action={`${study}?/start`}
+					class="mt-4 flex flex-wrap gap-3"
+					aria-label={m.progress_skill_actions()}
+				>
+					<Input type="hidden" name="kind" value="practice" />
+					<Input type="hidden" name="skillId" value={skill.id} />
+					<Input type="hidden" name="difficulty" value="auto" />
+					<Button type="submit" icon="edit">{m.progress_skill_practise()}</Button>
+				</form>
+			{:else}
+				<p class="mt-4 text-ink-muted">{m.fix_skill_practise_locked()}</p>
+			{/if}
 		</Card>
 	</section>
 

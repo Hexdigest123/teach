@@ -1,5 +1,12 @@
 import { canDoInCourse, type LearnerStatus, type ParseStatus } from '@teach/core';
-import { courseJobRuns, listSourceDocuments, type JobStatus } from '@teach/db';
+import {
+	courseJobRuns,
+	listActiveItemsWithPurpose,
+	listActiveProofItems,
+	listSourceDocuments,
+	loadStudySettings,
+	type JobStatus
+} from '@teach/db';
 import type { PathView } from '#lib/components/path/types.ts';
 import { loadForecasts } from '../game/today.ts';
 import { loadSetting } from '../game/setting.ts';
@@ -7,7 +14,8 @@ import { loadGameView } from '../game/view.ts';
 import { loadPath } from '../path/load.ts';
 import type { SkillView } from '../progress/assemble.ts';
 import { loadSkills, type ProgressDeps } from '../progress/progress.ts';
-import { dueReview } from '../study/compose.ts';
+import { isCheckItem } from '../study/check-pool.ts';
+import { dueReview, examIsNear } from '../study/compose.ts';
 import { requireCourseAction, requireMember, type CourseEvent } from './access.ts';
 
 /** How far the processing of the course has come, while it runs; null when nothing runs. */
@@ -158,17 +166,21 @@ export function strengthenSkills(
 
 /**
  * The practice hub of a course: the skills due for review and the minutes they take, for one
- * session over all of them, counted as that session chooses its tasks (`dueReview`), and the
- * skills that are done, to practise one of them again.
+ * session over all of them, counted as that session chooses its tasks (`dueReview`); the skills
+ * that are done, to practise one of them again; and the preparation for the exam across the
+ * course: exam mode, and the proofs, which are answered on their own screen.
  */
 export async function loadPracticeHub(deps: ProgressDeps, event: CourseEvent, courseId: string) {
 	const { user } = await requireCourseAction(deps.db, event, courseId, 'study');
 	const now = (deps.now ?? (() => new Date()))();
-	const [path, { forecasts }, { skills }, due] = await Promise.all([
+	const [path, { forecasts }, { skills }, due, items, proofs, settings] = await Promise.all([
 		loadPath(deps.db, user.id, courseId, now),
 		loadForecasts(deps, user.id, user.timeZone, [courseId], now),
 		loadSkills(deps, event, courseId, 'list'),
-		dueReview(deps.db, user, courseId, now.getTime())
+		dueReview(deps.db, user, courseId, now.getTime()),
+		listActiveItemsWithPurpose(deps.db, courseId),
+		listActiveProofItems(deps.db, courseId),
+		loadStudySettings(deps.db, user.id, courseId)
 	]);
 	const forecast = forecasts[0];
 	return {
@@ -176,6 +188,12 @@ export async function loadPracticeHub(deps: ProgressDeps, event: CourseEvent, co
 		dueMinutes: Math.round(due.minutes),
 		/** The session over the due skills was asked for when nothing was due any more. */
 		nothingDue: event.url.searchParams.get('notice') === 'nothing-due',
+		/** Exam mode draws from the check items; offered first when the exam is near. */
+		exam: {
+			available: items.some(isCheckItem),
+			near: examIsNear(settings.examDate, now.getTime())
+		},
+		proofs: proofs.length,
 		nextInDays: forecast.nextInDays,
 		strengthen: strengthenSkills(path, skills)
 	};

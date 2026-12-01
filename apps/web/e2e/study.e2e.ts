@@ -93,7 +93,6 @@ test.afterAll(async () => {
 
 /** Words of both languages: the tests speak German, the buttons are found in either. */
 const words = {
-	start: /Check starten|Start check/i,
 	submit: /^(Abgeben|Submit)$/i,
 	skip: /^(Überspringen|Skip)$/i,
 	next: /^(Nächste Aufgabe|Next task)$/i,
@@ -283,9 +282,23 @@ test('works through the course of twenty-one tasks in check mode, with the real 
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 
-	// ---- The start screen, a session, and the first task ----
+	// ---- A check over every task, and the first one ----
+	// The study route starts nothing by itself any more: it sends a visit to the lesson path. The
+	// owner of the course may still check all of its tasks at once, by the start action.
 	await page.goto(`/courses/${courseId}/study`);
-	await page.getByRole('button', { name: words.start }).click();
+	await page.waitForURL(new RegExp(`/courses/${courseId}$`));
+	await page.evaluate((id) => {
+		const form = document.createElement('form');
+		form.method = 'POST';
+		form.action = `/courses/${id}/study?/start`;
+		const kind = document.createElement('input');
+		kind.type = 'hidden';
+		kind.name = 'kind';
+		kind.value = 'check';
+		form.append(kind);
+		document.body.append(form);
+		form.submit();
+	}, courseId);
 	await page.waitForURL(/\?session=/);
 	await expect(page.getByRole('heading', { level: 1, name: /Task 1|Aufgabe 1/ })).toBeVisible();
 

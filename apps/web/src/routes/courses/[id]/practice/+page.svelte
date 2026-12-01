@@ -3,6 +3,7 @@
 	import { pageTitle } from '#lib/brand.ts';
 	import Alert from '#lib/components/Alert.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import Chip from '#lib/components/Chip.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Input from '#lib/components/Input.svelte';
@@ -20,6 +21,7 @@
 	const skillHref = (id: string) =>
 		resolve('/courses/[id]/skills/[skillId]', { id: data.course.id, skillId: id });
 	const nothingDue = $derived(data.dueCount === 0);
+	const proofsHref = $derived(resolve('/courses/[id]/study/proof', { id: data.course.id }));
 </script>
 
 <svelte:head>
@@ -29,42 +31,74 @@
 </svelte:head>
 
 <!--
-	The practice hub (12): one session over every skill that is due for review, and the skills that
-	are done, each leading to its page, where its own practice starts. The weakest come first.
+	The practice hub (12): one session over every skill that is due for review, exam mode and the
+	proofs for the exam across the course, and the skills that are done, each leading to its page,
+	where its own practice starts. The weakest come first.
 -->
 <div class="hub">
-	<section class="due" aria-labelledby="due-heading">
-		<h2 id="due-heading" class="text-heading">{m.home_practice_due_heading()}</h2>
-		<p class="intro">{m.home_practice_intro()}</p>
-		{#if data.nothingDue}
-			<Alert>{m.fix_practice_nothing_left()}</Alert>
-		{/if}
-		{#if nothingDue}
-			<p class="line" id="due-none">
-				<Icon name="check" size="sm" />
-				<span>
-					{m.home_practice_due_none()}
-					{#if data.nextInDays !== null}
-						<span class="block text-ink-muted">{nextText(data.nextInDays)}</span>
-					{/if}
-				</span>
-			</p>
-		{:else}
-			<p class="line"><Icon name="clock" size="sm" />{dueText(data.dueCount, data.dueMinutes)}</p>
-		{/if}
-		<form method="POST" action={startAction} class="start">
-			<Input type="hidden" name="kind" value="review-due" />
-			<Button
-				type="submit"
-				icon="practice"
-				fullWidth
-				disabled={nothingDue}
-				aria-describedby={nothingDue ? 'due-none' : undefined}
-			>
-				{m.home_practice_due_action()}
-			</Button>
-		</form>
-	</section>
+	<div class="aside">
+		<section class="due" aria-labelledby="due-heading">
+			<h2 id="due-heading" class="text-heading">{m.home_practice_due_heading()}</h2>
+			<p class="intro">{m.home_practice_intro()}</p>
+			{#if data.nothingDue}
+				<Alert>{m.fix_practice_nothing_left()}</Alert>
+			{/if}
+			{#if nothingDue}
+				<p class="line" id="due-none">
+					<Icon name="check" size="sm" />
+					<span>
+						{m.home_practice_due_none()}
+						{#if data.nextInDays !== null}
+							<span class="block text-ink-muted">{nextText(data.nextInDays)}</span>
+						{/if}
+					</span>
+				</p>
+			{:else}
+				<p class="line"><Icon name="clock" size="sm" />{dueText(data.dueCount, data.dueMinutes)}</p>
+			{/if}
+			<form method="POST" action={startAction} class="start">
+				<Input type="hidden" name="kind" value="review-due" />
+				<Button
+					type="submit"
+					icon="practice"
+					fullWidth
+					disabled={nothingDue}
+					aria-describedby={nothingDue ? 'due-none' : undefined}
+				>
+					{m.home_practice_due_action()}
+				</Button>
+			</form>
+		</section>
+
+		<section class="exam" aria-labelledby="exam-heading">
+			<h2 id="exam-heading" class="text-heading">
+				{m.practice_start_exam()}
+				{#if data.exam.near}
+					<Chip tone="check" icon="calendar">{m.practice_start_exam_near()}</Chip>
+				{/if}
+			</h2>
+			<p class="intro">{m.fix_practice_exam_text()}</p>
+			<form method="POST" action={startAction}>
+				<Input type="hidden" name="kind" value="exam" />
+				<Button
+					type="submit"
+					variant={data.exam.near ? 'primary' : 'secondary'}
+					icon="shield"
+					disabled={!data.exam.available}
+				>
+					{m.practice_start_exam_action()}
+				</Button>
+			</form>
+			{#if data.proofs > 0}
+				<p class="intro">{m.study_start_proofs_count({ count: data.proofs })}</p>
+				<div>
+					<Button variant="secondary" icon="file" href={proofsHref}>
+						{m.study_start_proofs_action()}
+					</Button>
+				</div>
+			{/if}
+		</section>
+	</div>
 
 	<section class="strengthen" aria-labelledby="strengthen-heading">
 		<h2 id="strengthen-heading" class="text-heading">{m.home_practice_strengthen_heading()}</h2>
@@ -119,10 +153,34 @@
 			gap: 2.5rem;
 		}
 
-		.due {
+		.aside {
 			position: sticky;
 			inset-block-start: 1rem;
 		}
+	}
+
+	.aside {
+		display: grid;
+		gap: 1.5rem;
+		align-content: start;
+	}
+
+	/* Exam mode and the proofs: preparation for the exam across the whole course. */
+	.exam {
+		display: grid;
+		gap: 0.75rem;
+		justify-items: start;
+		padding: 1.5rem;
+		border: 2px solid var(--line);
+		border-radius: var(--radius-sheet);
+		background-color: var(--surface-raised);
+	}
+
+	.exam h2 {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
 	}
 
 	/* The session over the due skills: a card in the colour of the course. */

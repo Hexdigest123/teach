@@ -112,9 +112,9 @@ describe('the session player service', () => {
 		await database.drop();
 	});
 
-	it('starts with a start screen and then with the first task of a session, without any key', async () => {
+	it('has nothing to start without a session, and opens the first task of one without any key', async () => {
 		const start = await loadStudyPage(deps, owner, courseId, null);
-		expect(start).toMatchObject({ state: 'start', taskCount: m2Items.length });
+		expect(start).toMatchObject({ state: 'start', course: { id: courseId } });
 
 		const session = await startCheckSession(deps, owner, courseId);
 		const page = await loadStudyPage(deps, owner, courseId, session.id);

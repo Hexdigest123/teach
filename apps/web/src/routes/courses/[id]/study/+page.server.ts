@@ -1,13 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth/guard.ts';
-import {
-	startExamSession,
-	startIntroduction,
-	startReviewDueSession,
-	startTodaySession
-} from '#lib/server/study/compose.ts';
+import { startExamSession, startReviewDueSession } from '#lib/server/study/compose.ts';
 import { getStudyDeps } from '#lib/server/study/deps.ts';
-import { startNode, startTestOut } from '#lib/server/study/lesson.ts';
+import {
+	mayPractiseSkill,
+	mayStudyFreely,
+	startNode,
+	startTestOut
+} from '#lib/server/study/lesson.ts';
 import { startPracticeSession } from '#lib/server/study/practice.ts';
 import { summaryPath } from '#lib/server/study/advance.ts';
 import { completeSession, loadStudyPage, startCheckSession } from '#lib/server/study/service.ts';
@@ -20,9 +20,13 @@ export const load: PageServerLoad = async (event) => {
 		getStudyDeps(),
 		user,
 		event.params.id,
-		event.url.searchParams.get('session'),
-		{ skill: event.url.searchParams.get('skill'), mode: event.url.searchParams.get('mode') }
+		event.url.searchParams.get('session')
 	);
+	// Nothing starts here: the lesson path (the course home) and the practice hub start sessions.
+	// Only a start that was refused stays, to say why.
+	if (page.state === 'start' && event.request.method !== 'POST') {
+		redirect(303, `/courses/${event.params.id}`);
+	}
 	// A session whose tasks are done hands over: to the next session of the day, or to the summary.
 	if (page.state === 'session' && page.finished) {
 		redirect(
@@ -40,10 +44,12 @@ const opened = (courseId: string, sessionId: string) =>
 
 export const actions: Actions = {
 	/**
-	 * Starts a session and opens it. `kind` says which: today's composed session, practice of one
-	 * skill, exam mode, a check over every task of the course, or from the lesson path a node
-	 * (`node`, its key), a test-out of a unit (`unit`, its id) or the due checks of the practice hub.
-	 * A chest starts nothing: it opens and the path shows it opened.
+	 * Starts a session and opens it. `kind` says which: from the lesson path a node (`node`, its
+	 * key) or a test-out of a unit (`unit`, its id); from the practice hub the due checks, or
+	 * practice of one skill whose check on the path is passed; exam mode. A check over every task
+	 * of the course is for the people who build it. Introductions start only from the path (422),
+	 * and today's composed session is gone: the path is the way through the course. A chest starts
+	 * nothing: it opens and the path shows it opened.
 	 */
 	start: async (event) => {
 		const user = requireUser(event);
@@ -86,23 +92,26 @@ export const actions: Actions = {
 			if (typeof skillId !== 'string' || skillId === '' || !isDifficultyChoice(difficulty)) {
 				return fail(422, { startError: 'skill' as const });
 			}
+			if (!(await mayPractiseSkill(deps.db, user, courseId, skillId))) {
+				return fail(403, { startError: 'practice' as const });
+			}
 			const session = await startPracticeSession(deps, user, courseId, { skillId, difficulty });
 			redirect(303, opened(courseId, session.id));
 		}
-		if (kind === 'introduce') {
-			const skillId = form.get('skillId');
-			if (typeof skillId !== 'string' || skillId === '')
-				return fail(422, { startError: 'skill' as const });
-			const session = await startIntroduction(deps, user, courseId, skillId);
+		if (kind === 'introduce') return fail(422, { startError: 'introduce' as const });
+		if (kind === 'exam') {
+			const session = await startExamSession(deps, user, courseId);
 			redirect(303, opened(courseId, session.id));
 		}
-		const session =
-			kind === 'exam'
-				? await startExamSession(deps, user, courseId)
-				: kind === 'check'
-					? await startCheckSession(deps, user, courseId)
-					: await startTodaySession(deps, user, courseId);
-		redirect(303, opened(courseId, session.id));
+		if (kind === 'check') {
+			if (!(await mayStudyFreely(deps.db, user, courseId))) {
+				return fail(403, { startError: 'check' as const });
+			}
+			const session = await startCheckSession(deps, user, courseId);
+			redirect(303, opened(courseId, session.id));
+		}
+		// Today's session, or anything else: the path says what comes next.
+		redirect(303, `/courses/${courseId}`);
 	},
 
 	/** An introduction (or another mode with a screen of its own) is done: on to the next session. */

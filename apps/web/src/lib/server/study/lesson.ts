@@ -1,4 +1,4 @@
-import { testOutNodes, testOutSkills } from '@teach/core';
+import { canDoInCourse, skillNodeKey, testOutNodes, testOutSkills } from '@teach/core';
 import {
 	applyChestXp,
 	lastAttemptTimes,
@@ -13,6 +13,7 @@ import {
 	type StudySession
 } from '@teach/db';
 import type { PathNodeView, PathView } from '#lib/components/path/types.ts';
+import { memberMayDo } from '../courses/access.ts';
 import { loadPath, nodeByKey } from '../path/load.ts';
 import { studiedCourse } from './access.ts';
 import {
@@ -47,6 +48,35 @@ export type NodeStart =
 	/** A chest: nothing to answer, it is opened at once. */
 	| { kind: 'chest'; nodeKey: string }
 	| { kind: 'refused'; refusal: StartRefusal };
+
+/**
+ * Whether the person may work on the course outside the lesson path: the people who build it (to
+ * try its tasks), not its learners, whose way through it is the path.
+ */
+export async function mayStudyFreely(
+	db: Db,
+	user: { id: string },
+	courseId: string
+): Promise<boolean> {
+	const { role } = await memberMayDo(db, user, courseId, 'study');
+	return canDoInCourse(role, 'edit_content');
+}
+
+/**
+ * Whether the person may practise one skill on its own (from its page, or the practice hub): once
+ * the check of the skill on their lesson path is passed, and always if they build the course.
+ * Before that the path holds the skill locked, and practising it would go round the lock.
+ */
+export async function mayPractiseSkill(
+	db: Db,
+	user: { id: string },
+	courseId: string,
+	skillId: string
+): Promise<boolean> {
+	if (await mayStudyFreely(db, user, courseId)) return true;
+	const path = await loadPath(db, user.id, courseId);
+	return nodeByKey(path, skillNodeKey(skillId, 'check'))?.state === 'done';
+}
 
 /** The items of the course a lesson may draw from, and when the learner last saw each. */
 async function lessonPool(

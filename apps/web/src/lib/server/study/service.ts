@@ -22,10 +22,7 @@ import {
 	listSessionAttempts,
 	listSkills,
 	listVerdicts,
-	listActiveItemsWithSkill,
 	listActiveItemsWithPurpose,
-	listActiveProofItems,
-	loadStudySettings,
 	startStudySession,
 	type Attempt,
 	type Course,
@@ -46,7 +43,6 @@ import type {
 	CurrentTask,
 	GapPart,
 	HintState,
-	StartSkill,
 	StudyMode,
 	StepFeedback,
 	StepStatus,
@@ -61,7 +57,6 @@ export { contentLanguage, ownedSession };
 import { advanceFrom } from './advance.ts';
 import { displayOf, toCheckerAnswer, type DisplayLine } from './answer.ts';
 import { isCheckItem } from './check-pool.ts';
-import { examIsNear } from './compose.ts';
 import { hintStateOf } from './hints.ts';
 import { testOutFailed, testOutMistakes } from './lesson-rules.ts';
 import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
@@ -403,73 +398,16 @@ async function stateOf(
 }
 
 /**
- * Where a link points: the skill pages of the course link to `?skill=<id>&mode=practice` and
- * `?skill=<id>&mode=introduce`. A link is only read, never acted on: opening it starts nothing.
- * It is a skill of this course or it is nothing.
- */
-export interface StudyIntent {
-	skill: string | null;
-	mode: string | null;
-}
-
-function intentOf(
-	intent: StudyIntent | undefined,
-	skills: readonly StartSkill[]
-): Extract<StudyPage, { state: 'start' }>['intent'] {
-	if (!intent || (intent.mode !== 'practice' && intent.mode !== 'introduce')) return null;
-	const skill = skills.find((entry) => entry.id === intent.skill);
-	return skill
-		? {
-				mode: intent.mode,
-				skill: { id: skill.id, name: skill.name, practicable: skill.practicable }
-			}
-		: null;
-}
-
-/** The start screen: what can be started, with the skills to practise. */
-async function loadStartPage(
-	deps: StudyDeps,
-	user: { id: string },
-	course: Course,
-	intent: StudyIntent | undefined
-): Promise<StudyPage> {
-	const { db } = deps;
-	const [items, proofs, skills, settings] = await Promise.all([
-		listActiveItemsWithSkill(db, course.id),
-		listActiveProofItems(db, course.id),
-		listSkills(db, course.id),
-		loadStudySettings(db, user.id, course.id)
-	]);
-	const withTasks = new Set(items.map((entry) => entry.skillId));
-	const startSkills: StartSkill[] = skills
-		.filter((skill) => skill.status !== 'retired' && skill.status !== 'draft')
-		.map((skill) => ({
-			id: skill.id,
-			name: skill.name,
-			status: skill.status,
-			practicable: withTasks.has(skill.id)
-		}));
-	return {
-		state: 'start',
-		course: { id: course.id, title: course.title },
-		taskCount: items.length,
-		proofs: proofs.length,
-		skills: startSkills,
-		exam: { available: items.length > 0, near: examIsNear(settings.examDate, Date.now()) },
-		intent: intentOf(intent, startSkills)
-	};
-}
-
-/**
- * The page of the study route: the start screen, or the open session in the screen of its mode.
- * A session has one mode; the mode decides the loader (see `modes.ts`).
+ * The page of the study route: the open session in the screen of its mode, or, without one, the
+ * bare start state: nothing is started here any more (the lesson path and the practice hub start
+ * sessions), so the route sends it home, unless it shows why a start was refused. A session has
+ * one mode; the mode decides the loader (see `modes.ts`).
  */
 export async function loadStudyPage(
 	deps: StudyDeps,
 	user: User,
 	courseId: string,
-	sessionId: string | null,
-	intent?: StudyIntent
+	sessionId: string | null
 ): Promise<StudyPage> {
 	const { db } = deps;
 	const course = await studiedCourse(db, user, courseId);
@@ -478,7 +416,7 @@ export async function loadStudyPage(
 		sessionId === null
 			? await findOpenSession(db, user!.id, course.id)
 			: await ownedSession(db, user!, course, sessionId);
-	if (!session) return loadStartPage(deps, user!, course, intent);
+	if (!session) return { state: 'start', course: { id: course.id, title: course.title } };
 	const load = modeLoader(session.mode);
 	if (!load) error(404, 'Not found');
 	return load({ deps, user: user!, course, session, language });

@@ -221,7 +221,7 @@ export function reviewGroups(
 	seen: ReadonlyMap<string, number>
 ): string[][] {
 	return checkGroups(skillIds, candidates, seen).map((group, index) =>
-		group.length > 0 ? group : checkLessonItems(skillIds[index]!, candidates, seen)
+		group.length > 0 ? group : checkLessonItems(skillIds[index], candidates, seen)
 	);
 }
 

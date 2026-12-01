@@ -2525,5 +2525,10 @@
 	"home_practice_to_path": "Zurück zum Lernpfad",
 	"fix_lesson_report_hint": "Kommt dir eine Aufgabe fehlerhaft vor? Nutze nach deiner Antwort „{action}“. Eine gemeldete Aufgabe kommt in dieser Lektion nicht wieder.",
 	"fix_practice_nothing_left": "Gerade gab es nichts mehr zu wiederholen.",
-	"fix_summary_back_practice": "Zurück zum Üben"
+	"fix_summary_back_practice": "Zurück zum Üben",
+	"fix_study_start_introduce": "Einführungen beginnen auf dem Lernpfad: Öffne dort die nächste Lektion.",
+	"fix_study_start_practice": "Eine Fertigkeit kannst du einzeln üben, sobald du ihre Prüfung auf dem Lernpfad bestanden hast.",
+	"fix_study_start_check": "Nur wer den Kurs erstellt, kann alle seine Aufgaben auf einmal prüfen.",
+	"fix_skill_practise_locked": "Das Üben dieser Fertigkeit öffnet sich, sobald du ihre Prüfung auf dem Lernpfad bestanden hast.",
+	"fix_practice_exam_text": "Eine Reihe von Prüfungsaufgaben, gezogen wie in den alten Klausuren, so viele wie deine tägliche Zeit fasst."
 }

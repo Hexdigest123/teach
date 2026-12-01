@@ -123,31 +123,13 @@ export interface CurrentTask {
 	hints: HintState | null;
 }
 
-export interface StartSkill {
-	id: string;
-	name: string;
-	status: string;
-	/** The skill has tasks to practise with. */
-	practicable: boolean;
-}
-
 export type StudyMode = 'check' | 'practice';
 
 export type StudyPage =
 	| {
 			state: 'start';
+			/** No session: the route sends this home, or shows why the start it was asked for was refused. */
 			course: { id: string; title: string };
-			taskCount: number;
-			/** How many proofs the course has: they are answered on the screen of the proofs. */
-			proofs: number;
-			skills: StartSkill[];
-			/** The exam date is near, or none is known: whether exam mode is offered, and why first. */
-			exam: { available: boolean; near: boolean };
-			/** A link from a skill page: practise this skill, or introduce it anyway. */
-			intent: {
-				mode: 'practice' | 'introduce';
-				skill: { id: string; name: string; practicable: boolean };
-			} | null;
 	  }
 	| {
 			state: 'mode';

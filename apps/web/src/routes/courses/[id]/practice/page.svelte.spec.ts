@@ -7,6 +7,9 @@ const data = (dueCount: number, strengthen: { id: string; name: string }[] = [])
 	dueCount,
 	dueMinutes: 12,
 	nextInDays: 2,
+	nothingDue: false,
+	exam: { available: true, near: false },
+	proofs: 0,
 	strengthen: strengthen.map((skill) => ({ ...skill, status: 'mastered', fragile: false }))
 });
 
@@ -25,6 +28,16 @@ describe('the practice hub', () => {
 		const button = screen.getByRole('button', { name: 'Review now' });
 		await expect.element(button).toBeDisabled();
 		await expect.element(button).toHaveAccessibleDescription(/Nothing is due right now/);
+	});
+
+	it('offers exam mode and the proofs, the preparation for the exam across the course', async () => {
+		const screen = await render(Page, { data: { ...data(0), proofs: 2 } } as never);
+		const exam = screen.getByRole('button', { name: 'Start an exam set' });
+		await expect.element(exam).toBeEnabled();
+		expect(new FormData(exam.element().closest('form')!).get('kind')).toBe('exam');
+		await expect
+			.element(screen.getByRole('link', { name: 'Open the proofs' }))
+			.toHaveAttribute('href', '/courses/c1/study/proof');
 	});
 
 	it('says so when the session was asked for after nothing was due any more', async () => {

@@ -2525,5 +2525,10 @@
 	"home_practice_to_path": "Back to the path",
 	"fix_lesson_report_hint": "A task seems wrong to you? After your answer, use “{action}”. A task you report does not come back in this lesson.",
 	"fix_practice_nothing_left": "There was nothing left to review just now.",
-	"fix_summary_back_practice": "Back to practice"
+	"fix_summary_back_practice": "Back to practice",
+	"fix_study_start_introduce": "Introductions start from the path: open the next lesson there.",
+	"fix_study_start_practice": "You can practise a skill on its own once you have passed its check on the path.",
+	"fix_study_start_check": "Only the people who build the course can check all of its tasks at once.",
+	"fix_skill_practise_locked": "Practice of this skill opens once you have passed its check on the path.",
+	"fix_practice_exam_text": "A set of checks drawn like the old exams, as many as your daily time holds."
 }

@@ -353,7 +353,7 @@
 			<Button href={resolve('/')}>{m.summary_done()}</Button>
 		{/if}
 		{#if summary.keepGoing}
-			<Button variant="secondary" href={resolve('/courses/[id]/study', { id: summary.course.id })}>
+			<Button variant="secondary" href={resolve('/courses/[id]', { id: summary.course.id })}>
 				{m.summary_keep_going()}
 			</Button>
 		{/if}

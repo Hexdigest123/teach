@@ -153,9 +153,9 @@ describe('the lesson path of a learner', () => {
 		);
 		// The chest went to the unit with most of the derived unit's skills: still open, paid once.
 		const moved = `unit:${units[0].id}:chest`;
-		expect(
-			(await listPathPasses(db, learnerId, courseId)).map((pass) => pass.nodeKey)
-		).toContain(moved);
+		expect((await listPathPasses(db, learnerId, courseId)).map((pass) => pass.nodeKey)).toContain(
+			moved
+		);
 		expect(nodeByKey(await loadPath(db, learnerId, courseId), moved)?.state).toBe('done');
 		expect(await applyChestXp(db, learnerId, courseId, moved)).toBe(0);
 		await rebuildGame(db, learnerId, { facts: { due: new Set(), introducible: new Set() } });
