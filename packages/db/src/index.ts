@@ -207,6 +207,7 @@ export {
 	lastAttemptTimes,
 	listActiveItemsWithSkill,
 	listActiveProofItems,
+	listSkillItemAnswers,
 	listSkillPassages,
 	listSkillPracticeItems,
 	loadComposerState,
@@ -218,6 +219,7 @@ export {
 export type {
 	ActiveItemRow,
 	ComposerState,
+	ItemAnswerRow,
 	PassageRow,
 	PracticeCandidateRow,
 	PracticeHistory,

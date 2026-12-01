@@ -12,6 +12,7 @@ import {
 	enrollment,
 	item,
 	itemSkill,
+	itemTemplate,
 	skill,
 	studySession,
 	xpEvent
@@ -87,42 +88,115 @@ export async function replacePlan(
 
 export interface PracticeCandidateRow {
 	itemId: string;
+	templateId: string;
 	expectedSeconds: number;
 	answerType: string;
+	purpose: 'practice' | 'check';
+	/** The kind the item states of itself (`params.kind`), when it states one. */
+	declaredKind: string | null;
+	skillKind: string;
 }
 
-/** The active items whose primary skill is the given one. */
+/**
+ * The tasks practice may draw for a skill: the active items whose primary skill it is, of a
+ * practice or a check template. Never a probe or a worked example (they have their own steps),
+ * a held-out item (it measures readiness) or an old exam task. Practice items come first.
+ */
 export async function listSkillPracticeItems(
 	db: Executor,
 	courseId: string,
 	skillId: string
 ): Promise<PracticeCandidateRow[]> {
-	return db
+	const rows = await db
 		.select({
 			itemId: item.id,
+			templateId: item.templateId,
 			expectedSeconds: item.expectedSeconds,
-			answerType: item.answerType
+			answerType: item.answerType,
+			purpose: itemTemplate.purpose,
+			declaredKind: sql<string | null>`${item.params} ->> 'kind'`,
+			skillKind: skill.kind
 		})
 		.from(item)
+		.innerJoin(itemTemplate, eq(itemTemplate.id, item.templateId))
 		.innerJoin(itemSkill, eq(itemSkill.itemId, item.id))
+		.innerJoin(skill, eq(skill.id, itemSkill.skillId))
 		.where(
 			and(
 				eq(item.courseId, courseId),
 				eq(item.status, 'active'),
 				// A proof is answered on its own screen, not in the task player.
 				ne(item.answerType, 'proof'),
+				inArray(itemTemplate.purpose, ['practice', 'check']),
+				eq(item.heldout, false),
+				ne(item.source, 'exam'),
 				eq(itemSkill.skillId, skillId),
 				eq(itemSkill.role, 'primary')
 			)
 		)
-		.orderBy(asc(item.createdAt), asc(item.id));
+		.orderBy(
+			sql`case when ${itemTemplate.purpose} = 'practice' then 0 else 1 end`,
+			asc(item.createdAt),
+			asc(item.id)
+		);
+	return rows.map((row) => ({ ...row, purpose: row.purpose as 'practice' | 'check' }));
+}
+
+export interface ItemAnswerRow {
+	itemId: string;
+	templateId: string;
+	answers: number;
+	successes: number;
+}
+
+/**
+ * How every item of a skill has gone for all learners: decided practice and check answers, and
+ * how many went well. A practice answer goes well when it is correct with at most the first
+ * hint, no revealed solution and no tutor before the answer; a check answer when it is correct.
+ * Aggregates only, for choosing the difficulty of practice.
+ */
+export async function listSkillItemAnswers(
+	db: Executor,
+	courseId: string,
+	skillId: string
+): Promise<ItemAnswerRow[]> {
+	const rows = await db
+		.select({
+			itemId: item.id,
+			templateId: item.templateId,
+			answers: sql<number>`count(${attempt.id})::int`,
+			successes: sql<number>`count(${attempt.id}) filter (where ${attempt.outcome} = 'correct' and (${attempt.mode} = 'check' or (${attempt.hintRung} <= 1 and not ${attempt.revealed} and not ${attempt.tutored})))::int`
+		})
+		.from(item)
+		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.leftJoin(
+			attempt,
+			and(
+				eq(attempt.itemId, item.id),
+				inArray(attempt.mode, ['practice', 'check']),
+				inArray(attempt.outcome, ['correct', 'incorrect', 'partial'])
+			)
+		)
+		.where(and(eq(item.courseId, courseId), eq(itemSkill.skillId, skillId)))
+		.groupBy(item.id, item.templateId);
+	return rows;
 }
 
 export interface PracticeHistory {
 	/** Items of the skill the learner has attempted in any mode. */
 	seen: Set<string>;
 	/** Practice attempts on the skill, oldest first, with what decides whether they went well. */
-	recent: { outcome: string; hintRung: number; revealed: boolean; answerType: string }[];
+	recent: {
+		itemId: string;
+		templateId: string;
+		outcome: string;
+		hintRung: number;
+		revealed: boolean;
+		tutored: boolean;
+		answerType: string;
+		declaredKind: string | null;
+		skillKind: string;
+	}[];
 }
 
 /** What the next practice task of a skill is chosen from: variants seen, and how it has been going. */
@@ -135,15 +209,20 @@ export async function loadPracticeHistory(
 	const rows = await db
 		.select({
 			itemId: attempt.itemId,
+			templateId: item.templateId,
 			mode: attempt.mode,
 			outcome: attempt.outcome,
 			hintRung: attempt.hintRung,
 			revealed: attempt.revealed,
-			answerType: item.answerType
+			tutored: attempt.tutored,
+			answerType: item.answerType,
+			declaredKind: sql<string | null>`${item.params} ->> 'kind'`,
+			skillKind: skill.kind
 		})
 		.from(attempt)
 		.innerJoin(item, eq(item.id, attempt.itemId))
 		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
+		.innerJoin(skill, eq(skill.id, itemSkill.skillId))
 		.where(
 			and(
 				eq(attempt.userId, userId),
@@ -156,11 +235,16 @@ export async function loadPracticeHistory(
 		seen: new Set(rows.map((row) => row.itemId)),
 		recent: rows
 			.filter((row) => row.mode === 'practice')
-			.map(({ outcome, hintRung, revealed, answerType }) => ({
-				outcome,
-				hintRung,
-				revealed,
-				answerType
+			.map((row) => ({
+				itemId: row.itemId,
+				templateId: row.templateId,
+				outcome: row.outcome,
+				hintRung: row.hintRung,
+				revealed: row.revealed,
+				tutored: row.tutored,
+				answerType: row.answerType,
+				declaredKind: row.declaredKind,
+				skillKind: row.skillKind
 			}))
 	};
 }
