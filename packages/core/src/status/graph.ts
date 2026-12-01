@@ -1,6 +1,6 @@
+import type { PolicyParams } from '../policy';
 import { prerequisiteStatuses, type ExpertiseLevel, type LearnerStatus } from './types';
 import type { SkillFold } from './fold';
-import { MAX_LEVEL_SHIFT } from './fold';
 
 /** A `requires` edge: `from` must be known before `to` is introduced. */
 export interface RequiresEdge {
@@ -75,20 +75,34 @@ export interface EffectiveSkill {
 }
 
 /**
+ * A skill whose own log lets the skills it requires be inferred. Rules 1: provisional,
+ * consolidating or mastered. Rules 2: a provisional skill only when it is not fragile (correct but
+ * not confident has no effect on neighbours, docs/03), and consolidating or mastered.
+ */
+export function supportsInference(
+	fold: Pick<SkillFold, 'status' | 'fragile'> | undefined,
+	policy: Pick<PolicyParams, 'status'>
+): boolean {
+	const status = fold?.status ?? 'unseen';
+	if (!prerequisiteStatuses.includes(status)) return false;
+	return policy.status.rules === 1 || status !== 'provisional' || !fold!.fragile;
+}
+
+/**
  * The status of every skill including inference: an untested skill (no attempt at all) that a
- * provisional, consolidating or mastered skill requires, directly or through other skills, is
+ * skill supporting inference (`supportsInference`) requires, directly or through other skills, is
  * `provisional`. A confirmation check that fails puts the harder skill back to `unseen` in its
  * own fold, so the inference disappears with no extra rule.
  */
 export function effectiveStatuses(
 	folds: ReadonlyMap<string, SkillFold>,
-	graph: SkillGraph
+	graph: SkillGraph,
+	policy: Pick<PolicyParams, 'status'>
 ): Map<string, EffectiveSkill> {
 	const result = new Map<string, EffectiveSkill>();
 	const supported = new Set<string>();
 	for (const id of graph.skills) {
-		const status = folds.get(id)?.status ?? 'unseen';
-		if (prerequisiteStatuses.includes(status)) {
+		if (supportsInference(folds.get(id), policy)) {
 			for (const ancestor of ancestorsOf(graph, id)) supported.add(ancestor);
 		}
 	}
@@ -133,8 +147,8 @@ export function canIntroduce(
 /**
  * The introduction format. Novice: the skill is not known and its prerequisites are not all
  * known, or it has none. Intermediate: prerequisites known, skill not. Advanced: the skill is at
- * least provisional. Two correct hint-free practice attempts in a row move it up one step, two
- * failures move it down, as far as the fold records.
+ * least provisional. Hint-free practice results in a row move it (`policy.expertise`), as far as
+ * the fold records; the fold keeps the shift within `expertise.max_level_shift`.
  */
 export function expertiseOf(
 	graph: SkillGraph,
@@ -149,7 +163,7 @@ export function expertiseOf(
 		const needs = graph.prerequisites.get(id) ?? [];
 		base = needs.length > 0 && prerequisitesMet(graph, statuses, id) ? 1 : 0;
 	}
-	const shift = Math.max(-MAX_LEVEL_SHIFT, Math.min(MAX_LEVEL_SHIFT, fold?.levelShift ?? 0));
+	const shift = fold?.levelShift ?? 0;
 	const level = Math.max(0, Math.min(2, base + shift));
 	return (['novice', 'intermediate', 'advanced'] as const)[level]!;
 }

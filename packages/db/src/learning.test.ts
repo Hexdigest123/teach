@@ -3,6 +3,7 @@ import {
 	POLICY_V1,
 	POLICY_V1_STORED,
 	POLICY_V2,
+	POLICY_V2_STORED,
 	toClientItem,
 	type ServerItem
 } from '@teach/core';
@@ -119,7 +120,7 @@ describe('learning tables', () => {
 			const [stored] = await db
 				.execute<{ params: unknown }>(sql`select params from policy where version = 2`)
 				.then((result) => result.rows);
-			expect(stored?.params).toEqual(POLICY_V2);
+			expect(stored?.params).toEqual(POLICY_V2_STORED);
 			expect((await getPolicy(db, 2))?.params).toEqual(POLICY_V2);
 		});
 

@@ -26,6 +26,8 @@ export function attempt(overrides: Partial<LogAttempt> & { day?: number } = {}):
 		localDay: utcDay(submittedAt),
 		itemLevel: 'apply',
 		expectedSeconds: 60,
+		tutored: false,
+		skipped: false,
 		...rest
 	};
 }

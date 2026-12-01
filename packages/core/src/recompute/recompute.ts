@@ -85,10 +85,11 @@ export const courseGraph = (course: CourseSnapshot): SkillGraph =>
 /** The rows of `skill_state` for a set of folds. Skills with no evidence and no status get none. */
 export function buildStates(
 	folds: ReadonlyMap<string, SkillFold>,
-	course: CourseSnapshot
+	course: CourseSnapshot,
+	policy: Pick<PolicyParams, 'status'>
 ): CourseState {
 	const graph = courseGraph(course);
-	const effective = effectiveStatuses(folds, graph);
+	const effective = effectiveStatuses(folds, graph, policy);
 	const states = new Map<string, SkillStateRecord>();
 	for (const skillId of graph.skills) {
 		const fold = folds.get(skillId) ?? emptyFold();
@@ -142,7 +143,7 @@ export function recomputeCourse(
 		for (const review of derived.reviews) reviews.push({ ...review, skillId: skill.id });
 	}
 	reviews.sort((a, b) => a.reviewedAt - b.reviewedAt || (a.attemptId < b.attemptId ? -1 : 1));
-	return { ...buildStates(folds, course), reviews };
+	return { ...buildStates(folds, course, policy), reviews };
 }
 
 export interface Applied extends CourseState {
@@ -183,7 +184,7 @@ export function applyAttempt(input: {
 		folds.set(attempt.skillId, derived.fold);
 		rebuilt = derived.reviews.map((r) => ({ ...r, skillId: attempt.skillId }));
 	}
-	return { ...buildStates(folds, course), review, rebuilt };
+	return { ...buildStates(folds, course, policy), review, rebuilt };
 }
 
 /** JSON with the keys of every object in order: a stored `jsonb` value does not keep its key order. */

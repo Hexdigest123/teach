@@ -87,6 +87,7 @@ export {
 	POLICY_V1_STORED,
 	POLICY_V1_VERSION,
 	POLICY_V2,
+	POLICY_V2_STORED,
 	POLICY_V2_VERSION
 } from './policy';
 export type { PolicyParams } from './policy';

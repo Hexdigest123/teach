@@ -21,6 +21,7 @@ import { and, asc, eq, inArray, isNotNull, lte, ne, notInArray, sql } from 'driz
 import type { Db, Executor } from '../client';
 import {
 	attempt,
+	course,
 	item,
 	itemSkill,
 	itemTemplate,
@@ -30,8 +31,9 @@ import {
 	user
 } from '../schema';
 import { findAttempt, resolveAttempt, type ResolvedAttempt } from './attempt';
+import { courseSettingsFor } from './enrollment';
 import { LearningError } from './learning-error';
-import { getLatestPolicy, getPolicy } from './policy';
+import { getPolicy } from './policy';
 
 export type SkillStateRow = typeof skillState.$inferSelect;
 export type ReviewLogRow = typeof reviewLog.$inferSelect;
@@ -81,8 +83,8 @@ const fromRecord = (
 	policyVersion
 });
 
-/** The stored states of one learner in one course. */
-export async function listSkillStates(
+/** The stored rows of one learner in one course, as they are, whatever policy they stand under. */
+async function selectSkillStates(
 	db: Executor,
 	userId: string,
 	courseId: string
@@ -92,6 +94,40 @@ export async function listSkillStates(
 		.from(skillState)
 		.where(and(eq(skillState.userId, userId), eq(skillState.courseId, courseId)))
 		.orderBy(asc(skillState.skillId));
+}
+
+/** The policy version the learners of a course are judged under. */
+export async function coursePolicyVersion(db: Executor, courseId: string): Promise<number> {
+	const [row] = await db
+		.select({ policyVersion: course.policyVersion })
+		.from(course)
+		.where(eq(course.id, courseId))
+		.limit(1);
+	if (!row) throw new LearningError('not_found', 'course not found');
+	return row.policyVersion;
+}
+
+/**
+ * The states of one learner in one course. Rows that stand under another policy version than the
+ * course's (after a change of the course's policy) are rebuilt from the log first, with the
+ * learner's enrolment settings and the graph, so that no reader sees a state of an old policy.
+ */
+export async function listSkillStates(
+	db: Executor,
+	userId: string,
+	courseId: string
+): Promise<SkillStateRow[]> {
+	const rows = await selectSkillStates(db, userId, courseId);
+	if (rows.length === 0) return rows;
+	const version = await coursePolicyVersion(db, courseId);
+	if (rows.every((row) => row.policyVersion === version)) return rows;
+	await rebuildSkillStates(db, {
+		userId,
+		courseId,
+		settings: await courseSettingsFor(db, userId, courseId),
+		policyVersion: version
+	});
+	return selectSkillStates(db, userId, courseId);
 }
 
 export async function findSkillState(
@@ -115,6 +151,8 @@ export async function listDueSkillStates(
 	until: Date,
 	limit = 200
 ): Promise<SkillStateRow[]> {
+	// Rebuilds rows of another policy version first, like every reader.
+	await listSkillStates(db, userId, courseId);
 	return db
 		.select()
 		.from(skillState)
@@ -217,6 +255,8 @@ export async function loadSkillLog(db: Executor, filter: LogFilter): Promise<Log
 			confidence: attempt.confidence,
 			hintRung: attempt.hintRung,
 			revealed: attempt.revealed,
+			tutored: attempt.tutored,
+			skipped: sql<boolean>`coalesce((${attempt.answer} ->> 'skipped')::boolean, false)`,
 			durationMs: attempt.durationMs,
 			submittedAt: attempt.submittedAt,
 			skillId: itemSkill.skillId,
@@ -245,7 +285,9 @@ export async function loadSkillLog(db: Executor, filter: LogFilter): Promise<Log
 		submittedAt: row.submittedAt,
 		localDay: dayInZone(row.submittedAt, row.timeZone),
 		itemLevel: row.itemLevel,
-		expectedSeconds: row.expectedSeconds
+		expectedSeconds: row.expectedSeconds,
+		tutored: row.tutored,
+		skipped: row.skipped === true
 	}));
 }
 
@@ -328,8 +370,10 @@ async function insertReviews(
 		.onConflictDoNothing({ target: reviewLog.attemptId });
 }
 
-async function policyFor(db: Executor, version?: number) {
-	const row = version === undefined ? await getLatestPolicy(db) : await getPolicy(db, version);
+/** The policy of the course, or the version asked for. Never the newest policy by default. */
+async function policyFor(db: Executor, courseId: string, version?: number) {
+	const wanted = version ?? (await coursePolicyVersion(db, courseId));
+	const row = await getPolicy(db, wanted);
 	if (!row) throw new LearningError('policy_missing', 'the policy is missing');
 	return { version: row.version, params: row.params as PolicyParams };
 }
@@ -342,7 +386,7 @@ export interface RebuildResult {
 
 /**
  * Rebuilds the derived state of a learner in a course from the attempt log under a policy
- * version (the newest by default): the recompute job for a policy change, an accepted appeal or a
+ * version (the course's by default): the recompute job for a policy change, an accepted appeal or a
  * change of the exam date. Replaces the rows of `skill_state` and the review log of the course.
  * Reads the attempts and the policy only: nothing of the game layer.
  */
@@ -356,7 +400,7 @@ export async function rebuildSkillStates(
 	}
 ): Promise<RebuildResult> {
 	return db.transaction(async (tx) => {
-		const policy = await policyFor(tx, input.policyVersion);
+		const policy = await policyFor(tx, input.courseId, input.policyVersion);
 		const course = await loadCourseSnapshot(tx, input.courseId, input.settings);
 		const log = await loadSkillLog(tx, { userId: input.userId, courseId: input.courseId });
 		const result = recomputeCourse(log, course, policy.params);
@@ -406,11 +450,11 @@ export async function checkSkillStates(
 		policyVersion?: number;
 	}
 ): Promise<ConsistencyReport> {
-	const policy = await policyFor(db, input.policyVersion);
+	const policy = await policyFor(db, input.courseId, input.policyVersion);
 	const course = await loadCourseSnapshot(db, input.courseId, input.settings);
 	const log = await loadSkillLog(db, { userId: input.userId, courseId: input.courseId });
 	const rebuilt = recomputeCourse(log, course, policy.params);
-	const rows = await listSkillStates(db, input.userId, input.courseId);
+	const rows = await selectSkillStates(db, input.userId, input.courseId);
 	const logged = await db
 		.select({ attemptId: reviewLog.attemptId })
 		.from(reviewLog)
@@ -450,7 +494,7 @@ export async function resolveAttemptAndUpdateState(
 	return db.transaction(async (tx) => {
 		const current = await findAttempt(tx, attemptId);
 		if (!current) throw new LearningError('not_found', 'attempt not found');
-		const policy = await policyFor(tx);
+		const policy = await policyFor(tx, current.courseId);
 		const course = await loadCourseSnapshot(tx, current.courseId, options.settings);
 		const [own] = await loadSkillLog(tx, {
 			userId: current.userId,
@@ -493,7 +537,7 @@ export async function resolveAttemptAndUpdateState(
 		});
 		if (!own) return { ...resolved, state: null };
 
-		const rows = await listSkillStates(tx, current.userId, current.courseId);
+		const rows = await selectSkillStates(tx, current.userId, current.courseId);
 		const stale = rows.some((row) => row.policyVersion !== policy.version);
 		if (stale || options.correction) {
 			const rebuilt = await rebuildSkillStates(tx, {
@@ -573,7 +617,7 @@ export interface RecomputeJobInput {
 	userId?: string;
 	/** `rebuild` writes; `check` reports differences and writes nothing. */
 	mode: 'rebuild' | 'check';
-	/** The policy version to derive under; the newest by default. */
+	/** The policy version to derive under; the course's by default. */
 	policyVersion?: number;
 	/** The enrolment settings of a learner (exam date, retention) and the graph. */
 	settingsFor?: (userId: string) => Promise<CourseSettings> | CourseSettings;
@@ -624,7 +668,8 @@ export async function runRecomputeJob(
 			if (
 				report.differences.length > 0 ||
 				report.missingReviews.length > 0 ||
-				report.extraReviews.length > 0
+				report.extraReviews.length > 0 ||
+				report.otherPolicyRows > 0
 			) {
 				result.inconsistent.push({ userId, report });
 			}

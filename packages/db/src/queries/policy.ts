@@ -18,7 +18,7 @@ export async function insertPolicy(db: Executor, row: NewPolicy): Promise<void> 
 
 /** A stored row with every key of its parameters present (see `normalizePolicy`). */
 const normalized = (row: Policy | undefined): Policy | undefined =>
-	row && { ...row, params: normalizePolicy(row.params) };
+	row && { ...row, params: normalizePolicy(row.params, row.version) };
 
 export async function getLatestPolicy(db: Executor): Promise<Policy | undefined> {
 	const rows = await db.select().from(policy).orderBy(desc(policy.version)).limit(1);

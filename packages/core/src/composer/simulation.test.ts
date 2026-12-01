@@ -116,7 +116,9 @@ function simulate(options: {
 			submittedAt: new Date(at),
 			localDay: utcDay(at),
 			itemLevel: variant % 2 === 0 ? 'apply' : 'recall',
-			expectedSeconds: 60
+			expectedSeconds: 60,
+			tutored: false,
+			skipped: false
 		};
 		log.push(a);
 		const applied = applyAttempt({

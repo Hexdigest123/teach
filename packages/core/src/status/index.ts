@@ -9,8 +9,8 @@ export {
 	gradeOf,
 	isInOrder,
 	masteryPassed,
-	DURATION_WINDOW,
-	MAX_LEVEL_SHIFT
+	algorithmOf,
+	countsAsProbe
 } from './fold';
 export type { Derived, Evidence, Folded, PracticeEntry, ReviewEvent, SkillFold } from './fold';
 export {
@@ -20,7 +20,8 @@ export {
 	effectiveStatuses,
 	expertiseOf,
 	makeGraph,
-	prerequisitesMet
+	prerequisitesMet,
+	supportsInference
 } from './graph';
 export type { EffectiveSkill, RequiresEdge, SkillGraph } from './graph';
 export {

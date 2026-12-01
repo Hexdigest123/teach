@@ -158,6 +158,7 @@ export {
 export type { NewSkill, Skill } from './queries/skill';
 export {
 	checkSkillStates,
+	coursePolicyVersion,
 	findSkillState,
 	listDueSkillStates,
 	listReviewLog,

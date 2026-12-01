@@ -45,6 +45,10 @@ export interface LogAttempt {
 	itemLevel: TargetLevel | null;
 	/** The template's estimate of the time a task takes. */
 	expectedSeconds: number | null;
+	/** The tutor was asked before the answer was sent (practice). */
+	tutored: boolean;
+	/** The learner skipped the task; its verdict is incorrect. */
+	skipped: boolean;
 }
 
 /**

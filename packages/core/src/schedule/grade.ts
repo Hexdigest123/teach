@@ -34,20 +34,27 @@ export function expectedSeconds(
  * The FSRS grade of a check, from docs/03-learning-design.md. Only facts feed it. Null means no
  * update: an inconclusive outcome says nothing, a pending one is not resolved yet.
  *
- * An incorrect, a skipped and a partial answer are Again: the answer was not right. A correct
- * answer is Hard when the learner was unsure or slow, Easy when certain and fast, Good otherwise.
+ * An incorrect, a skipped and a partial answer are Again: the answer was not right. With
+ * `schedule.grading` `binary` a correct answer is Good and nothing else. With `graded` a correct
+ * answer is Hard when the learner was unsure or slow, Easy when certain and fast, Good otherwise;
+ * under the status rules 2 an answer without a stated confidence counts as unsure (a missing
+ * confidence is never high), under rules 1 it did not.
  */
 export function gradeCheck(
 	input: GradeInput,
-	policy: Pick<PolicyParams, 'schedule'>
+	policy: Pick<PolicyParams, 'schedule' | 'status'>
 ): FsrsGrade | null {
 	if (input.outcome === 'inconclusive' || input.outcome === 'pending') return null;
 	if (input.outcome !== 'correct') return 1;
 	const { schedule } = policy;
+	if (schedule.grading === 'binary') return 3;
 	const seconds = input.durationMs === null ? null : input.durationMs / 1000;
 	const expected = input.expectedSeconds;
 	const known = seconds !== null && expected !== null && expected > 0;
-	const unsure = input.confidence !== null && input.confidence <= schedule.hard_confidence_max;
+	const unsure =
+		input.confidence === null
+			? policy.status.rules !== 1
+			: input.confidence <= schedule.hard_confidence_max;
 	const slow = known && seconds > schedule.hard_time_factor * expected;
 	if (unsure || slow) return 2;
 	const certain = input.confidence === 4;

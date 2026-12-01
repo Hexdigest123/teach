@@ -301,7 +301,8 @@ describe('prerequisite gate and inference', () => {
 	it('infers prerequisites of a skill known from the diagnosis', () => {
 		const statuses = effectiveStatuses(
 			folds([attempt({ skillId: 'c', mode: 'diagnose', day: 0 })]),
-			graph
+			graph,
+			POLICY_V1
 		);
 		expect(statuses.get('c')).toEqual({ status: 'provisional', inferred: false });
 		expect(statuses.get('b')).toEqual({ status: 'provisional', inferred: true });
@@ -314,7 +315,7 @@ describe('prerequisite gate and inference', () => {
 			attempt({ skillId: 'c', mode: 'diagnose', day: 0 }),
 			attempt({ skillId: 'c', day: 1, outcome: 'incorrect' })
 		];
-		const statuses = effectiveStatuses(folds(log), graph);
+		const statuses = effectiveStatuses(folds(log), graph, POLICY_V1);
 		expect(statuses.get('b')?.status).toBe('unseen');
 		expect(statuses.get('a')?.status).toBe('unseen');
 	});
@@ -324,38 +325,41 @@ describe('prerequisite gate and inference', () => {
 			attempt({ skillId: 'b', mode: 'diagnose', outcome: 'incorrect', day: 0 }),
 			attempt({ skillId: 'c', mode: 'diagnose', day: 0 })
 		];
-		expect(effectiveStatuses(folds(log), graph).get('b')?.status).toBe('unseen');
+		expect(effectiveStatuses(folds(log), graph, POLICY_V1).get('b')?.status).toBe('unseen');
 	});
 
 	it('introduces a skill only when its prerequisites are at least provisional', () => {
-		const none = effectiveStatuses(folds([]), graph);
+		const none = effectiveStatuses(folds([]), graph, POLICY_V1);
 		expect(canIntroduce(graph, none, 'a')).toBe(true);
 		expect(canIntroduce(graph, none, 'b')).toBe(false);
 		const learning = effectiveStatuses(
 			folds([attempt({ skillId: 'a', mode: 'introduce', day: 0 })]),
-			graph
+			graph,
+			POLICY_V1
 		);
 		expect(canIntroduce(graph, learning, 'b')).toBe(false);
 		const known = effectiveStatuses(
 			folds([attempt({ skillId: 'a', mode: 'diagnose', day: 0 })]),
-			graph
+			graph,
+			POLICY_V1
 		);
 		expect(canIntroduce(graph, known, 'b')).toBe(true);
 		expect(canIntroduce(graph, known, 'a')).toBe(false);
 	});
 
 	it('lets a single override lift the gate', () => {
-		const none = effectiveStatuses(folds([]), graph);
+		const none = effectiveStatuses(folds([]), graph, POLICY_V1);
 		expect(canIntroduce(graph, none, 'c', new Set(['c']))).toBe(true);
 		expect(canIntroduce(graph, none, 'b', new Set(['c']))).toBe(false);
 	});
 
 	it('sets the expertise level and moves it with hint-free practice', () => {
-		const none = effectiveStatuses(folds([]), graph);
+		const none = effectiveStatuses(folds([]), graph, POLICY_V1);
 		expect(expertiseOf(graph, none, 'a', undefined)).toBe('novice');
 		const known = effectiveStatuses(
 			folds([attempt({ skillId: 'a', mode: 'diagnose', day: 0 })]),
-			graph
+			graph,
+			POLICY_V1
 		);
 		expect(expertiseOf(graph, known, 'b', undefined)).toBe('intermediate');
 		expect(expertiseOf(graph, known, 'a', undefined)).toBe('advanced');

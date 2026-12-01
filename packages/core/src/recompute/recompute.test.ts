@@ -89,7 +89,9 @@ const toLog = (drafts: Draft[]): LogAttempt[] =>
 			submittedAt,
 			localDay: utcDay(submittedAt),
 			itemLevel: d.level,
-			expectedSeconds: 60
+			expectedSeconds: 60,
+			tutored: false,
+			skipped: false
 		};
 	});
 
@@ -522,7 +524,9 @@ describe('recompute job logic', () => {
 				submittedAt,
 				localDay: utcDay(submittedAt),
 				itemLevel: 'apply',
-				expectedSeconds: 60
+				expectedSeconds: 60,
+				tutored: false,
+				skipped: false
 			});
 		}
 		return out;

@@ -11,6 +11,17 @@ import type { VerdictSource } from './learning';
 export interface PolicyParams {
 	schema_version: number;
 	[key: string]: unknown;
+	/**
+	 * The rules of status derivation. `1`: as built in M6, kept so that a log judged under version
+	 * 1 replays to the same states. `2`: with the corrections of the research review of 2026-12-01
+	 * (docs/03, "As built in the research review"): a check on a learning skill counts, a correct
+	 * check on an unseen skill makes it provisional, inference comes only from a sure skill, the gap
+	 * rule near an exam reads the schedule's own cap, a probe counts only with a deterministic
+	 * verdict, and a missing confidence never counts as high.
+	 */
+	status: {
+		rules: 1 | 2;
+	};
 	/** Learning to consolidating, counted over practice attempts without a revealed solution. */
 	entry_gate: {
 		min_attempts: number;
@@ -208,6 +219,7 @@ export const POLICY_V1_STORED = {
 /** Version 1 with every key: the stored row plus what version 1 did where the row says nothing. */
 export const POLICY_V1: PolicyParams = {
 	...POLICY_V1_STORED,
+	status: { rules: 1 },
 	mastery: { ...POLICY_V1_STORED.mastery, failures_to_demote: 1 },
 	schedule: { ...POLICY_V1_STORED.schedule, grading: 'graded', duration_window: 25 },
 	expertise: { shift_after: 2, max_level_shift: 2 },
@@ -243,6 +255,7 @@ export const POLICY_V2_VERSION = 2;
 export const POLICY_V2: PolicyParams = {
 	...POLICY_V1,
 	schema_version: 1,
+	status: { rules: 2 },
 	mastery: { ...POLICY_V1.mastery, failures_to_demote: 2 },
 	schedule: { ...POLICY_V1.schedule, algorithm: 'fsrs-6', grading: 'binary' },
 	diagnosis: {
@@ -258,21 +271,40 @@ export const POLICY_V2: PolicyParams = {
 	readiness: { ...POLICY_V1.readiness, min_sittings_to_calibrate: 2 }
 };
 
+/**
+ * Version 2 as migration 0021 stored it: without `status`, which was added after the row was
+ * written. `normalizePolicy` fills it from `POLICY_V2`, so the stored row keeps version 2's rules.
+ */
+export const POLICY_V2_STORED: Record<string, unknown> = Object.fromEntries(
+	Object.entries(POLICY_V2).filter(([key]) => key !== 'status')
+);
+
 /** The policy a new course is judged under. */
 export const CURRENT_POLICY_VERSION = POLICY_V2_VERSION;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The constant of each version, which fills the keys a stored row of that version lacks. */
+const POLICY_DEFAULTS: readonly (readonly [number, PolicyParams])[] = [
+	[POLICY_V2_VERSION, POLICY_V2],
+	[POLICY_V1_VERSION, POLICY_V1]
+];
+
 /**
  * The parameters of a stored policy row with every key present: a section or key the row lacks
- * takes the value version 1 had, so a row written before a key existed keeps its behaviour.
- * Every reader of the `policy` table goes through this.
+ * takes the value its version had in code (version 1's for version 1 and for an unknown version
+ * below 2, version 2's from version 2 on), so a row written before a key existed keeps its
+ * behaviour. Every reader of the `policy` table goes through this.
  */
-export function normalizePolicy(stored: unknown): PolicyParams {
+export function normalizePolicy(
+	stored: unknown,
+	version: number = POLICY_V1_VERSION
+): PolicyParams {
+	const defaults = POLICY_DEFAULTS.find(([since]) => version >= since)?.[1] ?? POLICY_V1;
 	const row = isRecord(stored) ? stored : {};
-	const result: Record<string, unknown> = { ...POLICY_V1, ...row };
-	for (const [key, base] of Object.entries(POLICY_V1)) {
+	const result: Record<string, unknown> = { ...defaults, ...row };
+	for (const [key, base] of Object.entries(defaults)) {
 		const value = row[key];
 		if (isRecord(base) && isRecord(value)) result[key] = { ...base, ...value };
 	}

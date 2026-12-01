@@ -7,6 +7,7 @@ import {
 	POLICY_V1_STORED,
 	POLICY_V1_VERSION,
 	POLICY_V2,
+	POLICY_V2_STORED,
 	POLICY_V2_VERSION
 } from './policy';
 
@@ -112,6 +113,13 @@ describe('normalizePolicy', () => {
 		expect(POLICY_V1.diagnosis.wrong_to_block).toBe(1);
 		expect(POLICY_V1.practice.window).toBe(6);
 		expect(POLICY_V1.relearning.max_tasks).toBe(0);
+	});
+
+	it('fills a key a version 2 row lacks with version 2 behaviour, not version 1', () => {
+		expect(POLICY_V2_STORED.status).toBeUndefined();
+		expect(normalizePolicy(POLICY_V2_STORED, 2)).toEqual(POLICY_V2);
+		expect(normalizePolicy(POLICY_V2_STORED, 2).status.rules).toBe(2);
+		expect(normalizePolicy(POLICY_V1_STORED, 1).status.rules).toBe(1);
 	});
 
 	it('leaves a complete row as it is', () => {

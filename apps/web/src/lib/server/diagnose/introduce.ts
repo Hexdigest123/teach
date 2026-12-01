@@ -9,6 +9,7 @@ import {
 	prerequisitesMet,
 	type ExpertiseLevel,
 	type IntroStep,
+	type PolicyParams,
 	type RequiresEdge,
 	type SkillFold,
 	type SkillGraph
@@ -17,6 +18,7 @@ import {
 	endStudySession,
 	findServerItem,
 	findSessionItemAttempt,
+	getPolicy,
 	listApprovedRequires,
 	listAttemptedItemIds,
 	listItemUses,
@@ -94,13 +96,15 @@ async function loadContext(deps: IntroduceDeps, user: { id: string }, courseId: 
 	);
 	const rows = await listSkillStates(db, user.id, course.id);
 	const folds = new Map(rows.map((row) => [row.skillId, row.counters]));
+	const policy = await getPolicy(db, course.policyVersion);
+	if (!policy) error(500, 'The policy of the course is missing');
 	const context: Context = {
 		course: { id: course.id, title: course.title, locale: course.locale },
 		graph,
 		edges,
 		names: new Map(skills.map((skill) => [skill.id, skill.name])),
 		folds,
-		statuses: effectiveStatuses(folds, graph),
+		statuses: effectiveStatuses(folds, graph, policy.params as PolicyParams),
 		examDate: membership.examDate
 	};
 	return context;

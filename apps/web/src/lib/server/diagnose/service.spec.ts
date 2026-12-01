@@ -1,5 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
-import { effectiveStatuses, makeGraph } from '@teach/core';
+import { effectiveStatuses, makeGraph, POLICY_V2 } from '@teach/core';
 import {
 	checkSkillStates,
 	listSessionAttempts,
@@ -196,7 +196,7 @@ describe('the diagnosis on the seeded course', () => {
 			{ from: skillIds.algebra, to: skillIds.matrices }
 		];
 		const graph = makeGraph(Object.values(skillIds), chain);
-		const effective = effectiveStatuses(folds, graph);
+		const effective = effectiveStatuses(folds, graph, POLICY_V2);
 		expect(effective.get(skillIds.arithmetic)?.status).toBe('provisional');
 		expect(effective.get(skillIds.algebra)?.status).toBe('provisional');
 		expect(effective.get(skillIds.sets)?.status).toBe('unseen');

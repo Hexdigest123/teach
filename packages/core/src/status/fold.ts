@@ -6,16 +6,13 @@ import {
 	reviewCard,
 	scheduleParams,
 	dayDistance,
+	examCapDays,
 	ALGORITHM,
+	DAY_MS,
 	type FsrsGrade,
 	type SerialCard
 } from '../schedule';
 import { compareAttempts, type LearnerStatus, type LogAttempt, type SkillContext } from './types';
-
-/** Own check durations kept for the median that replaces the template's estimate. */
-export const DURATION_WINDOW = 25;
-/** The expertise level moves by at most this many steps from where the diagnosis put it. */
-export const MAX_LEVEL_SHIFT = 2;
 
 const levelRank: Record<TargetLevel, number> = { recall: 0, apply: 1, analyse: 2 };
 
@@ -33,6 +30,9 @@ export interface Evidence {
 	lastCorrectDay: string | null;
 	prevCorrectDay: string | null;
 	lastCorrectConfidence: number | null;
+	/** When the last and the one before the last correct check were taken, in milliseconds. */
+	lastCorrectAt?: number | null;
+	prevCorrectAt?: number | null;
 }
 
 /**
@@ -65,6 +65,8 @@ export interface SkillFold {
 	card: SerialCard | null;
 	/** The ordinary checks that fed the schedule, for the "self-assessed" marker. */
 	selfAssessedChecks: number;
+	/** Counted checks failed in a row since the last correct one (`mastery.failures_to_demote`). */
+	failedInRow?: number;
 }
 
 const emptyEvidence = (): Evidence => ({
@@ -74,7 +76,9 @@ const emptyEvidence = (): Evidence => ({
 	atTarget: false,
 	lastCorrectDay: null,
 	prevCorrectDay: null,
-	lastCorrectConfidence: null
+	lastCorrectConfidence: null,
+	lastCorrectAt: null,
+	prevCorrectAt: null
 });
 
 export const emptyFold = (): SkillFold => ({
@@ -92,7 +96,8 @@ export const emptyFold = (): SkillFold => ({
 	levelShift: 0,
 	durations: [],
 	card: null,
-	selfAssessedChecks: 0
+	selfAssessedChecks: 0,
+	failedInRow: 0
 });
 
 /** One scheduled review, written to the review log by the caller. */
@@ -123,14 +128,33 @@ export function countsAsCheck(
 	return deterministicSources(policy).includes(a.outcomeSource);
 }
 
-/** A practice attempt that counts toward the entry gate: no revealed solution, at most hint rung 1. */
+/**
+ * A practice attempt that counts toward the entry gate: no revealed solution, at most hint rung 1,
+ * and no tutor conversation before the answer was sent.
+ */
 export function countsAsPractice(a: LogAttempt, policy: Pick<PolicyParams, 'entry_gate'>): boolean {
 	return (
 		a.mode === 'practice' &&
 		conclusive(a) &&
 		!a.revealed &&
+		!a.tutored &&
 		a.hintRung <= policy.entry_gate.max_hint_rung
 	);
+}
+
+/**
+ * A probe answer that counts (makes an unseen skill provisional). Rules 1: any conclusive verdict.
+ * Rules 2: only a verdict that would count on a check, a deterministic one or, on a self-assessed
+ * skill, `ai+self`.
+ */
+export function countsAsProbe(
+	a: LogAttempt,
+	policy: Pick<PolicyParams, 'resolution' | 'status'>,
+	context: Pick<SkillContext, 'selfAssessed'>
+): boolean {
+	if (a.mode !== 'diagnose' || !conclusive(a)) return false;
+	if (policy.status.rules === 1) return true;
+	return countsAsCheck({ ...a, mode: 'check' }, policy, context);
 }
 
 /** Learning to consolidating. The caller has appended the attempt to `practice` already. */
@@ -146,18 +170,30 @@ export function entryGatePassed(
 	return new Set(correct.map((entry) => entry.item)).size >= gate.min_variants;
 }
 
+/** A missing confidence is never high. */
 const isHigh = (confidence: number | null, policy: Pick<PolicyParams, 'mastery'>) =>
 	confidence !== null && confidence >= policy.mastery.high_confidence;
+
+/**
+ * A correct answer is fragile when its confidence is not high. Rules 1 left an answer without a
+ * confidence sure; rules 2 counts a missing confidence as low.
+ */
+const isFragile = (confidence: number | null, policy: Pick<PolicyParams, 'mastery' | 'status'>) =>
+	policy.status.rules === 1
+		? confidence !== null && !isHigh(confidence, policy)
+		: !isHigh(confidence, policy);
 
 /**
  * Consolidating to mastered, over the evidence since the last failed check. The gap rule: the
  * latest correct check came at least `min_gap_days` after the previous one, or, when the exam is
  * closer than that, after the longest wait the schedule allowed (the days up to the eve of the
- * exam, and at least one day).
+ * exam, and at least one day). Rules 1 counts that wait from the learner's local day to the exam
+ * date; rules 2 takes the cap the schedule applied at the previous correct check and compares it
+ * with the gap in the schedule's own days (UTC calendar days between the two reviews).
  */
 export function masteryPassed(
 	evidence: Evidence,
-	policy: Pick<PolicyParams, 'mastery'>,
+	policy: Pick<PolicyParams, 'mastery' | 'status'>,
 	context: Pick<SkillContext, 'examDate'>
 ): boolean {
 	const rule = policy.mastery;
@@ -168,12 +204,45 @@ export function masteryPassed(
 	if (!isHigh(evidence.lastCorrectConfidence, policy)) return false;
 	const { lastCorrectDay, prevCorrectDay } = evidence;
 	if (lastCorrectDay === null || prevCorrectDay === null) return false;
+	const { prevCorrectAt, lastCorrectAt } = evidence;
+	if (
+		policy.status.rules !== 1 &&
+		context.examDate !== null &&
+		prevCorrectAt != null &&
+		lastCorrectAt != null
+	) {
+		// The cap the schedule applied when it reviewed the previous correct check, and the gap
+		// counted as the schedule counts it (whole UTC calendar days between the two reviews): a
+		// check taken when it fell due is exactly the cap later.
+		const cap = examCapDays(context.examDate, prevCorrectAt);
+		if (cap < rule.min_gap_days) {
+			return utcDayGap(prevCorrectAt, lastCorrectAt) >= Math.max(1, cap);
+		}
+		return dayDistance(prevCorrectDay, lastCorrectDay) >= rule.min_gap_days;
+	}
 	let required = rule.min_gap_days;
 	if (context.examDate !== null) {
 		const allowed = dayDistance(prevCorrectDay, context.examDate) - 1;
 		required = Math.min(required, Math.max(1, allowed));
 	}
 	return dayDistance(prevCorrectDay, lastCorrectDay) >= required;
+}
+
+/** Whole UTC calendar days from one instant to another, as the schedule counts elapsed days. */
+const utcDayGap = (from: number, to: number): number =>
+	Math.floor(to / DAY_MS) - Math.floor(from / DAY_MS);
+
+/**
+ * The algorithm name stored with each review. Rules 1 stored the name of the implementation
+ * (`fsrs-6`) whatever the row said; from rules 2 on it is the policy's, which must name the one
+ * algorithm there is.
+ */
+export function algorithmOf(policy: Pick<PolicyParams, 'schedule' | 'status'>): string {
+	if (policy.status.rules === 1) return ALGORITHM;
+	if (policy.schedule.algorithm !== ALGORITHM) {
+		throw new RangeError(`the schedule implements ${ALGORITHM}, not ${policy.schedule.algorithm}`);
+	}
+	return policy.schedule.algorithm;
 }
 
 const insertSorted = (values: string[], value: string): string[] =>
@@ -219,6 +288,13 @@ export interface Folded {
  *   mastery rule can make it `mastered`; a failed check on a mastered skill makes it
  *   `consolidating`. A failed check clears the evidence for mastery.
  *
+ * Under `status.rules` 2: a probe counts only with a verdict a check would count; a correct check
+ * on an unseen skill makes it `provisional` (a second one confirms it); a counted check on a
+ * learning skill makes it `consolidating` when correct and leaves it learning when failed; the
+ * evidence is cleared and a mastered skill demoted only after `mastery.failures_to_demote` failed
+ * checks in a row; a missing confidence counts as low. Under either, a tutored practice attempt
+ * counts neither for the entry gate nor for the expertise level.
+ *
  * `partial` counts as failed: the answer was not right, and the grade is Again.
  */
 export function foldAttempt(
@@ -241,10 +317,14 @@ export function foldAttempt(
 
 	switch (a.mode) {
 		case 'diagnose': {
-			if (conclusive(a) && fold.status === 'unseen' && a.outcome === 'correct') {
+			if (
+				countsAsProbe(a, policy, context) &&
+				fold.status === 'unseen' &&
+				a.outcome === 'correct'
+			) {
 				fold.status = 'provisional';
 				fold.since = at;
-				fold.fragile = a.confidence !== null && !isHigh(a.confidence, policy);
+				fold.fragile = isFragile(a.confidence, policy);
 			}
 			break;
 		}
@@ -266,13 +346,14 @@ export function foldAttempt(
 					}
 				}
 				if (a.revealed === false && a.hintRung === 0) {
+					const { shift_after: after, max_level_shift: most } = policy.expertise;
 					const ok = a.outcome === 'correct';
 					fold.streak = ok ? Math.max(fold.streak, 0) + 1 : Math.min(fold.streak, 0) - 1;
-					if (fold.streak >= 2) {
-						fold.levelShift = Math.min(MAX_LEVEL_SHIFT, fold.levelShift + 1);
+					if (fold.streak >= after) {
+						fold.levelShift = Math.min(most, fold.levelShift + 1);
 						fold.streak = 0;
-					} else if (fold.streak <= -2) {
-						fold.levelShift = Math.max(-MAX_LEVEL_SHIFT, fold.levelShift - 1);
+					} else if (fold.streak <= -after) {
+						fold.levelShift = Math.max(-most, fold.levelShift - 1);
 						fold.streak = 0;
 					}
 				}
@@ -294,17 +375,24 @@ export function foldAttempt(
 					stateAfter: reviewed.card,
 					elapsedDays: reviewed.elapsedDays,
 					scheduledDays: reviewed.scheduledDays,
-					algorithm: ALGORITHM,
+					algorithm: algorithmOf(policy),
 					reviewedAt: at
 				};
 				fold.card = reviewed.card;
 			}
 			if (a.durationMs !== null) {
-				fold.durations = [...fold.durations, a.durationMs / 1000].slice(-DURATION_WINDOW);
+				fold.durations = [...fold.durations, a.durationMs / 1000].slice(
+					-Math.max(policy.schedule.duration_window, 1)
+				);
 			}
 			if (a.outcomeSource === 'ai+self') fold.selfAssessedChecks += 1;
 
 			const wasOwed = fold.fragileOwed;
+			// A failed check is always a lapse on the card; the evidence goes, and a mastered skill
+			// is demoted, only after `failures_to_demote` failed checks in a row.
+			const failedInRow = correct ? 0 : (previous.failedInRow ?? 0) + 1;
+			fold.failedInRow = failedInRow;
+			const demote = !correct && failedInRow >= Math.max(policy.mastery.failures_to_demote, 1);
 			if (correct) {
 				const evidence = fold.evidence;
 				fold.evidence = {
@@ -316,17 +404,24 @@ export function foldAttempt(
 						(a.itemLevel !== null && levelRank[a.itemLevel] >= levelRank[context.targetLevel]),
 					prevCorrectDay: evidence.lastCorrectDay,
 					lastCorrectDay: a.localDay,
-					lastCorrectConfidence: a.confidence
+					lastCorrectConfidence: a.confidence,
+					prevCorrectAt: evidence.lastCorrectAt ?? null,
+					lastCorrectAt: at
 				};
-			} else {
+			} else if (demote) {
 				fold.evidence = emptyEvidence();
 			}
-			fold.fragile = correct && a.confidence !== null && !isHigh(a.confidence, policy);
+			fold.fragile = correct && isFragile(a.confidence, policy);
 			fold.fragileOwed = fold.fragile
 				? policy.mastery.extra_checks_when_fragile
 				: Math.max(0, wasOwed - 1);
 
-			if (fold.status === 'unseen' || fold.status === 'provisional') {
+			const rules2 = policy.status.rules === 2;
+			if (rules2 && fold.status === 'unseen' && correct) {
+				// One unaided correct answer equals a probe; a second correct check confirms it.
+				fold.status = 'provisional';
+				fold.since = at;
+			} else if (fold.status === 'unseen' || fold.status === 'provisional') {
 				if (correct) {
 					fold.status = 'consolidating';
 					fold.since = at;
@@ -336,10 +431,17 @@ export function foldAttempt(
 					fold.fragile = false;
 					fold.fragileOwed = 0;
 				}
+			} else if (rules2 && fold.status === 'learning') {
+				// A counted check on a learning skill: correct passes it on like the entry gate, a
+				// failure leaves it learning (the lapse is on the card).
+				if (correct) {
+					fold.status = 'consolidating';
+					fold.since = at;
+				}
 			} else if (fold.status === 'consolidating') {
 				if (correct && masteryPassed(fold.evidence, policy, context)) fold.status = 'mastered';
 			} else if (fold.status === 'mastered') {
-				if (!correct) fold.status = 'consolidating';
+				if (demote) fold.status = 'consolidating';
 			}
 			break;
 		}
