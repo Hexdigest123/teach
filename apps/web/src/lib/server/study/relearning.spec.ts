@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parsePlan, planJson, planOfSegment, relearningDone, relearningSegments } from './plan.ts';
+import {
+	parsePlan,
+	planJson,
+	planOfSegment,
+	relearningDone,
+	relearningNeeded,
+	relearningSegments
+} from './plan.ts';
 
 describe('relearning after a failed check', () => {
 	const attempts = [
@@ -37,5 +44,32 @@ describe('relearning after a failed check', () => {
 		expect(relearningDone(plan, [{ itemId: 'p1', outcome: 'incorrect' }])).toBe(false);
 		expect(relearningDone(plan, [{ itemId: 'p1', outcome: 'correct' }])).toBe(true);
 		expect(relearningDone({ itemIds: ['p1', 'p2'], target: 2 }, [])).toBe(true);
+	});
+
+	it('plans relearning for a check still pending and keeps the check session in the plan', () => {
+		const withPending = [...attempts, { itemId: 'i6', skillId: 'e', outcome: 'pending' }];
+		const segments = relearningSegments(withPending, 2, 'check-session');
+		expect(segments.map((segment) => [segment.skillId, segment.avoid])).toEqual([
+			['b', ['i2', 'i4']],
+			['c', ['i3']],
+			['e', ['i6']]
+		]);
+		const last = segments[2];
+		const plan = parsePlan(planJson(planOfSegment(last, [], last.count)));
+		expect(plan).toMatchObject({ relearning: true, avoid: ['i6'], checkSession: 'check-session' });
+		expect(parsePlan(planJson({ relearning: true })).checkSession).toBeNull();
+	});
+
+	it('drops a skill whose pending check was meanwhile decided without a failure', () => {
+		expect(relearningNeeded(['i6'], [{ itemId: 'i6', outcome: 'pending' }])).toBe(true);
+		expect(relearningNeeded(['i6'], [{ itemId: 'i6', outcome: 'incorrect' }])).toBe(true);
+		expect(relearningNeeded(['i6'], [{ itemId: 'i6', outcome: 'correct' }])).toBe(false);
+		expect(relearningNeeded(['i6'], [{ itemId: 'i6', outcome: 'inconclusive' }])).toBe(false);
+		const both = [
+			{ itemId: 'i2', outcome: 'incorrect' },
+			{ itemId: 'i4', outcome: 'correct' }
+		];
+		expect(relearningNeeded(['i2', 'i4'], both)).toBe(true);
+		expect(relearningNeeded(['i9'], [{ itemId: 'i1', outcome: 'correct' }])).toBe(true);
 	});
 });

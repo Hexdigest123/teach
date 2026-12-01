@@ -376,7 +376,10 @@ async function stateOf(
 	item: ServerItem,
 	language: ContentLanguage
 ): Promise<AttemptState> {
-	if (attempt.outcome === 'pending') return { status: 'pending', attemptId: attempt.id };
+	if (attempt.outcome === 'pending') {
+		const next = attempt.mode === 'check' ? await nextAfterCheck(deps.db, attempt, item) : null;
+		return { status: 'pending', attemptId: attempt.id, ...(next ? { next } : {}) };
+	}
 	const verdict = await verdictViewOf(deps.db, attempt, item, language);
 	verdict.xp = await xpOf(deps.db, attempt.id);
 	if (attempt.mode === 'check') verdict.next = await nextAfterCheck(deps.db, attempt, item);
@@ -708,7 +711,7 @@ async function finish(
 		const outcome = await checkAttempt(deps.db, deps.check, current.id);
 		if (outcome.kind === 'retry') {
 			await deps.enqueueCheck({ attemptId: current.id, userId: user.id, courseId: course.id });
-			return { status: 'pending', attemptId: current.id };
+			return stateOf(deps, user, current, item, language);
 		}
 		current = outcome.attempt;
 	}

@@ -281,6 +281,7 @@
 			<div>
 				<p class="checking">{checkingText}</p>
 				<p class="slow">{m.study_checking_slow()}</p>
+				{#if attempt.next?.kind === 'relearn_if_wrong'}<p>{m.study_next_relearn_if_wrong()}</p>{/if}
 			</div>
 		</div>
 	{:else if attempt?.status === 'resolved'}

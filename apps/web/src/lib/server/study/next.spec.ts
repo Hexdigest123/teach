@@ -34,4 +34,11 @@ describe('what the feedback says happens next', () => {
 			kind: 'later'
 		});
 	});
+
+	it('says that relearning follows a pending check only if it turns out wrong', () => {
+		expect(nextOf({ outcome: 'pending', relearning: true, dueAt: null, now })).toEqual({
+			kind: 'relearn_if_wrong'
+		});
+		expect(nextOf({ outcome: 'pending', relearning: false, dueAt: null, now })).toBeNull();
+	});
 });

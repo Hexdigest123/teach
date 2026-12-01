@@ -946,6 +946,7 @@
 	"study_next_inconclusive": "Diese Antwort zählt nicht. Die Aufgabe bleibt fällig.",
 	"study_next_heading": "Wie es weitergeht",
 	"study_next_relearn": "Nach den Checks folgt Üben an dieser Fähigkeit.",
+	"study_next_relearn_if_wrong": "Stellt sich diese Antwort als falsch heraus, folgt nach den Checks Üben an dieser Fähigkeit.",
 	"study_next_today": "Diese Fähigkeit ist heute wieder fällig.",
 	"study_next_days_one": "Diese Fähigkeit kommt morgen in einem Check zurück.",
 	"study_next_days_other": "Diese Fähigkeit kommt in {days} Tagen in einem Check zurück.",

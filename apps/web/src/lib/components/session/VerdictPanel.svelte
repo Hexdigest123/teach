@@ -129,7 +129,8 @@
 		if (practice) return m.practice_verdict_no_count();
 		if (verdict.outcome === 'inconclusive') return m.study_next_inconclusive();
 		const next = verdict.next;
-		if (next?.kind === 'relearn') return m.study_next_relearn();
+		if (next?.kind === 'relearn' || next?.kind === 'relearn_if_wrong')
+			return m.study_next_relearn();
 		if (next?.kind === 'returns') {
 			if (next.days === 0) return m.study_next_today();
 			return next.days === 1

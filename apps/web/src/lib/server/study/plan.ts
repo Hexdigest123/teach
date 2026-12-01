@@ -13,8 +13,10 @@ export interface Segment {
 	expertise: 'novice' | 'intermediate' | 'advanced' | null;
 	/** Practice after a failed check: it ends at the first correct answer. */
 	relearning?: boolean;
-	/** Items the practice must not serve: the checks that failed. */
+	/** Items the practice must not serve: the checks that failed or were still pending. */
 	avoid?: string[];
+	/** Relearning: the check session whose verdicts on `avoid` decide whether it is still needed. */
+	checkSession?: string;
 }
 
 /**
@@ -42,6 +44,8 @@ export interface StudyPlan {
 	relearning: boolean;
 	/** Items this session must not serve. */
 	avoid: string[];
+	/** Relearning: the check session it follows (null in plans stored before this was kept). */
+	checkSession: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -63,7 +67,13 @@ function segmentOf(value: unknown): Segment | null {
 		itemIds: strings(value.itemIds),
 		count: typeof value.count === 'number' ? Math.max(0, Math.floor(value.count)) : 0,
 		expertise: expertiseOf(value.expertise),
-		...(value.relearning === true ? { relearning: true, avoid: strings(value.avoid) } : {})
+		...(value.relearning === true
+			? {
+					relearning: true,
+					avoid: strings(value.avoid),
+					...(typeof value.checkSession === 'string' ? { checkSession: value.checkSession } : {})
+				}
+			: {})
 	};
 }
 
@@ -90,7 +100,8 @@ export function parsePlan(raw: unknown): StudyPlan {
 		composed: plan.composed === true,
 		parent: typeof plan.parent === 'string' ? plan.parent : null,
 		relearning: plan.relearning === true,
-		avoid: strings(plan.avoid)
+		avoid: strings(plan.avoid),
+		checkSession: typeof plan.checkSession === 'string' ? plan.checkSession : null
 	};
 }
 
@@ -108,7 +119,13 @@ export function planJson(plan: Partial<StudyPlan>): { schema_version: 1; [key: s
 		expertise: plan.expertise ?? null,
 		composed: plan.composed ?? false,
 		parent: plan.parent ?? null,
-		...(plan.relearning ? { relearning: true, avoid: plan.avoid ?? [] } : {})
+		...(plan.relearning
+			? {
+					relearning: true,
+					avoid: plan.avoid ?? [],
+					...(plan.checkSession ? { checkSession: plan.checkSession } : {})
+				}
+			: {})
 	};
 }
 
@@ -125,7 +142,13 @@ export function planOfSegment(
 		expertise: segment.expertise,
 		rest,
 		composed: true,
-		...(segment.relearning ? { relearning: true, avoid: segment.avoid ?? [] } : {})
+		...(segment.relearning
+			? {
+					relearning: true,
+					avoid: segment.avoid ?? [],
+					...(segment.checkSession ? { checkSession: segment.checkSession } : {})
+				}
+			: {})
 	};
 }
 
@@ -133,20 +156,28 @@ export function planOfSegment(
 const failed = (outcome: string) => outcome === 'incorrect' || outcome === 'partial';
 
 /**
+ * A check that may still fail: failed, or not decided yet (an AI or self-assessed verdict still
+ * pending when the check segment ends). Relearning is planned for both; whether it is still needed
+ * is asked again when a relearning task is chosen (`relearningNeeded`).
+ */
+const mayHaveFailed = (outcome: string) => failed(outcome) || outcome === 'pending';
+
+/**
  * Relearning after the checks of a composed day (policy `relearning.max_tasks`; docs/03,
- * research review S1): every skill with a failed check gets one practice segment of at most
- * that many tasks, which ends at the first correct answer and never serves the failed item. The
- * segments follow the check segment in the order the skills failed, so the checks themselves
- * stay interleaved. Zero tasks (policy version 1) gives none.
+ * research review S1): every skill with a failed check, or a check still pending, gets one
+ * practice segment of at most that many tasks, which ends at the first correct answer and never
+ * serves the checked item. The segments follow the check segment in the order the skills failed,
+ * so the checks themselves stay interleaved. Zero tasks (policy version 1) gives none.
  */
 export function relearningSegments(
 	attempts: readonly { itemId: string; skillId: string | null; outcome: string }[],
-	maxTasks: number
+	maxTasks: number,
+	checkSession?: string
 ): Segment[] {
 	if (!(maxTasks > 0)) return [];
 	const bySkill = new Map<string, string[]>();
 	for (const attempt of attempts) {
-		if (attempt.skillId === null || !failed(attempt.outcome)) continue;
+		if (attempt.skillId === null || !mayHaveFailed(attempt.outcome)) continue;
 		bySkill.set(attempt.skillId, [...(bySkill.get(attempt.skillId) ?? []), attempt.itemId]);
 	}
 	return [...bySkill.entries()].map(([skillId, avoid]) => ({
@@ -156,8 +187,23 @@ export function relearningSegments(
 		count: Math.floor(maxTasks),
 		expertise: null,
 		relearning: true,
-		avoid
+		avoid,
+		...(checkSession ? { checkSession } : {})
 	}));
+}
+
+/**
+ * Whether relearning on a skill is still needed when its next task is chosen: one of its checks
+ * (`avoid`, the items of the check session) failed or is still pending. A skill whose checks have
+ * all been decided meanwhile without a failure (correct, or inconclusive) is dropped. No verdict
+ * found keeps it, as for a plan stored before the check session was kept.
+ */
+export function relearningNeeded(
+	avoid: readonly string[],
+	checkAttempts: readonly { itemId: string; outcome: string }[]
+): boolean {
+	const own = checkAttempts.filter((attempt) => avoid.includes(attempt.itemId));
+	return own.length === 0 || own.some((attempt) => mayHaveFailed(attempt.outcome));
 }
 
 /** Relearning is over: a correct answer came, or the limit is reached. */

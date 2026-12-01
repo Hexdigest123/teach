@@ -9,7 +9,9 @@ import {
 import { m2Items, seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type CheckResult, type VerifierClient } from '@teach/verify';
+import { checkAttempt } from '@teach/verify/attempt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { advanceFrom } from './advance.ts';
 import { parsePlan, planJson } from './plan.ts';
 import { rawAnswer } from './raw-answers.ts';
 import { loadStudyPage, submitAnswer, type StudyDeps } from './service.ts';
@@ -121,5 +123,48 @@ describe('relearning after a failed check (policy version 2)', () => {
 		const after = await loadStudyPage(deps, owner, courseId, relearn.id);
 		if (after.state !== 'session') throw new Error('expected the session');
 		expect(after).toMatchObject({ finished: true, next: null, answered: 1 });
+	});
+
+	it('plans relearning for a check still pending and drops it when the check turns out correct', async () => {
+		const checked = idOf('probability-die');
+		const session = await startStudySession(db, {
+			userId: owner.id,
+			courseId,
+			mode: 'check',
+			plan: planJson({ itemIds: [checked], composed: true })
+		});
+		// The verifier is down: the check is queued and its verdict is pending.
+		const down: StudyDeps = {
+			...deps,
+			check: {
+				verifier: {
+					...verifier,
+					check: () => Promise.reject(new VerifierUnavailableError('network', 'down'))
+				}
+			}
+		};
+		const queued = await submitAnswer(down, owner, courseId, {
+			sessionId: session.id,
+			itemId: checked,
+			confidence: 3,
+			answer: rawAnswer('probability-die', true)
+		});
+		expect(queued).toMatchObject({ status: 'pending', next: { kind: 'relearn_if_wrong' } });
+
+		const course = (await findCourse(db, courseId))!;
+		const relearn = (await advanceFrom(db, course, (await findStudySession(db, session.id))!))!;
+		expect(parsePlan(relearn.plan)).toMatchObject({
+			relearning: true,
+			avoid: [checked],
+			checkSession: session.id
+		});
+
+		// The queued check comes back correct before the first relearning task is chosen.
+		if (queued.status !== 'pending') throw new Error('expected a queued check');
+		const outcome = await checkAttempt(db, deps.check, queued.attemptId);
+		expect(outcome).toMatchObject({ kind: 'settled', attempt: { outcome: 'correct' } });
+		const page = await loadStudyPage(deps, owner, courseId, relearn.id);
+		if (page.state !== 'session') throw new Error('expected the session');
+		expect(page).toMatchObject({ finished: true, answered: 0, current: null, next: null });
 	});
 });

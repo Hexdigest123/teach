@@ -946,6 +946,7 @@
 	"study_next_inconclusive": "This answer does not count. The task stays due.",
 	"study_next_heading": "What happens next",
 	"study_next_relearn": "Practice on this skill follows after the checks.",
+	"study_next_relearn_if_wrong": "If this answer turns out wrong, practice on this skill follows after the checks.",
 	"study_next_today": "This skill is due again today.",
 	"study_next_days_one": "This skill returns in a check tomorrow.",
 	"study_next_days_other": "This skill returns in a check in {days} days.",

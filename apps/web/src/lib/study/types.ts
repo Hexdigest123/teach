@@ -66,7 +66,11 @@ export interface VerdictView {
 }
 
 /** After a check: practice on the skill follows, it returns in so many days, or in a later session. */
-export type NextView = { kind: 'relearn' } | { kind: 'returns'; days: number } | { kind: 'later' };
+export type NextView =
+	| { kind: 'relearn' }
+	| { kind: 'relearn_if_wrong' }
+	| { kind: 'returns'; days: number }
+	| { kind: 'later' };
 
 /** A passage of the course material an explanation rests on, and the sentence that rests on it. */
 export interface CitationView {
@@ -85,7 +89,8 @@ export interface PassageView {
 }
 
 export type AttemptState =
-	{ status: 'pending'; attemptId: string } | { status: 'resolved'; verdict: VerdictView };
+	| { status: 'pending'; attemptId: string; next?: NextView | null }
+	| { status: 'resolved'; verdict: VerdictView };
 
 export type GapPart =
 	{ kind: 'text'; text: string } | { kind: 'gap'; id: string; options?: string[] };

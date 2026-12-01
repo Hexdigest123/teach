@@ -14,6 +14,7 @@ import { nextPracticeItem } from './practice.ts';
 import {
 	parsePlan,
 	relearningDone,
+	relearningNeeded,
 	relearningSegments,
 	type Segment,
 	type StudyPlan
@@ -54,12 +55,15 @@ export async function relearningAfter(
 			skillId: (await findServerItem(db, attempt.itemId))?.skillIds[0] ?? null
 		}))
 	);
-	return relearningSegments(withSkill, maxTasks);
+	return relearningSegments(withSkill, maxTasks, session.id);
 }
 
 /**
  * The relearning session grows like practice, one task at a time, another variant each time and
- * never the check that failed, until an answer is correct or the limit is reached.
+ * never the check that failed, until an answer is correct or the limit is reached. Before each
+ * task it asks whether the skill still needs it: a check that was pending when the check segment
+ * ended and has since been decided without a failure ends the relearning with the tasks it has
+ * (none, when that happened before the first).
  */
 export async function extendRelearningPlan(
 	db: Db,
@@ -76,6 +80,12 @@ export async function extendRelearningPlan(
 		attempts.filter((attempt) => attempt.outcome !== 'pending').map((attempt) => attempt.itemId)
 	);
 	if (plan.itemIds.some((id) => !decided.has(id))) return { session, plan };
+	if (plan.checkSession !== null) {
+		const checks = await listSessionAttempts(db, plan.checkSession);
+		if (!relearningNeeded(plan.avoid, checks)) {
+			return { session, plan: { ...plan, target: plan.itemIds.length } };
+		}
+	}
 	const itemId = await nextPracticeItem(db, {
 		userId: session.userId,
 		courseId: session.courseId,
