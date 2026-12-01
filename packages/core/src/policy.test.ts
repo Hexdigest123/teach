@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { deterministicSources, POLICY_V1, POLICY_V1_VERSION } from './policy';
+import {
+	CURRENT_POLICY_VERSION,
+	deterministicSources,
+	normalizePolicy,
+	POLICY_V1,
+	POLICY_V1_STORED,
+	POLICY_V1_VERSION,
+	POLICY_V2,
+	POLICY_V2_VERSION
+} from './policy';
 
 describe('policy version 1', () => {
 	it('is version 1 and carries a schema version', () => {
@@ -28,7 +37,7 @@ describe('policy version 1', () => {
 			max_interval_days: 180
 		});
 		expect(POLICY_V1.diagnosis.max_probes).toBe(25);
-		expect(POLICY_V1.practice).toEqual({ success_low: 0.75, success_high: 0.85 });
+		expect(POLICY_V1.practice).toMatchObject({ success_low: 0.75, success_high: 0.85 });
 		expect(POLICY_V1.session).toMatchObject({ default_minutes: 30, new_skills_max_share: 0.3 });
 		expect(POLICY_V1.game).toMatchObject({
 			check_task_xp: 10,
@@ -58,5 +67,61 @@ describe('policy version 1', () => {
 				resolution: { ...POLICY_V1.resolution, lean_gate_passed: true }
 			}).sort()
 		).toEqual(['cas', 'key', 'lean', 'tests']);
+	});
+});
+
+describe('policy version 2', () => {
+	it('is the current version', () => {
+		expect(POLICY_V2_VERSION).toBe(2);
+		expect(CURRENT_POLICY_VERSION).toBe(2);
+	});
+
+	it('holds the changes of the research review and keeps the rest of version 1', () => {
+		expect(POLICY_V2.mastery.failures_to_demote).toBe(2);
+		expect(POLICY_V2.schedule).toMatchObject({ algorithm: 'fsrs-6', grading: 'binary' });
+		expect(POLICY_V2.diagnosis).toEqual({
+			max_probes: 25,
+			wrong_to_block: 2,
+			block_on_confident_wrong: true,
+			validation_probes: 1,
+			review_at_end: true
+		});
+		expect(POLICY_V2.practice).toEqual({
+			success_low: 0.7,
+			success_high: 0.9,
+			window: 12,
+			min_attempts: 4
+		});
+		expect(POLICY_V2.relearning.max_tasks).toBe(2);
+		expect(POLICY_V2.introduction.advanced_example).toBe('after_failure');
+		expect(POLICY_V2.readiness.min_sittings_to_calibrate).toBe(2);
+		expect(POLICY_V2.entry_gate).toEqual(POLICY_V1.entry_gate);
+		expect(POLICY_V2.game).toEqual(POLICY_V1.game);
+	});
+
+	it('is plain JSON', () => {
+		expect(JSON.parse(JSON.stringify(POLICY_V2))).toEqual(POLICY_V2);
+	});
+});
+
+describe('normalizePolicy', () => {
+	it('gives version 1 its behaviour in code for the keys its stored row lacks', () => {
+		expect(normalizePolicy(POLICY_V1_STORED)).toEqual(POLICY_V1);
+		expect(POLICY_V1.mastery.failures_to_demote).toBe(1);
+		expect(POLICY_V1.schedule.grading).toBe('graded');
+		expect(POLICY_V1.diagnosis.wrong_to_block).toBe(1);
+		expect(POLICY_V1.practice.window).toBe(6);
+		expect(POLICY_V1.relearning.max_tasks).toBe(0);
+	});
+
+	it('leaves a complete row as it is', () => {
+		expect(normalizePolicy(POLICY_V2)).toEqual(POLICY_V2);
+	});
+
+	it('fills single keys inside a section and keeps unknown keys', () => {
+		const params = normalizePolicy({ schema_version: 1, practice: { window: 20 }, extra: 1 });
+		expect(params.practice).toEqual({ ...POLICY_V1.practice, window: 20 });
+		expect(params.extra).toBe(1);
+		expect(normalizePolicy(null)).toEqual(POLICY_V1);
 	});
 });

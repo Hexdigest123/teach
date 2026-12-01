@@ -1,4 +1,10 @@
-import { POLICY_V1, badgeKinds, dayStart, type PolicyParams } from '@teach/core';
+import {
+	badgeKinds,
+	CURRENT_POLICY_VERSION,
+	dayStart,
+	POLICY_V2,
+	type PolicyParams
+} from '@teach/core';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addVerdict } from './queries/attempt';
@@ -359,19 +365,19 @@ describe('skill state against the real database', () => {
 		for (const id of ids) await resolveAttemptAndUpdateState(db, id, { settings: w.settings });
 		const first = (await plain(w)).find((row) => row.skillId === w.skills[0]!.id)!;
 		expect(first.status).toBe('consolidating');
-		expect(first.policyVersion).toBe(1);
+		expect(first.policyVersion).toBe(CURRENT_POLICY_VERSION);
 
 		const stricter: PolicyParams = {
-			...POLICY_V1,
-			entry_gate: { ...POLICY_V1.entry_gate, min_attempts: 6 }
+			...POLICY_V2,
+			entry_gate: { ...POLICY_V2.entry_gate, min_attempts: 6 }
 		};
-		await insertPolicy(db, { version: 2, params: stricter, note: 'stricter entry gate' });
+		await insertPolicy(db, { version: 3, params: stricter, note: 'stricter entry gate' });
 
 		// The check names the lag; the job in check mode writes nothing.
 		const job = await runRecomputeJob(db, {
 			courseId: w.course.id,
 			mode: 'check',
-			policyVersion: 2,
+			policyVersion: 3,
 			settingsFor: () => w.settings
 		});
 		expect(job.users).toBe(1);
@@ -384,16 +390,16 @@ describe('skill state against the real database', () => {
 		const rebuilt = await runRecomputeJob(db, {
 			courseId: w.course.id,
 			mode: 'rebuild',
-			policyVersion: 2,
+			policyVersion: 3,
 			settingsFor: () => w.settings
 		});
 		expect(rebuilt.rebuilt).toBe(1);
 		const after = (await plain(w)).find((row) => row.skillId === w.skills[0]!.id)!;
-		expect(after).toMatchObject({ status: 'learning', policyVersion: 2 });
+		expect(after).toMatchObject({ status: 'learning', policyVersion: 3 });
 		const clean = await runRecomputeJob(db, {
 			courseId: w.course.id,
 			mode: 'check',
-			policyVersion: 2,
+			policyVersion: 3,
 			settingsFor: () => w.settings
 		});
 		expect(clean.inconsistent).toEqual([]);

@@ -105,6 +105,8 @@ export const attempt = pgTable(
 		confidence: smallint('confidence'),
 		hintRung: smallint('hint_rung').notNull().default(0),
 		revealed: boolean('revealed').notNull().default(false),
+		/** The tutor was asked before the answer was sent: help outside the hint ladder. */
+		tutored: boolean('tutored').notNull().default(false),
 		durationMs: integer('duration_ms'),
 		submittedAt: timestamptz('submitted_at').notNull().defaultNow(),
 		policyVersion: integer('policy_version')

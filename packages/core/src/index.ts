@@ -79,7 +79,16 @@ export type {
 	VerdictOutcome,
 	VerdictSource
 } from './learning';
-export { deterministicSources, POLICY_V1, POLICY_V1_VERSION } from './policy';
+export {
+	CURRENT_POLICY_VERSION,
+	deterministicSources,
+	normalizePolicy,
+	POLICY_V1,
+	POLICY_V1_STORED,
+	POLICY_V1_VERSION,
+	POLICY_V2,
+	POLICY_V2_VERSION
+} from './policy';
 export type { PolicyParams } from './policy';
 export { isPass, resolveOutcome, resolveParts } from './verdict';
 export type {

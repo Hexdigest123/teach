@@ -147,18 +147,18 @@ describe('tables', () => {
 
 	describe('policy', () => {
 		it('returns the highest version as the latest', async () => {
-			// Version 1 is seeded by a migration.
-			expect((await getLatestPolicy(database.db))?.version).toBe(1);
-			await insertPolicy(database.db, { version: 2, params: { schema_version: 1 } });
+			// Versions 1 and 2 are seeded by migrations.
+			expect((await getLatestPolicy(database.db))?.version).toBe(2);
+			await insertPolicy(database.db, { version: 3, params: { schema_version: 1 } });
 			await insertPolicy(database.db, {
-				version: 3,
+				version: 4,
 				params: { schema_version: 1, mastery_checks: 3 },
 				note: 'second'
 			});
 
 			const latest = await getLatestPolicy(database.db);
 			expect(latest).toMatchObject({
-				version: 3,
+				version: 4,
 				params: { schema_version: 1, mastery_checks: 3 },
 				note: 'second'
 			});

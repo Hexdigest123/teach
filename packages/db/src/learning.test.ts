@@ -1,4 +1,11 @@
-import { POLICY_V1, toClientItem, type ServerItem } from '@teach/core';
+import {
+	CURRENT_POLICY_VERSION,
+	POLICY_V1,
+	POLICY_V1_STORED,
+	POLICY_V2,
+	toClientItem,
+	type ServerItem
+} from '@teach/core';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -99,15 +106,26 @@ describe('learning tables', () => {
 	});
 	afterAll(() => database.drop());
 
-	describe('policy version 1', () => {
-		it('is seeded by a migration and equals the constant of core', async () => {
-			const row = await getPolicy(db, 1);
-			expect(row?.params).toEqual(POLICY_V1);
+	describe('policy', () => {
+		it('seeds version 1 as stored, and reads it back with the keys added later', async () => {
+			const [stored] = await db
+				.execute<{ params: unknown }>(sql`select params from policy where version = 1`)
+				.then((result) => result.rows);
+			expect(stored?.params).toEqual(POLICY_V1_STORED);
+			expect((await getPolicy(db, 1))?.params).toEqual(POLICY_V1);
 		});
 
-		it('is the default policy of a course and an attempt', async () => {
+		it('seeds version 2 equal to the constant of core', async () => {
+			const [stored] = await db
+				.execute<{ params: unknown }>(sql`select params from policy where version = 2`)
+				.then((result) => result.rows);
+			expect(stored?.params).toEqual(POLICY_V2);
+			expect((await getPolicy(db, 2))?.params).toEqual(POLICY_V2);
+		});
+
+		it('makes the current version the default policy of a course and an attempt', async () => {
 			const { course } = await fixture();
-			expect(course.policyVersion).toBe(1);
+			expect(course.policyVersion).toBe(CURRENT_POLICY_VERSION);
 		});
 	});
 
@@ -346,7 +364,7 @@ describe('learning tables', () => {
 				outcome: 'pending',
 				outcomeSource: null,
 				fsrsGrade: null,
-				policyVersion: 1,
+				policyVersion: CURRENT_POLICY_VERSION,
 				hintRung: 0,
 				revealed: false
 			});
@@ -780,7 +798,7 @@ describe('integration: from course to outcome', () => {
 			outcome: 'incorrect',
 			outcomeSource: 'cas',
 			fsrsGrade: 1,
-			policyVersion: 1
+			policyVersion: CURRENT_POLICY_VERSION
 		});
 
 		const stored = await findAttempt(db, attempt.id);

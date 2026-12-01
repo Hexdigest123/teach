@@ -28,9 +28,23 @@ export interface PolicyParams {
 		/** Confidence at or above this counts as high; below it the skill is fragile. */
 		high_confidence: number;
 		extra_checks_when_fragile: number;
+		/**
+		 * Failed checks in a row that clear the mastery evidence and return a mastered skill to
+		 * consolidating. A single failure followed by a correct check keeps the evidence; it is
+		 * still a lapse in the schedule.
+		 */
+		failures_to_demote: number;
 	};
 	schedule: {
+		/** The algorithm name stored with each review. */
 		algorithm: string;
+		/**
+		 * `graded`: Again, Hard, Good, Easy from correctness, confidence and time. `binary`: Again
+		 * or Good only, until the course has data to fit what Hard and Easy mean.
+		 */
+		grading: 'graded' | 'binary';
+		/** Checks whose durations give the learner's own median time on a skill. */
+		duration_window: number;
 		target_retention: number;
 		target_retention_min: number;
 		target_retention_max: number;
@@ -44,8 +58,58 @@ export interface PolicyParams {
 		/** Attempts on a skill before the learner's own median replaces the template's estimate. */
 		own_time_min_attempts: number;
 	};
-	diagnosis: { max_probes: number };
-	practice: { success_low: number; success_high: number };
+	/** How the per-skill expertise level (novice, intermediate, advanced) moves with practice. */
+	expertise: {
+		/** Hint-free practice results in a row (correct or failed) that move the level one step. */
+		shift_after: number;
+		/** At most this many steps away from the level the status gives. */
+		max_level_shift: number;
+	};
+	diagnosis: {
+		max_probes: number;
+		/**
+		 * Wrong answers on a skill before the skills that require it are blocked. Below it the
+		 * skill is `uncertain`: its prerequisites are probed and it may be probed again.
+		 */
+		wrong_to_block: number;
+		/** A wrong answer given with high confidence blocks at once. */
+		block_on_confident_wrong: boolean;
+		/**
+		 * Probes asked after the diagnosis has settled, on a randomly chosen settled skill, whose
+		 * answer changes nothing and measures how often the inferences are right.
+		 */
+		validation_probes: number;
+		/** Show every answered probe with its reference solution when the diagnosis ends. */
+		review_at_end: boolean;
+	};
+	practice: {
+		success_low: number;
+		success_high: number;
+		/** Practice attempts on the skill the success rate is read from. */
+		window: number;
+		/** Fewer counted attempts than this leave the difficulty where it is. */
+		min_attempts: number;
+	};
+	/** After a failed check: practice on the same skill, with feedback, until correct. */
+	relearning: {
+		/** Practice tasks at most; 0 turns relearning off. */
+		max_tasks: number;
+	};
+	introduction: {
+		/** For an advanced learner: show the worked example after the task `always`, or only `after_failure`. */
+		advanced_example: 'always' | 'after_failure';
+	};
+	/** The readiness band of a mock exam. */
+	readiness: {
+		unreviewed_recall: number;
+		unreviewed_half_width: number;
+		min_half_width: number;
+		max_half_width: number;
+		/** Reviews below this make a skill thin evidence. */
+		thin_evidence_reps: number;
+		/** Graded sittings before the band is shifted by the earlier misses. */
+		min_sittings_to_calibrate: number;
+	};
 	session: {
 		default_minutes: number;
 		introduce_only_if_due_within: number;
@@ -78,7 +142,11 @@ export interface PolicyParams {
 
 export const POLICY_V1_VERSION = 1;
 
-export const POLICY_V1: PolicyParams = {
+/**
+ * Policy version 1 as it is stored in the `policy` table (migration 0004). Keys added later are
+ * not in the stored row; `POLICY_V1` fills them with the behaviour version 1 had in code.
+ */
+export const POLICY_V1_STORED = {
 	schema_version: 1,
 	entry_gate: {
 		min_attempts: 4,
@@ -114,7 +182,7 @@ export const POLICY_V1: PolicyParams = {
 		new_skills_max_share: 0.3
 	},
 	resolution: {
-		deterministic_sources: ['key', 'cas', 'tests'],
+		deterministic_sources: ['key', 'cas', 'tests'] as VerdictSource[],
 		lean_gate_passed: false
 	},
 	game: {
@@ -136,6 +204,80 @@ export const POLICY_V1: PolicyParams = {
 		board_daily_cap_xp: 300
 	}
 };
+
+/** Version 1 with every key: the stored row plus what version 1 did where the row says nothing. */
+export const POLICY_V1: PolicyParams = {
+	...POLICY_V1_STORED,
+	mastery: { ...POLICY_V1_STORED.mastery, failures_to_demote: 1 },
+	schedule: { ...POLICY_V1_STORED.schedule, grading: 'graded', duration_window: 25 },
+	expertise: { shift_after: 2, max_level_shift: 2 },
+	diagnosis: {
+		...POLICY_V1_STORED.diagnosis,
+		wrong_to_block: 1,
+		block_on_confident_wrong: true,
+		validation_probes: 0,
+		review_at_end: false
+	},
+	practice: { ...POLICY_V1_STORED.practice, window: 6, min_attempts: 3 },
+	relearning: { max_tasks: 0 },
+	introduction: { advanced_example: 'always' },
+	readiness: {
+		unreviewed_recall: 0.25,
+		unreviewed_half_width: 0.25,
+		min_half_width: 0.05,
+		max_half_width: 0.3,
+		thin_evidence_reps: 2,
+		min_sittings_to_calibrate: 1
+	}
+};
+
+export const POLICY_V2_VERSION = 2;
+
+/**
+ * Policy version 2 (2026-12-01): the changes of the review of the cited research. A failed check
+ * no longer wipes the evidence on its own, the schedule is graded pass or fail, the diagnosis
+ * blocks only after a second wrong answer, shows its probes with solutions at the end and checks
+ * its own inferences, practice reads a wider window against a tolerance band, a failed check is
+ * followed by relearning, and the readiness band is shifted only after two graded sittings.
+ */
+export const POLICY_V2: PolicyParams = {
+	...POLICY_V1,
+	schema_version: 1,
+	mastery: { ...POLICY_V1.mastery, failures_to_demote: 2 },
+	schedule: { ...POLICY_V1.schedule, algorithm: 'fsrs-6', grading: 'binary' },
+	diagnosis: {
+		max_probes: 25,
+		wrong_to_block: 2,
+		block_on_confident_wrong: true,
+		validation_probes: 1,
+		review_at_end: true
+	},
+	practice: { success_low: 0.7, success_high: 0.9, window: 12, min_attempts: 4 },
+	relearning: { max_tasks: 2 },
+	introduction: { advanced_example: 'after_failure' },
+	readiness: { ...POLICY_V1.readiness, min_sittings_to_calibrate: 2 }
+};
+
+/** The policy a new course is judged under. */
+export const CURRENT_POLICY_VERSION = POLICY_V2_VERSION;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The parameters of a stored policy row with every key present: a section or key the row lacks
+ * takes the value version 1 had, so a row written before a key existed keeps its behaviour.
+ * Every reader of the `policy` table goes through this.
+ */
+export function normalizePolicy(stored: unknown): PolicyParams {
+	const row = isRecord(stored) ? stored : {};
+	const result: Record<string, unknown> = { ...POLICY_V1, ...row };
+	for (const [key, base] of Object.entries(POLICY_V1)) {
+		const value = row[key];
+		if (isRecord(base) && isRecord(value)) result[key] = { ...base, ...value };
+	}
+	return result as PolicyParams;
+}
 
 /** The sources that decide on their own under a policy: its list, plus `lean` once its gate is passed. */
 export function deterministicSources(policy: Pick<PolicyParams, 'resolution'>): VerdictSource[] {

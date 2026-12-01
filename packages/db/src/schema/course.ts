@@ -55,7 +55,7 @@ export const course = pgTable(
 		status: text('status').$type<CourseStatus>().notNull().default('draft'),
 		policyVersion: integer('policy_version')
 			.notNull()
-			.default(1)
+			.default(2)
 			.references(() => policy.version),
 		deletedAt: timestamptz('deleted_at'),
 		createdAt: createdAt(),

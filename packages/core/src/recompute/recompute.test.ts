@@ -259,8 +259,8 @@ describe('status derivation depends only on the log and the policy', () => {
 			fc.property(progressingLogs, fc.integer({ min: 0, max: 500 }), (log, xp) => {
 				const changed: PolicyParams = {
 					...POLICY_V1,
-					diagnosis: { max_probes: 7 },
-					practice: { success_low: 0.5, success_high: 0.6 },
+					diagnosis: { ...POLICY_V1.diagnosis, max_probes: 7 },
+					practice: { ...POLICY_V1.practice, success_low: 0.5, success_high: 0.6 },
 					session: {
 						default_minutes: 5,
 						introduce_only_if_due_within: 0.1,
