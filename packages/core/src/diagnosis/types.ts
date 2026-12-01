@@ -1,4 +1,6 @@
-/** The number of probes after which a diagnosis stops, whatever is left. */
+import type { PolicyParams } from '../policy';
+
+/** The number of probes after which a diagnosis stops under policy version 1. */
 export const MAX_PROBES = 25;
 
 /**
@@ -45,10 +47,21 @@ export interface DiagnosisOptions {
 	maxProbes: number;
 }
 
+/** The values of policy version 1. */
 export const defaultDiagnosisOptions: DiagnosisOptions = {
 	highConfidence: 3,
 	maxProbes: MAX_PROBES
 };
+
+/** The options of a diagnosis under a policy: its `diagnosis` section and the confidence rule. */
+export function diagnosisOptionsOf(
+	policy: Pick<PolicyParams, 'mastery' | 'diagnosis'>
+): DiagnosisOptions {
+	return {
+		highConfidence: policy.mastery.high_confidence,
+		maxProbes: policy.diagnosis.max_probes
+	};
+}
 
 export type StopReason = 'settled' | 'limit';
 

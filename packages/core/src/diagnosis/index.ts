@@ -8,7 +8,7 @@ export {
 	summariseDiagnosis
 } from './engine';
 export type { ProbeChoice, SelectionInput } from './engine';
-export { defaultDiagnosisOptions, MAX_PROBES } from './types';
+export { defaultDiagnosisOptions, diagnosisOptionsOf, MAX_PROBES } from './types';
 export type {
 	DiagnosisOptions,
 	DiagnosisState,

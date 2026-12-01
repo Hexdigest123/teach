@@ -57,7 +57,7 @@ async function status(call: Promise<unknown>): Promise<number> {
 	return 0;
 }
 
-describe('the diagnosis on the seeded course', () => {
+describe('the diagnosis on the seeded course under policy version 1', () => {
 	let database: TestDatabase;
 	let db: Db;
 	let deps: DiagnoseDeps;
@@ -84,6 +84,8 @@ describe('the diagnosis on the seeded course', () => {
 		const seeded = await seedM2Course(db, owner.id);
 		courseId = seeded.course.id;
 		itemIds = seeded.itemIds;
+		// This run replays the rules of policy version 1 (the only course of this database).
+		await db.update(schema.course).set({ policyVersion: 1 });
 		const skills = await listSkills(db, courseId);
 		skillIds = Object.fromEntries(skills.map((skill) => [skill.slug, skill.id]));
 		deps = {

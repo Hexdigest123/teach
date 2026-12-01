@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import {
 	confirmationOrder,
-	defaultDiagnosisOptions,
+	diagnosisOptionsOf,
 	makeGraph,
 	MAX_PROBES,
 	replayDiagnosis,
@@ -92,11 +92,8 @@ async function loadContext(deps: DiagnoseDeps, user: { id: string }, courseId: s
 	const uses = await listItemUses(db, course.id);
 	const seen = await listAttemptedItemIds(db, user.id, course.id);
 	const pools = buildPools(uses, seen);
-	const params = await loadPolicyParams(db);
-	const options: DiagnosisOptions = {
-		...defaultDiagnosisOptions,
-		highConfidence: params.mastery.high_confidence
-	};
+	const policy = await loadPolicyParams(db, course.policyVersion);
+	const options: DiagnosisOptions = diagnosisOptionsOf(policy);
 	const context: Context = {
 		course: { id: course.id, title: course.title, locale: course.locale },
 		graph,

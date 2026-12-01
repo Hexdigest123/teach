@@ -1,12 +1,13 @@
-import { POLICY_V1, type PolicyParams } from '@teach/core';
-import { getLatestPolicy, type Db } from '@teach/db';
+import type { PolicyParams } from '@teach/core';
+import { getPolicy, type Db } from '@teach/db';
 
-/** The parameters of the newest policy; the built-in first version when none is stored. */
-export async function loadPolicyParams(db: Db): Promise<PolicyParams> {
-	try {
-		const current = await getLatestPolicy(db);
-		return (current?.params as PolicyParams | undefined) ?? POLICY_V1;
-	} catch {
-		return POLICY_V1;
-	}
+/**
+ * The parameters of the policy a course is judged under (`course.policy_version`), with every key
+ * present. Never the newest policy and never a built-in constant: a course whose policy row is
+ * missing is an error, not a silent change of rules.
+ */
+export async function loadPolicyParams(db: Db, version: number): Promise<PolicyParams> {
+	const row = await getPolicy(db, version);
+	if (!row) throw new Error(`policy version ${version} is not stored`);
+	return row.params as PolicyParams;
 }

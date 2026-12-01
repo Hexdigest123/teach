@@ -11,7 +11,14 @@ import {
 	summariseDiagnosis
 } from './engine';
 import { isUsablePlan, planIntroduction } from './introduction';
-import { MAX_PROBES, type DiagnosisState, type ProbeAnswer } from './types';
+import { POLICY_V1, POLICY_V2 } from '../policy';
+import {
+	defaultDiagnosisOptions,
+	diagnosisOptionsOf,
+	MAX_PROBES,
+	type DiagnosisState,
+	type ProbeAnswer
+} from './types';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `s${String(i).padStart(2, '0')}`);
 
@@ -63,6 +70,18 @@ const sure = (correct: boolean): Omit<ProbeAnswer, 'skillId'> => ({
 	outcome: correct ? 'correct' : 'incorrect',
 	confidence: 4,
 	skipped: false
+});
+
+describe('options from the policy', () => {
+	it('version 1 gives the old defaults and every option comes from the policy', () => {
+		expect(diagnosisOptionsOf(POLICY_V1)).toEqual(defaultDiagnosisOptions);
+		const options = diagnosisOptionsOf({
+			...POLICY_V2,
+			mastery: { ...POLICY_V2.mastery, high_confidence: 4 },
+			diagnosis: { ...POLICY_V2.diagnosis, max_probes: 7 }
+		});
+		expect(options).toMatchObject({ highConfidence: 4, maxProbes: 7 });
+	});
 });
 
 describe('inference', () => {
