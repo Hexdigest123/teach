@@ -59,10 +59,16 @@ interface Fakes {
 	origin?: { lecturer: Json; solver: Json } | Error;
 	models?: GateModels;
 	originCalls?: string[];
+	/** Extra parameters of every sample, such as the options of a choice. */
+	params?: Record<string, Json>;
 }
 
 function ports(fakes: Fakes = {}): GatePorts {
-	const output: CaseOutput = { params: { s: 3, p: 2 }, answer: [1, 2], distractors: [] };
+	const output: CaseOutput = {
+		params: { s: 3, p: 2, ...fakes.params },
+		answer: [1, 2],
+		distractors: []
+	};
 	return {
 		schemas,
 		models: fakes.models,
@@ -256,6 +262,41 @@ describe('G6 and G7 with the validator model', () => {
 		const g7 = gate(report, 'G7');
 		expect(g7.status).toBe('warning');
 		expect(g7.failures.map((f) => f.code)).toEqual(['text_ambiguous', 'text_missing_reference']);
+	});
+
+	it('shows the model the options of a choice next to the text, as G6 does', async () => {
+		const seen: { review?: unknown; solve?: unknown } = {};
+		const options = [
+			{ id: 'a', text_md: 'one and two' },
+			{ id: 'b', text_md: 'three' }
+		];
+		await run(
+			template({
+				paramSchema: {
+					schema_version: 1,
+					params: { s: { type: 'integer' }, p: { type: 'integer' }, options: { type: 'list' } }
+				}
+			}),
+			ports({
+				params: { options },
+				models: {
+					blindSolve: (task) => {
+						seen.solve ??= task.options;
+						return Promise.resolve({ answer: [1, 2] });
+					},
+					reviewText: (task) => {
+						seen.review = task.options;
+						return Promise.resolve(review());
+					}
+				}
+			})
+		);
+		const expected = [
+			{ id: 'a', text: 'one and two' },
+			{ id: 'b', text: 'three' }
+		];
+		expect(seen.solve).toEqual(expected);
+		expect(seen.review).toEqual(expected);
 	});
 
 	it('finds an answer written into the task without a model', async () => {

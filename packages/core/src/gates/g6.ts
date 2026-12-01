@@ -1,5 +1,5 @@
 import type { Json } from '../index';
-import { ask, finish, skipped } from './kit';
+import { ask, finish, optionsOf, skipped } from './kit';
 import { renderPrompt } from './render';
 import {
 	GateInfrastructureError,
@@ -13,18 +13,6 @@ import {
 /** How many rendered variants the validator model solves, and how many answers must be accepted. */
 export const G6_VARIANTS = 3;
 export const G6_REQUIRED = 2;
-
-/** The options (or pieces) that a choice or ordering item shows next to its text. */
-function optionsOf(params: Json): { id: string; text: string }[] {
-	const list =
-		(params as { options?: unknown; pieces?: unknown } | null)?.options ??
-		(params as { pieces?: unknown } | null)?.pieces;
-	if (!Array.isArray(list)) return [];
-	return list.flatMap((entry) => {
-		const { id, text_md } = (entry ?? {}) as { id?: unknown; text_md?: unknown };
-		return typeof id === 'string' && typeof text_md === 'string' ? [{ id, text: text_md }] : [];
-	});
-}
 
 /**
  * G6 Blind solve (a warning): the validator model solves rendered variants without the

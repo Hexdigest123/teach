@@ -167,6 +167,8 @@ export interface GateModels {
 	/** Reads a rendered task for the faults G7 looks for. */
 	reviewText(task: {
 		promptMd: string;
+		/** As for `blindSolve`: without them, a choice reads as a question with nothing to choose from. */
+		options?: { id: string; text: string }[];
 		answerText: string;
 		language: string;
 		skillName?: string;

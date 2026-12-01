@@ -1,5 +1,5 @@
 import { formatMath, renderPrompt } from './render';
-import { finish, skipped } from './kit';
+import { finish, optionsOf, skipped } from './kit';
 import {
 	GateInfrastructureError,
 	type GateFailure,
@@ -54,8 +54,10 @@ export async function runText(
 	let modelReview = false;
 	if (ports.models !== undefined) {
 		try {
+			const choices = optionsOf(sample.output.params);
 			const review = await ports.models.reviewText({
 				promptMd: task,
+				...(choices.length === 0 ? {} : { options: choices }),
 				answerText,
 				language: options.language,
 				...(options.skillName === undefined ? {} : { skillName: options.skillName })

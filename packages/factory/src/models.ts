@@ -29,6 +29,12 @@ export const answerFormats: Record<string, string> = {
 	steps: 'A JSON list of MathJSON expressions, one per line of the derivation.'
 };
 
+/** The options of a choice, ordering or gap item, set below its text as the learner sees them. */
+function optionsText(options: { id: string; text: string }[] | undefined): string {
+	if (options === undefined || options.length === 0) return '';
+	return `\n\nOptions:\n${options.map((o) => `${o.id}) ${o.text}`).join('\n')}`;
+}
+
 function parseAnswer(text: string, primitive: string): Json | null {
 	const trimmed = text.trim();
 	if (trimmed === '') return null;
@@ -70,10 +76,7 @@ export function createGateModels(
 		blindSolve: (task) =>
 			guard(async () => {
 				const format = answerFormats[task.primitive] ?? 'JSON';
-				const options =
-					task.options === undefined || task.options.length === 0
-						? ''
-						: `\n\nOptions:\n${task.options.map((o) => `${o.id}) ${o.text}`).join('\n')}`;
+				const options = optionsText(task.options);
 				const { value } = await ask(gateway, {
 					prompt: factoryBlindSolve,
 					role: 'validator',
@@ -103,7 +106,7 @@ export function createGateModels(
 								`Language of the course: ${task.language}.`,
 								task.skillName === undefined ? '' : `Skill: ${task.skillName}.`,
 								`Correct answer: ${task.answerText}`,
-								untrusted('task', task.promptMd)
+								untrusted('task', task.promptMd + optionsText(task.options))
 							]
 								.filter((line) => line !== '')
 								.join('\n\n')

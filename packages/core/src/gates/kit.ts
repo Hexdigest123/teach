@@ -134,3 +134,15 @@ export function example(
 		verdict
 	};
 }
+
+/** The options (or pieces) that a choice or ordering item shows next to its text. */
+export function optionsOf(params: Json): { id: string; text: string }[] {
+	const list =
+		(params as { options?: unknown; pieces?: unknown } | null)?.options ??
+		(params as { pieces?: unknown } | null)?.pieces;
+	if (!Array.isArray(list)) return [];
+	return list.flatMap((entry) => {
+		const { id, text_md } = (entry ?? {}) as { id?: unknown; text_md?: unknown };
+		return typeof id === 'string' && typeof text_md === 'string' ? [{ id, text: text_md }] : [];
+	});
+}

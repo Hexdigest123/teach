@@ -555,4 +555,42 @@ describe('the validator model of the gates', () => {
 		expect(await solve('x', 'expression')).toBeNull();
 		expect(await solve('', 'choice')).toBeNull();
 	});
+
+	it('gives the text review the options of a choice inside the task section', async () => {
+		const provider = stubProvider(() => ({
+			text: JSON.stringify({
+				reveals_answer: false,
+				ambiguous: false,
+				other_notation: false,
+				missing_reference: false,
+				notes: ''
+			}),
+			usage: { inputTokens: 10, outputTokens: 5 },
+			finishReason: 'stop'
+		}));
+		const gateway = createGateway({
+			store: memoryStore({ slots: { validator: {} } }),
+			adapterFor: () => provider
+		});
+		const models = createGateModels(gateway, {
+			userId: null,
+			courseId: 'c',
+			jobRunId: null,
+			entityId: 'e'
+		});
+		await models.reviewText({
+			promptMd: 'Wählen Sie die richtige Antwort.',
+			options: [
+				{ id: 'a', text: 'Heuristisch' },
+				{ id: 'b', text: 'Analytisch' }
+			],
+			answerText: 'a',
+			language: 'de'
+		});
+		const sent = provider.requests[0]?.messages[0]?.content as string;
+		expect(sent).toContain(
+			'Wählen Sie die richtige Antwort.\n\nOptions:\na) Heuristisch\nb) Analytisch'
+		);
+		expect(sent.indexOf('b) Analytisch')).toBeLessThan(sent.indexOf('<<<END task>>>'));
+	});
 });
