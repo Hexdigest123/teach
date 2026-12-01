@@ -61,7 +61,7 @@
 			{/if}
 		</li>
 	{/each}
-	{#each { length: hidden } as _, index (index)}
+	{#each [...Array(hidden).keys()] as index (index)}
 		<li class="step missing">{m.introduce_step_missing()}</li>
 	{/each}
 </ol>

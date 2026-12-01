@@ -30,6 +30,8 @@
 		onnext: () => void | Promise<void>;
 		/** What the task gives besides its text, such as the shown steps of a faded example. */
 		given?: Snippet;
+		/** Called once when the answer has its verdict, so that the page can show what it held back. */
+		onresolved?: () => void;
 	}
 
 	let {
@@ -42,7 +44,8 @@
 		verdict = false,
 		last = false,
 		onnext,
-		given
+		given,
+		onresolved
 	}: Props = $props();
 
 	const startedAt = Date.now();
@@ -61,6 +64,13 @@
 	let confidenceInput: { focus(): void } | undefined = $state();
 
 	const locked = $derived(attempt !== null);
+
+	let reported = false;
+	$effect(() => {
+		if (attempt?.status !== 'resolved' || reported || task.attempt?.status === 'resolved') return;
+		reported = true;
+		onresolved?.();
+	});
 
 	function watch(next: AttemptState) {
 		stopWatching?.();

@@ -265,6 +265,7 @@
 							verdict
 							last={data.step.position === data.total}
 							onnext={advance}
+							onresolved={data.step.hiddenSteps > 0 ? () => void invalidateAll() : undefined}
 						>
 							{#snippet given()}
 								{#if data.state === 'step' && (data.step.workedSteps.length > 0 || data.step.hiddenSteps > 0)}
