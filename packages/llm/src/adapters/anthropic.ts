@@ -9,6 +9,7 @@ import {
 	type StreamEvent,
 	type Usage
 } from '../types';
+import { anthropicSchema } from './anthropic-schema';
 import { asNumber, asRecord, joinUrl, postJson, readJson, type HttpOptions } from './http';
 
 export interface AnthropicConfig {
@@ -50,7 +51,9 @@ export function anthropicBody(request: ModelRequest, stream = false): Record<str
 	if (request.system) body.system = request.system;
 	if (request.temperature !== undefined) body.temperature = request.temperature;
 	if (request.jsonSchema) {
-		body.output_config = { format: { type: 'json_schema', schema: request.jsonSchema.schema } };
+		body.output_config = {
+			format: { type: 'json_schema', schema: anthropicSchema(request.jsonSchema.schema) }
+		};
 	}
 	if (stream) body.stream = true;
 	return body;

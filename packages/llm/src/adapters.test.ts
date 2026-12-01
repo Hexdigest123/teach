@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAdapter } from './adapters';
+import { anthropicSchema } from './adapters/anthropic-schema';
 import { startMockProvider, type MockProvider } from './testing';
 import { ProviderError, type ModelRequest, type ProviderKind, type StreamEvent } from './types';
 
@@ -160,5 +161,44 @@ describe('createAdapter', () => {
 	it('uses the hosted address of each provider by default', () => {
 		expect(createAdapter({ kind: 'mistral', baseUrl: null, apiKey: key }).kind).toBe('mistral');
 		expect(createAdapter({ kind: 'anthropic', baseUrl: null, apiKey: key }).kind).toBe('anthropic');
+	});
+});
+
+describe('the schema Anthropic is sent', () => {
+	it('says the bounds it does not take in the description and keeps the rest', () => {
+		const schema = {
+			type: 'object',
+			properties: {
+				minimum: { type: 'integer', minimum: 1, maximum: 6, description: 'The points' },
+				name: { type: 'string', minLength: 1, pattern: '^[a-z]+$' },
+				hints: {
+					type: 'array',
+					items: { type: 'string', maxLength: 200 },
+					minItems: 1,
+					maxItems: 3
+				},
+				answer: { anyOf: [{ type: 'number', exclusiveMinimum: 0 }, { type: 'null' }] }
+			},
+			required: ['minimum', 'name', 'hints', 'answer'],
+			additionalProperties: false
+		};
+		expect(anthropicSchema(schema)).toEqual({
+			type: 'object',
+			properties: {
+				minimum: { type: 'integer', description: 'The points (minimum: 1, maximum: 6)' },
+				name: { type: 'string', pattern: '^[a-z]+$', description: '(minLength: 1)' },
+				hints: {
+					type: 'array',
+					items: { type: 'string', description: '(maxLength: 200)' },
+					minItems: 1,
+					description: '(maxItems: 3)'
+				},
+				answer: {
+					anyOf: [{ type: 'number', description: '(exclusiveMinimum: 0)' }, { type: 'null' }]
+				}
+			},
+			required: ['minimum', 'name', 'hints', 'answer'],
+			additionalProperties: false
+		});
 	});
 });
