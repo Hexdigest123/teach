@@ -124,9 +124,12 @@ services:
     mem_limit: 1536m
     healthcheck:
       # The worker serves nothing: it is healthy while it can reach Redis, the queue it works from.
+      # From apps/worker: the install is isolated, so ioredis does not resolve from the root of /app.
       test:
         - CMD
         - bun
+        - --cwd
+        - apps/worker
         - -e
         - "import('ioredis').then(async ({ default: Redis }) => { const r = new Redis(process.env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 }); r.on('error', () => {}); await r.connect(); await r.ping(); process.exit(0); }).catch(() => process.exit(1))"
       interval: 30s
