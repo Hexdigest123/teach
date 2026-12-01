@@ -61,6 +61,7 @@ import { hintStateOf } from './hints.ts';
 import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
 import { hintRungIn, parsePlan } from './plan.ts';
 import { extendPracticePlan } from './practice.ts';
+import { extendRelearningPlan } from './relearning.ts';
 import { revealsSolution } from '#lib/study/hints.ts';
 
 export interface StudyDeps {
@@ -428,7 +429,9 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 	let plan = parsePlan(session.plan);
 	const attempts = await listSessionAttempts(db, session.id);
 	if (mode === 'practice') {
-		({ session, plan } = await extendPracticePlan(db, session, plan, attempts));
+		({ session, plan } = plan.relearning
+			? await extendRelearningPlan(db, session, plan, attempts)
+			: await extendPracticePlan(db, session, plan, attempts));
 	}
 	const byItem = new Map(attempts.map((attempt) => [attempt.itemId, attempt]));
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');

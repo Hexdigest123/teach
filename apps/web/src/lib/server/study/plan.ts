@@ -11,6 +11,10 @@ export interface Segment {
 	/** Practice: how many tasks. */
 	count: number;
 	expertise: 'novice' | 'intermediate' | 'advanced' | null;
+	/** Practice after a failed check: it ends at the first correct answer. */
+	relearning?: boolean;
+	/** Items the practice must not serve: the checks that failed. */
+	avoid?: string[];
 }
 
 /**
@@ -32,6 +36,10 @@ export interface StudyPlan {
 	composed: boolean;
 	/** The session of the same day this one follows, when it is the next segment of a composed plan. */
 	parent: string | null;
+	/** Practice after a failed check: it ends at the first correct answer or at `target`. */
+	relearning: boolean;
+	/** Items this session must not serve. */
+	avoid: string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -52,7 +60,8 @@ function segmentOf(value: unknown): Segment | null {
 		skillId: typeof value.skillId === 'string' ? value.skillId : null,
 		itemIds: strings(value.itemIds),
 		count: typeof value.count === 'number' ? Math.max(0, Math.floor(value.count)) : 0,
-		expertise: expertiseOf(value.expertise)
+		expertise: expertiseOf(value.expertise),
+		...(value.relearning === true ? { relearning: true, avoid: strings(value.avoid) } : {})
 	};
 }
 
@@ -76,7 +85,9 @@ export function parsePlan(raw: unknown): StudyPlan {
 			: [],
 		expertise: expertiseOf(plan.expertise),
 		composed: plan.composed === true,
-		parent: typeof plan.parent === 'string' ? plan.parent : null
+		parent: typeof plan.parent === 'string' ? plan.parent : null,
+		relearning: plan.relearning === true,
+		avoid: strings(plan.avoid)
 	};
 }
 
@@ -92,7 +103,8 @@ export function planJson(plan: Partial<StudyPlan>): { schema_version: 1; [key: s
 		rest: plan.rest ?? [],
 		expertise: plan.expertise ?? null,
 		composed: plan.composed ?? false,
-		parent: plan.parent ?? null
+		parent: plan.parent ?? null,
+		...(plan.relearning ? { relearning: true, avoid: plan.avoid ?? [] } : {})
 	};
 }
 
@@ -108,9 +120,50 @@ export function planOfSegment(
 		target: segment.mode === 'practice' ? count : null,
 		expertise: segment.expertise,
 		rest,
-		composed: true
+		composed: true,
+		...(segment.relearning ? { relearning: true, avoid: segment.avoid ?? [] } : {})
 	};
 }
+
+/** A check that failed: incorrect, partial, or skipped (which is incorrect). */
+const failed = (outcome: string) => outcome === 'incorrect' || outcome === 'partial';
+
+/**
+ * Relearning after the checks of a composed day (policy `relearning.max_tasks`; docs/03,
+ * research review S1): every skill with a failed check gets one practice segment of at most
+ * that many tasks, which ends at the first correct answer and never serves the failed item. The
+ * segments follow the check segment in the order the skills failed, so the checks themselves
+ * stay interleaved. Zero tasks (policy version 1) gives none.
+ */
+export function relearningSegments(
+	attempts: readonly { itemId: string; skillId: string | null; outcome: string }[],
+	maxTasks: number
+): Segment[] {
+	if (!(maxTasks > 0)) return [];
+	const bySkill = new Map<string, string[]>();
+	for (const attempt of attempts) {
+		if (attempt.skillId === null || !failed(attempt.outcome)) continue;
+		bySkill.set(attempt.skillId, [...(bySkill.get(attempt.skillId) ?? []), attempt.itemId]);
+	}
+	return [...bySkill.entries()].map(([skillId, avoid]) => ({
+		mode: 'practice',
+		skillId,
+		itemIds: [],
+		count: Math.floor(maxTasks),
+		expertise: null,
+		relearning: true,
+		avoid
+	}));
+}
+
+/** Relearning is over: a correct answer came, or the limit is reached. */
+export const relearningDone = (
+	plan: Pick<StudyPlan, 'itemIds' | 'target'>,
+	attempts: readonly { itemId: string; outcome: string }[]
+): boolean =>
+	attempts.some(
+		(attempt) => plan.itemIds.includes(attempt.itemId) && attempt.outcome === 'correct'
+	) || plan.itemIds.length >= (plan.target ?? 0);
 
 /**
  * Cuts the tasks of a composed plan into sessions of one mode each: the checks, then each
