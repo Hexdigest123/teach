@@ -1,13 +1,11 @@
 name: Deploy
 
-# Every push to main is deployed by deploy/update.sh, on the self-hosted runner that runs on
-# the production server. The runner moves the production checkout (DEPLOY_DIR, default /opt/teach) to the
-# commit, writes ./secrets and .env.production from the GitHub Actions secrets and variables
-# (deploy/configure.sh lists them), and runs the script there. The first deploy installs the instance.
+# Every push to main is deployed by deploy/update.sh, on the self-hosted runner that runs on the production
+# server, from the runner's own checkout. deploy/configure.sh writes ./secrets and .env.production there from
+# the GitHub Actions secrets and variables (it lists them). The data is in Docker volumes, so no directory of
+# the host is needed. The first deploy installs the instance.
 #
-# The runner needs a user in the docker group that owns
-# DEPLOY_DIR. The host needs gVisor registered with Docker (compose.prod.yaml, runner) and the backup
-# directory (BACKUP_PATH, default /var/backups/teach) owned by uid 1000, the user of the application image.
+# The runner needs a user in the docker group, and Docker needs gVisor registered (compose.prod.yaml, runner).
 on:
   push:
     branches: [main]
@@ -28,25 +26,17 @@ jobs:
     environment: production
 
     steps:
+      # clean: false keeps the ignored ./secrets and .env.production of the last deploy, so that
+      # configure.sh reports only the secrets that really changed.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-
-      - name: Move the production checkout to the commit
-        env:
-          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
-          SHA: ${{ github.sha }}
-        run: |
-          git -C "$DEPLOY_DIR" rev-parse --git-dir > /dev/null 2>&1 || git init --quiet "$DEPLOY_DIR"
-          git -C "$DEPLOY_DIR" fetch --quiet --update-shallow "$GITHUB_WORKSPACE" HEAD
-          test "$(git -C "$DEPLOY_DIR" rev-parse FETCH_HEAD)" = "$SHA"
-          git -C "$DEPLOY_DIR" checkout --quiet --detach "$SHA"
+          clean: false
 
       - name: Write the configuration
         id: secrets
-        working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
         env:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
@@ -63,7 +53,6 @@ jobs:
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
           WEB_ADDRESS: ${{ vars.WEB_ADDRESS }}
-          BACKUP_PATH: ${{ vars.BACKUP_PATH }}
           UPLOAD_MAX_MB: ${{ vars.UPLOAD_MAX_MB }}
           AI_BACKGROUND_MODE: ${{ vars.AI_BACKGROUND_MODE }}
           AI_LIVE_CONCURRENCY: ${{ vars.AI_LIVE_CONCURRENCY }}
@@ -74,14 +63,12 @@ jobs:
           echo "changed=$(printf '%s' "$changed" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 
       - name: Update
-        working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
         run: sh deploy/update.sh
 
       # A container reads its secrets when it starts, and update.sh recreates web and worker only when
       # their image changed: a deploy of the same commit with a new key would keep the old one.
       - name: Restart web and worker with the new secrets
         if: steps.secrets.outputs.changed != ''
-        working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
         run: |
           TEACH_TAG=$(git rev-parse --short HEAD) docker compose --env-file .env.production \
             -f compose.prod.yaml up -d --wait --no-deps --force-recreate web worker

@@ -6,7 +6,8 @@
 #
 # Settings, all optional, from the environment:
 #   COMPOSE        the compose command (default: docker compose --env-file .env.production -f compose.prod.yaml)
-#   BACKUP_PATH    the backup directory on the host (default /var/backups/teach)
+#   BACKUP_PATH    the backup directory on the host (default: the directory of the Docker volume
+#                  teach-prod_backups, which only root can read)
 #   OFFSITE_COMMAND  a command that copies the host backup directory off the server, run with the
 #                    directory as its only argument, for example
 #                      OFFSITE_COMMAND='rsync -a --delete-after -e "ssh -i /root/.ssh/backup" "$1"/ backup@other.example.org:teach/'
@@ -16,7 +17,7 @@
 set -eu
 
 COMPOSE=${COMPOSE:-docker compose --env-file .env.production -f compose.prod.yaml}
-BACKUP_PATH=${BACKUP_PATH:-/var/backups/teach}
+BACKUP_PATH=${BACKUP_PATH:-$(docker volume inspect --format '{{ .Mountpoint }}' teach-prod_backups 2>/dev/null || true)}
 
 # The names of the retention are in `teach backup create --help`: 14 days and 8 weeks.
 # shellcheck disable=SC2086

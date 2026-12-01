@@ -75,7 +75,8 @@ services:
       - backup_passphrase
     volumes:
       - storage:/data/storage
-      - ${BACKUP_PATH:-/var/backups/teach}:/backups
+      # A volume and not a directory of the host: Docker makes it owned by the user of the image.
+      - backups:/backups
     # Docker's default is 10 seconds; the server cuts idle connections after SHUTDOWN_TIMEOUT (8).
     stop_grace_period: 15s
     # Loopback only: the server takes the client address from X-Forwarded-For (XFF_DEPTH=1 in
@@ -266,6 +267,7 @@ volumes:
   postgres-data:
   redis-data:
   storage:
+  backups:
 
 secrets:
   postgres_password:
