@@ -91,8 +91,14 @@ def poly_from_roots(variable, roots):
 
 def choice_options(rng, correct, wrong, count=4, prefix=""):
     """Options for a choice item. \`correct\` is a list of texts that are right, \`wrong\` a list of
-    texts that are not. Returns (options, correct_ids): options is a shuffled list of
-    {"id", "text_md"} and correct_ids the ids of the right ones, in the order of the list."""
+    texts that are not; a single text is taken as a list of one. Returns (options, correct_ids):
+    options is a shuffled list of {"id", "text_md"} and correct_ids the ids of the right ones, in
+    the order of the list."""
+    # A text passed alone would otherwise be split into its characters, one option each.
+    if isinstance(correct, str):
+        correct = [correct]
+    if isinstance(wrong, str):
+        wrong = [wrong]
     if len(correct) + min(len(wrong), count - len(correct)) < 2:
         raise ValueError("choice_options: at least two options are needed")
     texts = list(correct) + rng.sample(list(wrong), min(len(wrong), max(0, count - len(correct))))

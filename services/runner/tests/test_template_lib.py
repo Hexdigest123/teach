@@ -49,6 +49,14 @@ def test_choice_options_mark_the_right_ones_and_do_not_change_the_input():
         lib.choice_options(random.Random(2), ["right"], [])
 
 
+def test_choice_options_take_a_single_text_as_one_option():
+    options, ids = lib.choice_options(random.Random(2), "the right one", ["w1", "w2", "w3"], 4)
+    assert sorted(o["text_md"] for o in options) == ["the right one", "w1", "w2", "w3"]
+    assert [o["text_md"] for o in options if o["id"] in ids] == ["the right one"]
+    options, ids = lib.choice_options(random.Random(2), ["yes"], "no", 2)
+    assert sorted(o["text_md"] for o in options) == ["no", "yes"]
+
+
 def test_poly_and_matrix_text():
     x = sympy.Symbol("x")
     assert lib.poly_from_roots("x", [1, 2]) == x**2 - 3 * x + 2
