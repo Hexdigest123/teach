@@ -160,6 +160,18 @@
 		padding: 2rem 1rem 12rem;
 	}
 
+	/* Practice puts the tutor beside the task, so it takes the width of the screen. */
+	.screen[data-mode='practice'] .content {
+		max-width: none;
+	}
+
+	/* The bottom room is for the verdict sheet of a phone; beside the task the tutor needs it to stay in view. */
+	@media (min-width: 60rem) {
+		.screen[data-mode='practice'] .content {
+			padding-bottom: 2rem;
+		}
+	}
+
 	.content:focus {
 		outline: none;
 	}

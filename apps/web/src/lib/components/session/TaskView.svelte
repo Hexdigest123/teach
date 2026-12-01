@@ -73,6 +73,13 @@
 	let confidenceInput: { focus(): void } | undefined = $state();
 
 	const locked = $derived(attempt !== null);
+	const tutorBefore = $derived(!locked && practice && hints !== null);
+	const tutorAfter = $derived(
+		practice &&
+			attempt?.status === 'resolved' &&
+			!attempt.verdict.skipped &&
+			(attempt.verdict.outcome === 'incorrect' || attempt.verdict.outcome === 'partial')
+	);
 	const layoutKind = $derived(task.item.layout.kind);
 	const photoLink = $derived(
 		handwritingKindOf(task.item.layout) === null
@@ -224,78 +231,89 @@
 <!--
 	@component
 	One task of a check: the task text, the answer input, the confidence, and then, in the place
-	of the answer, the verdict. The topic is not shown: a check names no skill.
+	of the answer, the verdict. The topic is not shown: a check names no skill. In practice the
+	tutor sits to the right of the task on a wide screen and below it on a narrow one.
 -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="task" onkeydown={keydown}>
-	<h1 class="heading">{m.study_task_heading({ position: task.position })}</h1>
-	{#if task.promptHtml}
-		<RenderedContent html={task.promptHtml} {lang} />
-	{/if}
+<div class="task" class:split={practice} onkeydown={keydown}>
+	<div class="work">
+		<h1 class="heading">{m.study_task_heading({ position: task.position })}</h1>
+		{#if task.promptHtml}
+			<RenderedContent html={task.promptHtml} {lang} />
+		{/if}
 
-	<AnswerArea
-		{task}
-		disabled={locked}
-		error={answerError}
-		onchange={(value) => {
-			answer = value;
-		}}
-	/>
+		<AnswerArea
+			{task}
+			disabled={locked}
+			error={answerError}
+			onchange={(value) => {
+				answer = value;
+			}}
+		/>
 
-	{#if !locked && photoLink}
-		<div class="photo-link">
-			<Button variant="quiet" icon="camera" href={photoLink}>{m.handwriting_task_link()}</Button>
-		</div>
-	{/if}
-
-	{#if !locked}
-		{#if practice && hints}
-			<div class="help">
-				<HintLadder {hints} busy={hintBusy} failed={hintFailed} {lang} ontake={takeHint} />
-				<TutorPanel bind:this={tutor} {courseId} {sessionId} itemId={task.item.id} {lang} />
+		{#if !locked && photoLink}
+			<div class="photo-link">
+				<Button variant="quiet" icon="camera" href={photoLink}>{m.handwriting_task_link()}</Button>
 			</div>
-		{:else if !practice}
-			<ConfidenceInput
-				bind:this={confidenceInput}
-				bind:value={confidence}
-				error={confidenceError}
-				disabled={sending}
+		{/if}
+
+		{#if !locked}
+			{#if practice && hints}
+				<HintLadder {hints} busy={hintBusy} failed={hintFailed} {lang} ontake={takeHint} />
+			{:else if !practice}
+				<ConfidenceInput
+					bind:this={confidenceInput}
+					bind:value={confidence}
+					error={confidenceError}
+					disabled={sending}
+				/>
+			{/if}
+
+			{#if problem === 'failed'}
+				<Alert tone="error">{m.study_submit_failed()}</Alert>
+			{:else if problem === 'offline'}
+				<Alert tone="warning">{m.study_offline()}</Alert>
+			{/if}
+
+			<div class="actions">
+				<Button variant="secondary" onclick={() => send(true)} disabled={sending}>
+					{m.study_skip()}
+				</Button>
+				<Button onclick={() => send(false)} loading={sending} icon="check">
+					{m.study_submit()}
+				</Button>
+			</div>
+		{:else if attempt?.status === 'pending'}
+			<div class="status" role="status" aria-live="polite" id="{uid}-status">
+				<Icon name="loading" />
+				<div>
+					<p class="checking">{checkingText}</p>
+					<p class="slow">{m.study_checking_slow()}</p>
+					{#if attempt.next?.kind === 'relearn_if_wrong'}<p>
+							{m.study_next_relearn_if_wrong()}
+						</p>{/if}
+				</div>
+			</div>
+		{:else if attempt?.status === 'resolved'}
+			<VerdictPanel
+				verdict={attempt.verdict}
+				{lang}
+				{last}
+				{courseId}
+				{practice}
+				busy={advancing}
+				onnext={next}
 			/>
 		{/if}
+	</div>
 
-		{#if problem === 'failed'}
-			<Alert tone="error">{m.study_submit_failed()}</Alert>
-		{:else if problem === 'offline'}
-			<Alert tone="warning">{m.study_offline()}</Alert>
-		{/if}
-
-		<div class="actions">
-			<Button variant="secondary" onclick={() => send(true)} disabled={sending}>
-				{m.study_skip()}
-			</Button>
-			<Button onclick={() => send(false)} loading={sending} icon="check">{m.study_submit()}</Button>
+	{#if tutorBefore}
+		<div class="side">
+			<TutorPanel bind:this={tutor} {courseId} {sessionId} itemId={task.item.id} {lang} />
 		</div>
-	{:else if attempt?.status === 'pending'}
-		<div class="status" role="status" aria-live="polite" id="{uid}-status">
-			<Icon name="loading" />
-			<div>
-				<p class="checking">{checkingText}</p>
-				<p class="slow">{m.study_checking_slow()}</p>
-				{#if attempt.next?.kind === 'relearn_if_wrong'}<p>{m.study_next_relearn_if_wrong()}</p>{/if}
-			</div>
-		</div>
-	{:else if attempt?.status === 'resolved'}
-		<VerdictPanel
-			verdict={attempt.verdict}
-			{lang}
-			{last}
-			{courseId}
-			{practice}
-			busy={advancing}
-			onnext={next}
-		/>
-		{#if practice && !attempt.verdict.skipped && (attempt.verdict.outcome === 'incorrect' || attempt.verdict.outcome === 'partial')}
-			<!-- After a wrong answer the tutor works from the line the verifier found wrong. -->
+	{:else if tutorAfter && attempt?.status === 'resolved'}
+		<!-- After a wrong answer the tutor works from the line the verifier found wrong. -->
+		<div class="side">
 			<TutorPanel
 				{courseId}
 				{sessionId}
@@ -303,7 +321,7 @@
 				{lang}
 				fromStep={attempt.verdict.source === null ? null : attempt.verdict.firstErrorStep}
 			/>
-		{/if}
+		</div>
 	{/if}
 </div>
 
@@ -312,22 +330,46 @@
 		display: flex;
 	}
 
-	.task {
+	.task,
+	.work {
 		display: flex;
 		flex-direction: column;
 		gap: 1.5rem;
+	}
+
+	/* Wide enough for two columns: the task on the left, the tutor beside it, in view while the task scrolls. */
+	@media (min-width: 60rem) {
+		.task.split {
+			display: grid;
+			grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+			align-items: start;
+			gap: 2rem;
+		}
+
+		.side {
+			position: sticky;
+			top: 1rem;
+			display: flex;
+			flex-direction: column;
+			/* Below the header band, so the question box is in view before the page scrolls. */
+			max-height: calc(100dvh - 10rem);
+		}
+
+		.split .side :global(.tutor) {
+			min-height: 0;
+		}
+
+		.split .side :global(.log) {
+			flex: 1 1 auto;
+			min-height: 0;
+			max-height: none;
+		}
 	}
 
 	.heading {
 		font-size: 0.875rem;
 		font-weight: 700;
 		color: var(--ink-muted);
-	}
-
-	.help {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
 	}
 
 	.actions {

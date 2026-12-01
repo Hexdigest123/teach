@@ -82,6 +82,10 @@
 		padding: 0.75rem 1rem;
 	}
 
+	.band[data-mode='practice'] .inner {
+		max-width: none;
+	}
+
 	@media (min-width: 40rem) {
 		.inner {
 			grid-template-areas:
