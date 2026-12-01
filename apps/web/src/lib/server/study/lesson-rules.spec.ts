@@ -47,6 +47,15 @@ describe('retry rounds', () => {
 		expect(retryItems(['a', 'b', 'c', 'd', 'e', 'f', 'g'], attempts)).toEqual(['b', 'c', 'd']);
 	});
 
+	it('lets a task the learner flagged as faulty drop out, and passes when only such tasks are wrong', () => {
+		const attempts = [answer('a', 'incorrect'), answer('b', 'incorrect')];
+		expect(retryItems(['a', 'b'], attempts, new Set(['a']))).toEqual(['b']);
+		// A task whose checker is broken never comes out right: flagged, it no longer holds the lesson.
+		expect(
+			afterRound({ round: 4, replay: false }, ['a'], [answer('a', 'incorrect')], new Set(['a']))
+		).toEqual({ next: 'pass', record: true });
+	});
+
 	it('starts the next round with the tasks still wrong, and passes when none is', () => {
 		const lesson = { round: 1, replay: false };
 		expect(

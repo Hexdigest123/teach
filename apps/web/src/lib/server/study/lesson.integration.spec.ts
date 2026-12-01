@@ -1,11 +1,13 @@
 import {
 	addCourseMember,
 	createCourse,
+	createFlag,
 	createItem,
 	createItemTemplate,
 	createSkill,
 	findCourse,
 	findStudySession,
+	listSessionAttempts,
 	listStudySessions,
 	listXpEvents,
 	schema,
@@ -254,10 +256,29 @@ describe('the lessons of the lesson path', () => {
 		expect(nodeByKey(await loadPath(db, learner.id, courseId), chest)?.state).toBe('done');
 	});
 
+	it('lets a task the learner flagged drop out of the next rounds', async () => {
+		const replay = await startNode(deps, learner, courseId, key(first, 'practice-2'));
+		if (replay.kind !== 'session') throw new Error('expected a session');
+		await answerAll(replay.session.id, [1, 2]);
+		const wrong = (await listSessionAttempts(db, replay.session.id))
+			.filter((attempt) => attempt.outcome === 'incorrect')
+			.map((attempt) => attempt.itemId);
+		expect(wrong).toHaveLength(2);
+		// The learner holds the first faulty; only the second comes back.
+		await createFlag(db, { courseId, itemId: wrong[0], userId: learner.id, kind: 'wrong_answer' });
+		const next = await play(replay.session.id);
+		expect(parsePlan((await findStudySession(db, next!))!.plan).itemIds).toEqual([wrong[1]]);
+		// Flagged as well, it does not hold the lesson: the round after it passes.
+		await answerAll(next!, [1]);
+		await createFlag(db, { courseId, itemId: wrong[1], userId: learner.id, kind: 'wrong_answer' });
+		expect(await play(next!)).toBeNull();
+	});
+
 	it('starts one next round when a round is finished twice at once', async () => {
 		const replay = await startNode(deps, learner, courseId, key(first, 'practice-1'));
 		if (replay.kind !== 'session') throw new Error('expected a session');
-		await answerAll(replay.session.id, [1]);
+		// Every task wrong: some that the learner did not flag come back.
+		await answerAll(replay.session.id, [1, 2, 3, 4, 5]);
 		const finished = (await findStudySession(db, replay.session.id))!;
 		const plan = parsePlan(finished.plan);
 		// A double submit, or a second tab: both decide on the next round before either started it.

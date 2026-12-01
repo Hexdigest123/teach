@@ -604,6 +604,7 @@ export {
 	FlagError,
 	findFlagDetail,
 	flagSorts,
+	listFlaggedItemIds,
 	queryFlagTable,
 	reinstateItem,
 	reinstateTemplate,

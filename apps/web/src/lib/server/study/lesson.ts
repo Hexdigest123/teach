@@ -3,6 +3,7 @@ import {
 	applyChestXp,
 	lastAttemptTimes,
 	listActiveItemsWithPurpose,
+	listFlaggedItemIds,
 	listSessionAttempts,
 	listSkillStates,
 	recordPathPasses,
@@ -255,7 +256,8 @@ export async function finishTestOut(
 /**
  * What follows a finished session of a lesson. After the introduction, the first round. After a
  * round, the tasks not answered correctly come back as a practice round of their own, until none
- * is; then the lesson is passed and its pass recorded (not for a replay), and nothing follows.
+ * is; then the lesson is passed and its pass recorded (not for a replay), and nothing follows. A
+ * task the learner flagged as faulty does not come back.
  */
 export async function nextLessonRound(
 	db: Db,
@@ -287,8 +289,11 @@ export async function nextLessonRound(
 		if (!first || first.itemIds.length === 0) return pass();
 		return next(first.mode === 'check' ? 'check' : 'practice', first.itemIds, 1);
 	}
-	const attempts = await listSessionAttempts(db, session.id);
-	const end = afterRound(lesson, plan.itemIds, attempts);
+	const [attempts, flagged] = await Promise.all([
+		listSessionAttempts(db, session.id),
+		listFlaggedItemIds(db, session.userId, session.courseId, plan.itemIds)
+	]);
+	const end = afterRound(lesson, plan.itemIds, attempts, new Set(flagged));
 	// Retry rounds are practice, also after a check: the schedule graded the first answers.
 	if (end.next === 'retry') return next('practice', end.itemIds, end.round);
 	return pass();

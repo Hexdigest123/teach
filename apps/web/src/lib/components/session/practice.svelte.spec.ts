@@ -5,6 +5,7 @@ import type { SafeHtml } from '#lib/safe-html.ts';
 import type { HintState } from '#lib/study/types.ts';
 import Citations from './Citations.svelte';
 import HintLadder from './HintLadder.svelte';
+import LessonStrip from './LessonStrip.svelte';
 import TutorPanel from './TutorPanel.svelte';
 
 const html = (text: string) => `<p>${text}</p>` as SafeHtml;
@@ -36,6 +37,22 @@ describe('HintLadder', () => {
 		await expect.element(screen.getByText('the whole solution')).toBeVisible();
 		await expect.element(screen.getByText(/Keine weiteren Hinweise|No more hints/)).toBeVisible();
 		expect(screen.getByRole('button').elements()).toHaveLength(0);
+	});
+});
+
+describe('LessonStrip', () => {
+	const hint = /fehlerhaft vor|seems wrong to you/;
+
+	it('says from the third round on that a task that seems wrong can be reported', async () => {
+		const screen = await render(LessonStrip, { round: 3, count: 1 });
+		await expect.element(screen.getByText(hint)).toBeVisible();
+		await expect.element(screen.getByText(/Problem melden|Report a problem/)).toBeVisible();
+	});
+
+	it('says nothing of reporting in the second round', async () => {
+		const screen = await render(LessonStrip, { round: 2, count: 2 });
+		await expect.element(screen.getByText(/Korrigiere|Correct your mistakes/)).toBeVisible();
+		expect(screen.getByText(hint).elements()).toHaveLength(0);
 	});
 });
 

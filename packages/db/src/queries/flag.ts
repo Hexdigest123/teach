@@ -348,6 +348,31 @@ export async function queryFlagTable(
 }
 
 /** Open flags of a course, for the counts of the review workspace. */
+/**
+ * Of the items given, those the person has flagged in the course and whose flag was not dismissed:
+ * the person holds them faulty, and a lesson does not ask them again.
+ */
+export async function listFlaggedItemIds(
+	db: Executor,
+	userId: string,
+	courseId: string,
+	itemIds: readonly string[]
+): Promise<string[]> {
+	if (itemIds.length === 0) return [];
+	const rows = await db
+		.selectDistinct({ itemId: itemFlag.itemId })
+		.from(itemFlag)
+		.where(
+			and(
+				eq(itemFlag.userId, userId),
+				eq(itemFlag.courseId, courseId),
+				inArray(itemFlag.itemId, [...itemIds]),
+				ne(itemFlag.status, 'dismissed')
+			)
+		);
+	return rows.map((row) => row.itemId);
+}
+
 export async function countOpenFlags(db: Executor, courseId: string): Promise<number> {
 	const [row] = await db
 		.select({ n: count() })

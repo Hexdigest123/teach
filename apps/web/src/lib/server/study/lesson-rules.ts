@@ -34,16 +34,19 @@ const mustComeBack = (attempt: RoundAttempt): boolean =>
 
 /**
  * The tasks of a finished round that come back in the next one, in the order the round served
- * them. A task of the plan without an answer (suspended while the round ran) does not come back.
+ * them. A task of the plan without an answer (suspended while the round ran) does not come back,
+ * nor does one the learner flagged as faulty: a task whose checker is broken could never be
+ * answered right, and would hold the lesson for ever.
  */
 export function retryItems(
 	itemIds: readonly string[],
-	attempts: readonly RoundAttempt[]
+	attempts: readonly RoundAttempt[],
+	flagged: ReadonlySet<string> = new Set()
 ): string[] {
 	const byItem = new Map(attempts.map((attempt) => [attempt.itemId, attempt]));
 	return itemIds.filter((id) => {
 		const attempt = byItem.get(id);
-		return attempt !== undefined && mustComeBack(attempt);
+		return attempt !== undefined && !flagged.has(id) && mustComeBack(attempt);
 	});
 }
 
@@ -54,15 +57,17 @@ export type RoundEnd =
 	| { next: 'pass'; record: boolean };
 
 /**
- * After a round: the tasks still wrong come back as the next round, until none is. An
- * introduction (round 0) has no tasks of its own and is followed by its first round elsewhere.
+ * After a round: the tasks still wrong come back as the next round, until none is; a task the
+ * learner flagged drops out. An introduction (round 0) has no tasks of its own and is followed by
+ * its first round elsewhere.
  */
 export function afterRound(
 	lesson: Pick<LessonPlan, 'round' | 'replay'>,
 	itemIds: readonly string[],
-	attempts: readonly RoundAttempt[]
+	attempts: readonly RoundAttempt[],
+	flagged: ReadonlySet<string> = new Set()
 ): RoundEnd {
-	const again = retryItems(itemIds, attempts);
+	const again = retryItems(itemIds, attempts, flagged);
 	if (again.length > 0) return { next: 'retry', itemIds: again, round: lesson.round + 1 };
 	return { next: 'pass', record: !lesson.replay };
 }

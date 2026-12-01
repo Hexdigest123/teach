@@ -12,7 +12,11 @@
 
 	let { round = null, count, testOut = null }: Props = $props();
 
+	/** From this round on, a task that keeps coming back may be one that is wrong itself. */
+	const REPORT_HINT_ROUND = 3;
+
 	const retry = $derived(round !== null && round > 1);
+	const reportHint = $derived(round !== null && round >= REPORT_HINT_ROUND);
 	/** The hearts of a test-out: one per mistake it takes to end it, a lost one per mistake made. */
 	const hearts = $derived(
 		testOut === null
@@ -25,8 +29,9 @@
 <!--
 	@component
 	What a session of the lesson path says above its task: in a later round of a lesson, that the
-	tasks answered wrong come back to be put right; in a test-out, the hearts left, one lost per
-	mistake, the session ending when none is left.
+	tasks answered wrong come back to be put right, and from the third round that a task which
+	seems wrong can be reported (a reported task does not come back); in a test-out, the hearts
+	left, one lost per mistake, the session ending when none is left.
 -->
 {#if retry || testOut !== null}
 	<div class="strip">
@@ -36,6 +41,9 @@
 				<span class="note">
 					{count === 1 ? m.lesson_round_retry_one() : m.lesson_round_retry_other({ count })}
 				</span>
+				{#if reportHint}
+					<span class="note">{m.fix_lesson_report_hint({ action: m.flag_open() })}</span>
+				{/if}
 			</p>
 		{/if}
 		{#if testOut !== null}
