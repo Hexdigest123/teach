@@ -167,7 +167,7 @@ export function answerFor(item: ServerItem, right: boolean, pick: () => number):
 /** A thrown SvelteKit error or redirect: what the route would have answered. */
 const httpStatus = (caught: unknown): number | undefined =>
 	typeof caught === 'object' && caught !== null && 'status' in caught
-		? Number((caught).status)
+		? Number(caught.status)
 		: undefined;
 
 const DAY = 86_400_000;
@@ -228,7 +228,7 @@ async function answerItem(
 	const away = (today - (lastMet.get(skill) ?? today)) / DAY;
 	const chance = Math.min(0.97, learner.ability + 0.04 * practice) - Math.min(0.25, 0.02 * away);
 	const right = pick() < chance;
-	const confidence = (right ? (pick() < 0.7 ? 4 : 3) : pick() < 0.6 ? 2 : 1);
+	const confidence = right ? (pick() < 0.7 ? 4 : 3) : pick() < 0.6 ? 2 : 1;
 	const durationMs = Math.round(item.expectedSeconds * 1000 * (0.5 + pick()));
 	let result: AttemptState;
 	try {

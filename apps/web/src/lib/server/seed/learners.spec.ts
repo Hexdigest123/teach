@@ -99,13 +99,16 @@ describe('simulated learners', () => {
 			await db.query.attempt.findMany({ where: (row, { eq }) => eq(row.userId, learner.id) })
 		).map((row) => ({ at: row.submittedAt }));
 		expect(attempts).toHaveLength(learner.answers);
-		const first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 3 * 86_400_000;
+		const first =
+			Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 3 * 86_400_000;
 		for (const { at } of attempts) {
 			expect(at.getTime()).toBeGreaterThanOrEqual(first);
 			expect(at.getTime()).toBeLessThan(now.getTime());
 		}
 		// More than one day has answers: the history is spread over the simulated days.
-		expect(new Set(attempts.map(({ at }) => at.toISOString().slice(0, 10))).size).toBeGreaterThan(1);
+		expect(new Set(attempts.map(({ at }) => at.toISOString().slice(0, 10))).size).toBeGreaterThan(
+			1
+		);
 		const states = await db.query.skillState.findMany({
 			where: (row, { eq }) => eq(row.userId, learner.id)
 		});
