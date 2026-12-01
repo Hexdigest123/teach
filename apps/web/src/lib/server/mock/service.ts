@@ -32,7 +32,6 @@ import {
 	listSkillStates,
 	listVerdicts,
 	loadCalibrationCounts,
-	loadRulesFor,
 	markSittingGraded,
 	markSittingSubmitted,
 	primarySkillsOf,
@@ -398,9 +397,10 @@ async function settleSitting(
 		const at = state === 'expired' ? sitting.deadlineAt : now;
 		await markSittingSubmitted(db, sitting.id, at);
 		await finishSittingSession(db, sitting.studySessionId, at);
-		// The sitting gives XP only when the game policy of the course says that a sitting does.
-		const rules = (await loadRulesFor(db, [course.policyVersion]))(course.policyVersion);
-		if (rules.mock_sitting_xp > 0) await countSessionInGame(db, sitting.studySessionId);
+		// The sitting's session is finished: it counts in the game layer like every finished session
+		// (its goal day, streak and quests; its XP only when the game policy of the course gives a
+		// sitting any). Counting again, or the rebuild, changes nothing.
+		await countSessionInGame(db, sitting.studySessionId);
 	}
 	const parts = await listMockParts(db, exam.id);
 	const answers = await listSittingAnswers(db, sitting.id);
