@@ -19,6 +19,7 @@ import {
 	isFirstFinishedOfDay,
 	listBadges,
 	listDueDays,
+	listPathPasses,
 	listGoalDays,
 	listSessionAttempts,
 	listSkills,
@@ -28,7 +29,9 @@ import {
 	loadSkillLog,
 	rebuildSkillStates,
 	refreshBadges,
-	type Db
+	type Attempt,
+	type Db,
+	type StudySession
 } from '@teach/db';
 import type {
 	MovedSkill,
@@ -36,11 +39,15 @@ import type {
 	SessionSummary,
 	SummaryBadge,
 	SummaryGame,
+	SummaryLesson,
 	SummaryQuest,
 	XpPart
 } from '#lib/summary/types.ts';
 import { rulesOfPolicy } from '../game/view.ts';
 import { memberMayDo } from '../courses/access.ts';
+import { loadPath, nodeByKey } from '../path/load.ts';
+import { testOutFailed } from '../study/lesson-rules.ts';
+import { parsePlan, type StudyPlan } from '../study/plan.ts';
 
 type User = { id: string } | null;
 
@@ -212,6 +219,36 @@ async function gameOf(
 }
 
 /**
+ * The lesson of the lesson path a finished session closed: a lesson whose pass is recorded (or a
+ * replay of one), or a test-out, passed or failed. Null for any other session, and for a round
+ * that was not the last of its lesson.
+ */
+async function lessonOf(
+	db: Db,
+	session: StudySession,
+	plan: StudyPlan,
+	attempts: readonly Attempt[]
+): Promise<SummaryLesson | null> {
+	if (!plan.lesson && !plan.testOut) return null;
+	const path = await loadPath(db, session.userId, session.courseId);
+	if (plan.testOut) {
+		const unitId = plan.testOut.unitId;
+		return {
+			nodeLabel: path.units.find((unit) => unit.id === unitId)?.title ?? '',
+			kind: 'test-out',
+			outcome: testOutFailed(plan.testOut, attempts) ? 'test-out-failed' : 'test-out-passed'
+		};
+	}
+	const lesson = plan.lesson!;
+	const nodeLabel = nodeByKey(path, lesson.nodeKey)?.label ?? '';
+	if (lesson.replay) return { nodeLabel, kind: lesson.kind, outcome: 'replayed' };
+	const passes = await listPathPasses(db, session.userId, session.courseId);
+	return passes.some((pass) => pass.nodeKey === lesson.nodeKey)
+		? { nodeLabel, kind: lesson.kind, outcome: 'passed' }
+		: null;
+}
+
+/**
  * The data of the session summary. A session that is not finished has none yet: the page sends
  * the person back to the session. Any other person's session and any other course are the same
  * 404, so that the answer tells nothing about them.
@@ -265,6 +302,7 @@ export async function loadSessionSummary(
 	const measured = attempts.reduce((sum, attempt) => sum + (attempt.durationMs ?? 0), 0);
 	const wall = finishedAt.getTime() - session.startedAt.getTime();
 	const minutes = Math.max(1, Math.round((measured > 0 ? measured : wall) / 60_000));
+	const plan = parsePlan(session.plan);
 
 	return {
 		state: 'done',
@@ -277,6 +315,8 @@ export async function loadSessionSummary(
 		moved,
 		returns,
 		keepGoing: dueNow > 0,
+		lesson: await lessonOf(db, session, plan, attempts),
+		returnTo: plan.lesson || plan.testOut || plan.hub ? 'course' : 'home',
 		game:
 			setting.mode === 'off'
 				? null

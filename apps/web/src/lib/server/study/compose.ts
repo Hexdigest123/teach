@@ -51,16 +51,15 @@ export const examIsNear = (examDate: string | null, now: number): boolean => {
 };
 
 /**
- * Today's session: what the composer plans for this learner now (due checks first, then the
- * introductions that fit, each with its practice), cut into sessions of one mode each. The
- * first is opened; the rest wait in its plan and start one after another.
+ * What the composer plans for this learner now (due checks first, then the introductions that
+ * fit, each with its practice), and the check variant it would serve for each skill.
  */
-export async function startTodaySession(
+async function composeNow(
 	deps: StudyDeps,
 	user: { id: string } | null,
 	courseId: string,
-	now = Date.now()
-): Promise<StudySession> {
+	now: number
+) {
 	const { db } = deps;
 	const course = await studiedCourse(db, user, courseId);
 	const [settings, edges, items] = await Promise.all([
@@ -107,6 +106,21 @@ export async function startTodaySession(
 				.map((entry) => ({ itemId: entry.itemId, lastSeenAt: seen.get(entry.itemId) ?? null })),
 			seed
 		);
+	return { course, plan, checkItemFor };
+}
+
+/**
+ * Today's session: what the composer plans for this learner now, cut into sessions of one mode
+ * each. The first is opened; the rest wait in its plan and start one after another.
+ */
+export async function startTodaySession(
+	deps: StudyDeps,
+	user: { id: string } | null,
+	courseId: string,
+	now = Date.now()
+): Promise<StudySession> {
+	const { db } = deps;
+	const { course, plan, checkItemFor } = await composeNow(deps, user, courseId, now);
 	const [first, ...rest] = segmentsOf(plan.tasks, checkItemFor);
 	if (!first) {
 		// A day of checks whose tasks are proofs has no session: the proof is answered on its own screen.
@@ -124,6 +138,32 @@ export async function startTodaySession(
 		courseId: course.id,
 		mode: first.mode,
 		plan: planJson(planOfSegment(first, rest, first.count))
+	});
+}
+
+/**
+ * The practice hub: the checks the composer plans for the skills that are due, as one check
+ * session, without introductions and without relearning after it. It changes nothing on the
+ * lesson path. A 409 when nothing is due.
+ */
+export async function startReviewDueSession(
+	deps: StudyDeps,
+	user: { id: string } | null,
+	courseId: string,
+	now = Date.now()
+): Promise<StudySession> {
+	const { db } = deps;
+	const { course, plan, checkItemFor } = await composeNow(deps, user, courseId, now);
+	const checks = segmentsOf(
+		plan.tasks.filter((task) => task.kind === 'check'),
+		checkItemFor
+	).flatMap((segment) => segment.itemIds);
+	if (checks.length === 0) error(409, 'Nothing is due');
+	return startStudySession(db, {
+		userId: user!.id,
+		courseId: course.id,
+		mode: 'check',
+		plan: planJson({ itemIds: checks, composed: false, hub: true })
 	});
 }
 

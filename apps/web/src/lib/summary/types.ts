@@ -53,6 +53,17 @@ export interface SummaryGame {
 	badges: SummaryBadge[];
 }
 
+/** How a session of the lesson path ended. */
+export type LessonOutcome = 'passed' | 'replayed' | 'test-out-passed' | 'test-out-failed';
+
+/** The lesson of the lesson path a session belonged to: its node, or the unit of a test-out. */
+export interface SummaryLesson {
+	/** The skill's name; for a review or a test-out the unit's title. */
+	nodeLabel: string;
+	kind: 'intro' | 'practice' | 'check' | 'review' | 'test-out';
+	outcome: LessonOutcome;
+}
+
 export type SessionSummary =
 	| { state: 'open'; courseId: string; sessionId: string }
 	| {
@@ -70,4 +81,8 @@ export type SessionSummary =
 			/** More work is due now: the "Keep going" action. */
 			keepGoing: boolean;
 			game: SummaryGame | null;
+			/** The lesson of the path the session passed, replayed or tested out of; null for any other. */
+			lesson: SummaryLesson | null;
+			/** Where the main button leads: the course home (its path) after a session of the path. */
+			returnTo: 'course' | 'home';
 	  };

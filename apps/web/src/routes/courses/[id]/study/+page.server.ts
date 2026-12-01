@@ -3,9 +3,11 @@ import { requireUser } from '#lib/server/auth/guard.ts';
 import {
 	startExamSession,
 	startIntroduction,
+	startReviewDueSession,
 	startTodaySession
 } from '#lib/server/study/compose.ts';
 import { getStudyDeps } from '#lib/server/study/deps.ts';
+import { startNode, startTestOut } from '#lib/server/study/lesson.ts';
 import { startPracticeSession } from '#lib/server/study/practice.ts';
 import { summaryPath } from '#lib/server/study/advance.ts';
 import { completeSession, loadStudyPage, startCheckSession } from '#lib/server/study/service.ts';
@@ -39,7 +41,9 @@ const opened = (courseId: string, sessionId: string) =>
 export const actions: Actions = {
 	/**
 	 * Starts a session and opens it. `kind` says which: today's composed session, practice of one
-	 * skill, exam mode, or a check over every task of the course.
+	 * skill, exam mode, a check over every task of the course, or from the lesson path a node
+	 * (`node`, its key), a test-out of a unit (`unit`, its id) or the due checks of the practice hub.
+	 * A chest starts nothing: it opens and the path shows it opened.
 	 */
 	start: async (event) => {
 		const user = requireUser(event);
@@ -47,6 +51,33 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		const kind = form.get('kind');
 		const courseId = event.params.id;
+		if (kind === 'node') {
+			const key = form.get('node');
+			if (typeof key !== 'string' || key === '') return fail(422, { startError: 'node' as const });
+			const started = await startNode(deps, user, courseId, key);
+			if (started.kind === 'refused') {
+				return fail(started.refusal.status, { startError: started.refusal.reason });
+			}
+			if (started.kind === 'chest') {
+				redirect(303, `/courses/${courseId}?opened=${encodeURIComponent(started.nodeKey)}`);
+			}
+			redirect(303, opened(courseId, started.session.id));
+		}
+		if (kind === 'test-out') {
+			const unitId = form.get('unit');
+			if (typeof unitId !== 'string' || unitId === '') {
+				return fail(422, { startError: 'unit' as const });
+			}
+			const started = await startTestOut(deps, user, courseId, unitId);
+			if (started.kind === 'refused') {
+				return fail(started.refusal.status, { startError: started.refusal.reason });
+			}
+			redirect(303, opened(courseId, started.session.id));
+		}
+		if (kind === 'review-due') {
+			const session = await startReviewDueSession(deps, user, courseId);
+			redirect(303, opened(courseId, session.id));
+		}
 		if (kind === 'practice') {
 			const skillId = form.get('skillId');
 			const difficulty = form.get('difficulty') ?? 'auto';

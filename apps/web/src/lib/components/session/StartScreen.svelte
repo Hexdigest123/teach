@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { StudyPage } from '#lib/study/types.ts';
+	import Alert from '../Alert.svelte';
 	import Button from '../Button.svelte';
 	import Card from '../Card.svelte';
 	import Chip from '../Chip.svelte';
@@ -30,6 +31,23 @@
 			? m.practice_start_skill_error()
 			: null
 	);
+	/** Why a node or a test-out of the lesson path could not be started. */
+	const pathRefusal = $derived.by(() => {
+		switch ((page.form as { startError?: string } | null)?.startError) {
+			case 'locked':
+				return m.lesson_start_locked();
+			case 'preparing':
+				return m.lesson_start_preparing();
+			case 'empty':
+				return m.lesson_start_empty();
+			case 'node':
+			case 'unit':
+			case 'test-out':
+				return m.lesson_start_gone();
+			default:
+				return null;
+		}
+	});
 	const skillOptions = $derived([
 		{ value: '', label: m.practice_start_skill_placeholder() },
 		...data.skills.map((skill) => ({
@@ -82,6 +100,9 @@
 			{m.coursenav_study_exit()}
 		</Link>
 	</div>
+	{#if pathRefusal}
+		<Alert tone="warning">{pathRefusal}</Alert>
+	{/if}
 	{#if data.taskCount === 0}
 		<EmptyState title={m.study_empty_title()} text={m.study_empty_text()}>
 			{#snippet illustration()}

@@ -176,6 +176,10 @@ export type StudyPage =
 			next: string | null;
 			/** Practice: the skill and the difficulty chosen. */
 			practice: { skillName: string | null; difficulty: DifficultyChoice } | null;
+			/** A round of a lesson of the lesson path: from round 2 on, the tasks still wrong come back. */
+			lesson?: { kind: 'intro' | 'practice' | 'check' | 'review'; round: number } | null;
+			/** A test-out: the mistakes so far and how many it allows before it ends. */
+			testOut?: { mistakes: number; allowed: number } | null;
 	  };
 
 /** What the answer route returns. */

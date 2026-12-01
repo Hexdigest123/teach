@@ -63,6 +63,7 @@ import { displayOf, toCheckerAnswer, type DisplayLine } from './answer.ts';
 import { isCheckItem } from './check-pool.ts';
 import { examIsNear } from './compose.ts';
 import { hintStateOf } from './hints.ts';
+import { testOutFailed, testOutMistakes } from './lesson-rules.ts';
 import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
 import { hintRungIn, parsePlan } from './plan.ts';
 import { extendPracticePlan } from './practice.ts';
@@ -498,10 +499,12 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 	}
 	const byItem = new Map(attempts.map((attempt) => [attempt.itemId, attempt]));
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
+	// A test-out ends at the mistake one beyond what it allows, with the tasks after it unasked.
+	const failedOut = plan.testOut !== null && testOutFailed(plan.testOut, attempts);
 	// An item that was suspended after the session was planned is not served; the session goes on.
-	let nextId = pending?.itemId;
+	let nextId = failedOut ? undefined : pending?.itemId;
 	let nextItem: ServerItem | undefined;
-	if (nextId === undefined) {
+	if (nextId === undefined && !failedOut) {
 		for (const id of plan.itemIds) {
 			if (byItem.has(id)) continue;
 			const candidate = await findServerItem(db, id);
@@ -553,7 +556,11 @@ async function loadTaskSession(context: ModeContext): Promise<StudyPage> {
 		game: { mode: (await getGameSetting(db, user.id)).mode, xp: await sessionXp(db, session.id) },
 		next,
 		practice:
-			mode === 'practice' ? { skillName: skill?.name ?? null, difficulty: plan.difficulty } : null
+			mode === 'practice' ? { skillName: skill?.name ?? null, difficulty: plan.difficulty } : null,
+		lesson: plan.lesson ? { kind: plan.lesson.kind, round: plan.lesson.round } : null,
+		testOut: plan.testOut
+			? { mistakes: testOutMistakes(attempts), allowed: plan.testOut.maxMistakes }
+			: null
 	};
 }
 

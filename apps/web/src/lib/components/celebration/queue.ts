@@ -8,6 +8,7 @@ import { motionLevel, type GameMode, type MotionLevel } from '#lib/motion/level.
  */
 export const celebrationKinds = [
 	'session',
+	'lesson',
 	'streak',
 	'consolidating',
 	'mastered',
@@ -35,6 +36,7 @@ export interface Queued extends CelebrationEvent {
 /** The size of each event, fixed (09, table of celebrations). */
 export const sizeOf: Record<CelebrationKind, CelebrationSize> = {
 	session: 'large',
+	lesson: 'large',
 	mastered: 'large',
 	streak: 'medium',
 	consolidating: 'medium',
@@ -43,16 +45,18 @@ export const sizeOf: Record<CelebrationKind, CelebrationSize> = {
 };
 
 /**
- * The order of playback. The session itself first, then what the skills did, then the streak
- * milestone, then the quests, and the badges last: they are a sheet after the summary.
+ * The order of playback. The session itself first, then the lesson of the path it passed, then
+ * what the skills did, then the streak milestone, then the quests, and the badges last: they are
+ * a sheet after the summary.
  */
 const order: Record<CelebrationKind, number> = {
 	session: 0,
-	mastered: 1,
-	consolidating: 2,
-	streak: 3,
-	quest: 4,
-	badge: 5
+	lesson: 1,
+	mastered: 2,
+	consolidating: 3,
+	streak: 4,
+	quest: 5,
+	badge: 6
 };
 
 export interface CelebrationQueueOptions {

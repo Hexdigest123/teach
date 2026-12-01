@@ -25,6 +25,8 @@ const summary = (patch: Partial<Done> = {}): Done => ({
 		{ date: '2026-12-04', days: 4, count: 1 }
 	],
 	keepGoing: true,
+	lesson: null,
+	returnTo: 'home',
 	game: {
 		xp: {
 			earned: 85,

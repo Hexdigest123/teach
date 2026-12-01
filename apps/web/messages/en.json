@@ -2488,5 +2488,21 @@
 	"path_sg_skill_parts": "Parts of a whole",
 	"path_sg_skill_compare": "Comparing fractions",
 	"path_sg_skill_add": "Adding fractions with different denominators",
-	"path_sg_skill_linear": "Linear equations"
+	"path_sg_skill_linear": "Linear equations",
+	"lesson_start_locked": "Finish the lessons before this one first.",
+	"lesson_start_preparing": "This lesson is still being prepared.",
+	"lesson_start_empty": "This lesson has no tasks yet.",
+	"lesson_start_gone": "This is no longer on your path. Go back to the path and start the next lesson.",
+	"lesson_round_retry_title": "Correct your mistakes",
+	"lesson_round_retry_one": "1 task from before comes back.",
+	"lesson_round_retry_other": "{count} tasks from before come back.",
+	"lesson_hearts_label": "{left} of {total} hearts left",
+	"lesson_xp_kind_chest": "Chests",
+	"lesson_summary_passed": "Lesson passed: {name}",
+	"lesson_summary_replayed": "Lesson repeated: {name}",
+	"lesson_summary_test_out_passed": "Test passed: everything before {name} is unlocked.",
+	"lesson_summary_test_out_failed": "Not this time: three mistakes ended the test before {name}. Carry on with the current lesson, or try again later.",
+	"lesson_summary_back": "Back to the path",
+	"lesson_card_passed": "Lesson passed",
+	"lesson_card_test_out": "Units unlocked"
 }

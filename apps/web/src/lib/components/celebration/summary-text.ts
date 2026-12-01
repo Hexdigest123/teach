@@ -1,6 +1,6 @@
 import type { BadgeKind, LearnerStatus, XpKind } from '@teach/core';
 import { m } from '#lib/paraglide/messages.js';
-import type { ReturnDay } from '#lib/summary/types.ts';
+import type { ReturnDay, SummaryLesson } from '#lib/summary/types.ts';
 
 export const statusText: Record<LearnerStatus, () => string> = {
 	unseen: () => m.summary_status_unseen(),
@@ -19,7 +19,8 @@ export const xpKindText: Record<XpKind, () => string> = {
 	introduction: () => m.summary_xp_kind_introduction(),
 	diagnosis: () => m.summary_xp_kind_diagnosis(),
 	mock: () => m.summary_xp_kind_mock(),
-	quest: () => m.summary_xp_kind_quest()
+	quest: () => m.summary_xp_kind_quest(),
+	chest: () => m.lesson_xp_kind_chest()
 };
 
 /** "Tomorrow: 2 skills": the next returns, by the day they come back. */
@@ -51,3 +52,17 @@ export const badgeText: Record<BadgeKind, () => string> = {
 	well_calibrated: () => m.game_badge_well_calibrated(),
 	dress_rehearsal: () => m.game_badge_dress_rehearsal()
 };
+
+/** What the summary says of the lesson of the path a session closed. */
+export function lessonText({ nodeLabel, outcome }: SummaryLesson): string {
+	switch (outcome) {
+		case 'passed':
+			return m.lesson_summary_passed({ name: nodeLabel });
+		case 'replayed':
+			return m.lesson_summary_replayed({ name: nodeLabel });
+		case 'test-out-passed':
+			return m.lesson_summary_test_out_passed({ name: nodeLabel });
+		case 'test-out-failed':
+			return m.lesson_summary_test_out_failed({ name: nodeLabel });
+	}
+}

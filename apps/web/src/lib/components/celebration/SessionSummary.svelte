@@ -22,7 +22,14 @@
 	import PageHeader from '../PageHeader.svelte';
 	import { CelebrationQueue, type Queued } from './queue.ts';
 	import StatusShape from './StatusShape.svelte';
-	import { badgeText, lineText, returnText, statusText, xpKindText } from './summary-text.ts';
+	import {
+		badgeText,
+		lessonText,
+		lineText,
+		returnText,
+		statusText,
+		xpKindText
+	} from './summary-text.ts';
 
 	type Done = Extract<SessionSummary, { state: 'done' }>;
 
@@ -62,13 +69,21 @@
 	let running: Effect[] = [];
 
 	const isCard = (item: Queued | null): item is Queued =>
-		item !== null && ['mastered', 'streak', 'quest', 'badge'].includes(item.kind);
+		item !== null && ['lesson', 'mastered', 'streak', 'quest', 'badge'].includes(item.kind);
 
 	function fill(reduced: boolean) {
 		level = motionLevel(summary.mode, reduced);
 		queue.reset({ mode: summary.mode, reducedMotion: reduced });
 		if (!game) return;
 		queue.push({ kind: 'session', key: summary.sessionId });
+		const lesson = summary.lesson;
+		if (lesson && (lesson.outcome === 'passed' || lesson.outcome === 'test-out-passed')) {
+			queue.push({
+				kind: 'lesson',
+				key: summary.sessionId,
+				detail: { name: lesson.nodeLabel, outcome: lesson.outcome }
+			});
+		}
 		for (const skill of summary.moved) {
 			if (skill.to === 'mastered') {
 				queue.push({ kind: 'mastered', key: skill.skillId, detail: { name: skill.name } });
@@ -192,6 +207,10 @@
 
 	const cardTitle = $derived.by(() => {
 		switch (current?.kind) {
+			case 'lesson':
+				return current.detail?.outcome === 'test-out-passed'
+					? m.lesson_card_test_out()
+					: m.lesson_card_passed();
 			case 'mastered':
 				return m.summary_card_mastered();
 			case 'streak':
@@ -227,6 +246,14 @@
 	<PageHeader level={2} title={m.summary_title()} />
 
 	<div class="sr-only" role="status" aria-live="polite">{announced}</div>
+
+	{#if summary.lesson}
+		<Card as="section" class="lesson" aria-labelledby="summary-lesson">
+			<p id="summary-lesson" class="lesson-line" data-outcome={summary.lesson.outcome}>
+				{lessonText(summary.lesson)}
+			</p>
+		</Card>
+	{/if}
 
 	<Card as="section" class="hero" aria-labelledby="summary-hero">
 		<div class="hero-body" bind:this={hero} data-level={level}>
@@ -314,7 +341,13 @@
 	</Card>
 
 	<div class="actions">
-		<Button href={resolve('/')}>{m.summary_done()}</Button>
+		{#if summary.returnTo === 'course'}
+			<Button href={resolve('/courses/[id]', { id: summary.course.id })}>
+				{m.lesson_summary_back()}
+			</Button>
+		{:else}
+			<Button href={resolve('/')}>{m.summary_done()}</Button>
+		{/if}
 		{#if summary.keepGoing}
 			<Button variant="secondary" href={resolve('/courses/[id]/study', { id: summary.course.id })}>
 				{m.summary_keep_going()}
@@ -332,7 +365,9 @@
 	{#if current}
 		<div class="card" data-kind={current.kind}>
 			<span class="mark" bind:this={cardMark}>
-				{#if current.kind === 'mastered'}
+				{#if current.kind === 'lesson'}
+					<GameGlyph name="star" tone="xp" lit class="big" />
+				{:else if current.kind === 'mastered'}
 					<StatusShape status="mastered" size="lg" />
 				{:else if current.kind === 'streak'}
 					<GameGlyph name="flame" tone="streak" lit class="big" />
@@ -353,7 +388,7 @@
 					/>
 				{/if}
 			</span>
-			{#if current.kind === 'mastered'}
+			{#if current.kind === 'mastered' || current.kind === 'lesson'}
 				<p class="name">{String(current.detail?.name ?? '')}</p>
 			{:else if current.kind === 'quest'}
 				<p class="name">{questLabel}</p>
@@ -375,6 +410,12 @@
 		gap: 1.5rem;
 		max-width: 40rem;
 		margin-inline: auto;
+	}
+
+	.lesson-line {
+		font-size: var(--text-lead, 1.125rem);
+		font-weight: 700;
+		text-align: center;
 	}
 
 	.hero-body {

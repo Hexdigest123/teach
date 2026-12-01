@@ -25,12 +25,13 @@ export interface GameSession {
 	policyVersion: number;
 }
 
-export const milestoneKinds = ['introduction', 'diagnosis', 'mock'] as const;
+export const milestoneKinds = ['introduction', 'diagnosis', 'mock', 'chest'] as const;
 export type MilestoneKind = (typeof milestoneKinds)[number];
 
 /**
  * Something finished that earns a fixed amount once. `key` names what it is for: the skill of an
- * introduction, the course of a diagnosis, the sitting of a mock.
+ * introduction, the course of a diagnosis, the sitting of a mock, the node of a chest opened on
+ * the lesson path.
  */
 export interface GameMilestone {
 	kind: MilestoneKind;
@@ -75,7 +76,8 @@ export const xpKinds = [
 	'introduction',
 	'diagnosis',
 	'mock',
-	'quest'
+	'quest',
+	'chest'
 ] as const;
 export type XpKind = (typeof xpKinds)[number];
 

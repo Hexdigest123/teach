@@ -25,6 +25,8 @@ export interface GameExtras {
 	confidence_probability: number[];
 	steady_tiers: number[];
 	mastered_tiers: number[];
+	/** The bonus of a chest opened on the lesson path, once per chest. */
+	chest_xp: number;
 }
 
 export const GAME_EXTRAS_V1: GameExtras = {
@@ -36,7 +38,8 @@ export const GAME_EXTRAS_V1: GameExtras = {
 	calibration_tolerance: 0.1,
 	confidence_probability: [0.25, 0.5, 0.75, 0.95],
 	steady_tiers: [7, 30, 100],
-	mastered_tiers: [5, 10, 25, 50]
+	mastered_tiers: [5, 10, 25, 50],
+	chest_xp: 20
 };
 
 export type GameRules = PolicyParams['game'] &

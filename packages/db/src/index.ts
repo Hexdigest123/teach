@@ -295,6 +295,7 @@ export {
 } from './schema';
 export {
 	applyAttemptXp,
+	applyChestXp,
 	applyFinishedSession,
 	gamePolicyVersion,
 	getGameState,

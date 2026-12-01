@@ -182,7 +182,8 @@ export function attemptEvents(
 const MILESTONE_XP = {
 	introduction: 'introduction_xp',
 	diagnosis: 'diagnosis_xp',
-	mock: 'mock_sitting_xp'
+	mock: 'mock_sitting_xp',
+	chest: 'chest_xp'
 } as const;
 
 /** The fixed XP of a milestone. Whether it is the first of its kind is for the caller to decide. */

@@ -35,6 +35,7 @@ import {
 	courseMember,
 	gameState,
 	itemSkill,
+	pathPass,
 	studySession,
 	user,
 	xpEvent
@@ -146,6 +147,37 @@ async function finishedSessions(db: Executor, userId: string) {
 		.then((rows) => rows.map((row) => ({ ...row, finishedAt: row.finishedAt! })));
 }
 
+/** The chests a person opened on the lesson path: each a milestone keyed by its node. */
+async function chestMilestones(
+	db: Executor,
+	userId: string,
+	only?: { courseId: string; nodeKey: string }
+): Promise<GameMilestone[]> {
+	const rows = await db
+		.select({
+			courseId: pathPass.courseId,
+			nodeKey: pathPass.nodeKey,
+			passedAt: pathPass.passedAt,
+			policyVersion: course.policyVersion
+		})
+		.from(pathPass)
+		.innerJoin(course, eq(course.id, pathPass.courseId))
+		.where(
+			and(
+				eq(pathPass.userId, userId),
+				eq(pathPass.kind, 'chest'),
+				...(only ? [eq(pathPass.courseId, only.courseId), eq(pathPass.nodeKey, only.nodeKey)] : [])
+			)
+		);
+	return rows.map((row) => ({
+		kind: 'chest',
+		courseId: row.courseId,
+		key: row.nodeKey,
+		at: row.passedAt,
+		policyVersion: row.policyVersion
+	}));
+}
+
 /** What the game layer reads of one person's log: resolved attempts and finished sessions. */
 export async function loadGameLog(
 	db: Executor,
@@ -178,7 +210,10 @@ export async function loadGameLog(
 			finishedAt: s.finishedAt,
 			policyVersion: s.policyVersion
 		})),
-		milestones: await sessionMilestones(db, sessions),
+		milestones: [
+			...(await sessionMilestones(db, sessions)),
+			...(await chestMilestones(db, userId))
+		],
 		statusChanges
 	};
 }
@@ -604,6 +639,31 @@ export async function applyFinishedSession(
 		const person = await personOf(db, found.userId);
 		await settleQuests(db, found.userId, localDay(found.finishedAt, person.timeZone), facts);
 	}
+}
+
+/**
+ * Counts a chest the person opened on the lesson path (its pass, kind `chest`, is recorded
+ * first): the bonus XP of the chest, once. Opening it again, or a rebuild, changes nothing.
+ * Returns the XP it earned now, 0 when it had been counted or there is no such pass.
+ */
+export async function applyChestXp(
+	db: Executor,
+	userId: string,
+	courseId: string,
+	nodeKey: string
+): Promise<number> {
+	return db.transaction(async (tx) => {
+		await lock(tx, userId);
+		const [milestone] = await chestMilestones(tx, userId, { courseId, nodeKey });
+		if (!milestone) return 0;
+		const person = await personOf(tx, userId);
+		const rulesFor = await loadRulesFor(tx, [milestone.policyVersion]);
+		const event = milestoneEvent(milestone, rulesFor(milestone.policyVersion), person.timeZone);
+		if (!event) return 0;
+		const before = await currentState(tx, userId, milestone.policyVersion);
+		const after = await addEvents(tx, userId, [event], milestone.policyVersion);
+		return after.xpTotal - before.xpTotal;
+	});
 }
 
 /**

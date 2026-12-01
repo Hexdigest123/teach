@@ -15,9 +15,10 @@ describe('CelebrationQueue', () => {
 		expect(queue.peek()?.key).toBe('finish_session');
 	});
 
-	it('plays the session first, then skills, the streak, the quests and the badges last', () => {
+	it('plays the session first, then the lesson, skills, the streak, the quests and the badges last', () => {
 		const queue = new CelebrationQueue({ mode: 'full' });
 		queue.push(event('badge', 'first_session'));
+		queue.push(event('lesson', 'now'));
 		queue.push(event('quest', 'finish_session'));
 		queue.push(event('streak', '7'));
 		queue.push(event('consolidating', 'skill-1'));
@@ -26,7 +27,15 @@ describe('CelebrationQueue', () => {
 		queue.release();
 		const order: string[] = [];
 		for (let item = queue.next(); item; item = queue.next()) order.push(item.kind);
-		expect(order).toEqual(['session', 'mastered', 'consolidating', 'streak', 'quest', 'badge']);
+		expect(order).toEqual([
+			'session',
+			'lesson',
+			'mastered',
+			'consolidating',
+			'streak',
+			'quest',
+			'badge'
+		]);
 	});
 
 	it('gives every event its fixed size', () => {

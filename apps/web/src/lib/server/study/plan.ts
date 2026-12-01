@@ -1,4 +1,4 @@
-import type { PlanTask } from '@teach/core';
+import { pathNodeKinds, type PathNodeKind, type PlanTask } from '@teach/core';
 import { isDifficultyChoice, type DifficultyChoice } from '#lib/study/difficulty.ts';
 import { clampRung } from '#lib/study/hints.ts';
 
@@ -18,6 +18,28 @@ export interface Segment {
 	/** Relearning: the check session whose verdicts on `avoid` decide whether it is still needed. */
 	checkSession?: string;
 }
+
+/**
+ * A session that is one round of a lesson of the lesson path. Round 1 serves the planned tasks
+ * (an introduction before it is round 0); each later round serves the tasks of the round before
+ * that were not answered correctly. `replay`: the node was passed before, so passing it records
+ * nothing.
+ */
+export interface LessonPlan {
+	nodeKey: string;
+	kind: Exclude<PathNodeKind, 'chest'>;
+	round: number;
+	replay: boolean;
+}
+
+/** A test-out of the units before `unitId`: it fails at mistake `maxMistakes + 1`. */
+export interface TestOutPlan {
+	unitId: string;
+	maxMistakes: number;
+}
+
+/** The mistakes a test-out allows: the third one ends it. */
+export const TEST_OUT_MAX_MISTAKES = 2;
 
 /**
  * What `study_session.plan` holds, whatever the mode. Read tolerantly: a plan of an older
@@ -46,6 +68,12 @@ export interface StudyPlan {
 	avoid: string[];
 	/** Relearning: the check session it follows (null in plans stored before this was kept). */
 	checkSession: string | null;
+	/** A round of a lesson of the lesson path; null for any other session. */
+	lesson: LessonPlan | null;
+	/** A test-out of the lesson path; null for any other session. */
+	testOut: TestOutPlan | null;
+	/** Started from the practice hub (the due checks); it changes nothing on the path. */
+	hub: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -77,6 +105,29 @@ function segmentOf(value: unknown): Segment | null {
 	};
 }
 
+function lessonOf(value: unknown): LessonPlan | null {
+	if (!isRecord(value) || typeof value.nodeKey !== 'string') return null;
+	const kind = value.kind;
+	if (kind === 'chest' || !(pathNodeKinds as readonly unknown[]).includes(kind)) return null;
+	return {
+		nodeKey: value.nodeKey,
+		kind: kind as LessonPlan['kind'],
+		round: typeof value.round === 'number' ? Math.max(0, Math.floor(value.round)) : 1,
+		replay: value.replay === true
+	};
+}
+
+function testOutOf(value: unknown): TestOutPlan | null {
+	if (!isRecord(value) || typeof value.unitId !== 'string') return null;
+	return {
+		unitId: value.unitId,
+		maxMistakes:
+			typeof value.maxMistakes === 'number'
+				? Math.max(0, Math.floor(value.maxMistakes))
+				: TEST_OUT_MAX_MISTAKES
+	};
+}
+
 export function parsePlan(raw: unknown): StudyPlan {
 	const plan = isRecord(raw) ? raw : {};
 	const hints: Record<string, number> = {};
@@ -101,7 +152,10 @@ export function parsePlan(raw: unknown): StudyPlan {
 		parent: typeof plan.parent === 'string' ? plan.parent : null,
 		relearning: plan.relearning === true,
 		avoid: strings(plan.avoid),
-		checkSession: typeof plan.checkSession === 'string' ? plan.checkSession : null
+		checkSession: typeof plan.checkSession === 'string' ? plan.checkSession : null,
+		lesson: lessonOf(plan.lesson),
+		testOut: testOutOf(plan.testOut),
+		hub: plan.hub === true
 	};
 }
 
@@ -125,7 +179,10 @@ export function planJson(plan: Partial<StudyPlan>): { schema_version: 1; [key: s
 					avoid: plan.avoid ?? [],
 					...(plan.checkSession ? { checkSession: plan.checkSession } : {})
 				}
-			: {})
+			: {}),
+		...(plan.lesson ? { lesson: plan.lesson } : {}),
+		...(plan.testOut ? { testOut: plan.testOut } : {}),
+		...(plan.hub ? { hub: true } : {})
 	};
 }
 

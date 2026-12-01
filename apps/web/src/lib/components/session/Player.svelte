@@ -7,6 +7,7 @@
 	import Button from '../Button.svelte';
 	import Dialog from '../Dialog.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import LessonStrip from './LessonStrip.svelte';
 	import Illustration from '../mascot/Illustration.svelte';
 	import Mascot from '../mascot/Mascot.svelte';
 	import Skeleton from '../Skeleton.svelte';
@@ -96,6 +97,11 @@
 						<Skeleton variant="block" height="4rem" />
 					</div>
 				{:else}
+					<LessonStrip
+						round={data.lesson?.round ?? null}
+						count={data.total}
+						testOut={data.testOut ?? null}
+					/>
 					{#key data.current.item.id}
 						<TaskView
 							task={data.current}

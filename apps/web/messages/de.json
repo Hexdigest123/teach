@@ -2488,5 +2488,21 @@
 	"path_sg_skill_parts": "Teile eines Ganzen",
 	"path_sg_skill_compare": "Brüche vergleichen",
 	"path_sg_skill_add": "Brüche mit verschiedenen Nennern addieren",
-	"path_sg_skill_linear": "Lineare Gleichungen"
+	"path_sg_skill_linear": "Lineare Gleichungen",
+	"lesson_start_locked": "Schließe zuerst die Lektionen davor ab.",
+	"lesson_start_preparing": "Diese Lektion wird noch vorbereitet.",
+	"lesson_start_empty": "Diese Lektion hat noch keine Aufgaben.",
+	"lesson_start_gone": "Das ist nicht mehr auf deinem Pfad. Geh zurück zum Pfad und beginne die nächste Lektion.",
+	"lesson_round_retry_title": "Korrigiere deine Fehler",
+	"lesson_round_retry_one": "1 Aufgabe von vorhin kommt noch einmal.",
+	"lesson_round_retry_other": "{count} Aufgaben von vorhin kommen noch einmal.",
+	"lesson_hearts_label": "Noch {left} von {total} Herzen",
+	"lesson_xp_kind_chest": "Truhen",
+	"lesson_summary_passed": "Lektion bestanden: {name}",
+	"lesson_summary_replayed": "Lektion wiederholt: {name}",
+	"lesson_summary_test_out_passed": "Test bestanden: Alles vor {name} ist freigeschaltet.",
+	"lesson_summary_test_out_failed": "Diesmal nicht: Drei Fehler haben den Test vor {name} beendet. Mach mit der aktuellen Lektion weiter oder versuch es später noch einmal.",
+	"lesson_summary_back": "Zurück zum Pfad",
+	"lesson_card_passed": "Lektion bestanden",
+	"lesson_card_test_out": "Einheiten freigeschaltet"
 }
