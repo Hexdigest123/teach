@@ -2,7 +2,7 @@ import { GateInfrastructureError } from '@teach/core';
 import type { FactoryMisconception, FactorySkill, FactoryTask, SkillTemplate } from '@teach/db';
 import { inputHash, jobDefinitions } from '@teach/jobs';
 import { createGateway } from '@teach/llm';
-import { memoryStore } from '@teach/llm/testing';
+import { memoryStore, stubProvider } from '@teach/llm/testing';
 import { describe, expect, it } from 'vitest';
 import { fingerprint, sha256 } from './fingerprint';
 import { templateMessage } from './generate';
@@ -526,5 +526,33 @@ describe('the validator model of the gates', () => {
 		await expect(
 			missing.reviewText({ promptMd: 'x', answerText: 'y', language: 'de' })
 		).rejects.toBeInstanceOf(GateInfrastructureError);
+	});
+
+	it('takes the bare id of an option as the answer of a choice, and nothing else bare', async () => {
+		const solve = async (answerJson: string, primitive: string) => {
+			const gateway = createGateway({
+				store: memoryStore({ slots: { validator: {} } }),
+				adapterFor: () =>
+					stubProvider(() => ({
+						text: JSON.stringify({ answer_json: answerJson, problem: '' }),
+						usage: { inputTokens: 10, outputTokens: 5 },
+						finishReason: 'stop'
+					}))
+			});
+			const models = createGateModels(gateway, {
+				userId: null,
+				courseId: 'c',
+				jobRunId: null,
+				entityId: 'e'
+			});
+			return (await models.blindSolve({ promptMd: 'Welche?', answerType: 'choice', primitive }))
+				.answer;
+		};
+		expect(await solve('c', 'choice')).toBe('c');
+		expect(await solve('"c"', 'choice')).toBe('c');
+		expect(await solve('["a", "c"]', 'choice')).toEqual(['a', 'c']);
+		expect(await solve('a, c', 'choice')).toBeNull();
+		expect(await solve('x', 'expression')).toBeNull();
+		expect(await solve('', 'choice')).toBeNull();
 	});
 });

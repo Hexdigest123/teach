@@ -29,12 +29,14 @@ export const answerFormats: Record<string, string> = {
 	steps: 'A JSON list of MathJSON expressions, one per line of the derivation.'
 };
 
-function parseAnswer(text: string): Json | null {
+function parseAnswer(text: string, primitive: string): Json | null {
 	const trimmed = text.trim();
 	if (trimmed === '') return null;
 	try {
 		return JSON.parse(trimmed) as Json;
 	} catch {
+		// Models often write the id of an option bare (c) instead of as a JSON string ("c").
+		if (primitive === 'choice' && /^[A-Za-z0-9_-]+$/.test(trimmed)) return trimmed;
 		return null;
 	}
 }
@@ -86,7 +88,7 @@ export function createGateModels(
 						}
 					]
 				});
-				return { answer: parseAnswer(value.answer_json) };
+				return { answer: parseAnswer(value.answer_json, task.primitive) };
 			}),
 		reviewText: (task) =>
 			guard(async (): Promise<TextReview> => {
