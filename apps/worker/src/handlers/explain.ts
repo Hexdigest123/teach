@@ -1,4 +1,5 @@
 import {
+	factoryMisconceptions,
 	findExplanationInput,
 	findServerItem,
 	insertExplanationOnce,
@@ -11,7 +12,7 @@ import type { Gateway } from '@teach/llm';
 import { explainAttempt, explainMessage } from '@teach/prompts';
 import { validCitations } from './explain-citations';
 import type { JobHandler } from '../handler';
-import { candidatesOf } from './explain-candidates';
+import { explanationCandidates } from './explain-candidates';
 import { workerGateway } from './gateway';
 
 /** What the explanation is stored under in `feedback.prompt_version`. */
@@ -37,7 +38,7 @@ function answerText(answer: unknown): string {
 
 /**
  * After a verdict exists, the explainer slot writes the explanation of the attempt and picks
- * the misconception that fits from the candidates of the item. Everything before the commit
+ * the misconception that fits from the catalogue of the item's skill. Everything before the commit
  * may run again after a crash: it only reads and calls the model. The row in `feedback` is
  * written by the effect of the commit, once, and only when this prompt version has not
  * written one for the attempt yet.
@@ -59,9 +60,13 @@ export function createExplainHandler(
 			return;
 		}
 
-		const candidates = candidatesOf(input.item.params);
 		// The material the task is about: the passages its skills were drawn from, when processed.
+		// The primary skill sorts first; its catalogue holds the misconceptions to choose from.
 		const skillIds = (await findServerItem(context.db, input.attempt.itemId))?.skillIds ?? [];
+		const candidates = explanationCandidates(
+			skillIds[0] === undefined ? [] : await factoryMisconceptions(context.db, skillIds[0]),
+			input.item.params
+		);
 		const passages = await listSkillPassages(context.db, input.attempt.courseId, skillIds);
 		const result = await deps.gateway(context.db).generateObject({
 			role: 'explainer',
