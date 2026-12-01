@@ -16,6 +16,7 @@ import {
 	type PdfReader,
 	type StageContext
 } from '@teach/ingest';
+import { enqueueCourseGeneration } from '@teach/factory';
 import { jobDefinitions, mailCourseProcessed, type InputOf } from '@teach/jobs';
 import { createJobSystem } from '@teach/jobs/queue';
 import { BatchWaitInterrupted } from '@teach/llm';
@@ -89,7 +90,20 @@ export function createIngestHandlers(
 				pdfReader: runtime.pdfReader,
 				enqueue,
 				progress: (done, total) => context.progress(done, total),
-				commit: (effect) => context.commit(effect)
+				commit: (effect) =>
+					context.commit(async (tx) => {
+						await effect?.(tx);
+						// The tasks are mapped to the approved skills: the factory writes their templates
+						// (docs/06, stage 7), queued in the mapping's own transaction so that the course
+						// is never done with neither. The job is keyed by the material it hashes here.
+						if (kind === 'ingest.map-tasks')
+							await enqueueCourseGeneration({
+								db: tx,
+								courseId,
+								userId: context.run.userId,
+								enqueue
+							});
+					})
 			};
 			try {
 				let result: unknown;

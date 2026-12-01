@@ -204,6 +204,8 @@ beforeAll(async () => {
 		handlers: {
 			'system.selftest': selftestHandler,
 			...createIngestHandlers(runtime),
+			// The factory has a test of its own; here it only has to be queued after the mapping.
+			'factory.course': (context) => context.commit().then(() => undefined),
 			// The mail that tells the owner is sent to nobody here: the review test reads it in Mailpit.
 			'mail.course-processed': createCourseProcessedHandler({
 				mailer: () => ({
@@ -432,6 +434,10 @@ describe('the whole pipeline on the fixture course', () => {
 		);
 		await settled(13);
 		const skills = await listSkills(database.db, courseId);
+		// The mapping hands the approved skills to the factory (stage 7).
+		expect((await runs()).some((r) => r.kind === 'factory.course' && r.entityId === courseId)).toBe(
+			true
+		);
 
 		const tasks = await database.db.select().from(sourceTask).where(eq(sourceTask.role, 'task'));
 		const mappings = await database.db.select().from(sourceTaskSkill);
@@ -487,7 +493,8 @@ describe('the whole pipeline on the fixture course', () => {
 				'ingest.extract-tasks',
 				'ingest.draft-graph',
 				'ingest.map-tasks',
-				'mail.course-processed'
+				'mail.course-processed',
+				'factory.course'
 			])
 		);
 		expect(

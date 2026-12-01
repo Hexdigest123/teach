@@ -10,6 +10,7 @@ import {
 	type FactoryChunk,
 	type FactoryMisconception,
 	type FactorySkill,
+	type Executor,
 	type FactoryTask,
 	type ItemTemplate
 } from '@teach/db';
@@ -107,10 +108,10 @@ interface Material {
 	misconceptions: FactoryMisconception[];
 }
 
-async function loadMaterial(
-	ctx: Pick<FactoryContext, 'db' | 'courseId'>,
-	skillId: string
-): Promise<Material | undefined> {
+/** The database or a transaction, so that a mapping can hash what it is about to commit. */
+type MaterialSource = { db: Executor; courseId: string };
+
+async function loadMaterial(ctx: MaterialSource, skillId: string): Promise<Material | undefined> {
 	const skill = (await factorySkills(ctx.db, ctx.courseId)).find((s) => s.id === skillId);
 	if (skill === undefined) return undefined;
 	const [tasks, chunks, misconceptions] = await Promise.all([
@@ -123,7 +124,7 @@ async function loadMaterial(
 
 /** The hash of the material of a skill and the templates it has: the input hash of its generation job. */
 export async function skillMaterialHash(
-	ctx: Pick<FactoryContext, 'db' | 'courseId'>,
+	ctx: MaterialSource,
 	skillId: string
 ): Promise<string | undefined> {
 	const material = await loadMaterial(ctx, skillId);
