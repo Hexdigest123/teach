@@ -44,7 +44,7 @@ describe('TutorPanel after a wrong answer', () => {
 		const props = { courseId: 'c1', sessionId: 's1', itemId: 'i1' };
 		const screen = await render(TutorPanel, { ...props, fromStep: 2 });
 		await expect.element(screen.getByText(/Ab deiner Zeile 2|From your line 2/)).toBeVisible();
-		screen.unmount();
+		await screen.unmount();
 		const plain = await render(TutorPanel, props);
 		expect(plain.getByText(/Ab deiner Zeile|From your line/).elements()).toHaveLength(0);
 	});
