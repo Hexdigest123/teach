@@ -113,6 +113,8 @@ describe('the diagnosis on the seeded course under policy version 1', () => {
 		expect(await status(startDiagnosis(deps, stranger, courseId))).toBe(404);
 		expect(await status(skipDiagnosis(deps, stranger, courseId))).toBe(404);
 		expect(await status(stopDiagnosis(deps, stranger, courseId))).toBe(404);
+		expect(await status(finishReview(deps, null, courseId))).toBe(401);
+		expect(await status(finishReview(deps, stranger, courseId))).toBe(404);
 		expect(await status(startConfirmation(deps, stranger, courseId))).toBe(404);
 		expect(await status(submitProbe(deps, stranger, courseId, {}))).toBe(404);
 		expect(

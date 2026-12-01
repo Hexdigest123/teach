@@ -596,6 +596,7 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 		'actions.start': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
 		'actions.skip': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
 		'actions.stop': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
+		'actions.reviewed': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof },
 		'actions.confirm': { access: 'own', identifier: 'the id of a course', proof: diagnoseProof }
 	},
 	'courses/[id]/diagnose/answer/+server.ts': {
@@ -1509,6 +1510,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/board/+page.server.ts: actions.leave',
 			'courses/[id]/board/+page.server.ts: load',
 			'courses/[id]/diagnose/+page.server.ts: actions.confirm',
+			'courses/[id]/diagnose/+page.server.ts: actions.reviewed',
 			'courses/[id]/diagnose/+page.server.ts: actions.skip',
 			'courses/[id]/diagnose/+page.server.ts: actions.start',
 			'courses/[id]/diagnose/+page.server.ts: actions.stop',
