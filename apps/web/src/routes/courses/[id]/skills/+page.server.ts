@@ -3,4 +3,4 @@ import { progressDeps } from '#lib/server/progress/services.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) =>
-	loadSkills(progressDeps(), event, event.params.id, 'path');
+	loadSkills(progressDeps(), event, event.params.id, 'list');

@@ -11,7 +11,6 @@
 	import { returnsText, sourceLabel, statusLabel } from '#lib/components/progress/labels.ts';
 	import SelfAssessedMarker from '#lib/components/proof/SelfAssessedMarker.svelte';
 	import SkillMap from '#lib/components/progress/SkillMap.svelte';
-	import SkillPath from '#lib/components/progress/SkillPath.svelte';
 	import StatusNode from '#lib/components/progress/StatusNode.svelte';
 	import SubNav from '#lib/components/SubNav.svelte';
 	import type { DataColumn, DataFilter, SubNavItem } from '#lib/components/types.ts';
@@ -25,14 +24,13 @@
 	let { data }: { data: SkillsData } = $props();
 
 	const locale = getLocale();
-	const path = $derived(resolve('/courses/[id]/skills', { id: data.course.id }));
-	const listPath = $derived(resolve('/courses/[id]/skills/list', { id: data.course.id }));
+	// The list is the address of the skills itself; `/skills/list` shows it too, for older links.
+	const listPath = $derived(resolve('/courses/[id]/skills', { id: data.course.id }));
 	const mapPath = $derived(resolve('/courses/[id]/skills/map', { id: data.course.id }));
 	const skillHref = (id: string) =>
 		resolve('/courses/[id]/skills/[skillId]', { id: data.course.id, skillId: id });
 
 	const views = $derived<SubNavItem[]>([
-		{ href: path, label: m.progress_view_path(), icon: 'view-path', current: data.view === 'path' },
 		{
 			href: listPath,
 			label: m.progress_view_list(),
@@ -86,7 +84,10 @@
 		}
 	]);
 
-	const loading = $derived(navigating.to?.route.id === '/courses/[id]/skills/list');
+	const loading = $derived(
+		navigating.to?.route.id === '/courses/[id]/skills' ||
+			navigating.to?.route.id === '/courses/[id]/skills/list'
+	);
 
 	const due = (skill: SkillView): string => {
 		if (skill.dueAt === null) return m.progress_due_none();
@@ -118,9 +119,7 @@
 	<SubNav label={m.progress_views_label()} items={views} class="mt-3" />
 
 	<div class="mt-6">
-		{#if data.view === 'path'}
-			<SkillPath courseId={data.course.id} stages={data.stages} edges={data.edges} />
-		{:else if data.view === 'map'}
+		{#if data.view === 'map'}
 			<SkillMap courseId={data.course.id} skills={data.skills} edges={data.edges} />
 		{:else}
 			<DataTable
