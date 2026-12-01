@@ -21,9 +21,10 @@ export const MAX_TASK_UNITS = 6;
 
 /**
  * What is still missing for a skill (docs/06 stage 7): one template per source task that has
- * none, a template from the lecture when the skill has no task and no check template, one probe
- * and one worked example when it has none. What exists is not made again, so adding a document
- * adds templates for its tasks and leaves the rest as it is.
+ * none, a template from the lecture when the skill has no task and no check template, one probe,
+ * one practice template and one worked example when it has none. The practice template keeps
+ * practice and introductions from spending the variants of the checks. What exists is not made
+ * again, so adding a document adds templates for its tasks and leaves the rest as it is.
  */
 export function planUnits(input: {
 	tasks: readonly FactoryTask[];
@@ -45,6 +46,7 @@ export function planUnits(input: {
 		units.push({ purpose: 'check', task: null, origin: false });
 	const example = input.tasks.find((task) => task.solutionMd !== null) ?? input.tasks[0] ?? null;
 	if (!has('probe')) units.push({ purpose: 'probe', task: example, origin: false });
+	if (!has('practice')) units.push({ purpose: 'practice', task: example, origin: false });
 	if (!has('worked_example'))
 		units.push({ purpose: 'worked_example', task: example, origin: false });
 	return units;

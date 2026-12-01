@@ -34,22 +34,24 @@ const template = (overrides: Partial<SkillTemplate>): SkillTemplate => ({
 });
 
 describe('planUnits', () => {
-	it('plans a check template per source task, then a probe and a worked example', () => {
+	it('plans a check template per source task, then a probe, a practice template and a worked example', () => {
 		const units = planUnits({ tasks: [task('a'), task('b', null)], templates: [] });
 		expect(units.map((u) => [u.purpose, u.task?.id ?? null, u.origin])).toEqual([
 			['check', 'a', true],
 			['check', 'b', false],
 			['probe', 'a', false],
+			['practice', 'a', false],
 			['worked_example', 'a', false]
 		]);
 	});
 
-	it('does not plan again what exists: a task with a template, a probe, a worked example', () => {
+	it('does not plan again what exists: a task with a template, a probe, practice, a worked example', () => {
 		const units = planUnits({
 			tasks: [task('a'), task('b')],
 			templates: [
 				template({ originSourceTaskId: 'a' }),
 				template({ id: 'p', purpose: 'probe' }),
+				template({ id: 'q', purpose: 'practice' }),
 				template({ id: 'w', purpose: 'worked_example' })
 			]
 		});
@@ -60,6 +62,7 @@ describe('planUnits', () => {
 		expect(planUnits({ tasks: [], templates: [] }).map((u) => u.purpose)).toEqual([
 			'check',
 			'probe',
+			'practice',
 			'worked_example'
 		]);
 		expect(
@@ -68,6 +71,7 @@ describe('planUnits', () => {
 				templates: [
 					template({}),
 					template({ purpose: 'probe' }),
+					template({ purpose: 'practice' }),
 					template({ purpose: 'worked_example' })
 				]
 			})
