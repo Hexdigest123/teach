@@ -64,7 +64,7 @@
 	<div data-course={preview.current ?? data.courseAccent}>
 		<CourseHeader
 			course={{ ...data.course, role: data.courseRole }}
-			linked={tab !== 'dashboard'}
+			linked={rest !== ''}
 			size={area === 'manage' ? 'heading' : 'display'}
 		>
 			{#snippet action()}

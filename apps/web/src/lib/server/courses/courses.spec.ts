@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { UPLOAD_LIMITS } from '@teach/core';
-import { addCourseMember, insertSourceDocument, listSourceDocuments } from '@teach/db';
+import { addCourseMember, createSkill, insertSourceDocument, listSourceDocuments } from '@teach/db';
 import { createFilesystemDriver, sourceKey, type StorageDriver } from '@teach/storage';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPerson, createTestAuth, type TestAuth, type TestPerson } from '../auth/testing.ts';
@@ -16,7 +16,7 @@ import {
 	updateCourseAction,
 	type CourseDeps
 } from './courses.ts';
-import { loadDashboard } from './dashboard.ts';
+import { loadDashboard, loadPracticeHub } from './dashboard.ts';
 import { serveSourceFile } from './files.ts';
 import { setSourceUploadHandler, type UploadedSource } from './parse-hook.ts';
 import {
@@ -246,21 +246,40 @@ describe('courses, sources and the file route', () => {
 		});
 	});
 
-	describe('the dashboard', () => {
-		it('shows a member the dashboard of the course, a learner without its processing, and is a 404 for a stranger', async () => {
+	describe('the course home', () => {
+		it('shows a member the lesson path of the course, a learner without its processing, and is a 404 for a stranger', async () => {
+			// Two approved skills, and no task for either yet.
+			const make = (slug: string, name: string) =>
+				createSkill(t.database.db, { courseId, slug, name, status: 'approved' });
+			const first = await make('home-first', 'First skill');
+			const second = await make('home-second', 'Second skill');
 			const asLearner = await loadDashboard(
 				courseDeps,
 				await eventFor(t, { person: learner }),
 				courseId
 			);
 			expect(asLearner.processing).toBeNull();
-			expect(asLearner.next.dueCount).toBeGreaterThanOrEqual(0);
+			expect(asLearner.mayProcess).toBe(false);
+			expect(asLearner.dueCount).toBeGreaterThanOrEqual(0);
+			const skillIds = asLearner.path.units.flatMap((unit) => unit.skillIds);
+			expect(asLearner.path.units.length).toBeGreaterThan(0);
+			expect(skillIds).toEqual(expect.arrayContaining([first.id, second.id]));
+			for (const unit of asLearner.path.units) {
+				expect(unit.nodes.map((node) => node.kind)).toContain('review');
+			}
+			// Without tasks every lesson is in preparation: nothing to start, and the home says why.
+			expect(asLearner.path.current).toBeNull();
+			expect(asLearner.notice).toBe('preparing');
+			expect(asLearner.progress).toEqual({ done: 0, total: 0 });
 			const asOwner = await loadDashboard(
 				courseDeps,
 				await eventFor(t, { person: owner }),
 				courseId
 			);
-			expect(asOwner.progress.skillCount).toBe(asLearner.progress.skillCount);
+			expect(asOwner.mayProcess).toBe(true);
+			expect(asOwner.path.units.map((unit) => unit.id)).toEqual(
+				asLearner.path.units.map((unit) => unit.id)
+			);
 			for (const [person, status] of [
 				[stranger, 404],
 				[null, 'redirect']
@@ -268,6 +287,31 @@ describe('courses, sources and the file route', () => {
 				expect(
 					await statusOf(async () =>
 						loadDashboard(courseDeps, await eventFor(t, { person }), courseId)
+					)
+				).toBe(status);
+			}
+		});
+
+		it('opens the practice hub to a member who may study, and is a 404 for a stranger', async () => {
+			const hub = await loadPracticeHub(
+				courseDeps,
+				await eventFor(t, { person: learner, path: `/courses/${courseId}/practice` }),
+				courseId
+			);
+			expect(hub.dueCount).toBe(0);
+			// Nothing is learned yet, so there is nothing to strengthen.
+			expect(hub.strengthen).toEqual([]);
+			for (const [person, status] of [
+				[stranger, 404],
+				[null, 'redirect']
+			] as const) {
+				expect(
+					await statusOf(async () =>
+						loadPracticeHub(
+							courseDeps,
+							await eventFor(t, { person, path: `/courses/${courseId}/practice` }),
+							courseId
+						)
 					)
 				).toBe(status);
 			}

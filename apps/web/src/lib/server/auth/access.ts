@@ -99,6 +99,7 @@ export const routeAccess = {
 	'/courses/[id]/files/[docId]': 'user',
 	// The progress, skills and settings of a course are the learner's own, and for every member.
 	'/courses/[id]/progress': 'user',
+	'/courses/[id]/practice': 'user',
 	'/courses/[id]/skills': 'user',
 	'/courses/[id]/skills/list': 'user',
 	'/courses/[id]/skills/map': 'user',

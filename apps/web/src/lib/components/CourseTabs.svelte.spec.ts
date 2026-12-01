@@ -10,15 +10,15 @@ const links = (screen: Awaited<ReturnType<typeof render>>) =>
 	screen.getByRole('navigation').getByRole('link').elements();
 
 describe('CourseTabs', () => {
-	it('shows the five pages of learning, and nothing of building the course', async () => {
+	it('shows the five pages of learning, the path first, and nothing of building the course', async () => {
 		const screen = await render(CourseTabs, {
 			courseId: id,
 			tabs: visibleLearnTabs('owner', actionOfCourseRoute),
 			current: currentLearnTab('')
 		});
 		expect(links(screen).map((link) => link.textContent?.trim())).toEqual([
-			'Dashboard',
-			'Learn',
+			'Path',
+			'Practice',
 			'Progress',
 			'Mock exam',
 			'Board'
@@ -38,5 +38,19 @@ describe('CourseTabs', () => {
 			links(screen).filter((link) => link.getAttribute('aria-current') === 'page')
 		).toHaveLength(1);
 		for (const link of links(screen)) expect(link.querySelector('svg')).not.toBeNull();
+	});
+
+	it('opens the path at the home of the course and marks the practice hub on its page', async () => {
+		const screen = await render(CourseTabs, {
+			courseId: id,
+			tabs: visibleLearnTabs('learner', actionOfCourseRoute),
+			current: currentLearnTab('/practice')
+		});
+		await expect
+			.element(screen.getByRole('link', { name: 'Path' }))
+			.toHaveAttribute('href', `/courses/${id}`);
+		const practice = screen.getByRole('link', { name: 'Practice' });
+		await expect.element(practice).toHaveAttribute('href', `/courses/${id}/practice`);
+		await expect.element(practice).toHaveAttribute('aria-current', 'page');
 	});
 });

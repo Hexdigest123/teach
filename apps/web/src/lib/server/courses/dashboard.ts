@@ -1,10 +1,13 @@
-import { canDoInCourse, learnerStatuses, type LearnerStatus, type ParseStatus } from '@teach/core';
+import { canDoInCourse, type LearnerStatus, type ParseStatus } from '@teach/core';
 import { courseJobRuns, listSourceDocuments, type JobStatus } from '@teach/db';
+import type { PathView } from '#lib/components/path/types.ts';
 import { loadForecasts } from '../game/today.ts';
 import { loadSetting } from '../game/setting.ts';
 import { loadGameView } from '../game/view.ts';
-import { loadProgress, type ProgressDeps } from '../progress/progress.ts';
-import { requireMember, type CourseEvent } from './access.ts';
+import { loadPath } from '../path/load.ts';
+import type { SkillView } from '../progress/assemble.ts';
+import { loadSkills, type ProgressDeps } from '../progress/progress.ts';
+import { requireCourseAction, requireMember, type CourseEvent } from './access.ts';
 
 /** How far the processing of the course has come, while it runs; null when nothing runs. */
 export type ProcessingNotice =
@@ -34,16 +37,37 @@ export function processingNotice(
 	return open > 0 ? { kind: 'steps', open } : null;
 }
 
+/** How many lessons of the path are passed, of all that can be taken (those in preparation not counted). */
+export function pathProgress(path: PathView): { done: number; total: number } {
+	const nodes = path.units
+		.flatMap((unit) => unit.nodes)
+		.filter((node) => node.state !== 'preparing');
+	return { done: nodes.filter((node) => node.state === 'done').length, total: nodes.length };
+}
+
 /**
- * The dashboard of a course: what to study next, how far the person has come, the exam, the
- * streak (unless the game elements are off) and, for the people who build the course, whether
- * its processing runs. It reads through the loaders of Today and of progress.
+ * What the home says over the path when there is no lesson to start: every lesson passed is a
+ * course complete; lessons still in preparation (the factory runs, or tasks are missing) are being
+ * prepared. Null while a lesson can be started, and for a path without lessons.
+ */
+export function pathNotice(path: PathView): 'complete' | 'preparing' | null {
+	if (path.current !== null) return null;
+	const nodes = path.units.flatMap((unit) => unit.nodes);
+	if (nodes.length === 0) return null;
+	if (nodes.some((node) => node.state === 'preparing')) return 'preparing';
+	return nodes.every((node) => node.state === 'done') ? 'complete' : null;
+}
+
+/**
+ * The home of a course: the lesson path of the person, with what goes beside it (the streak
+ * unless the game elements are off, how much of the path is passed, the skills due for review)
+ * and, for the people who build the course, whether its processing runs.
  */
 export async function loadDashboard(deps: ProgressDeps, event: CourseEvent, courseId: string) {
 	const { user, role } = await requireMember(deps.db, event, courseId);
 	const now = (deps.now ?? (() => new Date()))();
-	const [progress, { forecasts }, setting] = await Promise.all([
-		loadProgress(deps, event, courseId),
+	const [path, { forecasts }, setting] = await Promise.all([
+		loadPath(deps.db, user.id, courseId, now),
 		loadForecasts(deps, user.id, user.timeZone, [courseId], now),
 		loadSetting(deps, event)
 	]);
@@ -69,23 +93,83 @@ export async function loadDashboard(deps: ProgressDeps, event: CourseEvent, cour
 				]).then(([documents, jobs]) => processingNotice(documents, jobs))
 			: null
 	]);
-	const counts: Record<LearnerStatus, number> = progress.counts;
 	return {
-		next: {
-			dueCount: forecast.dueCount,
-			dueMinutes: forecast.dueMinutes,
-			newSkills: forecast.newSkills,
-			nextInDays: forecast.nextInDays
-		},
-		progress: {
-			skillCount: progress.skillCount,
-			counts: Object.fromEntries(
-				learnerStatuses.map((status) => [status, counts[status]])
-			) as Record<LearnerStatus, number>,
-			// Any skill past unseen means the person has begun.
-			started: progress.skillCount > counts.unseen
-		},
+		path,
+		notice: pathNotice(path),
+		progress: pathProgress(path),
+		dueCount: forecast.dueCount,
 		streak: game === null ? null : { days: game.streak.days, litToday: game.streak.litToday },
-		processing
+		processing,
+		/** The processing page is open to the role: the notice of lessons in preparation links to it. */
+		mayProcess: canDoInCourse(role, 'manage_sources')
+	};
+}
+
+/** A skill the practice hub offers to strengthen. */
+export interface StrengthenSkill {
+	id: string;
+	name: string;
+	status: LearnerStatus;
+	fragile: boolean;
+}
+
+// The weaker a status, the earlier its skill is offered.
+const weakFirst: Partial<Record<LearnerStatus, number>> = {
+	learning: 0,
+	provisional: 1,
+	consolidating: 2,
+	mastered: 3
+};
+
+/**
+ * The skills the practice hub offers, weakest first: those whose check on the path is passed, and
+ * those learned before the path existed (consolidating or mastered). Fragile skills come first,
+ * then by status from learning to mastered, then in the order of the path.
+ */
+export function strengthenSkills(
+	path: PathView,
+	skills: readonly Pick<SkillView, 'id' | 'name' | 'status' | 'fragile'>[]
+): StrengthenSkill[] {
+	const order = path.units.flatMap((unit) => unit.skillIds);
+	const place = new Map(order.map((id, index) => [id, index]));
+	const checked = new Set(
+		path.units.flatMap((unit) =>
+			unit.nodes
+				.filter((node) => node.kind === 'check' && node.state === 'done')
+				.map((node) => node.skillId)
+		)
+	);
+	return skills
+		.filter(
+			(skill) =>
+				checked.has(skill.id) || skill.status === 'consolidating' || skill.status === 'mastered'
+		)
+		.map(({ id, name, status, fragile }) => ({ id, name, status, fragile }))
+		.sort(
+			(a, b) =>
+				Number(b.fragile) - Number(a.fragile) ||
+				(weakFirst[a.status] ?? 0) - (weakFirst[b.status] ?? 0) ||
+				(place.get(a.id) ?? order.length) - (place.get(b.id) ?? order.length)
+		);
+}
+
+/**
+ * The practice hub of a course: the skills due for review and the minutes they take, for one
+ * session over all of them, and the skills that are done, to practise one of them again.
+ */
+export async function loadPracticeHub(deps: ProgressDeps, event: CourseEvent, courseId: string) {
+	const { user } = await requireCourseAction(deps.db, event, courseId, 'study');
+	const now = (deps.now ?? (() => new Date()))();
+	const [path, { forecasts }, { skills }] = await Promise.all([
+		loadPath(deps.db, user.id, courseId, now),
+		loadForecasts(deps, user.id, user.timeZone, [courseId], now),
+		loadSkills(deps, event, courseId, 'list')
+	]);
+	const forecast = forecasts[0];
+	return {
+		dueCount: forecast.dueCount,
+		dueMinutes: forecast.dueMinutes,
+		nextInDays: forecast.nextInDays,
+		strengthen: strengthenSkills(path, skills)
 	};
 }

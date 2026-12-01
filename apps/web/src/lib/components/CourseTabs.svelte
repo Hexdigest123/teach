@@ -29,8 +29,8 @@
 
 <!--
 	@component
-	The pages of learning in a course, side by side: the dashboard, the session, progress, the mock
-	exam and the board. The work of building the course is not here: it has its own area with a
+	The pages of learning in a course, side by side: the lesson path, the practice hub, progress,
+	the mock exam and the board. The work of building the course is not here: it has its own area with a
 	sidebar (`ManageNav`). On a phone the row scrolls and SubNav brings the open tab into view.
 -->
 <SubNav label={m.progress_nav_label()} {items} size="dense" scroll class={className} />

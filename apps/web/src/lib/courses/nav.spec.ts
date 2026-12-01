@@ -10,6 +10,7 @@ import {
 	visibleLearnTabs,
 	visibleManageGroups
 } from './nav.ts';
+import { isSessionScreen } from './session-route.ts';
 
 const id = '0c9f5a8e-6f0a-4d5e-9b0e-2f6a3d9d7c11';
 
@@ -17,8 +18,8 @@ describe('the learning bar', () => {
 	it('has the same five tabs for every role', () => {
 		for (const role of ['owner', 'editor', 'learner'] as const) {
 			expect(visibleLearnTabs(role, actionOfCourseRoute)).toEqual([
-				'dashboard',
-				'study',
+				'path',
+				'practice',
 				'progress',
 				'mock',
 				'board'
@@ -27,8 +28,10 @@ describe('the learning bar', () => {
 	});
 
 	it.each([
-		['', 'dashboard'],
-		['/study/proof', 'study'],
+		['', 'path'],
+		['/practice', 'practice'],
+		['/study/summary', 'path'],
+		['/skills', 'progress'],
 		['/progress', 'progress'],
 		['/skills/map', 'progress'],
 		['/mock', 'mock'],
@@ -36,6 +39,12 @@ describe('the learning bar', () => {
 		['/members', null]
 	])('%s belongs to %s', (rest, tab) => {
 		expect(currentLearnTab(rest)).toBe(tab);
+	});
+
+	it('keeps the bar on the home and the practice hub, and hides it in a session', () => {
+		expect(isSessionScreen('/courses/[id]/practice', {})).toBe(false);
+		expect(isSessionScreen('/courses/[id]', {})).toBe(false);
+		expect(isSessionScreen('/courses/[id]/study', {})).toBe(true);
 	});
 });
 

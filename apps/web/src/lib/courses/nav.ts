@@ -3,8 +3,8 @@ import type { IconName } from '#lib/components/icons.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /**
- * The navigation of a course, in two areas. Learning: a bar with the dashboard, the study
- * session, progress, the mock exam and the board. Managing: a sidebar with the work of the people
+ * The navigation of a course, in two areas. Learning: a bar with the lesson path (the home of the
+ * course), the practice hub, progress, the mock exam and the board. Managing: a sidebar with the work of the people
  * who build the course. The roles that may open a page are not here: they come from the central
  * guard table (`courseRouteActions`), so that a link is shown exactly when its route lets the
  * person in.
@@ -20,23 +20,24 @@ export interface CourseNavEntry {
 	owns: readonly string[];
 }
 
-export const learnTabKeys = ['dashboard', 'study', 'progress', 'mock', 'board'] as const;
+export const learnTabKeys = ['path', 'practice', 'progress', 'mock', 'board'] as const;
 export type LearnTabKey = (typeof learnTabKeys)[number];
 
 export const learnTabs: Readonly<Record<LearnTabKey, CourseNavEntry>> = {
-	dashboard: {
+	path: {
 		route: '/courses/[id]',
 		path: '',
-		icon: 'home',
-		label: () => m.coursenav_dashboard(),
-		owns: []
-	},
-	study: {
-		route: '/courses/[id]/study',
-		path: '/study',
-		icon: 'practice',
-		label: () => m.coursenav_study(),
+		icon: 'view-path',
+		label: () => m.home_nav_path(),
+		// The lessons of the path are played in the study screens, and their summary is one too.
 		owns: ['/study', '/diagnose', '/introduce']
+	},
+	practice: {
+		route: '/courses/[id]/practice',
+		path: '/practice',
+		icon: 'practice',
+		label: () => m.home_nav_practice(),
+		owns: ['/practice']
 	},
 	progress: {
 		route: '/courses/[id]/progress',
@@ -302,7 +303,7 @@ export function manageNavLinks(
 	});
 }
 
-/** The address below the course, without a trailing slash: '' for the dashboard. */
+/** The address below the course, without a trailing slash: '' for the home of the course. */
 export const courseRest = (pathname: string, courseId: string): string =>
 	pathname.slice(`/courses/${courseId}`.length).replace(/\/+$/, '');
 
@@ -338,7 +339,7 @@ export function currentManagePlace(rest: string): ManagePlace | null {
 
 /** The tab of the learning bar an address belongs to, or null. */
 export function currentLearnTab(rest: string): LearnTabKey | null {
-	if (rest === '') return 'dashboard';
+	if (rest === '') return 'path';
 	return learnTabKeys.find((key) => owned(rest, learnTabs[key].owns)) ?? null;
 }
 

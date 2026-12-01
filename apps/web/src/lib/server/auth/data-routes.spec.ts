@@ -692,7 +692,7 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: [
 				{
 					spec: '../courses/courses.spec.ts',
-					test: 'shows a member the dashboard of the course, a learner without its processing, and is a 404 for a stranger'
+					test: 'shows a member the lesson path of the course, a learner without its processing, and is a 404 for a stranger'
 				}
 			]
 		}
@@ -1023,6 +1023,18 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 				{
 					spec: '../courses/courses.spec.ts',
 					test: 'never serves a file with an exam role to a learner, and the mock exam to nobody'
+				}
+			]
+		}
+	},
+	'courses/[id]/practice/+page.server.ts': {
+		load: {
+			access: 'own',
+			identifier: 'the id of a course in the address',
+			proof: [
+				{
+					spec: '../courses/courses.spec.ts',
+					test: 'opens the practice hub to a member who may study, and is a 404 for a stranger'
 				}
 			]
 		}
@@ -1542,6 +1554,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/mock/[examId]/+page.server.ts: load',
 			'courses/[id]/mock/[examId]/answer/+server.ts: PUT',
 			'courses/[id]/mock/calibration/+page.server.ts: load',
+			'courses/[id]/practice/+page.server.ts: load',
 			'courses/[id]/processing/+page.server.ts: actions.retry',
 			'courses/[id]/processing/+page.server.ts: load',
 			'courses/[id]/progress/+page.server.ts: load',
