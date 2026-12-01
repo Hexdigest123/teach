@@ -303,4 +303,53 @@ describe('background calls in live mode', () => {
 		expect(provider.requests).toHaveLength(1);
 		expect(store.calls.map((c) => c.batch)).toEqual([false, false]);
 	});
+
+	it('sends a request refused with 429 again after a wait, and fails once the waits run out', async () => {
+		const store = memoryStore({ slots: { author: {} } });
+		const provider = stubProvider((request) => {
+			const text = request.messages[0]?.content;
+			const refusals = text === 'busy' ? Infinity : 2;
+			const seen = provider.requests.filter((r) => r.messages[0]?.content === text).length;
+			return seen <= refusals ? new ProviderError('rate_limited', 429) : reply('{"title":"t"}');
+		});
+		const gateway = createGateway({
+			store,
+			adapterFor: () => provider,
+			background: { mode: 'live', requests: memoryRequestStore(), rateLimitBackoffMs: [1, 1, 1] }
+		});
+		expect((await ask(gateway, 'one')).ok).toBe(true);
+		expect(provider.requests).toHaveLength(3);
+		const busy = await ask(gateway, 'busy');
+		expect(busy).toMatchObject({ ok: false, code: 'rate_limited' });
+		expect(provider.requests).toHaveLength(3 + 4);
+	});
+
+	it('sends at most `liveConcurrency` requests at once', async () => {
+		let active = 0;
+		let peak = 0;
+		const provider: ProviderAdapter = {
+			kind: 'mistral',
+			async complete() {
+				active += 1;
+				peak = Math.max(peak, active);
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				active -= 1;
+				return reply('{"title":"t"}');
+			},
+			// eslint-disable-next-line require-yield, @typescript-eslint/require-await
+			async *stream() {
+				throw new Error('not used');
+			}
+		};
+		const gateway = createGateway({
+			store: memoryStore({ slots: { author: {} } }),
+			adapterFor: () => provider,
+			background: { mode: 'live', requests: memoryRequestStore(), liveConcurrency: 3 }
+		});
+		const results = await Promise.all(
+			Array.from({ length: 10 }, (_, i) => ask(gateway, `call ${i}`))
+		);
+		expect(results.every((r) => r.ok)).toBe(true);
+		expect(peak).toBe(3);
+	});
 });

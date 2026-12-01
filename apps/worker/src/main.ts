@@ -14,7 +14,12 @@ const BATCH_QUEUE_CONCURRENCY = 16;
 
 // The worker process: `bun run worker`. It consumes the queues of docs/04 and writes what it
 // does to job_run. It does not start without the Mistral key, which every model role can use.
-parseEnv(process.env, ['MISTRAL_API_KEY', 'ANTHROPIC_API_KEY', 'AI_BACKGROUND_MODE']);
+parseEnv(process.env, [
+	'MISTRAL_API_KEY',
+	'ANTHROPIC_API_KEY',
+	'AI_BACKGROUND_MODE',
+	'AI_LIVE_CONCURRENCY'
+]);
 await runWorkerService({
 	definitions: jobDefinitions,
 	handlers,

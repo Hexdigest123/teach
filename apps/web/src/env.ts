@@ -49,6 +49,10 @@ export const variables = defineEnvVars({
 		description:
 			'How the worker sends background model calls, batch or live; shown on the admin screen'
 	},
+	AI_LIVE_CONCURRENCY: {
+		schema: shared('AI_LIVE_CONCURRENCY'),
+		description: 'Background model calls one worker sends live at once; read by the worker only'
+	},
 	WORKER_CONCURRENCY: {
 		schema: shared('WORKER_CONCURRENCY'),
 		description: 'Jobs one worker process runs at once; read by the worker only'

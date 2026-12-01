@@ -38,7 +38,8 @@ const optional = [
 	'STORAGE_DIR',
 	'HANDWRITING_RETENTION_DAYS',
 	'HEALTH_TOKEN',
-	'AI_BACKGROUND_MODE'
+	'AI_BACKGROUND_MODE',
+	'AI_LIVE_CONCURRENCY'
 ];
 const required = Object.fromEntries(
 	Object.entries(valid).filter(([key]) => !optional.includes(key))
@@ -311,5 +312,11 @@ describe('the delivery of background model calls', () => {
 		expect(aiBackgroundMode('live', 'production')).toBe('live');
 		expect(aiBackgroundMode('batch', 'test')).toBe('batch');
 		expect(() => parseEnv({ ...valid, AI_BACKGROUND_MODE: 'sometimes' })).toThrow();
+	});
+
+	it('reads the live concurrency as a number from 1 to 256', () => {
+		expect(parseEnv({ ...valid, AI_LIVE_CONCURRENCY: '48' }).AI_LIVE_CONCURRENCY).toBe(48);
+		expect(() => parseEnv({ ...valid, AI_LIVE_CONCURRENCY: '0' })).toThrow();
+		expect(() => parseEnv({ ...valid, AI_LIVE_CONCURRENCY: 'many' })).toThrow();
 	});
 });

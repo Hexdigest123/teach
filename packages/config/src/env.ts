@@ -69,6 +69,14 @@ export const envSchema = {
 	// statements): `batch` through the providers' batch endpoints at half the price, answered
 	// within a day; `live` at once. Unset means batch when NODE_ENV is production, live otherwise.
 	AI_BACKGROUND_MODE: z.enum(['batch', 'live']).optional(),
+	// How many background model calls one worker sends live at once; the rest wait their turn.
+	// Unset means the gateway's default (32). Lower it when the provider answers 429 often.
+	AI_LIVE_CONCURRENCY: z
+		.string()
+		.regex(/^\d+$/, 'must be a number')
+		.transform(Number)
+		.pipe(z.number().int().min(1).max(256))
+		.optional(),
 	// The code runner and the verifier. Unset means the development address that their clients
 	// default to (http://127.0.0.1:8002 and http://localhost:8001).
 	RUNNER_URL: z.url({ protocol: /^https?$/ }).optional(),

@@ -159,6 +159,8 @@ export interface BackgroundOptions {
 	transport?: Omit<BatchTransportOptions, 'store'>;
 	/** Live background requests at once, so that a stage that asks for 300 pages does not flood the provider. */
 	liveConcurrency?: number;
+	/** The waits before each new try of a live background request refused with 429; tests shorten them. */
+	rateLimitBackoffMs?: readonly number[];
 }
 
 /** What one request of a call cost: what it used, and whether it went through a batch. */
@@ -169,7 +171,28 @@ interface Answered {
 	batch: boolean;
 }
 
-const DEFAULT_LIVE_CONCURRENCY = 8;
+/**
+ * A worker runs a dozen or more factory jobs at once, each waiting on its calls: with 8, the
+ * calls queued here for minutes and the factory made about 350 calls an hour.
+ */
+const DEFAULT_LIVE_CONCURRENCY = 32;
+
+/** The waits before a live background request refused with 429 is sent again; then it fails. */
+const RATE_LIMIT_BACKOFF_MS = [5_000, 15_000, 45_000];
+
+/** Resolves after `ms`, or at once when the signal aborts. */
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		if (signal?.aborted) return resolve();
+		const done = () => {
+			clearTimeout(timer);
+			signal?.removeEventListener('abort', done);
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		signal?.addEventListener('abort', done, { once: true });
+	});
+}
 
 /** How long background calls go live after a provider refused a batch, before batch is tried again. */
 const BATCH_DENIAL_MS = 60 * 60_000;
@@ -358,7 +381,7 @@ export class Gateway {
 				background.transport?.onError?.('batch_denied_live_fallback', error);
 			}
 		}
-		const response = await this.#live(() => prepared.adapter.complete(request, args.signal));
+		const response = await this.#completeLive(prepared, request, args.signal);
 		try {
 			await store.record([
 				{
@@ -379,6 +402,29 @@ export class Gateway {
 			this.#options.onLogError?.(error);
 		}
 		return { response, charged: response.usage, batch: false };
+	}
+
+	/**
+	 * A live background request, in its turn among the others. One that the provider refuses with
+	 * 429 waits outside the queue and is sent again, so that a busy provider does not cost the job
+	 * one of its attempts.
+	 */
+	async #completeLive(
+		prepared: Prepared,
+		request: ModelRequest,
+		signal?: AbortSignal
+	): Promise<ModelResponse> {
+		const backoff = this.#options.background?.rateLimitBackoffMs ?? RATE_LIMIT_BACKOFF_MS;
+		for (let attempt = 0; ; attempt += 1) {
+			try {
+				return await this.#live(() => prepared.adapter.complete(request, signal));
+			} catch (error) {
+				const wait = backoff[attempt];
+				const limited = error instanceof ProviderError && error.code === 'rate_limited';
+				if (!limited || wait === undefined || signal?.aborted) throw error;
+				await pause(wait, signal);
+			}
+		}
 	}
 
 	#cost(prepared: Prepared, live: Usage, batched: Usage): number {

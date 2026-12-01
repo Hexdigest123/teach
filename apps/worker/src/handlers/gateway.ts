@@ -65,6 +65,7 @@ export function backgroundGateway(db: Db): Gateway {
 		store: state.store,
 		background: {
 			mode: backgroundModeFromEnvironment(),
+			liveConcurrency: parseEnv(process.env, ['AI_LIVE_CONCURRENCY']).AI_LIVE_CONCURRENCY,
 			requests: createDbRequestStore(db),
 			transport: {
 				onError: (event, error) =>
