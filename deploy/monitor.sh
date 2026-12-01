@@ -20,11 +20,12 @@ report=$(mktemp)
 trap 'rm -f "$report"' EXIT
 
 status=0
+# Through the entrypoint, which `exec` skips: it makes the variables from the secret files.
 # shellcheck disable=SC2086
 if [ -n "${SITE_URL:-}" ]; then
-	$COMPOSE exec -T web teach monitor --url "$SITE_URL" > "$report" 2>&1 || status=$?
+	$COMPOSE exec -T web /usr/local/bin/entrypoint.sh teach monitor --url "$SITE_URL" > "$report" 2>&1 || status=$?
 else
-	$COMPOSE exec -T web teach monitor > "$report" 2>&1 || status=$?
+	$COMPOSE exec -T web /usr/local/bin/entrypoint.sh teach monitor > "$report" 2>&1 || status=$?
 fi
 
 [ "$status" -eq 0 ] && exit 0

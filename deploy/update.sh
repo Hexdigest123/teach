@@ -25,8 +25,11 @@ if [ -z "$(docker volume ls -q --filter name=teach-prod_postgres-data 2>/dev/nul
 	echo "update: first install, there is no database to back up"
 else
 	echo "update: backing up"
+	# `exec` skips the ENTRYPOINT of the image, which turns the secret files into variables
+	# (DATABASE_URL from DATABASE_URL_FILE): the command goes through it by name. The web that
+	# runs here is the previous release, which has the entrypoint at the same place.
 	# shellcheck disable=SC2086
-	$COMPOSE exec -T web teach backup create || {
+	$COMPOSE exec -T web /usr/local/bin/entrypoint.sh teach backup create || {
 		echo "update: the backup failed; nothing was changed" >&2
 		exit 1
 	}

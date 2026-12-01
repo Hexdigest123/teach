@@ -4,7 +4,8 @@
 #
 # web:    bun apps/web/build/index.js   (the default)
 # worker: bun apps/worker/src/main.ts
-# cli:    teach <command>               (docker compose exec web teach status)
+# cli:    teach <command>               (docker compose exec web entrypoint.sh teach status: `exec`
+#                                        skips the ENTRYPOINT, which makes the variables of the secrets)
 ARG BUN_VERSION=1.4.5
 
 # ---- Build: the whole workspace with its dev dependencies, and the web app built ----

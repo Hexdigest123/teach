@@ -11,6 +11,6 @@ TEACH_DIR=/home/runner/actions-runner/_work/teach/teach
 # Backup every night at 02:30, with the retention of `teach backup create` (14 days, 8 weeks).
 30 2 * * *  root  cd "$TEACH_DIR" && deploy/backup.sh
 # The restore drill on the first of every month: loads the newest backup into a scratch database.
-15 4 1 * *  root  cd "$TEACH_DIR" && docker compose --env-file .env.production -f compose.prod.yaml exec -T web teach backup drill
+15 4 1 * *  root  cd "$TEACH_DIR" && docker compose --env-file .env.production -f compose.prod.yaml exec -T web /usr/local/bin/entrypoint.sh teach backup drill
 # The monitoring check every five minutes.
 */5 * * * *  root  cd "$TEACH_DIR" && deploy/monitor.sh

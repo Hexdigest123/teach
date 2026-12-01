@@ -20,8 +20,9 @@ COMPOSE=${COMPOSE:-docker compose --env-file .env.production -f compose.prod.yam
 BACKUP_PATH=${BACKUP_PATH:-$(docker volume inspect --format '{{ .Mountpoint }}' teach-prod_backups 2>/dev/null || true)}
 
 # The names of the retention are in `teach backup create --help`: 14 days and 8 weeks.
+# Through the entrypoint, which `exec` skips: it makes the variables from the secret files.
 # shellcheck disable=SC2086
-$COMPOSE exec -T web teach backup create || {
+$COMPOSE exec -T web /usr/local/bin/entrypoint.sh teach backup create || {
 	echo "backup: the backup failed" >&2
 	exit 1
 }
