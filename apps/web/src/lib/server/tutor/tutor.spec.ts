@@ -97,11 +97,26 @@ describe('what the tutor may know at each rung', () => {
 		const odd = item({
 			hints: {
 				schema_version: 1,
-				rungs: [{ rung: 4, text_md: 'x' }, { rung: 1 }, 'no', { rung: 2, text_md: '  ok  ' }]
+				rungs: [{ rung: 4, text_md: 'x' }, { rung: 1 }, 42, { rung: 2, text_md: '  ok  ' }]
 			}
 		});
 		expect(authoredHintsOf(odd.key)).toEqual([{ rung: 2, textMd: 'ok' }]);
 		expect(authoredHintsOf({ ...odd.key, hints: null })).toEqual([]);
+	});
+
+	it('reads the older plain strings too, the position giving the rung (T4)', () => {
+		const legacy = item({
+			hints: { schema_version: 1, rungs: ['  Look at the operations.', 'Order of operations.', '', 'x'] }
+		});
+		expect(authoredHintsOf(legacy.key)).toEqual([
+			{ rung: 1, textMd: 'Look at the operations.' },
+			{ rung: 2, textMd: 'Order of operations.' }
+		]);
+		expect(tutorContext(legacy, 1).authoredHints).toEqual(['Look at the operations.']);
+		const mixed = item({
+			hints: { schema_version: 1, rungs: [{ rung: 2, text_md: 'Method.' }, 'Concept.'] }
+		});
+		expect(tutorContext(mixed, 3).authoredHints).toEqual(['Method.']);
 	});
 });
 

@@ -7,20 +7,33 @@ import { clampRung } from '#lib/study/hints.ts';
  * that a rung allows is cut out, and nothing else is ever put in the prompt.
  */
 
-/** A hint the author wrote for one of the rungs 1 to 3: `key.hints.rungs[]` with `rung` and `text_md`. */
+/**
+ * The hints the author wrote for the rungs 1 to 3, from `key.hints.rungs[]` in either shape: the
+ * factory's `{ rung, text_md }` objects, or the older plain strings, where the position gives the
+ * rung (the first string is rung 1). One hint per rung, the first one written for it.
+ */
 export function authoredHintsOf(key: ServerItem['key']): { rung: number; textMd: string }[] {
 	const rungs = (key.hints as { rungs?: unknown } | null)?.rungs;
 	if (!Array.isArray(rungs)) return [];
-	return rungs.flatMap((entry) => {
-		const { rung, text_md: text } = (entry ?? {}) as { rung?: unknown; text_md?: unknown };
-		return typeof rung === 'number' &&
+	const found = new Map<number, string>();
+	rungs.forEach((entry: unknown, index) => {
+		const { rung, text_md: text } =
+			typeof entry === 'string'
+				? { rung: index + 1, text_md: entry }
+				: ((entry ?? {}) as { rung?: unknown; text_md?: unknown });
+		if (
+			typeof rung === 'number' &&
+			Number.isInteger(rung) &&
 			rung >= 1 &&
 			rung <= 3 &&
 			typeof text === 'string' &&
-			text.trim() !== ''
-			? [{ rung, textMd: text.trim() }]
-			: [];
+			text.trim() !== '' &&
+			!found.has(rung)
+		) {
+			found.set(rung, text.trim());
+		}
 	});
+	return [...found].map(([rung, textMd]) => ({ rung, textMd }));
 }
 
 /**
