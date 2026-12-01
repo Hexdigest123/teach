@@ -350,7 +350,7 @@ describe('compose.prod.yaml', () => {
 			const published = Object.entries(services).flatMap(([name, service]) =>
 				(service.ports ?? []).map((port) => `${name}:${port.host_ip}:${port.published}`)
 			);
-			expect(published).toEqual(['web:127.0.0.1:3000']);
+			expect(published).toEqual(['web:127.0.0.1:2010']);
 		}
 	);
 
