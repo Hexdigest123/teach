@@ -7,7 +7,15 @@ import { createPdfiumReader } from './pdfium';
 import { parseFile } from './index';
 import { parsePdf, type PdfParseOptions } from './pdf';
 import { assessTextLayer } from './text-layer';
-import { latexToMarkdown, paginate, parseNotebook, parsePython } from './text-formats';
+import {
+	DATA_PREVIEW_LINES,
+	latexToMarkdown,
+	PAGE_CHARACTERS,
+	paginate,
+	parseData,
+	parseNotebook,
+	parsePython
+} from './text-formats';
 import type { PageTranscriber, PdfReader, RasterPage } from './types';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -152,6 +160,44 @@ describe('the text formats', () => {
 		expect(parsePython('def f():\n    """Doc."""\n    return 1\n').pages[0]!.markdown).toContain(
 			'"""Doc."""'
 		);
+	});
+
+	it('reads plain text as it is and YAML as code', async () => {
+		const encode = (value: string) => new TextEncoder().encode(value);
+		const txt = await parseFile(
+			{ mime: 'text/plain', filename: 'README.txt', bytes: encode('Install conda first.\n') },
+			pdf
+		);
+		expect(txt.pages.map((page) => page.markdown)).toEqual(['Install conda first.']);
+		const yml = await parseFile(
+			{
+				mime: 'application/yaml',
+				filename: 'conda_environment.yml',
+				bytes: encode('name: ml\ndependencies:\n  - numpy\n')
+			},
+			pdf
+		);
+		expect(yml.pages[0]!.markdown).toBe('```yaml\nname: ml\ndependencies:\n  - numpy\n```');
+	});
+
+	it('reads a data file as a preview of its first lines, and says how much was left out', async () => {
+		const rows = ['x,y', ...Array.from({ length: 500 }, (_, i) => `${i},${i * i}`)].join('\r\n');
+		const csv = await parseFile(
+			{ mime: 'text/csv', filename: 'data.csv', bytes: new TextEncoder().encode(`\uFEFF${rows}`) },
+			{ ...pdf, language: 'de' }
+		);
+		expect(csv.pages).toHaveLength(1);
+		const [block, note] = csv.pages[0]!.markdown.split('\n\n');
+		expect(block!.split('\n')).toHaveLength(DATA_PREVIEW_LINES + 2);
+		expect(block).toMatch(/^```csv\nx,y\n0,0\n/);
+		expect(note).toBe(`Vorschau: die ersten ${DATA_PREVIEW_LINES} von 501 Zeilen.`);
+
+		expect(parseData('a,b\n1,2\n', 'csv', 'en').pages[0]!.markdown).toBe('```csv\na,b\n1,2\n```');
+		const json = parseData('{"name":"numpy","versions":[1,2]}', 'json', 'en');
+		expect(json.pages[0]!.markdown).toContain('"name": "numpy"');
+		const wide = parseData('x'.repeat(10_000), 'csv', 'en').pages[0]!.markdown;
+		expect(wide.length).toBeLessThan(PAGE_CHARACTERS + 100);
+		expect(wide).toContain('Preview: the first 1 of 1 lines.');
 	});
 
 	it('refuses a type it has no parser for', async () => {

@@ -1,6 +1,6 @@
 import { REVIEW_THRESHOLD, type ParsedDocument, type ParsedPage } from './types';
 
-/** Parsers for the formats that need no model: Markdown, LaTeX, notebooks and Python. */
+/** Parsers for the formats that need no model: Markdown, LaTeX, notebooks, code and data. */
 
 export const DIRECT_PARSER = { parser: 'direct', parserVersion: '1' } as const;
 
@@ -123,22 +123,59 @@ export function parseNotebook(json: string): ParsedDocument {
 	return document(paginate(blocks.join('\n\n')));
 }
 
-/** A Python file as one fenced code block per page, so that docstrings stay with their code. */
-export function parsePython(source: string): ParsedDocument {
+/** Source code as one fenced code block per page, cut at a blank line. */
+export function parseCode(source: string, language: string): ParsedDocument {
 	const lines = source.replace(/\r\n?/g, '\n').trimEnd().split('\n');
 	const pages: string[] = [];
 	let current: string[] = [];
 	let length = 0;
+	const fence = () => '```' + language + '\n' + current.join('\n').trimEnd() + '\n```';
 	for (const line of lines) {
 		current.push(line);
 		length += line.length + 1;
 		if (length >= PAGE_CHARACTERS && line.trim() === '') {
-			pages.push('```python\n' + current.join('\n').trimEnd() + '\n```');
+			pages.push(fence());
 			current = [];
 			length = 0;
 		}
 	}
-	if (current.some((line) => line.trim() !== ''))
-		pages.push('```python\n' + current.join('\n').trimEnd() + '\n```');
+	if (current.some((line) => line.trim() !== '')) pages.push(fence());
 	return document(pages);
+}
+
+/** A Python file as one fenced code block per page, so that docstrings stay with their code. */
+export function parsePython(source: string): ParsedDocument {
+	return parseCode(source, 'python');
+}
+
+/** The most lines of a data file that the pipeline reads. */
+export const DATA_PREVIEW_LINES = 30;
+
+/**
+ * A data file of an exercise (a CSV table, a JSON document) as one page: its first lines, which
+ * say what the columns or fields are, and how much was left out. The numbers themselves teach
+ * nothing and would only fill the chunks and the prompts.
+ */
+export function parseData(
+	source: string,
+	format: 'csv' | 'json',
+	language: string
+): ParsedDocument {
+	let body = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+	if (format === 'json') body = JSON.stringify(JSON.parse(body), null, 2);
+	const lines = body.trimEnd().split('\n');
+	const shown: string[] = [];
+	let length = 0;
+	for (const line of lines) {
+		if (shown.length >= DATA_PREVIEW_LINES || length + line.length > PAGE_CHARACTERS) break;
+		shown.push(line);
+		length += line.length + 1;
+	}
+	if (shown.length === 0) shown.push(lines[0]!.slice(0, PAGE_CHARACTERS));
+	const block = '```' + format + '\n' + shown.join('\n') + '\n```';
+	if (shown.length === lines.length && shown[0] === lines[0]) return document([block]);
+	const note = language.startsWith('de')
+		? `Vorschau: die ersten ${shown.length} von ${lines.length} Zeilen.`
+		: `Preview: the first ${shown.length} of ${lines.length} lines.`;
+	return document([`${block}\n\n${note}`]);
 }

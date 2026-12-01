@@ -1,4 +1,11 @@
-import { parseLatex, parseMarkdown, parseNotebook, parsePython } from './text-formats';
+import {
+	parseCode,
+	parseData,
+	parseLatex,
+	parseMarkdown,
+	parseNotebook,
+	parsePython
+} from './text-formats';
 import { parsePdf, type PdfParseOptions } from './pdf';
 import type { ParsedDocument } from './types';
 
@@ -21,7 +28,8 @@ export type {
 } from './types';
 
 /** The kind of parse a file gets, from the type the upload sniffed and the name. */
-export type ParseFormat = 'pdf' | 'image' | 'latex' | 'markdown' | 'notebook' | 'python';
+export type ParseFormat =
+	'pdf' | 'image' | 'latex' | 'markdown' | 'notebook' | 'python' | 'text' | 'yaml' | 'csv' | 'json';
 
 export function formatOf(mime: string, filename: string): ParseFormat | undefined {
 	const name = filename.toLocaleLowerCase('en');
@@ -31,6 +39,10 @@ export function formatOf(mime: string, filename: string): ParseFormat | undefine
 	if (name.endsWith('.md') || name.endsWith('.markdown')) return 'markdown';
 	if (name.endsWith('.ipynb')) return 'notebook';
 	if (name.endsWith('.py')) return 'python';
+	if (name.endsWith('.txt')) return 'text';
+	if (name.endsWith('.yml') || name.endsWith('.yaml')) return 'yaml';
+	if (name.endsWith('.csv')) return 'csv';
+	if (name.endsWith('.json')) return 'json';
 	return undefined;
 }
 
@@ -41,8 +53,9 @@ export interface ParseInput {
 }
 
 /**
- * The parse adapter of a file type. Text formats are read directly; a PDF page by page with
- * the vision model for formulas; an image is a one-page document read by the vision model.
+ * The parse adapter of a file type. Text formats are read directly, a data file as a short
+ * preview; a PDF page by page with the vision model for formulas; an image is a one-page
+ * document read by the vision model. A zip never gets here: the upload unpacks it.
  */
 export async function parseFile(input: ParseInput, pdf: PdfParseOptions): Promise<ParsedDocument> {
 	const format = formatOf(input.mime, input.filename);
@@ -60,6 +73,13 @@ export async function parseFile(input: ParseInput, pdf: PdfParseOptions): Promis
 			return parseNotebook(text());
 		case 'python':
 			return parsePython(text());
+		case 'text':
+			return parseMarkdown(text());
+		case 'yaml':
+			return parseCode(text(), 'yaml');
+		case 'csv':
+		case 'json':
+			return parseData(text(), format, pdf.language);
 		default:
 			throw new Error(`No parser for ${input.mime}`);
 	}
