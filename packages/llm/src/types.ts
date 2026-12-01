@@ -66,9 +66,34 @@ export interface EmbeddingResponse {
 	usage: Usage;
 }
 
+/** One request of a batch. The custom id comes back with its result. */
+export interface BatchItem {
+	customId: string;
+	request: ModelRequest;
+}
+
+export type BatchItemResult =
+	| { customId: string; ok: true; response: ModelResponse }
+	| { customId: string; ok: false; code: ProviderErrorCode };
+
+/**
+ * Where a submitted batch stands. `ended` holds a result for every request the provider
+ * answered; a request without one has failed (it expired or the batch was cancelled).
+ */
+export type BatchState = { state: 'pending' } | { state: 'ended'; results: BatchItemResult[] };
+
+/** The asynchronous batch endpoint of a provider: half the price, an answer within a day. */
+export interface BatchApi {
+	/** Submits the requests, all for one model, and returns the provider's id of the batch. */
+	submit(items: BatchItem[], signal?: AbortSignal): Promise<string>;
+	check(batchId: string, signal?: AbortSignal): Promise<BatchState>;
+}
+
 /** One wire format. An adapter knows nothing of budgets, slots or logs. */
 export interface ProviderAdapter {
 	readonly kind: ProviderKind;
+	/** Absent where the provider has no batch endpoint, or the adapter does not speak it. */
+	readonly batch?: BatchApi;
 	/** Absent where the wire format has no embeddings call (Anthropic). */
 	embed?(request: EmbeddingRequest, signal?: AbortSignal): Promise<EmbeddingResponse>;
 	complete(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse>;
@@ -84,6 +109,10 @@ export type ProviderErrorCode =
 	| 'network'
 	| 'aborted'
 	| 'malformed_response'
+	/** A request of a batch that the provider did not answer within the batch's time. */
+	| 'batch_expired'
+	/** A batch that the provider failed or cancelled as a whole. */
+	| 'batch_failed'
 	| `http_${number}`;
 
 /**

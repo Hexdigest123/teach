@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
 	bigint,
+	boolean,
 	check,
 	index,
 	integer,
@@ -101,6 +102,8 @@ export const llmCall = pgTable(
 		repairRounds: integer('repair_rounds').notNull().default(0),
 		status: text('status').$type<LlmCallStatus>().notNull(),
 		errorCode: text('error_code'),
+		/** True when a request of the call went through a provider's batch endpoint, at half price. */
+		batch: boolean('batch').notNull().default(false),
 		userId: uuid('user_id').references(() => user.id, { onDelete: 'set null' }),
 		courseId: uuid('course_id'),
 		jobRunId: uuid('job_run_id'),

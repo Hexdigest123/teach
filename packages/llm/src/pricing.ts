@@ -58,6 +58,11 @@ export function priceFor(
 	return best && { inputPerMTok: best.inputPerMTok, outputPerMTok: best.outputPerMTok };
 }
 
+/** The price of a request sent through a provider's batch endpoint: half the list price. */
+export function batchPrice(price: Price): Price {
+	return { inputPerMTok: price.inputPerMTok / 2, outputPerMTok: price.outputPerMTok / 2 };
+}
+
 /** Cost in micro dollars, rounded up so that many small calls never read as free. */
 export function costMicroUsd(usage: Usage, price: Price | undefined): number {
 	if (!price) return 0;

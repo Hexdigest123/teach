@@ -190,6 +190,8 @@ export interface NewLlmCall {
 	repairRounds: number;
 	status: LlmCallStatus;
 	errorCode?: string | null;
+	/** True when a request of the call went through a batch endpoint. */
+	batch?: boolean;
 	userId?: string | null;
 	courseId?: string | null;
 	jobRunId?: string | null;

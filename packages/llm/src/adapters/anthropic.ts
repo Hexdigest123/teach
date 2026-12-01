@@ -40,6 +40,43 @@ function finishReason(raw: unknown): FinishReason {
 	return 'other';
 }
 
+/** The body of one Messages call, live or as the `params` of a batch request. */
+export function anthropicBody(request: ModelRequest, stream = false): Record<string, unknown> {
+	const body: Record<string, unknown> = {
+		model: request.model,
+		max_tokens: request.maxTokens,
+		messages: request.messages.map(toWireMessage)
+	};
+	if (request.system) body.system = request.system;
+	if (request.temperature !== undefined) body.temperature = request.temperature;
+	if (request.jsonSchema) {
+		body.output_config = { format: { type: 'json_schema', schema: request.jsonSchema.schema } };
+	}
+	if (stream) body.stream = true;
+	return body;
+}
+
+/** Reads a message, from a live response or from a succeeded result of a batch. */
+export function readAnthropicMessage(raw: unknown, status?: number): ModelResponse {
+	const json = asRecord(raw);
+	if (!Array.isArray(json.content)) throw new ProviderError('malformed_response', status);
+	const text = json.content
+		.map((block) => {
+			const record = asRecord(block);
+			return record.type === 'text' && typeof record.text === 'string' ? record.text : '';
+		})
+		.join('');
+	const usage = asRecord(json.usage);
+	return {
+		text,
+		usage: {
+			inputTokens: asNumber(usage.input_tokens),
+			outputTokens: asNumber(usage.output_tokens)
+		},
+		finishReason: finishReason(json.stop_reason)
+	};
+}
+
 /**
  * The Messages API: POST {base}/v1/messages with `x-api-key` and `anthropic-version`.
  * Structured output uses `output_config.format` (json_schema), which returns the JSON in
@@ -54,18 +91,7 @@ export class AnthropicAdapter implements ProviderAdapter {
 	}
 
 	#body(request: ModelRequest, stream: boolean): Record<string, unknown> {
-		const body: Record<string, unknown> = {
-			model: request.model,
-			max_tokens: request.maxTokens,
-			messages: request.messages.map(toWireMessage)
-		};
-		if (request.system) body.system = request.system;
-		if (request.temperature !== undefined) body.temperature = request.temperature;
-		if (request.jsonSchema) {
-			body.output_config = { format: { type: 'json_schema', schema: request.jsonSchema.schema } };
-		}
-		if (stream) body.stream = true;
-		return body;
+		return anthropicBody(request, stream);
 	}
 
 	#post(request: ModelRequest, stream: boolean, signal?: AbortSignal): Promise<Response> {
@@ -83,24 +109,7 @@ export class AnthropicAdapter implements ProviderAdapter {
 
 	async complete(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {
 		const response = await this.#post(request, false, signal);
-		const json = asRecord(await readJson(response));
-		if (!Array.isArray(json.content))
-			throw new ProviderError('malformed_response', response.status);
-		const text = json.content
-			.map((block) => {
-				const record = asRecord(block);
-				return record.type === 'text' && typeof record.text === 'string' ? record.text : '';
-			})
-			.join('');
-		const usage = asRecord(json.usage);
-		return {
-			text,
-			usage: {
-				inputTokens: asNumber(usage.input_tokens),
-				outputTokens: asNumber(usage.output_tokens)
-			},
-			finishReason: finishReason(json.stop_reason)
-		};
+		return readAnthropicMessage(await readJson(response), response.status);
 	}
 
 	async *stream(request: ModelRequest, signal?: AbortSignal): AsyncGenerator<StreamEvent> {

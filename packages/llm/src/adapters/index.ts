@@ -1,3 +1,5 @@
+import { AnthropicBatch } from '../batch/anthropic';
+import { MistralBatch } from '../batch/mistral';
 import { AnthropicAdapter } from './anthropic';
 import { ChatCompletionsAdapter } from './chat-completions';
 import type { FetchLike } from './http';
@@ -31,18 +33,25 @@ export function createAdapter(settings: AdapterSettings): ProviderAdapter {
 		timeoutMs: settings.timeoutMs ?? defaultTimeoutMs
 	};
 	const baseUrl = settings.baseUrl ?? defaultBaseUrls[settings.kind];
+	// A batch call is a submission, an upload or a poll: never as long as a reasoning model's answer.
+	const batchHttp = { fetch: http.fetch, timeoutMs: Math.min(http.timeoutMs, 300_000) };
 	switch (settings.kind) {
 		case 'anthropic':
-			return new AnthropicAdapter({ baseUrl, apiKey: settings.apiKey, http });
-		case 'mistral':
-			return new ChatCompletionsAdapter({
-				kind: 'mistral',
-				baseUrl,
-				apiKey: settings.apiKey,
-				http,
-				imageAsString: true,
-				askForStreamUsage: false
+			return Object.assign(new AnthropicAdapter({ baseUrl, apiKey: settings.apiKey, http }), {
+				batch: new AnthropicBatch({ baseUrl, apiKey: settings.apiKey, http: batchHttp })
 			});
+		case 'mistral':
+			return Object.assign(
+				new ChatCompletionsAdapter({
+					kind: 'mistral',
+					baseUrl,
+					apiKey: settings.apiKey,
+					http,
+					imageAsString: true,
+					askForStreamUsage: false
+				}),
+				{ batch: new MistralBatch({ baseUrl, apiKey: settings.apiKey, http: batchHttp }) }
+			);
 	}
 }
 

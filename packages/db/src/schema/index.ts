@@ -25,6 +25,8 @@ export {
 	taskRoles
 } from './ingest';
 export { invitation } from './invitation';
+export { lease, llmRequest, llmRequestModes, llmRequestStatuses } from './llm-request';
+export type { LlmRequestMode, LlmRequestStatus, StoredModelResponse } from './llm-request';
 export { exposureKinds, itemExposure } from './exposure';
 export type { ExposureKind } from './exposure';
 export { itemFlag, templateBulkReview } from './flag';

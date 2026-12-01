@@ -1,7 +1,13 @@
 import type { BudgetScope, BudgetStanding, NewLlmCall } from '@teach/db';
 import { z } from 'zod';
 import { createAdapter, type FetchLike } from './adapters';
-import { costMicroUsd, priceFor, type Price } from './pricing';
+import { requestHash, type BackgroundMode, type RequestStore } from './batch/requests';
+import {
+	BatchTransport,
+	BatchWaitInterrupted,
+	type BatchTransportOptions
+} from './batch/transport';
+import { batchPrice, costMicroUsd, priceFor, type Price } from './pricing';
 import type { CallSubject, GatewayStore, ResolvedSlot } from './store';
 import {
 	ProviderError,
@@ -9,6 +15,7 @@ import {
 	type FinishReason,
 	type Message,
 	type ModelRequest,
+	type ModelResponse,
 	type ModelRole,
 	type ProviderAdapter,
 	type ProviderKind,
@@ -66,6 +73,8 @@ export interface CallMeta {
 	priced: boolean;
 	latencyMs: number;
 	repairRounds: number;
+	/** True when a request of the call went through a provider's batch endpoint. */
+	batch: boolean;
 }
 
 export type Failure =
@@ -134,6 +143,48 @@ export interface GatewayOptions {
 	adapterFor?: (slot: ResolvedSlot) => ProviderAdapter;
 	/** A call log that cannot be written must not lose a paid answer; it is reported here. */
 	onLogError?: (error: unknown) => void;
+	/**
+	 * Makes every `generateObject` and `generateText` call of this gateway a background call:
+	 * its requests are remembered by their hash, so that an identical request is answered from
+	 * the store, and in `batch` mode they go through the provider's batch endpoint at half the
+	 * price, where the provider has one. Streams and embeddings stay live.
+	 */
+	background?: BackgroundOptions;
+}
+
+export interface BackgroundOptions {
+	mode: BackgroundMode;
+	requests: RequestStore;
+	/** The collection window, the batch size and the polling of the batch transport. */
+	transport?: Omit<BatchTransportOptions, 'store'>;
+	/** Live background requests at once, so that a stage that asks for 300 pages does not flood the provider. */
+	liveConcurrency?: number;
+}
+
+/** What one request of a call cost: what it used, and whether it went through a batch. */
+interface Answered {
+	response: ModelResponse;
+	/** Usage to charge to this call; zero when an earlier call paid for the stored answer. */
+	charged: Usage;
+	batch: boolean;
+}
+
+const DEFAULT_LIVE_CONCURRENCY = 8;
+
+/** A counting semaphore: at most `limit` tasks at once, the others wait their turn. */
+function limiter(limit: number) {
+	let active = 0;
+	const queue: (() => void)[] = [];
+	return async <T>(task: () => Promise<T>): Promise<T> => {
+		if (active >= limit) await new Promise<void>((resolve) => queue.push(resolve));
+		active += 1;
+		try {
+			return await task();
+		} finally {
+			active -= 1;
+			queue.shift()?.();
+		}
+	};
 }
 
 interface Prepared {
@@ -180,6 +231,13 @@ function repairMessage(issues: string[]): string {
 	].join('\n');
 }
 
+function addUsage(a: Usage, b: Usage): Usage {
+	return {
+		inputTokens: a.inputTokens + b.inputTokens,
+		outputTokens: a.outputTokens + b.outputTokens
+	};
+}
+
 /** Removes the key from a message, in case a lower layer repeated it. */
 function redact(text: string, secret: string): string {
 	return secret.length >= 8 ? text.split(secret).join('[key]') : text;
@@ -188,10 +246,92 @@ function redact(text: string, secret: string): string {
 export class Gateway {
 	readonly #store: GatewayStore;
 	readonly #options: GatewayOptions;
+	readonly #transport: BatchTransport | undefined;
+	readonly #live: <T>(task: () => Promise<T>) => Promise<T>;
 
 	constructor(options: GatewayOptions) {
 		this.#store = options.store;
 		this.#options = options;
+		const background = options.background;
+		this.#transport =
+			background?.mode === 'batch'
+				? new BatchTransport({ ...background.transport, store: background.requests })
+				: undefined;
+		this.#live = limiter(background?.liveConcurrency ?? DEFAULT_LIVE_CONCURRENCY);
+	}
+
+	/** The delivery of the background calls of this gateway, or undefined for a live gateway. */
+	get backgroundMode(): BackgroundMode | undefined {
+		return this.#options.background?.mode;
+	}
+
+	/**
+	 * Lets every call that waits on a batch go with `BatchWaitInterrupted`, for a worker that
+	 * stops. The batches go on; the jobs that run again find their answers in the store.
+	 */
+	interrupt(): void {
+		this.#transport?.interrupt();
+	}
+
+	/** One request: live, from the store, or through a batch. */
+	async #answer(args: CallArgs, prepared: Prepared, request: ModelRequest): Promise<Answered> {
+		const background = this.#options.background;
+		if (!background) {
+			const response = await prepared.adapter.complete(request, args.signal);
+			return { response, charged: response.usage, batch: false };
+		}
+		const store = background.requests;
+		const hash = requestHash(prepared.slot.kind, request);
+		const existing = await store.find(hash);
+		const reuse = async (response: ModelResponse, batch: boolean): Promise<Answered> => ({
+			response,
+			charged: (await store.charge(hash)) ? response.usage : { inputTokens: 0, outputTokens: 0 },
+			batch
+		});
+		if (existing?.status === 'done' && existing.response)
+			return reuse(existing.response, existing.mode === 'batch');
+		const api = prepared.adapter.batch;
+		if (this.#transport && api) {
+			const response = await this.#transport.complete({
+				api,
+				group: `${prepared.slot.kind}|${request.model}`,
+				hash,
+				provider: prepared.slot.kind,
+				promptId: args.prompt.id,
+				request,
+				existing,
+				signal: args.signal
+			});
+			return reuse(response, true);
+		}
+		const response = await this.#live(() => prepared.adapter.complete(request, args.signal));
+		try {
+			await store.record([
+				{
+					hash,
+					mode: 'live',
+					status: 'done',
+					batchId: null,
+					response,
+					errorCode: null,
+					provider: prepared.slot.kind,
+					model: request.model,
+					promptId: args.prompt.id,
+					charged: true
+				}
+			]);
+		} catch (error) {
+			// The answer is paid and used; only a retry would have to ask again.
+			this.#options.onLogError?.(error);
+		}
+		return { response, charged: response.usage, batch: false };
+	}
+
+	#cost(prepared: Prepared, live: Usage, batched: Usage): number {
+		return (
+			costMicroUsd(live, prepared.price) +
+			costMicroUsd(batched, prepared.price && batchPrice(prepared.price))
+		);
 	}
 
 	#now(): Date {
@@ -278,6 +418,7 @@ export class Gateway {
 			cost: number;
 			latencyMs: number;
 			repairRounds: number;
+			batch?: boolean;
 		}
 	): Promise<string | undefined> {
 		const context = args.context ?? {};
@@ -295,6 +436,7 @@ export class Gateway {
 				repairRounds: fields.repairRounds,
 				status: fields.status,
 				errorCode: fields.errorCode ?? null,
+				batch: fields.batch ?? false,
 				userId: context.userId ?? null,
 				courseId: context.courseId ?? null,
 				jobRunId: context.jobRunId ?? null,
@@ -338,6 +480,7 @@ export class Gateway {
 			cost: number;
 			latencyMs: number;
 			repairRounds: number;
+			batch?: boolean;
 		}
 	): CallMeta {
 		return {
@@ -349,7 +492,8 @@ export class Gateway {
 			costMicroUsd: fields.cost,
 			priced: prepared.price !== undefined,
 			latencyMs: fields.latencyMs,
-			repairRounds: fields.repairRounds
+			repairRounds: fields.repairRounds,
+			batch: fields.batch ?? false
 		};
 	}
 
@@ -460,7 +604,9 @@ export class Gateway {
 		const prepared = gate.prepared;
 
 		const started = performance.now();
-		const usage: Usage = { inputTokens: 0, outputTokens: 0 };
+		const live: Usage = { inputTokens: 0, outputTokens: 0 };
+		const batched: Usage = { inputTokens: 0, outputTokens: 0 };
+		let batch = false;
 		const messages = [...args.messages];
 		let maxTokens = prepared.maxTokens;
 		let issues: string[] = [];
@@ -471,22 +617,18 @@ export class Gateway {
 			errorCode?: string
 		) => {
 			const latencyMs = Math.round(performance.now() - started);
-			const cost = costMicroUsd(usage, prepared.price);
+			const usage = addUsage(live, batched);
+			const cost = this.#cost(prepared, live, batched);
 			const callId = await this.#log(args, prepared.slot, {
 				status,
 				errorCode,
 				usage,
 				cost,
 				latencyMs,
-				repairRounds
+				repairRounds,
+				batch
 			});
-			return this.#meta(prepared, args, {
-				callId,
-				usage: { ...usage },
-				cost,
-				latencyMs,
-				repairRounds
-			});
+			return this.#meta(prepared, args, { callId, usage, cost, latencyMs, repairRounds, batch });
 		};
 
 		for (let round = 0; round <= maxRepairs; round += 1) {
@@ -501,7 +643,7 @@ export class Gateway {
 			if (round > 0) {
 				const blocked = await this.#budgetFailure(
 					args.context ?? {},
-					costMicroUsd(usage, prepared.price)
+					this.#cost(prepared, live, batched)
 				);
 				if (blocked && blocked.reason === 'budget_reached') {
 					return {
@@ -515,15 +657,19 @@ export class Gateway {
 			let text: string;
 			let finishReason: FinishReason;
 			try {
-				const response = await prepared.adapter.complete(
-					this.#request(args, prepared, messages, schema, maxTokens),
-					args.signal
+				const answered = await this.#answer(
+					args,
+					prepared,
+					this.#request(args, prepared, messages, schema, maxTokens)
 				);
-				usage.inputTokens += response.usage.inputTokens;
-				usage.outputTokens += response.usage.outputTokens;
-				text = response.text;
-				finishReason = response.finishReason;
+				const into = answered.batch ? batched : live;
+				into.inputTokens += answered.charged.inputTokens;
+				into.outputTokens += answered.charged.outputTokens;
+				batch ||= answered.batch;
+				text = answered.response.text;
+				finishReason = answered.response.finishReason;
 			} catch (error) {
+				if (error instanceof BatchWaitInterrupted) throw error;
 				const failure = this.#providerFailure(error, prepared.slot);
 				const code = failure.reason === 'provider_error' ? failure.code : 'aborted';
 				return { ok: false, ...failure, ...(await finish('error', Math.max(0, round), code)) };
@@ -593,40 +739,41 @@ export class Gateway {
 		}
 		const prepared = gate.prepared;
 		const started = performance.now();
-		const usage: Usage = { inputTokens: 0, outputTokens: 0 };
+		const none: Usage = { inputTokens: 0, outputTokens: 0 };
+		let answered: Answered | undefined;
 		const finish = async (status: 'ok' | 'error', errorCode?: string) => {
 			const latencyMs = Math.round(performance.now() - started);
-			const cost = costMicroUsd(usage, prepared.price);
+			const batch = answered?.batch ?? false;
+			const usage = { ...(answered?.charged ?? none) };
+			const cost = batch ? this.#cost(prepared, none, usage) : this.#cost(prepared, usage, none);
 			const callId = await this.#log(args, prepared.slot, {
 				status,
 				errorCode,
 				usage,
 				cost,
 				latencyMs,
-				repairRounds: 0
+				repairRounds: 0,
+				batch
 			});
 			return this.#meta(prepared, args, {
 				callId,
-				usage: { ...usage },
+				usage,
 				cost,
 				latencyMs,
-				repairRounds: 0
+				repairRounds: 0,
+				batch
 			});
 		};
 		try {
-			const response = await prepared.adapter.complete(
-				this.#request(args, prepared, args.messages),
-				args.signal
-			);
-			usage.inputTokens = response.usage.inputTokens;
-			usage.outputTokens = response.usage.outputTokens;
+			answered = await this.#answer(args, prepared, this.#request(args, prepared, args.messages));
 			return {
 				ok: true,
-				text: response.text,
-				finishReason: response.finishReason,
+				text: answered.response.text,
+				finishReason: answered.response.finishReason,
 				...(await finish('ok'))
 			};
 		} catch (error) {
+			if (error instanceof BatchWaitInterrupted) throw error;
 			const failure = this.#providerFailure(error, prepared.slot);
 			return {
 				ok: false,

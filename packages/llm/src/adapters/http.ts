@@ -8,7 +8,7 @@ export interface HttpOptions {
 	timeoutMs: number;
 }
 
-function codeForStatus(status: number): ProviderErrorCode {
+export function codeForStatus(status: number): ProviderErrorCode {
 	if (status === 401 || status === 403) return 'auth';
 	if (status === 429) return 'rate_limited';
 	if (status === 408 || status === 504) return 'timeout';
@@ -47,6 +47,52 @@ export async function postJson(
 		throw new ProviderError(codeForStatus(response.status), response.status);
 	}
 	return response;
+}
+
+/**
+ * Any request with the same error handling as `postJson`: a GET for the state of a batch, a
+ * multipart upload of a batch file. The body of a failure is never read.
+ */
+export async function send(
+	options: HttpOptions,
+	url: string,
+	init: { method: string; headers: Record<string, string>; body?: RequestInit['body'] },
+	signal?: AbortSignal
+): Promise<Response> {
+	const timeout = AbortSignal.timeout(options.timeoutMs);
+	const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+	let response: Response;
+	try {
+		response = await options.fetch(url, { ...init, signal: combined });
+	} catch {
+		if (signal?.aborted) throw new ProviderError('aborted');
+		throw new ProviderError(timeout.aborted ? 'timeout' : 'network');
+	}
+	if (!response.ok) {
+		await response.body?.cancel().catch(() => {});
+		throw new ProviderError(codeForStatus(response.status), response.status);
+	}
+	return response;
+}
+
+/** The lines of a JSONL body that parse; a line that does not is skipped. */
+export async function readJsonLines(response: Response): Promise<unknown[]> {
+	let text: string;
+	try {
+		text = await response.text();
+	} catch {
+		throw new ProviderError('malformed_response', response.status);
+	}
+	const out: unknown[] = [];
+	for (const line of text.split('\n')) {
+		if (line.trim() === '') continue;
+		try {
+			out.push(JSON.parse(line));
+		} catch {
+			// A broken line is a result that is missing; its request fails as such.
+		}
+	}
+	return out;
 }
 
 export async function readJson(response: Response): Promise<unknown> {

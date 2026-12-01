@@ -680,3 +680,17 @@ export {
 	loadCourseTraces
 } from './queries/quality';
 export type { CourseTraces } from './queries/quality';
+export {
+	chargeLlmRequest,
+	deleteOldLlmRequests,
+	findLlmRequest,
+	holdsLease,
+	recordLlmRequests,
+	releaseLease,
+	renewLease,
+	settleLlmRequests,
+	takeLease
+} from './queries/llm-request';
+export type { LlmRequestRow, NewLlmRequest } from './queries/llm-request';
+export { lease, llmRequest } from './schema';
+export type { LlmRequestMode, LlmRequestStatus, StoredModelResponse } from './schema';

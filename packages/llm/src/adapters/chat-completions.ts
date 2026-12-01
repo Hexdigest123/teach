@@ -65,6 +65,54 @@ function contentText(raw: unknown): string {
 	return '';
 }
 
+/** The body of one chat completion, live or as a line of a batch. */
+export function chatCompletionsBody(
+	request: ModelRequest,
+	options: { imageAsString: boolean; stream?: boolean; askForStreamUsage?: boolean }
+): Record<string, unknown> {
+	const messages: Record<string, unknown>[] = [];
+	if (request.system) messages.push({ role: 'system', content: request.system });
+	for (const message of request.messages) {
+		messages.push(toWireMessage(message, options.imageAsString));
+	}
+	const body: Record<string, unknown> = {
+		model: request.model,
+		messages,
+		max_tokens: request.maxTokens
+	};
+	if (request.temperature !== undefined) body.temperature = request.temperature;
+	if (request.reasoningEffort) body.reasoning_effort = request.reasoningEffort;
+	if (request.jsonSchema) {
+		body.response_format = {
+			type: 'json_schema',
+			json_schema: {
+				name: request.jsonSchema.name,
+				schema: request.jsonSchema.schema,
+				strict: true
+			}
+		};
+	}
+	if (options.stream) {
+		body.stream = true;
+		if (options.askForStreamUsage) body.stream_options = { include_usage: true };
+	}
+	return body;
+}
+
+/** Reads a chat completion, from a live response or from a line of a batch's results. */
+export function readChatCompletion(raw: unknown, status?: number): ModelResponse {
+	const json = asRecord(raw);
+	const choices = json.choices;
+	const choice = asRecord(Array.isArray(choices) ? choices[0] : undefined);
+	const message = asRecord(choice.message);
+	if (!('content' in message)) throw new ProviderError('malformed_response', status);
+	return {
+		text: contentText(message.content),
+		usage: readUsage(json.usage),
+		finishReason: finishReason(choice.finish_reason)
+	};
+}
+
 /**
  * The chat completions wire format of Mistral and of the OpenAI-compatible servers
  * (POST {base}/chat/completions, bearer key, `response_format` json_schema, SSE with a
@@ -80,33 +128,11 @@ export class ChatCompletionsAdapter implements ProviderAdapter {
 	}
 
 	#body(request: ModelRequest, stream: boolean): Record<string, unknown> {
-		const messages: Record<string, unknown>[] = [];
-		if (request.system) messages.push({ role: 'system', content: request.system });
-		for (const message of request.messages) {
-			messages.push(toWireMessage(message, this.#config.imageAsString));
-		}
-		const body: Record<string, unknown> = {
-			model: request.model,
-			messages,
-			max_tokens: request.maxTokens
-		};
-		if (request.temperature !== undefined) body.temperature = request.temperature;
-		if (request.reasoningEffort) body.reasoning_effort = request.reasoningEffort;
-		if (request.jsonSchema) {
-			body.response_format = {
-				type: 'json_schema',
-				json_schema: {
-					name: request.jsonSchema.name,
-					schema: request.jsonSchema.schema,
-					strict: true
-				}
-			};
-		}
-		if (stream) {
-			body.stream = true;
-			if (this.#config.askForStreamUsage) body.stream_options = { include_usage: true };
-		}
-		return body;
+		return chatCompletionsBody(request, {
+			imageAsString: this.#config.imageAsString,
+			stream,
+			askForStreamUsage: this.#config.askForStreamUsage
+		});
 	}
 
 	#post(request: ModelRequest, stream: boolean, signal?: AbortSignal): Promise<Response> {
@@ -148,16 +174,7 @@ export class ChatCompletionsAdapter implements ProviderAdapter {
 
 	async complete(request: ModelRequest, signal?: AbortSignal): Promise<ModelResponse> {
 		const response = await this.#post(request, false, signal);
-		const json = asRecord(await readJson(response));
-		const choices = json.choices;
-		const choice = asRecord(Array.isArray(choices) ? choices[0] : undefined);
-		const message = asRecord(choice.message);
-		if (!('content' in message)) throw new ProviderError('malformed_response', response.status);
-		return {
-			text: contentText(message.content),
-			usage: readUsage(json.usage),
-			finishReason: finishReason(choice.finish_reason)
-		};
+		return readChatCompletion(await readJson(response), response.status);
 	}
 
 	async *stream(request: ModelRequest, signal?: AbortSignal): AsyncGenerator<StreamEvent> {

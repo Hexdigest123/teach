@@ -188,6 +188,10 @@ export const accountDataPlan = {
 	source_task_skill: { kind: 'course' },
 	template_skill: { kind: 'course' },
 	budget: { kind: 'system' },
+	lease: { kind: 'system' },
+	// Requests of background model calls over course material, with no reference to a person;
+	// removed after some days by the daily retention job.
+	llm_request: { kind: 'system' },
 	model_slot: { kind: 'system' },
 	policy: { kind: 'system' }
 } as const satisfies Record<string, AccountTablePlan>;
