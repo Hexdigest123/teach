@@ -234,7 +234,12 @@ export async function generateVariants(
 			fresh.push({
 				variantKey: keyOf(draw.seed),
 				answerType: row.answerType,
-				params: { schema_version: 1, values: draw.output.params },
+				// `kind` beside the values: practice alternates conceptual and procedural tasks by it.
+				params: {
+					schema_version: 1,
+					values: draw.output.params,
+					...(row.taskKind === null ? {} : { kind: row.taskKind })
+				},
 				promptMd,
 				expected: { schema_version: 1, answer: draw.output.answer },
 				checkerSpec: draw.spec,

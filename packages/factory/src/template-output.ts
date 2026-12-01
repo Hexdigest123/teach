@@ -1,9 +1,12 @@
 import {
 	answerTypes,
 	targetLevels,
+	taskKinds,
 	type AnswerType,
 	type CheckerSpec,
+	type SkillKind,
 	type TargetLevel,
+	type TaskKind,
 	type VersionedJson
 } from '@teach/core';
 import type { FactoryMisconception } from '@teach/db';
@@ -22,6 +25,7 @@ export interface TemplateOutput {
 	hints: string[];
 	solution_template_md: string;
 	worked_steps: { text_md: string; principle: string }[];
+	task_kind: string;
 	expected_seconds: number;
 }
 
@@ -38,12 +42,34 @@ export interface DraftTemplate {
 	solutionTemplateMd: string;
 	/** `{ schema_version, steps: [{ text_md, principle }] }`, or null without at least two steps. */
 	workedSteps: VersionedJson | null;
+	/** Conceptual or procedural: what the model said, else the skill's kind, else by answer type. */
+	taskKind: TaskKind;
 	expectedSeconds: number;
 	/** Wrong-answer solvers that named a misconception that is not in the catalogue, and were left out. */
 	droppedDistractors: number;
 }
 
 export type ReadResult = { ok: true; draft: DraftTemplate } | { ok: false; reason: string };
+
+/** Answer types that ask to decide or arrange rather than to compute. */
+const choosingTypes: readonly AnswerType[] = ['choice', 'gaps', 'ordering'];
+
+/**
+ * The kind of the tasks of a template: what the model said when it is one of the two, else the
+ * kind of the skill when that is one of them, else conceptual for choosing tasks and procedural
+ * for the rest.
+ */
+export function taskKindOf(
+	said: string,
+	skillKind: SkillKind | undefined,
+	answerType: AnswerType
+): TaskKind {
+	const named = taskKinds.find((kind) => kind === said.trim().toLowerCase());
+	if (named !== undefined) return named;
+	const fromSkill = taskKinds.find((kind) => kind === skillKind);
+	if (fromSkill !== undefined) return fromSkill;
+	return choosingTypes.includes(answerType) ? 'conceptual' : 'procedural';
+}
 
 export const MIN_SECONDS = 20;
 export const MAX_SECONDS = 900;
@@ -57,7 +83,11 @@ export const MAX_SECONDS = 900;
  */
 export function readTemplateOutput(
 	output: TemplateOutput,
-	context: { skillLevel: TargetLevel; misconceptions: readonly FactoryMisconception[] }
+	context: {
+		skillLevel: TargetLevel;
+		misconceptions: readonly FactoryMisconception[];
+		skillKind?: SkillKind;
+	}
 ): ReadResult {
 	const answerType = answerTypes.find((type) => type === output.answer_type);
 	if (answerType === undefined)
@@ -125,6 +155,7 @@ export function readTemplateOutput(
 			hints: rungs.length === 0 ? null : { schema_version: 1, rungs },
 			solutionTemplateMd: output.solution_template_md,
 			workedSteps: steps.length < 2 ? null : { schema_version: 1, steps },
+			taskKind: taskKindOf(output.task_kind, context.skillKind, answerType),
 			expectedSeconds: Math.min(
 				MAX_SECONDS,
 				Math.max(MIN_SECONDS, Number.isFinite(seconds) ? seconds : 120)

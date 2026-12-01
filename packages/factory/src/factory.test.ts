@@ -8,7 +8,7 @@ import { fingerprint, sha256 } from './fingerprint';
 import { templateMessage } from './generate';
 import { createGateModels } from './models';
 import { materialHash, planUnits } from './plan';
-import { readTemplateOutput, type TemplateOutput } from './template-output';
+import { readTemplateOutput, taskKindOf, type TemplateOutput } from './template-output';
 import { stubFactoryAdapter } from './testing';
 import { choicesFromParams, hintRungsOf, renderSteps, renderWith } from './variants';
 
@@ -168,6 +168,7 @@ const output = (overrides: Partial<TemplateOutput> = {}): TemplateOutput => ({
 	hints: ['one', 'two'],
 	solution_template_md: 'It is {{answer}}.',
 	worked_steps: [],
+	task_kind: 'procedural',
 	expected_seconds: 120,
 	...overrides
 });
@@ -268,6 +269,20 @@ describe('readTemplateOutput', () => {
 });
 
 describe('variants helpers', () => {
+	it('decides the kind of the tasks of a template: said, else the skill, else the answer type', () => {
+		const read = (said: string, skillKind?: 'procedural' | 'conceptual' | 'proof') =>
+			readTemplateOutput(output({ task_kind: said }), {
+				skillLevel: 'apply',
+				misconceptions: [],
+				skillKind
+			});
+		expect(read('conceptual', 'procedural')).toMatchObject({ draft: { taskKind: 'conceptual' } });
+		expect(read(' Procedural ')).toMatchObject({ draft: { taskKind: 'procedural' } });
+		expect(read('', 'conceptual')).toMatchObject({ draft: { taskKind: 'conceptual' } });
+		expect(taskKindOf('both', 'proof', 'choice')).toBe('conceptual');
+		expect(taskKindOf('both', undefined, 'math')).toBe('procedural');
+	});
+
 	it('keeps the worked steps of an example with their principles, two at least', () => {
 		const steps = [
 			{ text_md: ' Set up $p(x)$. ', principle: 'Characteristic polynomial' },

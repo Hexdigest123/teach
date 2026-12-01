@@ -3,6 +3,7 @@ import type {
 	CheckerSpec,
 	SkillRole,
 	TargetLevel,
+	TaskKind,
 	TemplateCreator,
 	TemplatePurpose,
 	TemplateStatus,
@@ -36,6 +37,7 @@ export interface NewItemTemplate {
 	hints?: VersionedJson;
 	solutionTemplateMd?: string;
 	workedSteps?: VersionedJson;
+	taskKind?: TaskKind;
 	originSourceTaskId?: string;
 	originExtract?: VersionedJson;
 	expectedSeconds?: number;

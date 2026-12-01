@@ -25,6 +25,7 @@ export const factoryTemplate = definePrompt({
 		hints: z.array(z.string()),
 		solution_template_md: z.string(),
 		worked_steps: z.array(z.object({ text_md: z.string(), principle: z.string() })),
+		task_kind: z.string(),
 		expected_seconds: z.number().int()
 	})
 });

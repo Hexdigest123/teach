@@ -215,7 +215,8 @@ export async function generateSkillTemplates(
 		});
 		const read = readTemplateOutput(answered.value, {
 			skillLevel: skill.targetLevel,
-			misconceptions
+			misconceptions,
+			skillKind: skill.kind
 		});
 		if (!read.ok) {
 			result.skipped.push({ purpose: unit.purpose, taskId, reason: read.reason });
@@ -238,6 +239,7 @@ export async function generateSkillTemplates(
 			...(draft.hints === null ? {} : { hints: draft.hints }),
 			solutionTemplateMd: draft.solutionTemplateMd,
 			...(draft.workedSteps === null ? {} : { workedSteps: draft.workedSteps }),
+			taskKind: draft.taskKind,
 			expectedSeconds: draft.expectedSeconds,
 			...(unit.origin && unit.task !== null ? { originSourceTaskId: unit.task.id } : {}),
 			...(origin === null

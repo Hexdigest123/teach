@@ -9,6 +9,13 @@ export type CourseStatus = (typeof courseStatuses)[number];
 export const skillKinds = ['procedural', 'conceptual', 'proof'] as const;
 export type SkillKind = (typeof skillKinds)[number];
 
+/**
+ * The kind of one task: conceptual (explain, decide, justify) or procedural (compute, derive).
+ * Practice alternates them; a generated item states it as `params.kind`.
+ */
+export const taskKinds = ['conceptual', 'procedural'] as const;
+export type TaskKind = (typeof taskKinds)[number];
+
 /** The highest cognitive level old exams ask for. */
 export const targetLevels = ['recall', 'apply', 'analyse'] as const;
 export type TargetLevel = (typeof targetLevels)[number];

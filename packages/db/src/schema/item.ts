@@ -4,6 +4,7 @@ import {
 	itemStatuses,
 	skillRoles,
 	targetLevels,
+	taskKinds,
 	templateCreators,
 	templatePurposes,
 	templateStatuses,
@@ -15,6 +16,7 @@ import {
 	type ItemTests,
 	type SkillRole,
 	type TargetLevel,
+	type TaskKind,
 	type TemplateCreator,
 	type TemplatePurpose,
 	type TemplateStatus,
@@ -76,6 +78,8 @@ export const itemTemplate = pgTable(
 		 * Worked examples have it; the faded and completion items of an introduction are cut from it.
 		 */
 		workedSteps: jsonb('worked_steps').$type<VersionedJson>(),
+		/** Conceptual or procedural, decided when the template is drafted; its items state it as `params.kind`. */
+		taskKind: text('task_kind').$type<TaskKind>(),
 		expectedSeconds: integer('expected_seconds').notNull().default(120),
 		originSourceTaskId: uuid('origin_source_task_id'),
 		/**
@@ -107,6 +111,10 @@ export const itemTemplate = pgTable(
 		check('item_template_rubric', hasSchemaVersionOrNull(table.rubric)),
 		check('item_template_hints', hasSchemaVersionOrNull(table.hints)),
 		check('item_template_worked_steps', hasSchemaVersionOrNull(table.workedSteps)),
+		check(
+			'item_template_task_kind',
+			sql`${table.taskKind} is null or ${isOneOf(table.taskKind, taskKinds)}`
+		),
 		check('item_template_origin_extract', hasSchemaVersionOrNull(table.originExtract)),
 		check('item_template_validation_report', hasSchemaVersionOrNull(table.validationReport)),
 		index('item_template_course_status_idx').on(table.courseId, table.status)

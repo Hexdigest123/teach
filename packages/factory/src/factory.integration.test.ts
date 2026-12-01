@@ -311,6 +311,12 @@ describe.skipIf(!servicesAvailable())('the item factory on the fixture course', 
 		expect(items.length).toBeGreaterThanOrEqual(6);
 		expect(new Set(items.map((i) => i.promptMd)).size).toBe(items.length);
 		expect(items.every((i) => i.status === 'active' && i.source === 'generated')).toBe(true);
+		// Every variant states the kind of its task next to its parameter values.
+		expect(
+			items.every(
+				(i) => (i.params as { kind?: string }).kind === 'procedural' && 'values' in i.params
+			)
+		).toBe(true);
 		for (const variant of items) {
 			// The frozen answer is accepted by the frozen checker, and a wrong one is not.
 			const answer = (variant.expected as unknown as { answer: never }).answer;

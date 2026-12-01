@@ -60,6 +60,7 @@ interface TemplateAnswer {
 	hints: string[];
 	solution_template_md: string;
 	worked_steps: { text_md: string; principle: string }[];
+	task_kind: string;
 	expected_seconds: number;
 }
 
@@ -85,7 +86,10 @@ function eigenvalueIds(body: string): string | undefined {
 
 /** A skill the stub does not know how to write a solver for: its answer is code, which the factory does not make. */
 function unsupported(
-	base: Pick<TemplateAnswer, 'target_level' | 'hints' | 'expected_seconds' | 'worked_steps'>
+	base: Pick<
+		TemplateAnswer,
+		'target_level' | 'hints' | 'expected_seconds' | 'worked_steps' | 'task_kind'
+	>
 ): TemplateAnswer {
 	return {
 		...base,
@@ -127,6 +131,7 @@ function template(body: string, request: ModelRequest): TemplateAnswer {
 			)
 		],
 		expected_seconds: 180,
+		task_kind: 'procedural',
 		// A worked example comes in steps, each with its principle; other purposes have none.
 		worked_steps:
 			purpose === 'worked_example'
@@ -230,6 +235,7 @@ function template(body: string, request: ModelRequest): TemplateAnswer {
 		return {
 			...base,
 			answer_type: 'choice',
+			task_kind: 'conceptual',
 			prompt_template_md:
 				prefix +
 				pick(
