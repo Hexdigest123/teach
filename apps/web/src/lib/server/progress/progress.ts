@@ -9,6 +9,7 @@ import {
 	outcomeSources,
 	prerequisiteStatuses,
 	variantAccuracy,
+	type CountedChecks,
 	type LearnerStatus,
 	type LogAttempt,
 	type OutcomeSource,
@@ -49,15 +50,15 @@ export interface ProgressDeps {
 const now = (deps: ProgressDeps): Date => (deps.now ?? (() => new Date()))();
 
 /** What counts as a check taken for the numbers is decided in `core`; this only passes the log. */
-export function threeNumbers(log: readonly LogAttempt[]): ThreeNumbers {
+export function threeNumbers(log: readonly LogAttempt[], counted: CountedChecks): ThreeNumbers {
 	const plain = (ratio: { value: number | null; n: number }): Number3 => ({
 		value: ratio.value,
 		n: ratio.n
 	});
 	return {
-		delayed: plain(delayedAccuracy(log)),
-		variants: plain(variantAccuracy(log)),
-		calibration: plain(calibrationGap(log))
+		delayed: plain(delayedAccuracy(log, counted)),
+		variants: plain(variantAccuracy(log, counted)),
+		calibration: plain(calibrationGap(log, counted))
 	};
 }
 
@@ -66,6 +67,9 @@ interface LearnerCourse {
 	head: CourseHead;
 	skills: SkillView[];
 	log: LogAttempt[];
+	/** The course's policy, and which checks count for the three numbers under it. */
+	policy: PolicyParams;
+	counted: CountedChecks;
 	today: Date;
 	folds: Map<string, { fold: SkillFold; policyVersion: number }>;
 	dueAt: (Date | null)[];
@@ -81,7 +85,8 @@ async function loadLearnerCourse(
 	const access = await requireMember(deps.db, event, courseId);
 	const { user, membership } = access;
 	const moment = now(deps);
-	const [enrolment, rows, states, edges, snapshot, rawLog] = await Promise.all([
+	const [policyRow, enrolment, rows, states, edges, snapshot, rawLog] = await Promise.all([
+		getPolicy(deps.db, membership.course.policyVersion),
 		getEnrollmentSettings(deps.db, user.id, courseId),
 		listSkills(deps.db, courseId, { status: 'approved' }),
 		listSkillStates(deps.db, user.id, courseId),
@@ -89,6 +94,8 @@ async function loadLearnerCourse(
 		loadCourseSnapshot(deps.db, courseId),
 		loadSkillLog(deps.db, { userId: user.id, courseId })
 	]);
+	if (!policyRow) error(500, 'The policy of the course is missing');
+	const policy = policyRow.params as PolicyParams;
 	const approved = new Set(rows.map((row) => row.id));
 	const log = rawLog.filter((attempt) => approved.has(attempt.skillId));
 	const selfAssessed = new Map(snapshot.skills.map((entry) => [entry.id, entry.selfAssessed]));
@@ -125,6 +132,13 @@ async function loadLearnerCourse(
 		},
 		skills,
 		log,
+		policy,
+		counted: {
+			policy,
+			selfAssessed: new Set(
+				snapshot.skills.filter((entry) => entry.selfAssessed).map((entry) => entry.id)
+			)
+		},
 		today: moment,
 		folds: new Map(
 			states.map((state) => [
@@ -152,7 +166,7 @@ export async function loadProgress(
 		counts: statusCounts(learner.skills),
 		fragile: learner.skills.filter((skill) => skill.fragile).length,
 		selfAssessed: learner.skills.filter((skill) => skill.selfAssessed).length,
-		numbers: threeNumbers(learner.log),
+		numbers: threeNumbers(learner.log, learner.counted),
 		forecast: buildForecast({
 			dueAt: learner.dueAt,
 			now: learner.today,
@@ -263,12 +277,12 @@ export async function loadSkillPage(
 	const skill = learner.skills.find((candidate) => candidate.id === skillId);
 	if (skill === undefined) error(404, 'Not found');
 
+	// Stored states stand under the course's policy: a reader rebuilds any other first.
 	const stored = learner.folds.get(skillId);
-	const policy = await getPolicy(deps.db, stored?.policyVersion ?? 1);
-	const params = policy?.params as PolicyParams | undefined;
+	const params = learner.policy;
 	const fold = stored?.fold;
 	const unmet =
-		fold === undefined || params === undefined
+		fold === undefined
 			? skill.status === 'unseen'
 				? [{ code: 'introduce' as const }]
 				: []
@@ -317,7 +331,7 @@ export async function loadSkillPage(
 		course: learner.head,
 		skill,
 		unmet,
-		numbers: threeNumbers(own),
+		numbers: threeNumbers(own, learner.counted),
 		history,
 		historyTable: finishView(table, ordered.length, page),
 		needs,

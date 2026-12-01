@@ -387,6 +387,7 @@ describe('policy', () => {
 });
 
 describe('progress numbers', () => {
+	const counted = { policy: POLICY_V1, selfAssessed: new Set<string>() };
 	const checks = [
 		attempt({ skillId: 'a', day: 0, itemId: 'i1', confidence: 4, outcome: 'correct' }),
 		attempt({ skillId: 'a', day: 0, itemId: 'i2', confidence: 4, outcome: 'incorrect' }),
@@ -397,31 +398,52 @@ describe('progress numbers', () => {
 
 	it('measures delayed accuracy over checks a day or more after the previous attempt', () => {
 		// day 3 (correct), day 9 on a (incorrect); the others are first or same-day attempts
-		expect(delayedAccuracy(checks)).toEqual({ value: 0.5, n: 2 });
+		expect(delayedAccuracy(checks, counted)).toEqual({ value: 0.5, n: 2 });
 	});
 
 	it('measures variant accuracy over items not seen before', () => {
 		// i1 first (correct), i2 (incorrect), i3 (incorrect), i4 (correct); the repeat of i1 is excluded
-		expect(variantAccuracy(checks)).toEqual({ value: 0.5, n: 4 });
+		expect(variantAccuracy(checks, counted)).toEqual({ value: 0.5, n: 4 });
 	});
 
 	it('measures the calibration gap as stated confidence minus accuracy', () => {
-		const gap = calibrationGap(checks);
+		const gap = calibrationGap(checks, counted);
 		// stated 0.95, 0.95, 0.5, 0.75, 0.25 = mean 0.68; accuracy 3/5 = 0.6
 		expect(gap.n).toBe(5);
 		expect(gap.value).toBeCloseTo(0.08, 10);
 	});
 
 	it('says nothing when there is nothing to measure', () => {
-		expect(delayedAccuracy([])).toEqual({ value: null, n: 0 });
-		expect(variantAccuracy([attempt({ mode: 'practice' })])).toEqual({ value: null, n: 0 });
-		expect(calibrationGap([attempt({ confidence: null })])).toEqual({ value: null, n: 0 });
+		expect(delayedAccuracy([], counted)).toEqual({ value: null, n: 0 });
+		expect(variantAccuracy([attempt({ mode: 'practice' })], counted)).toEqual({
+			value: null,
+			n: 0
+		});
+		expect(calibrationGap([attempt({ confidence: null })], counted)).toEqual({ value: null, n: 0 });
 	});
 
 	it('ignores session accuracy: practice does not enter any of the three numbers', () => {
 		const withPractice = [...checks, practice(1, true), practice(2, true)];
-		expect(delayedAccuracy(withPractice).n).toBe(delayedAccuracy(checks).n);
-		expect(calibrationGap(withPractice)).toEqual(calibrationGap(checks));
+		expect(delayedAccuracy(withPractice, counted).n).toBe(delayedAccuracy(checks, counted).n);
+		expect(calibrationGap(withPractice, counted)).toEqual(calibrationGap(checks, counted));
+	});
+
+	it('counts only checks with a counted outcome, and leaves skips out of the calibration gap', () => {
+		const ai = attempt({ skillId: 'a', day: 20, itemId: 'i9', outcomeSource: 'ai' });
+		const self = attempt({ skillId: 'b', day: 20, itemId: 'i8', outcomeSource: 'ai+self' });
+		const more = [...checks, ai, self];
+		expect(variantAccuracy(more, counted)).toEqual(variantAccuracy(checks, counted));
+		expect(variantAccuracy(more, { ...counted, selfAssessed: new Set(['b']) }).n).toBe(5);
+		const skip = attempt({
+			skillId: 'a',
+			day: 20,
+			itemId: 'i7',
+			outcome: 'incorrect',
+			confidence: 1,
+			skipped: true
+		});
+		expect(calibrationGap([...checks, skip], counted)).toEqual(calibrationGap(checks, counted));
+		expect(variantAccuracy([...checks, skip], counted).n).toBe(5);
 	});
 });
 

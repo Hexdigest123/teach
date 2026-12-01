@@ -30,7 +30,7 @@ export {
 	delayedAccuracy,
 	variantAccuracy
 } from './progress';
-export type { Ratio } from './progress';
+export type { CountedChecks, Ratio } from './progress';
 export {
 	compareAttempts,
 	defaultSkillContext,
