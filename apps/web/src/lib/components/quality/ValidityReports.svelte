@@ -141,7 +141,6 @@
 				columns={groupColumns}
 				rows={data.groups}
 				rowKey={(row: EquityGroup<string>) => row.group}
-				density="dense"
 			>
 				{#snippet cell(row: EquityGroup<string>, column: TableColumn)}
 					{#if column.id === 'group'}
