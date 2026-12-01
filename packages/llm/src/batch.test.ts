@@ -13,7 +13,12 @@ import {
 	stubProvider,
 	type MockProvider
 } from './testing';
-import type { ModelRequest, ModelResponse, ProviderAdapter } from './types';
+import {
+	ProviderError,
+	type ModelRequest,
+	type ModelResponse,
+	type ProviderAdapter
+} from './types';
 
 const http = { fetch: (url: string, init?: RequestInit) => fetch(url, init), timeoutMs: 5_000 };
 const answer = z.object({ title: z.string() });
@@ -225,6 +230,34 @@ describe('background calls through batches', () => {
 		const retried = await ask(setup.gateway, 'x');
 		expect(retried.ok).toBe(true);
 		expect(setup.batch.submitted).toHaveLength(2);
+	});
+});
+
+describe('an account that may not batch', () => {
+	it('sends the calls live at full price and does not ask for a batch again at once', async () => {
+		const setup = batchSetup(() => reply('{"title":"t"}'));
+		let attempts = 0;
+		setup.batch.submit = () => {
+			attempts += 1;
+			return Promise.reject(new ProviderError('http_402', 402));
+		};
+		const first = await ask(setup.gateway, 'a');
+		const second = await ask(setup.gateway, 'b');
+		expect([first.ok, second.ok]).toEqual([true, true]);
+		expect(attempts).toBe(1);
+		expect(setup.provider.requests).toHaveLength(2);
+		expect(setup.store.calls.map((c) => [c.costMicroUsd, c.batch])).toEqual([
+			[3000, false],
+			[3000, false]
+		]);
+	});
+
+	it('does not fall back to live when the batch failed for another reason', async () => {
+		const setup = batchSetup(() => reply('{"title":"t"}'));
+		setup.batch.submit = () => Promise.reject(new ProviderError('server_error', 500));
+		const result = await ask(setup.gateway, 'a');
+		expect(result).toMatchObject({ ok: false, reason: 'provider_error', code: 'server_error' });
+		expect(setup.provider.requests).toHaveLength(0);
 	});
 });
 

@@ -171,6 +171,14 @@ interface Answered {
 
 const DEFAULT_LIVE_CONCURRENCY = 8;
 
+/** How long background calls go live after a provider refused a batch, before batch is tried again. */
+const BATCH_DENIAL_MS = 60 * 60_000;
+
+/** A batch the account may not send: payment required (Mistral without billing) or forbidden. */
+function isBatchDenial(error: unknown): boolean {
+	return error instanceof ProviderError && (error.status === 402 || error.status === 403);
+}
+
 /** A counting semaphore: at most `limit` tasks at once, the others wait their turn. */
 function limiter(limit: number) {
 	let active = 0;
@@ -278,6 +286,8 @@ export class Gateway {
 	readonly #transport: BatchTransport | undefined;
 	readonly #live: <T>(task: () => Promise<T>) => Promise<T>;
 	readonly #reservations = new Set<Reservation>();
+	/** Until when each provider's background calls go live because it refused a batch. */
+	readonly #denials = new Map<ProviderKind, number>();
 
 	constructor(options: GatewayOptions) {
 		this.#store = options.store;
@@ -288,6 +298,12 @@ export class Gateway {
 				? new BatchTransport({ ...background.transport, store: background.requests })
 				: undefined;
 		this.#live = limiter(background?.liveConcurrency ?? DEFAULT_LIVE_CONCURRENCY);
+	}
+
+	/** Whether the provider refused a batch recently, so that its background calls go live. */
+	#batchDenied(provider: ProviderKind): boolean {
+		const until = this.#denials.get(provider);
+		return until !== undefined && until > Date.now();
 	}
 
 	/** The delivery of the background calls of this gateway, or undefined for a live gateway. */
@@ -321,18 +337,26 @@ export class Gateway {
 		if (existing?.status === 'done' && existing.response)
 			return reuse(existing.response, existing.mode === 'batch');
 		const api = prepared.adapter.batch;
-		if (this.#transport && api) {
-			const response = await this.#transport.complete({
-				api,
-				group: `${prepared.slot.kind}|${request.model}`,
-				hash,
-				provider: prepared.slot.kind,
-				promptId: args.prompt.id,
-				request,
-				existing,
-				signal: args.signal
-			});
-			return reuse(response, true);
+		if (this.#transport && api && !this.#batchDenied(prepared.slot.kind)) {
+			try {
+				const response = await this.#transport.complete({
+					api,
+					group: `${prepared.slot.kind}|${request.model}`,
+					hash,
+					provider: prepared.slot.kind,
+					promptId: args.prompt.id,
+					request,
+					existing,
+					signal: args.signal
+				});
+				return reuse(response, true);
+			} catch (error) {
+				if (!isBatchDenial(error)) throw error;
+				// The account may not batch (Mistral answers 402 until billing is on): the call goes
+				// live at full price, and so do the next ones for a while before batch is tried again.
+				this.#denials.set(prepared.slot.kind, Date.now() + BATCH_DENIAL_MS);
+				background.transport?.onError?.('batch_denied_live_fallback', error);
+			}
 		}
 		const response = await this.#live(() => prepared.adapter.complete(request, args.signal));
 		try {
