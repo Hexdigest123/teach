@@ -18,6 +18,7 @@ export function attempt(overrides: Partial<GameAttempt> & { id: string }): GameA
 		mode: 'check',
 		outcome: 'correct',
 		confidence: null,
+		skipped: false,
 		submittedAt: new Date(T0),
 		policyVersion: 1,
 		...overrides

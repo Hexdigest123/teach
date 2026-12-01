@@ -121,6 +121,7 @@ export function evaluateBadges(input: BadgeInput): BadgeAward[] {
 		}
 		if (
 			!calibrated &&
+			!attempt.skipped &&
 			attempt.confidence !== null &&
 			(attempt.outcome === 'correct' || attempt.outcome === 'incorrect')
 		) {

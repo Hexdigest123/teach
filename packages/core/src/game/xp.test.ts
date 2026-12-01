@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { attempt, DAY, RULES, T0 } from './fixtures';
-import { attemptXp, EMPTY_CONTEXT, addEventsToState, emptyGameState } from './xp';
+import {
+	attemptXp,
+	contextOf,
+	EMPTY_CONTEXT,
+	addEventsToState,
+	emptyGameState,
+	newTracker,
+	track
+} from './xp';
 
 const total = (parts: { xp: number }[]) => parts.reduce((sum, part) => sum + part.xp, 0);
 
@@ -18,6 +26,22 @@ describe('check XP', () => {
 			{ kind: 'confidence', xp: 3 }
 		]);
 		expect(total(parts)).toBe(28);
+	});
+
+	it('pays nothing for a skipped check or practice task, and a skip uses no daily place', () => {
+		const skip = attempt({ id: 's', outcome: 'incorrect', confidence: 1, skipped: true });
+		expect(attemptXp(skip, EMPTY_CONTEXT, RULES)).toEqual([]);
+		expect(attemptXp({ ...skip, mode: 'practice' }, EMPTY_CONTEXT, RULES)).toEqual([]);
+		const tracker = newTracker();
+		const day = '2026-01-05';
+		track(tracker, skip, contextOf(tracker, skip, day), day);
+		const practiceSkip = { ...skip, id: 'p', itemId: 'item-p', mode: 'practice' as const };
+		track(tracker, practiceSkip, contextOf(tracker, practiceSkip, day), day);
+		const next = attempt({ id: 'n' });
+		expect(contextOf(tracker, next, day)).toMatchObject({ skillDayChecks: 0, dayPractice: 0 });
+		// The skipped item was seen: answering it later earns nothing either.
+		const again = attempt({ id: 'r', itemId: skip.itemId });
+		expect(attemptXp(again, contextOf(tracker, again, day), RULES)).toEqual([]);
 	});
 
 	it('pays 10 for a wrong answer and 13 when the doubt was honest', () => {

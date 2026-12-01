@@ -142,6 +142,7 @@ export async function loadGameLog(
 			mode: attempt.mode,
 			outcome: attempt.outcome,
 			confidence: attempt.confidence,
+			skipped: sql<boolean>`coalesce((${attempt.answer} ->> 'skipped')::boolean, false)`,
 			submittedAt: attempt.submittedAt,
 			policyVersion: attempt.policyVersion
 		})
@@ -329,6 +330,7 @@ async function contextOfAttempt(
 		),
 		prior as (
 			select a.id, a.item_id, a.mode, a.submitted_at, a.outcome,
+				coalesce((a.answer ->> 'skipped')::boolean, false) as skipped,
 				${skillKeySql} as skill_key,
 				(a.submitted_at at time zone ${timeZone})::date as day
 			from attempt a
@@ -344,10 +346,11 @@ async function contextOfAttempt(
 			exists (select 1 from prior p, me where p.item_id = me.item_id) as item_seen,
 			exists (select 1 from prior p, me where p.item_id = me.item_id and p.mode = 'check') as check_item_seen,
 			(select count(*)::int from prior p, me
-				where p.mode = 'check' and p.skill_key = me.skill_key and p.day = me.day
+				where p.mode = 'check' and not p.skipped and p.skill_key = me.skill_key and p.day = me.day
 					and not exists (select 1 from prior q where q.mode = 'check' and q.item_id = p.item_id
 						and (q.submitted_at, q.id) < (p.submitted_at, p.id))) as skill_day_checks,
-			(select count(*)::int from prior p, me where p.mode = 'practice' and p.day = me.day) as day_practice
+			(select count(*)::int from prior p, me
+				where p.mode = 'practice' and not p.skipped and p.day = me.day) as day_practice
 	`);
 	const row = result.rows[0]!;
 	return {
@@ -372,6 +375,7 @@ async function loadAttempt(db: Executor, attemptId: string): Promise<GameAttempt
 			mode: attempt.mode,
 			outcome: attempt.outcome,
 			confidence: attempt.confidence,
+			skipped: sql<boolean>`coalesce((${attempt.answer} ->> 'skipped')::boolean, false)`,
 			submittedAt: attempt.submittedAt,
 			policyVersion: attempt.policyVersion
 		})

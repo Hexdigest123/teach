@@ -62,14 +62,15 @@ export function isCalibrated(
 
 /**
  * The XP of one resolved attempt. A wrong answer still earns the base XP; nothing here is ever
- * negative, and skipping leaves no attempt at all. Pending attempts earn nothing yet.
+ * negative. A skipped task is an attempt with an incorrect verdict and earns nothing, in check
+ * and in practice. Pending attempts earn nothing yet.
  */
 export function attemptXp(
 	attempt: GameAttempt,
 	context: AttemptContext,
 	rules: GameRules
 ): XpPart[] {
-	if (attempt.outcome === 'pending') return [];
+	if (attempt.outcome === 'pending' || attempt.skipped) return [];
 	if (attempt.mode === 'practice') {
 		const left = Math.max(
 			0,
@@ -137,11 +138,14 @@ export function track(
 ): void {
 	tracker.itemSeen.add(attempt.itemId);
 	if (attempt.mode === 'check' && !context.checkItemSeen) {
+		// The item was seen, skipped or not; a skip earned nothing and uses no daily place.
 		tracker.checkItemSeen.add(attempt.itemId);
-		const key = `${skillKey(attempt)}|${day}`;
-		tracker.skillDayChecks.set(key, (tracker.skillDayChecks.get(key) ?? 0) + 1);
+		if (!attempt.skipped) {
+			const key = `${skillKey(attempt)}|${day}`;
+			tracker.skillDayChecks.set(key, (tracker.skillDayChecks.get(key) ?? 0) + 1);
+		}
 	}
-	if (attempt.mode === 'practice') {
+	if (attempt.mode === 'practice' && !attempt.skipped) {
 		tracker.dayPractice.set(day, (tracker.dayPractice.get(day) ?? 0) + 1);
 	}
 	tracker.skillLast.set(skillKey(attempt), {

@@ -11,6 +11,8 @@ export interface GameAttempt {
 	mode: AttemptMode;
 	outcome: AttemptOutcome;
 	confidence: number | null;
+	/** The learner skipped the task (its verdict is incorrect); a skip earns nothing. */
+	skipped: boolean;
 	submittedAt: Date;
 	policyVersion: number;
 }
