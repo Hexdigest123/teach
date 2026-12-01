@@ -76,114 +76,90 @@ describe('deploy/entrypoint.sh', () => {
 	});
 });
 
-describe('deploy/init-secrets.sh', () => {
-	const script = join(deploy, 'init-secrets.sh');
-	const directory = join(scratch, 'secrets');
+describe('deploy/configure.sh', () => {
+	const script = join(deploy, 'configure.sh');
+	const directory = join(scratch, 'configure');
+	mkdirSync(directory, { recursive: true });
+	const read = (name: string) => readFileSync(join(directory, name), 'utf8');
+	const github = {
+		POSTGRES_PASSWORD: 'pg-pass-1',
+		BETTER_AUTH_SECRET: 'auth-secret-1-0123456789abcdef0123456789',
+		BACKUP_PASSPHRASE: 'backup-pass-1',
+		SMTP_USER: 'lettermint',
+		SMTP_PASS: 'smtp-pass-1',
+		MISTRAL_API_KEY: 'mistral-key-1',
+		DOMAIN: 'teach.example.org',
+		SMTP_HOST: 'smtp.lettermint.co',
+		MAIL_FROM: 'teach@example.org',
+		WEB_ADDRESS: '127.0.0.1:2010'
+	};
+	const configure = (env: Record<string, string>) => sh(script, [], env, directory);
 
-	it('makes every secret file once, private and usable, and prints no secret', () => {
-		const first = sh(script, [directory]);
+	it('writes every secret file and .env.production from the environment, and prints no value', () => {
+		const first = configure({ ...github, ANTHROPIC_API_KEY: 'anthropic-key-1' });
 		expect(first.status).toBe(0);
-		const names = [
+		expect(first.out.split('\n').filter(Boolean)).toEqual([
 			'postgres_password',
 			'database_url',
 			'better_auth_secret',
-			'mistral_api_key',
-			'anthropic_api_key',
 			'backup_passphrase',
 			'health_token',
 			'smtp_user',
-			'smtp_pass'
-		];
-		for (const name of names) {
-			expect(statSync(join(directory, name)).mode & 0o777, name).toBe(0o444);
-			expect(first.out).toContain(`made     ${name}`);
-		}
-		expect(statSync(directory).mode & 0o777).toBe(0o700);
-
-		const read = (name: string) => readFileSync(join(directory, name), 'utf8');
-		expect(read('database_url')).toBe(
-			`postgres://teach:${read('postgres_password')}@postgres:5432/teach`
-		);
-		expect(read('better_auth_secret').length).toBeGreaterThanOrEqual(32);
-		expect(read('health_token').length).toBeGreaterThanOrEqual(32);
-		expect(read('backup_passphrase').length).toBeGreaterThanOrEqual(32);
-		expect(read('smtp_user')).toBe('lettermint');
-		expect(read('smtp_pass')).toBe('');
-		expect(read('mistral_api_key')).toBe('');
-		expect(first.out).toContain('Put the Mistral API key into');
-		// No two secrets are alike, and none is the published placeholder.
-		expect(
-			new Set([read('better_auth_secret'), read('health_token'), read('backup_passphrase')]).size
-		).toBe(3);
-		expect(read('better_auth_secret')).not.toContain('fake-secret');
-		for (const name of names) {
-			const value = read(name);
-			if (value !== '') expect(first.out + first.err).not.toContain(value);
-		}
-	});
-
-	it('keeps what exists when it runs again', () => {
-		const before = readFileSync(join(directory, 'better_auth_secret'), 'utf8');
-		const again = sh(script, [directory]);
-		expect(again.status).toBe(0);
-		expect(again.out).toContain('kept     better_auth_secret');
-		expect(again.out).not.toContain('made ');
-		expect(readFileSync(join(directory, 'better_auth_secret'), 'utf8')).toBe(before);
-	});
-});
-
-describe('deploy/set-secrets.sh', () => {
-	const script = join(deploy, 'set-secrets.sh');
-	const directory = join(scratch, 'set-secrets');
-	const read = (name: string) => readFileSync(join(directory, name), 'utf8');
-	const keys = { MISTRAL_API_KEY: 'mistral-key-1', SMTP_PASS: 'smtp-pass-1' };
-
-	it('writes the keys, names only the files it changed, and prints no value', () => {
-		expect(sh(join(deploy, 'init-secrets.sh'), [directory]).status).toBe(0);
-		const before = read('better_auth_secret');
-
-		const first = sh(script, [directory], { ...keys, ANTHROPIC_API_KEY: 'anthropic-key-1' });
-		expect(first.status).toBe(0);
-		expect(first.out.split('\n').filter(Boolean)).toEqual([
+			'smtp_pass',
 			'mistral_api_key',
-			'anthropic_api_key',
-			'smtp_pass'
+			'anthropic_api_key'
 		]);
-		expect(read('mistral_api_key')).toBe('mistral-key-1');
-		expect(read('anthropic_api_key')).toBe('anthropic-key-1');
-		expect(read('smtp_pass')).toBe('smtp-pass-1');
-		expect(statSync(join(directory, 'mistral_api_key')).mode & 0o777).toBe(0o444);
-		expect(read('better_auth_secret')).toBe(before);
-
-		const same = sh(script, [directory], { ...keys, ANTHROPIC_API_KEY: 'anthropic-key-1' });
-		expect(same.out).toBe('');
-
-		const dropped = sh(script, [directory], keys);
-		expect(dropped.out.trim()).toBe('anthropic_api_key');
-		expect(read('anthropic_api_key')).toBe('');
-		for (const result of [first, same, dropped]) {
-			expect(result.out + result.err).not.toMatch(/mistral-key|smtp-pass|anthropic-key/);
-		}
+		expect(read('secrets/database_url')).toBe('postgres://teach:pg-pass-1@postgres:5432/teach');
+		expect(read('secrets/mistral_api_key')).toBe('mistral-key-1');
+		expect(read('secrets/health_token')).toBe('');
+		expect(statSync(join(directory, 'secrets')).mode & 0o777).toBe(0o700);
+		expect(statSync(join(directory, 'secrets/smtp_pass')).mode & 0o777).toBe(0o444);
+		expect(statSync(join(directory, '.env.production')).mode & 0o777).toBe(0o600);
+		const settings = read('.env.production');
+		expect(settings).toContain("DOMAIN='teach.example.org'\n");
+		expect(settings).toContain("WEB_ADDRESS='127.0.0.1:2010'\n");
+		expect(settings).toContain("AI_BACKGROUND_MODE=''\n");
+		expect(settings).not.toMatch(/pass-1|secret-1|key-1/);
+		expect(first.out + first.err).not.toMatch(/pass-1|secret-1|key-1/);
 	});
 
-	it('refuses an empty Mistral key or mail password, and a missing directory', () => {
-		const empty = sh(script, [directory], { ...keys, MISTRAL_API_KEY: '' });
-		expect(empty.status).toBe(1);
-		expect(empty.err).toContain('MISTRAL_API_KEY is empty');
-		expect(read('mistral_api_key')).toBe('mistral-key-1');
-		expect(sh(script, [directory], { MISTRAL_API_KEY: 'x' }).err).toContain('SMTP_PASS');
-		expect(sh(script, [join(scratch, 'none')], keys).err).toContain('init-secrets.sh');
+	it('names only the secret files that changed', () => {
+		const same = configure({ ...github, ANTHROPIC_API_KEY: 'anthropic-key-1' });
+		expect(same).toMatchObject({ status: 0, out: '' });
+		const dropped = configure(github);
+		expect(dropped.out.trim()).toBe('anthropic_api_key');
+		expect(read('secrets/anthropic_api_key')).toBe('');
+	});
+
+	it('refuses a missing, short or unusable value before it writes anything', () => {
+		const missing = configure({ ...github, MISTRAL_API_KEY: '' });
+		expect(missing.status).toBe(1);
+		expect(missing.err).toContain('MISTRAL_API_KEY is empty');
+		expect(configure({ ...github, DOMAIN: '' }).err).toContain('DOMAIN is empty');
+		expect(configure({ ...github, BETTER_AUTH_SECRET: 'short' }).err).toContain('32 characters');
+		expect(configure({ ...github, HEALTH_TOKEN: 'short' }).err).toContain('32 characters');
+		expect(configure({ ...github, POSTGRES_PASSWORD: 'a@b/c' }).err).toContain('POSTGRES_PASSWORD');
+		expect(configure({ ...github, MAIL_FROM: "a'b@example.org" }).err).toContain('quote');
+		expect(read('secrets/mistral_api_key')).toBe('mistral-key-1');
+		expect(read('.env.production')).toContain("MAIL_FROM='teach@example.org'");
 	});
 });
 
-/** A `docker` that records how it was called and answers as the test says. */
-function fakeDocker(name: string, answer: { status: number; output: string }) {
+/**
+ * A `docker` that records how it was called and answers as the test says. `docker volume ls` lists
+ * `volumes`: by default the database volume of an installed instance.
+ */
+function fakeDocker(
+	name: string,
+	answer: { status: number; output: string },
+	volumes = 'teach-prod_postgres-data'
+) {
 	const bin = join(scratch, `${name}-bin`);
 	mkdirSync(bin, { recursive: true });
 	const log = join(bin, 'calls.log');
 	writeFileSync(
 		join(bin, 'docker'),
-		`#!/bin/sh\necho "docker $*" >> '${log}'\nif [ "$1" = "inspect" ]; then exit 0; fi\ncat <<'REPORT'\n${answer.output}\nREPORT\nexit ${answer.status}\n`
+		`#!/bin/sh\necho "docker $*" >> '${log}'\nif [ "$1" = "inspect" ]; then exit 0; fi\nif [ "$1" = "volume" ]; then printf '%s' '${volumes}'; exit 0; fi\ncat <<'REPORT'\n${answer.output}\nREPORT\nexit ${answer.status}\n`
 	);
 	chmodSync(join(bin, 'docker'), 0o755);
 	return { bin, log, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') };
@@ -303,13 +279,36 @@ describe('deploy/update.sh', () => {
 			repo
 		);
 		expect(result.status).toBe(0);
-		const calls = ok
-			.calls()
-			.split('\n')
-			.filter((line) => !line.startsWith('docker inspect'));
-		expect(calls.filter((line) => line !== '' && !line.includes(' ps '))).toEqual([
+		const steps = (calls: string) =>
+			calls
+				.split('\n')
+				.filter(
+					(line) =>
+						line !== '' &&
+						!line.startsWith('docker inspect') &&
+						!line.startsWith('docker volume') &&
+						!line.includes(' ps ')
+				);
+		expect(steps(ok.calls())).toEqual([
 			'docker compose exec -T web teach backup create',
 			'docker compose build',
+			'docker compose up -d --wait postgres redis',
+			'docker compose run --rm --no-deps web teach db migrate --yes',
+			'docker compose up -d --wait'
+		]);
+
+		const fresh = fakeDocker('update-fresh', { status: 0, output: 'fine' }, '');
+		const installed = sh(
+			script,
+			[],
+			{ PATH: `${fresh.bin}:${process.env.PATH}`, COMPOSE: 'docker compose' },
+			repo
+		);
+		expect(installed.status).toBe(0);
+		expect(installed.out).toContain('first install');
+		expect(steps(fresh.calls())).toEqual([
+			'docker compose build',
+			'docker compose up -d --wait postgres redis',
 			'docker compose run --rm --no-deps web teach db migrate --yes',
 			'docker compose up -d --wait'
 		]);

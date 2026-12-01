@@ -2,12 +2,12 @@ name: Deploy
 
 # Every push to main that passes CI is deployed by deploy/update.sh, on the self-hosted runner that runs on
 # the production server. The runner moves the production checkout (DEPLOY_DIR, default /opt/teach) to the
-# commit and runs the script there, where .env.production and ./secrets are.
+# commit, writes ./secrets and .env.production from the GitHub Actions secrets and variables
+# (deploy/configure.sh lists them), and runs the script there. The first deploy installs the instance.
 #
-# The runner needs the labels self-hosted and production, a user in the docker group that owns DEPLOY_DIR,
-# and an instance that is already running: update.sh makes a backup through the web container first, so the
-# first install is done by hand (compose.prod.yaml). The GitHub Actions secrets MISTRAL_API_KEY and
-# SMTP_PASS are required, ANTHROPIC_API_KEY is optional (deploy/set-secrets.sh).
+# The runner needs the labels self-hosted and production and a user in the docker group that owns
+# DEPLOY_DIR. The host needs gVisor registered with Docker (compose.prod.yaml, runner) and the backup
+# directory (BACKUP_PATH, default /var/backups/teach) owned by uid 1000, the user of the application image.
 on:
   workflow_run:
     workflows: [CI]
@@ -42,21 +42,38 @@ jobs:
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git -C "$DEPLOY_DIR" fetch --quiet "$GITHUB_WORKSPACE" HEAD
+          git -C "$DEPLOY_DIR" rev-parse --git-dir > /dev/null 2>&1 || git init --quiet "$DEPLOY_DIR"
+          git -C "$DEPLOY_DIR" fetch --quiet --update-shallow "$GITHUB_WORKSPACE" HEAD
           test "$(git -C "$DEPLOY_DIR" rev-parse FETCH_HEAD)" = "$SHA"
           git -C "$DEPLOY_DIR" checkout --quiet --detach "$SHA"
 
-      # The keys of the model providers and the mail password come from the GitHub Actions secrets of
-      # the same names; the generated secrets stay as deploy/init-secrets.sh made them on the server.
-      - name: Write the secrets
+      - name: Write the configuration
         id: secrets
         working-directory: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
         env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          HEALTH_TOKEN: ${{ secrets.HEALTH_TOKEN }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          DOMAIN: ${{ vars.DOMAIN }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_SECURE: ${{ vars.SMTP_SECURE }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          WEB_ADDRESS: ${{ vars.WEB_ADDRESS }}
+          BACKUP_PATH: ${{ vars.BACKUP_PATH }}
+          UPLOAD_MAX_MB: ${{ vars.UPLOAD_MAX_MB }}
+          AI_BACKGROUND_MODE: ${{ vars.AI_BACKGROUND_MODE }}
+          AI_LIVE_CONCURRENCY: ${{ vars.AI_LIVE_CONCURRENCY }}
+          WORKER_CONCURRENCY: ${{ vars.WORKER_CONCURRENCY }}
+          HANDWRITING_RETENTION_DAYS: ${{ vars.HANDWRITING_RETENTION_DAYS }}
         run: |
-          changed=$(sh deploy/set-secrets.sh)
+          changed=$(sh deploy/configure.sh)
           echo "changed=$(printf '%s' "$changed" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 
       - name: Update

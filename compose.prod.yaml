@@ -1,8 +1,8 @@
 # Production: one server, one Compose project. See docs/13-operations.md, "Production".
 #
-#   cp deploy/production.env.example .env.production      # then edit DOMAIN and the mail settings
-#   deploy/init-secrets.sh                                 # makes ./secrets
-#   docker compose --env-file .env.production -f compose.prod.yaml up -d --build --wait
+# Installed and updated by the deploy workflow (.github/workflows/deploy.yml): deploy/configure.sh writes
+# ./secrets and .env.production from the GitHub Actions secrets and variables, then deploy/update.sh runs
+#   docker compose --env-file .env.production -f compose.prod.yaml ...
 #
 # Only web publishes a port, on the loopback address of the host (WEB_ADDRESS), for the reverse proxy
 # that runs on the host and terminates TLS. Nothing here is a development default: every secret is a
