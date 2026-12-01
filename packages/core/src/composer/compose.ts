@@ -44,7 +44,11 @@ export interface ComposeInput {
 const isReviewStatus = (status: LearnerStatus) =>
 	status === 'provisional' || status === 'consolidating' || status === 'mastered';
 
-/** A skill is due for a check: a provisional one awaits its confirmation, the others their date. */
+/**
+ * A skill is due for a check: a provisional one awaits its confirmation, the others their date.
+ * Every provisional skill is due, one inferred from a harder skill as well as one probed: an
+ * inferred skill has no attempt of its own, and its first check is its confirmation.
+ */
 export function isDue(skill: ComposerSkill, now: number): boolean {
 	if (!skill.available) return false;
 	if (skill.status === 'provisional') return true;
