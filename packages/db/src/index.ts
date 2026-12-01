@@ -662,6 +662,13 @@ export type {
 	BlockingCourse
 } from './queries/account-data';
 export {
+	CourseReingestBlocked,
+	reingestKept,
+	reingestWiped,
+	wipeCourseForReingest
+} from './queries/course-reingest';
+export type { CourseReingest } from './queries/course-reingest';
+export {
 	accountDataPlan,
 	exportedTables,
 	keptAfterDeletion,

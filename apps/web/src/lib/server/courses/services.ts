@@ -1,8 +1,11 @@
 import { STORAGE_DIR } from '$app/env/private';
 import { createFilesystemDriver, type StorageDriver } from '@teach/storage';
+import { getAuthServices } from '../auth/index.ts';
 import { getDb } from '../connections.ts';
 import type { CourseDeps } from './courses.ts';
 import type { FileDeps } from './files.ts';
+import { enqueueIngest } from './ingest-queue.ts';
+import type { ReingestDeps } from './reingest.ts';
 import type { SourceDeps } from './sources.ts';
 
 let storage: StorageDriver | undefined;
@@ -24,4 +27,13 @@ export function sourceDeps(): SourceDeps {
 
 export function fileDeps(): FileDeps {
 	return { db: getDb(), storage: getStorage() };
+}
+
+export function reingestDeps(): ReingestDeps {
+	return {
+		db: getDb(),
+		storage: getStorage(),
+		enqueue: enqueueIngest,
+		audit: (event, entry) => getAuthServices().auditor.fromEvent(event, entry)
+	};
 }

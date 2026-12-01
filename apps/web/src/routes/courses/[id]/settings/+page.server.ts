@@ -3,7 +3,8 @@ import {
 	loadCourseDetails,
 	updateCourseAction
 } from '#lib/server/courses/courses.ts';
-import { courseDeps } from '#lib/server/courses/services.ts';
+import { reingestCourseAction } from '#lib/server/courses/reingest.ts';
+import { courseDeps, reingestDeps } from '#lib/server/courses/services.ts';
 import { loadSettings, saveSettingsAction } from '#lib/server/progress/settings.ts';
 import { progressDeps } from '#lib/server/progress/services.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -20,5 +21,6 @@ export const load: PageServerLoad = async (event) => {
 export const actions = {
 	save: (event) => saveSettingsAction(progressDeps(), event, event.params.id),
 	update: (event) => updateCourseAction(courseDeps(), event, event.params.id),
-	archive: (event) => archiveCourseAction(courseDeps(), event, event.params.id)
+	archive: (event) => archiveCourseAction(courseDeps(), event, event.params.id),
+	reingest: (event) => reingestCourseAction(reingestDeps(), event, event.params.id)
 } satisfies Actions;

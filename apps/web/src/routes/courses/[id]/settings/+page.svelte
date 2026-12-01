@@ -15,6 +15,7 @@
 	import { SUBJECT_MAX_LENGTH, TITLE_MAX_LENGTH } from '#lib/courses/limits.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { CourseProblem } from '#lib/server/courses/courses.ts';
+	import type { ReingestProblem } from '#lib/server/courses/reingest.ts';
 	import type { SettingsProblem } from '#lib/server/progress/settings.ts';
 	import { locales } from '@teach/core';
 	import type { PageProps } from './$types';
@@ -124,6 +125,42 @@
 			dialogOpen = false;
 		};
 	};
+
+	// Re-ingesting: the title is typed in the dialog, which stays open while it does not match.
+	const reingestResult = $derived(result?.form === 'reingest' ? result : null);
+	const reingestProblem = $derived(
+		reingestResult && 'problem' in reingestResult ? reingestResult.problem : null
+	);
+	const reingestProblemText: Record<Exclude<ReingestProblem, 'confirmation'>, () => string> = {
+		busy: () => m.courses_reingest_problem_busy(),
+		failed: () => m.courses_reingest_problem_failed()
+	};
+	const reingested = $derived(reingestResult !== null && 'queued' in reingestResult);
+	const queueFailed = $derived(reingestResult?.queueFailed ?? 0);
+	const reingestNotice = $derived<Notice | null>(
+		reingestProblem === 'busy' || reingestProblem === 'failed'
+			? { tone: 'error', text: reingestProblemText[reingestProblem]() }
+			: reingested && queueFailed > 0
+				? { tone: 'warning', text: m.courses_reingest_queue_failed({ count: queueFailed }) }
+				: reingested
+					? { tone: 'success', text: m.courses_reingest_done() }
+					: null
+	);
+
+	let reingestOpen = $state(false);
+	let reingesting = $state(false);
+	let typedTitle = $state('');
+	$effect(() => {
+		if (!reingestOpen) typedTitle = '';
+	});
+	const submitReingest: SubmitFunction = () => {
+		reingesting = true;
+		return async ({ result: answer, update }) => {
+			await update({ reset: false });
+			reingesting = false;
+			reingestOpen = answer.type === 'failure' && answer.data?.problem === 'confirmation';
+		};
+	};
 </script>
 
 <svelte:head>
@@ -189,6 +226,55 @@
 	>
 		<form id="archive-form" method="POST" action="?/archive" use:enhance={submitArchive}>
 			<Input type="hidden" name="archived" value={archived ? 'false' : 'true'} />
+		</form>
+	</Dialog>
+
+	<Notices notice={reingestNotice} reveal />
+	<section aria-labelledby="reingest-heading" class="mt-8">
+		<Card>
+			<h2 id="reingest-heading" class="text-heading">{m.courses_reingest_heading()}</h2>
+			<p class="mt-2">{m.courses_reingest_text()}</p>
+			<div class="form-actions mt-4">
+				<Button variant="danger" icon="refresh" onclick={() => (reingestOpen = true)}>
+					{m.courses_reingest()}
+				</Button>
+				{#if reingested}
+					<Button
+						href={resolve('/courses/[id]/processing', { id: data.course.id })}
+						variant="secondary"
+					>
+						{m.courses_reingest_follow()}
+					</Button>
+				{/if}
+			</div>
+		</Card>
+	</section>
+
+	<Dialog
+		bind:open={reingestOpen}
+		tone="destructive"
+		size="regular"
+		initialFocus="content"
+		title={m.courses_reingest_question()}
+		confirmLabel={m.courses_reingest_confirm()}
+		cancelLabel={m.courses_cancel()}
+		confirmForm="reingest-form"
+		busy={reingesting}
+	>
+		<form
+			id="reingest-form"
+			method="POST"
+			action="?/reingest"
+			use:enhance={submitReingest}
+			class="grid gap-4"
+		>
+			<p>{m.courses_reingest_dialog_text()}</p>
+			<Field
+				label={m.courses_reingest_title_label({ title: details.title })}
+				error={reingestProblem === 'confirmation' ? m.courses_reingest_problem_confirmation() : null}
+			>
+				<Input name="title" autocomplete="off" bind:value={typedTitle} />
+			</Field>
 		</form>
 	</Dialog>
 {/if}
