@@ -103,7 +103,7 @@ export function replayLearner(
 		if (counted) {
 			const prerequisites = graph.prerequisites.get(a.skillId) ?? [];
 			if (prerequisites.length > 0) {
-				const effective = effectiveStatuses(folds, graph);
+				const effective = effectiveStatuses(folds, graph, policy);
 				for (const from of prerequisites) {
 					const status = effective.get(from)?.status ?? 'unseen';
 					trace.prerequisites.push({
