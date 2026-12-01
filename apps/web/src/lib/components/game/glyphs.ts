@@ -1,4 +1,4 @@
-/** The pictures of the game layer: flame and bolt, and one for each quest and badge. */
+/** The pictures of the game layer: flame and bolt, one for each quest and badge, and the lesson path. */
 export const glyphNames = [
 	'flame',
 	'bolt',
@@ -13,6 +13,12 @@ export const glyphNames = [
 	'eye',
 	'balance',
 	'clock',
-	'check'
+	'check',
+	'chest',
+	'chest-open',
+	'lock',
+	'book',
+	'dumbbell',
+	'flag'
 ] as const;
 export type GlyphName = (typeof glyphNames)[number];

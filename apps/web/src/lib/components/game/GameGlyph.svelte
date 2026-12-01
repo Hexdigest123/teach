@@ -32,9 +32,32 @@
 		eye: 'M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6zm9.5-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
 		balance: 'M12 4v16M5 20h14M5 8h14M5 8l-2.5 6h5zm14 0-2.5 6h5z',
 		clock: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2',
-		check: 'M5 12.5l4.5 4.5L19 7.5'
+		check: 'M5 12.5l4.5 4.5L19 7.5',
+		// The lesson path: a chest closed and open, the padlock of a locked lesson, the book of an
+		// introduction, the dumbbell of a review and the flag of a check.
+		chest: 'M4 11h16v8H4zM5 11V8.5A2.5 2.5 0 0 1 7.5 6h9A2.5 2.5 0 0 1 19 8.5V11M12 11v3.5',
+		'chest-open':
+			'M4 12h16v7H4zM5 12l1.5-5h11l1.5 5M12 12v3M12 2.5v1.5M7.5 3.5l.8 1.2M16.5 3.5l-.8 1.2',
+		lock: 'M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
+		book: 'M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13',
+		dumbbell: 'M5 7.5h2.5v9H5zM16.5 7.5H19v9h-2.5zM2.5 10H5v4H2.5zM19 10h2.5v4H19zM7.5 12h9',
+		flag: 'M6 20.5V4M6 4.5h11l-2.5 4 2.5 4H6'
 	};
-	const strokeOnly = ['session', 'return', 'week', 'balance', 'clock', 'check', 'seed'];
+	const strokeOnly = [
+		'session',
+		'return',
+		'week',
+		'balance',
+		'clock',
+		'check',
+		'seed',
+		'chest',
+		'chest-open',
+		'lock',
+		'book',
+		'dumbbell',
+		'flag'
+	];
 	const filledShape = $derived(lit && !strokeOnly.includes(name));
 </script>
 

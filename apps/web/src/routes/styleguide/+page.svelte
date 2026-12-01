@@ -51,6 +51,7 @@
 	import { courseColours, roleColours, type RoleColour } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
 	import AnswerInputs from './AnswerInputs.svelte';
+	import PathStyleguide from './PathStyleguide.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -966,6 +967,8 @@
 </section>
 
 <GameStyleguide />
+
+<PathStyleguide />
 
 <section aria-labelledby="content-heading" class="mt-12">
 	<h2 id="content-heading" class="text-heading">{m.styleguide_content_heading()}</h2>
