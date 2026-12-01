@@ -14,7 +14,7 @@ import {
 } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { derivedUnitId, loadPath, nodeByKey } from './load.ts';
+import { derivedUnitId, loadPath, nodeByKey, pathUnits } from './load.ts';
 
 // The lesson path at the level of the database: a course nobody has grouped into units yet gets a
 // derived path at once, a pass moves the current node on, and stored units take over when there
@@ -204,6 +204,23 @@ describe('the lesson path of a learner', () => {
 		await expect(
 			db.insert(schema.unitSkill).values({ unitId: first, skillId: skillIds.adding, position: 1 })
 		).rejects.toThrow();
+	});
+
+	it('derives the whole course when a skill approved later is required by a stored one', () => {
+		const skills = ['a', 'b', 'r'].map((id) => ({ id, slug: id, name: id.toUpperCase() }));
+		const stored = [{ id: 'u1', title: 'U1', summary: null, skillIds: ['a', 'b'] }];
+		// b requires r, which no stored unit holds: appended after b, it would come too late.
+		const requires = [{ from: 'r', to: 'b' }];
+		expect(pathUnits(stored, skills, requires).map((unit) => [unit.id, unit.skillIds])).toEqual([
+			['derived-a', ['a', 'r', 'b']]
+		]);
+		// A later skill nobody stored needs is appended, and a small unit left over is kept.
+		expect(
+			pathUnits(stored, skills, [{ from: 'b', to: 'r' }]).map((unit) => [unit.id, unit.skillIds])
+		).toEqual([
+			['u1', ['a', 'b']],
+			['derived-r', ['r']]
+		]);
 	});
 
 	const listUnitsOf = async () =>

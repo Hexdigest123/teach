@@ -4,7 +4,8 @@ import {
 	deriveUnits,
 	type PathUnit,
 	type PathUnitInput,
-	type RequiresEdge
+	type RequiresEdge,
+	validateUnits
 } from '@teach/core';
 import {
 	listPathPasses,
@@ -28,8 +29,10 @@ export { derivedUnitId };
 /**
  * The units the path walks through. Stored units keep their order and lose the skills that are no
  * longer approved (a unit left empty goes); approved skills in no stored unit, or every approved
- * skill when the course has no units yet, are grouped by `deriveUnits` and come after. Positions
- * are counted from 1 again.
+ * skill when the course has no units yet, are grouped by `deriveUnits` and come after. When that
+ * puts a skill after one it requires (a skill approved later that a stored skill requires), the
+ * whole course is derived instead, until the factory groups it again. The sizes of the units are
+ * not checked: removed skills may leave a stored unit small. Positions are counted from 1 again.
  */
 export function pathUnits(
 	stored: readonly Pick<UnitRow, 'id' | 'title' | 'summary' | 'skillIds'>[],
@@ -42,13 +45,21 @@ export function pathUnits(
 		.filter((unit) => unit.skillIds.length > 0);
 	const placed = new Set(kept.flatMap((unit) => unit.skillIds));
 	const rest = skills.filter((skill) => !placed.has(skill.id));
-	const derived = deriveUnits(rest, requires).map((unit) => ({
-		id: derivedUnitId(unit.titleSkillId),
-		title: approved.get(unit.titleSkillId)!.name,
-		summary: null,
-		skillIds: unit.skillIds
-	}));
-	return [...kept, ...derived].map((unit, index) => ({
+	const derive = (list: readonly PathSkill[]) =>
+		deriveUnits(list, requires).map((unit) => ({
+			id: derivedUnitId(unit.titleSkillId),
+			title: approved.get(unit.titleSkillId)!.name,
+			summary: null as string | null,
+			skillIds: unit.skillIds
+		}));
+	let units = [...kept, ...derive(rest)];
+	if (
+		kept.length > 0 &&
+		validateUnits(units, skills, requires).some((error) => error.code !== 'size')
+	) {
+		units = derive(skills);
+	}
+	return units.map((unit, index) => ({
 		id: unit.id,
 		position: index + 1,
 		title: unit.title,
