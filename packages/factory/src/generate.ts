@@ -187,44 +187,57 @@ export async function generateSkillTemplates(
 	const existing = await skillTemplates(ctx.db, skill.id);
 	const units = planUnits({ tasks: material.tasks, templates: existing });
 	const result: GenerateResult = { skillId, created: [], skipped: [], droppedDistractors: 0 };
+	// Every unit sees the templates the skill had before this run. The units are asked at once,
+	// so that their calls share a batch, which also means they do not see each other's drafts;
+	// they differ by purpose and by source task, which keeps them apart.
 	const written: { purpose: string; promptTemplateMd: string }[] = existing.map((t) => ({
 		purpose: t.purpose,
 		promptTemplateMd: t.promptTemplateMd
 	}));
 
-	let done = 0;
-	for (const unit of units) {
+	let answeredUnits = 0;
+	const drafted = await Promise.all(
+		units.map(async (unit) => {
+			const answered = await ask(ctx.gateway, {
+				prompt: factoryTemplate,
+				role: 'author',
+				context: modelContext(ctx, 'skill', skill.id),
+				messages: [
+					{
+						role: 'user',
+						content: templateMessage({
+							locale: ctx.locale,
+							skill,
+							unit,
+							chunks,
+							misconceptions,
+							existing: written
+						})
+					}
+				]
+			});
+			const read = readTemplateOutput(answered.value, {
+				skillLevel: skill.targetLevel,
+				misconceptions,
+				skillKind: skill.kind
+			});
+			const origin =
+				read.ok && unit.origin ? await extractOrigin(ctx, unit, read.draft, skill.id) : null;
+			answeredUnits += 1;
+			await ctx.progress?.(answeredUnits, units.length);
+			return { unit, model: answered.model, read, origin };
+		})
+	);
+
+	// The templates are written in the order of the plan, whatever order the answers came in.
+	for (const { unit, model, read, origin } of drafted) {
 		const taskId = unit.task?.id ?? null;
-		const answered = await ask(ctx.gateway, {
-			prompt: factoryTemplate,
-			role: 'author',
-			context: modelContext(ctx, 'skill', skill.id),
-			messages: [
-				{
-					role: 'user',
-					content: templateMessage({
-						locale: ctx.locale,
-						skill,
-						unit,
-						chunks,
-						misconceptions,
-						existing: written
-					})
-				}
-			]
-		});
-		const read = readTemplateOutput(answered.value, {
-			skillLevel: skill.targetLevel,
-			misconceptions,
-			skillKind: skill.kind
-		});
 		if (!read.ok) {
 			result.skipped.push({ purpose: unit.purpose, taskId, reason: read.reason });
 			continue;
 		}
 		const { draft } = read;
 		result.droppedDistractors += draft.droppedDistractors;
-		const origin = unit.origin ? await extractOrigin(ctx, unit, draft, skill.id) : null;
 		const row: ItemTemplate = await createItemTemplate(ctx.db, {
 			courseId: ctx.courseId,
 			answerType: draft.answerType,
@@ -254,11 +267,10 @@ export async function generateSkillTemplates(
 					}),
 			status: 'draft',
 			createdBy: 'model',
-			model: answered.model,
+			model,
 			promptVersion: `${factoryTemplate.id}@${factoryTemplate.version}`,
 			skills: [{ skillId: skill.id, role: 'primary' }]
 		});
-		written.push({ purpose: unit.purpose, promptTemplateMd: draft.promptTemplateMd });
 		result.created.push({
 			templateId: row.id,
 			purpose: unit.purpose,
@@ -270,8 +282,6 @@ export async function generateSkillTemplates(
 			{ courseId: ctx.courseId, templateId: row.id, fingerprint: fingerprint(toGateTemplate(row)) },
 			{ entityId: row.id, courseId: ctx.courseId, userId: ctx.userId }
 		);
-		done += 1;
-		await ctx.progress?.(done, units.length);
 	}
 	return result;
 }
