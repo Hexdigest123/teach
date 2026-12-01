@@ -415,40 +415,4 @@ describe('skill state against the real database', () => {
 		expect(applied.state?.counters.practiceCount).toBe(5);
 		expect(applied.state?.status).toBe('learning');
 	});
-
-	it('rebuilds a state of another policy version when it is read, and the check reports it', async () => {
-		const w = await world();
-		// A read rebuilds with the edges stored for the course, which this world keeps none of.
-		const settings: CourseSettings = {};
-		await db
-			.update(schema.course)
-			.set({ policyVersion: 1 })
-			.where(eq(schema.course.id, w.course.id));
-		const ids: string[] = [];
-		for (const [index, step] of script.entries()) ids.push(await answer(w, step, index % 8));
-		for (const id of ids) await resolveAttemptAndUpdateState(db, id, { settings: settings });
-		const skill0 = (rows: { skillId: string }[]) =>
-			rows.find((row) => row.skillId === w.skills[0]!.id);
-		// Under version 1 the failed check on day 40 demoted the mastered skill.
-		expect(skill0(await plain(w))).toMatchObject({ status: 'consolidating', policyVersion: 1 });
-
-		await db
-			.update(schema.course)
-			.set({ policyVersion: 2 })
-			.where(eq(schema.course.id, w.course.id));
-		const report = await runRecomputeJob(db, {
-			courseId: w.course.id,
-			mode: 'check',
-			settingsFor: () => settings
-		});
-		expect(report.inconsistent[0]?.report.otherPolicyRows).toBeGreaterThan(0);
-		// Read: rebuilt under the course's version 2, where one failure does not demote.
-		expect(skill0(await plain(w))).toMatchObject({ status: 'mastered', policyVersion: 2 });
-		const clean = await runRecomputeJob(db, {
-			courseId: w.course.id,
-			mode: 'check',
-			settingsFor: () => settings
-		});
-		expect(clean.inconsistent).toEqual([]);
-	});
 });

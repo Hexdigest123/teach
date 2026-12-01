@@ -8,6 +8,7 @@ import { invitationsList, invitationsRevoke } from './invitations';
 import { monitor } from './monitor';
 import { seedM2 } from './seed';
 import { seedProofs } from './seed-proofs';
+import { skillsRecompute } from './skills';
 import { status } from './status';
 import { userSetEmail, userSignOut } from './user';
 import { usersList } from './users';
@@ -37,5 +38,6 @@ export const commands: readonly Command[] = [
 	keysGenerate,
 	monitor,
 	seedM2,
-	seedProofs
+	seedProofs,
+	skillsRecompute
 ];
