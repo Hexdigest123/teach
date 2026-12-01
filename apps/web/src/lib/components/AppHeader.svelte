@@ -105,7 +105,15 @@
 		backdrop-filter: blur(12px) saturate(1.4);
 	}
 
+	/*
+	 * The logo is a box of its own, as tall as a place and centred in it: as an inline box it
+	 * would sit on the line of the text and leave room for descenders below, so it stood higher
+	 * than the places beside it.
+	 */
 	.logo-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
 		margin-inline-end: 0.75rem;
 	}
 
