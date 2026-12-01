@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, type Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { watchAttempt } from '#lib/study/watch.ts';
 	import type { AttemptState, CurrentTask } from '#lib/study/types.ts';
@@ -28,6 +28,8 @@
 		last?: boolean;
 		/** The answer was stored (no verdict) or the person asks for the next step (verdict). */
 		onnext: () => void | Promise<void>;
+		/** What the task gives besides its text, such as the shown steps of a faded example. */
+		given?: Snippet;
 	}
 
 	let {
@@ -39,7 +41,8 @@
 		heading,
 		verdict = false,
 		last = false,
-		onnext
+		onnext,
+		given
 	}: Props = $props();
 
 	const startedAt = Date.now();
@@ -167,6 +170,7 @@
 	{#if task.promptHtml}
 		<RenderedContent html={task.promptHtml} {lang} />
 	{/if}
+	{@render given?.()}
 
 	<AnswerArea
 		{task}

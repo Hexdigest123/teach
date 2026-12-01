@@ -5,9 +5,13 @@ import {
 	expertiseOf,
 	isUsablePlan,
 	makeGraph,
+	nextCursor,
 	planIntroduction,
 	prerequisitesMet,
+	principleChoices,
+	readWorkedSteps,
 	type ExpertiseLevel,
+	type IntroOptions,
 	type IntroStep,
 	type PolicyParams,
 	type RequiresEdge,
@@ -20,13 +24,14 @@ import {
 	findSessionItemAttempt,
 	getPolicy,
 	listApprovedRequires,
-	listAttemptedItemIds,
 	listItemUses,
+	listSeenItemIds,
 	listSessionAttempts,
 	listSkillStates,
 	listSkills,
 	listStudySessions,
 	rebuildSkillStates,
+	recordExposure,
 	setSessionPlan,
 	startStudySession,
 	type Db,
@@ -36,7 +41,9 @@ import type {
 	DiagnoseCourse,
 	IntroducePage,
 	IntroSkill,
-	IntroStepView
+	IntroExplainBody,
+	IntroStepView,
+	IntroWorkedStep
 } from '#lib/diagnose/types.ts';
 import type { AttemptState } from '#lib/study/types.ts';
 import { countSessionInGame } from '../game/count.ts';
@@ -64,6 +71,11 @@ interface IntroPlan {
 	cursor: number;
 	/** The learner introduced the skill although a prerequisite is not met. */
 	override: boolean;
+	/**
+	 * Self-explanation: per worked example, the principle the learner chose for each step (by its
+	 * index). The first choice is kept. It is no evidence and never becomes an attempt.
+	 */
+	explained?: Record<string, Record<string, string>>;
 }
 
 const language = (course: { locale: string }): ContentLanguage =>
@@ -82,6 +94,8 @@ interface Context {
 	folds: Map<string, SkillFold>;
 	statuses: ReturnType<typeof effectiveStatuses>;
 	examDate: string | null;
+	/** The policy the course is judged under (`course.policyVersion`). */
+	policy: PolicyParams;
 }
 
 async function loadContext(deps: IntroduceDeps, user: { id: string }, courseId: string) {
@@ -105,7 +119,8 @@ async function loadContext(deps: IntroduceDeps, user: { id: string }, courseId: 
 		names: new Map(skills.map((skill) => [skill.id, skill.name])),
 		folds,
 		statuses: effectiveStatuses(folds, graph, policy.params as PolicyParams),
-		examDate: membership.examDate
+		examDate: membership.examDate,
+		policy: policy.params as PolicyParams
 	};
 	return context;
 }
@@ -116,6 +131,11 @@ const skillOf = (context: Context, skillId: string) => {
 	return { id: skillId, name };
 };
 
+/** What the course's policy says about introductions. */
+const introOptions = (context: Context): IntroOptions => ({
+	advancedExample: context.policy.introduction.advanced_example
+});
+
 async function planFor(
 	deps: IntroduceDeps,
 	user: { id: string },
@@ -123,12 +143,63 @@ async function planFor(
 	skillId: string
 ) {
 	const uses = await listItemUses(deps.db, context.course.id);
-	const pools = buildPools(uses, await listAttemptedItemIds(deps.db, user.id, context.course.id));
+	// Seen: answered in any mode, or read as a worked example.
+	const pools = buildPools(uses, await listSeenItemIds(deps.db, user.id, context.course.id));
 	const level = expertiseOf(context.graph, context.statuses, skillId, context.folds.get(skillId));
 	const pool = pools.introductions.get(skillId);
-	const steps = pool ? planIntroduction(level, pool) : [];
+	const steps = pool ? planIntroduction(level, pool, introOptions(context)) : [];
 	return { level, steps };
 }
+
+/**
+ * The shown steps of a worked example. An example asks for the principle of each step while it
+ * has more than one to choose from; a faded or completion step shows the steps that are not
+ * hidden, with their principles, and all of them once the answer has its verdict.
+ */
+export function workedStepsView(
+	step: IntroStep,
+	workedSteps: unknown,
+	explained: Record<string, string>,
+	resolved: boolean,
+	render: (markdown: string) => IntroWorkedStep['html']
+): { steps: IntroWorkedStep[]; hidden: number; principles: string[] | null } {
+	const all = readWorkedSteps(workedSteps);
+	if (step.kind === 'example') {
+		const principles = principleChoices(all);
+		return {
+			principles,
+			hidden: 0,
+			steps: all.map((entry, index) => {
+				const chosen = principles === null ? null : (explained[String(index)] ?? null);
+				return {
+					html: render(entry.textMd),
+					principle: principles === null || chosen !== null ? entry.principle : null,
+					chosen,
+					correct: chosen === null ? null : chosen === entry.principle
+				};
+			})
+		};
+	}
+	const hidden = resolved ? 0 : Math.min(step.hidden ?? 0, all.length);
+	const shown = step.hidden === undefined ? [] : all.slice(0, all.length - hidden);
+	return {
+		principles: null,
+		hidden: step.hidden === undefined ? 0 : hidden,
+		steps: shown.map((entry) => ({
+			html: render(entry.textMd),
+			principle: entry.principle,
+			chosen: null,
+			correct: null
+		}))
+	};
+}
+
+/** Every step of an example with choices has the learner's principle. */
+const fullyExplained = (workedSteps: unknown, explained: Record<string, string> | undefined) => {
+	const all = readWorkedSteps(workedSteps);
+	if (principleChoices(all) === null) return true;
+	return all.every((_, index) => explained?.[String(index)] !== undefined);
+};
 
 const isMet = (context: Context, id: string) =>
 	['provisional', 'consolidating', 'mastered'].includes(
@@ -211,14 +282,25 @@ export async function loadIntroducePage(
 	const existing = await findSessionItemAttempt(db, session.id, item.id);
 	let attempt: AttemptState | null = null;
 	if (existing) attempt = await loadAttemptState(deps, user, course.id, existing.id);
+	const lang = language(context.course);
+	const worked = workedStepsView(
+		step,
+		item.key.workedSteps,
+		plan.explained?.[item.id] ?? {},
+		attempt?.status === 'resolved',
+		(markdown) => renderMarkdown(markdown, lang)
+	);
 	const view: IntroStepView = {
 		kind: step.kind,
 		position: plan.cursor + 1,
-		task: taskOf(item, plan.cursor + 1, language(context.course), attempt),
+		task: taskOf(item, plan.cursor + 1, lang, attempt),
 		solutionHtml:
-			step.kind === 'example' && item.key.referenceSolutionMd
-				? renderMarkdown(item.key.referenceSolutionMd, language(context.course))
+			step.kind === 'example' && worked.steps.length === 0 && item.key.referenceSolutionMd
+				? renderMarkdown(item.key.referenceSolutionMd, lang)
 				: null,
+		workedSteps: worked.steps,
+		hiddenSteps: worked.hidden,
+		principles: worked.principles,
 		attempt
 	};
 	return {
@@ -304,6 +386,50 @@ export async function submitIntroAnswer(
 }
 
 /**
+ * Self-explanation: the learner names the principle that justifies one step of the worked
+ * example in front of them. The first choice is kept in the plan; it is not evidence and makes
+ * no attempt. Answers whether it was the step's principle, and which that is.
+ */
+export async function explainIntroStep(
+	deps: IntroduceDeps,
+	user: User,
+	courseId: string,
+	rawBody: unknown
+): Promise<{ correct: boolean; principle: string }> {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const body = (rawBody ?? {}) as Partial<IntroExplainBody>;
+	if (
+		typeof body.sessionId !== 'string' ||
+		typeof body.principle !== 'string' ||
+		!Number.isInteger(body.step)
+	)
+		error(400, 'Bad request');
+	const session = await ownedSession(db, user!, course, body.sessionId);
+	if (!isIntro(session) || session.endedAt !== null) error(409, 'The introduction is over');
+	const plan = planOf(session);
+	const step = plan.steps[plan.cursor];
+	if (!step || step.kind !== 'example') error(404, 'Not found');
+	const item = await findServerItem(db, step.itemId);
+	if (!item || item.courseId !== course.id) error(404, 'Not found');
+	const all = readWorkedSteps(item.key.workedSteps);
+	const choices = principleChoices(all);
+	const target = all[body.step!];
+	if (choices === null || target === undefined) error(404, 'Not found');
+	if (!choices.includes(body.principle)) error(422, 'Not one of the principles');
+	const mine = plan.explained?.[item.id] ?? {};
+	const chosen = mine[String(body.step)] ?? body.principle;
+	if (mine[String(body.step)] === undefined) {
+		const next: IntroPlan = {
+			...plan,
+			explained: { ...plan.explained, [item.id]: { ...mine, [String(body.step)]: chosen } }
+		};
+		await setSessionPlan(db, session.id, next as never);
+	}
+	return { correct: chosen === target.principle, principle: target.principle };
+}
+
+/**
  * Moves to the next step. A step that is answered must have its answer first. After the last step
  * the introduction is finished, and the stored skill states are brought up to date.
  */
@@ -324,8 +450,24 @@ export async function advanceIntroduction(
 	if (step.kind !== 'example') {
 		const attempt = await findSessionItemAttempt(db, session.id, step.itemId);
 		if (!attempt) error(409, 'Answer the task first');
+	} else {
+		const item = await findServerItem(db, step.itemId);
+		if (item && !fullyExplained(item.key.workedSteps, plan.explained?.[item.id]))
+			error(409, 'Explain every step first');
+		// A read worked example counts as seen when a variant is chosen.
+		if (item)
+			await recordExposure(db, {
+				userId: user!.id,
+				courseId: course.id,
+				itemId: item.id,
+				kind: 'worked_example'
+			});
 	}
-	const next: IntroPlan = { ...plan, cursor: plan.cursor + 1 };
+	// A step shown only after a failure is passed over when the task before it was correct.
+	const attempts = await listSessionAttempts(db, session.id);
+	const correct = (itemId: string) =>
+		attempts.some((attempt) => attempt.itemId === itemId && attempt.outcome === 'correct');
+	const next: IntroPlan = { ...plan, cursor: nextCursor(plan.steps, plan.cursor, correct) };
 	await setSessionPlan(db, session.id, next as never);
 	const done = next.cursor >= next.steps.length;
 	if (done) await endStudySession(db, session.id, { finished: true });

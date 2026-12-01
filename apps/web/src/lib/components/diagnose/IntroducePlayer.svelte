@@ -17,6 +17,7 @@
 	import AnswerForm from './AnswerForm.svelte';
 	import ModeHeader from './ModeHeader.svelte';
 	import ResultShape from './ResultShape.svelte';
+	import WorkedSteps from './WorkedSteps.svelte';
 
 	interface Props {
 		data: IntroducePage;
@@ -28,6 +29,11 @@
 	let starting = $state<string | null>(null);
 	let advancing = $state(false);
 	let failed = $state(false);
+	let explaining = $state<string | null>(null);
+	/** Self-explanation: every step of the example in front of the learner has a principle. */
+	const explained = $derived(
+		data.state !== 'step' || data.step.workedSteps.every((step) => step.principle !== null)
+	);
 	const courseHref = $derived(resolve('/courses/[id]', { id: data.course.id }));
 	const chooseHref = $derived(resolve('/courses/[id]/introduce', { id: data.course.id }));
 
@@ -53,6 +59,26 @@
 
 	function leave() {
 		void goto(courseHref);
+	}
+
+	/** Names the principle of one step of the worked example; the page shows whether it was right. */
+	async function explain(step: number, principle: string) {
+		if (data.state !== 'step') return;
+		explaining = `${step}:${principle}`;
+		failed = false;
+		try {
+			const response = await fetch(`/courses/${data.course.id}/introduce/explain`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				body: JSON.stringify({ sessionId: data.sessionId, step, principle })
+			});
+			if (!response.ok) failed = true;
+			else await invalidateAll();
+		} catch {
+			failed = true;
+		} finally {
+			explaining = null;
+		}
 	}
 
 	/** Moves to the next step, or to the end. The page loads what follows. */
@@ -204,7 +230,18 @@
 							{#if data.step.task.promptHtml}
 								<RenderedContent html={data.step.task.promptHtml} lang={data.course.locale} />
 							{/if}
-							{#if data.step.solutionHtml}
+							{#if data.step.workedSteps.length > 0}
+								<Card as="section" aria-labelledby="solution">
+									<h2 id="solution" class="skill-name">{m.introduce_solution()}</h2>
+									<WorkedSteps
+										steps={data.step.workedSteps}
+										principles={data.step.principles}
+										lang={data.course.locale}
+										busy={explaining}
+										onexplain={explain}
+									/>
+								</Card>
+							{:else if data.step.solutionHtml}
 								<Card as="section" aria-labelledby="solution">
 									<h2 id="solution" class="skill-name">{m.introduce_solution()}</h2>
 									<RenderedContent html={data.step.solutionHtml} lang={data.course.locale} />
@@ -213,7 +250,7 @@
 						</div>
 						{#if failed}<Alert tone="error">{m.introduce_failed()}</Alert>{/if}
 						<div class="actions">
-							<Button onclick={advance} loading={advancing} iconEnd="check">
+							<Button onclick={advance} loading={advancing} disabled={!explained} iconEnd="check">
 								{data.step.position === data.total ? m.introduce_finish() : m.introduce_continue()}
 							</Button>
 						</div>
@@ -228,7 +265,20 @@
 							verdict
 							last={data.step.position === data.total}
 							onnext={advance}
-						/>
+						>
+							{#snippet given()}
+								{#if data.state === 'step' && (data.step.workedSteps.length > 0 || data.step.hiddenSteps > 0)}
+									<Card as="section" aria-labelledby="given-steps">
+										<h2 id="given-steps" class="skill-name">{m.introduce_steps_title()}</h2>
+										<WorkedSteps
+											steps={data.step.workedSteps}
+											hidden={data.step.hiddenSteps}
+											lang={data.course.locale}
+										/>
+									</Card>
+								{/if}
+							{/snippet}
+						</AnswerForm>
 						{#if failed}<Alert tone="error">{m.introduce_failed()}</Alert>{/if}
 					{/if}
 				</div>

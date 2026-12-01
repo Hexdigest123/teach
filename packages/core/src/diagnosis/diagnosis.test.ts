@@ -10,7 +10,14 @@ import {
 	stopReason,
 	summariseDiagnosis
 } from './engine';
-import { isUsablePlan, planIntroduction } from './introduction';
+import {
+	hiddenSteps,
+	isUsablePlan,
+	nextCursor,
+	planIntroduction,
+	principleChoices,
+	readWorkedSteps
+} from './introduction';
 import { chosenMisconceptions } from './misconception';
 import { chooseValidationProbes, seedOfText } from './validation';
 import { POLICY_V1, POLICY_V2 } from '../policy';
@@ -546,7 +553,7 @@ describe('introduction plan', () => {
 	const pools = {
 		predict: ['p1'],
 		example: ['e1', 'e2', 'e3'],
-		completion: ['c1'],
+		stepped: ['c1'],
 		task: ['t1', 't2']
 	};
 
@@ -576,7 +583,7 @@ describe('introduction plan', () => {
 		const steps = planIntroduction('novice', {
 			predict: [],
 			example: ['e1'],
-			completion: [],
+			stepped: [],
 			task: ['t1']
 		});
 		expect(steps).toEqual([
@@ -584,10 +591,97 @@ describe('introduction plan', () => {
 			{ kind: 'completion', itemId: 't1' }
 		]);
 		expect(
-			planIntroduction('advanced', { predict: [], example: [], completion: [], task: [] })
+			planIntroduction('advanced', { predict: [], example: [], stepped: [], task: [] })
 		).toEqual([]);
 		expect(isUsablePlan([{ kind: 'example', itemId: 'e1' }])).toBe(false);
 		expect(isUsablePlan(steps)).toBe(true);
+	});
+
+	it('cuts faded and completion steps from worked examples by hiding their last steps', () => {
+		expect(hiddenSteps('completion', 4)).toBe(1);
+		expect(hiddenSteps('faded', 2)).toBe(1);
+		expect(hiddenSteps('faded', 3)).toBe(2);
+		expect(hiddenSteps('faded', 5)).toBe(3);
+		expect(hiddenSteps('faded', 1)).toBe(0);
+		const stepped = {
+			predict: ['p1'],
+			example: ['e1', 'e2', 'w1', 'w2'],
+			stepped: ['w1', 'w2'],
+			task: ['t1'],
+			stepCount: new Map([
+				['w1', 3],
+				['w2', 4]
+			])
+		};
+		expect(planIntroduction('intermediate', stepped)).toEqual([
+			{ kind: 'predict', itemId: 'p1' },
+			{ kind: 'faded', itemId: 'w1', hidden: 2 }
+		]);
+		expect(planIntroduction('novice', stepped).at(-1)).toEqual({
+			kind: 'completion',
+			itemId: 'w1',
+			hidden: 1
+		});
+		// Without a worked example that has steps, the step is a whole practice task.
+		expect(planIntroduction('intermediate', { ...stepped, stepped: [] })[1]).toEqual({
+			kind: 'faded',
+			itemId: 't1'
+		});
+	});
+
+	it('takes the two worked examples of a novice from different templates where it can', () => {
+		const templateOf = new Map([
+			['a1', 'A'],
+			['a2', 'A'],
+			['b1', 'B'],
+			['c1', 'C']
+		]);
+		const steps = planIntroduction('novice', {
+			predict: [],
+			example: ['a1', 'a2', 'b1'],
+			stepped: ['a2', 'c1'],
+			task: [],
+			templateOf
+		});
+		expect(steps.map((step) => step.itemId)).toEqual(['a1', 'b1', 'c1']);
+		// One template only: two variants of it, never the same item twice.
+		const one = planIntroduction('novice', {
+			predict: [],
+			example: ['a1', 'a2'],
+			stepped: [],
+			task: [],
+			templateOf
+		});
+		expect(one.map((step) => step.itemId)).toEqual(['a1', 'a2']);
+	});
+
+	it('shows the example of an advanced learner after the task only after a failure, under that policy', () => {
+		expect(planIntroduction('advanced', pools)).toEqual([
+			{ kind: 'task', itemId: 't1' },
+			{ kind: 'example', itemId: 'e1' }
+		]);
+		const steps = planIntroduction('advanced', pools, { advancedExample: 'after_failure' });
+		expect(steps[1]).toEqual({ kind: 'example', itemId: 'e1', onlyAfterFailure: true });
+		expect(nextCursor(steps, 0, () => true)).toBe(2);
+		expect(nextCursor(steps, 0, () => false)).toBe(1);
+		// Version 1: always shown.
+		expect(nextCursor(planIntroduction('advanced', pools), 0, () => true)).toBe(1);
+	});
+
+	it('asks which principle justifies a step only when the example has two principles or more', () => {
+		const steps = readWorkedSteps({
+			schema_version: 1,
+			steps: [
+				{ text_md: 'Set up', principle: 'Definition' },
+				{ text_md: 'Solve', principle: 'Theorem' },
+				{ text_md: 'Check', principle: 'Definition' },
+				{ text_md: 7, principle: 'Broken' }
+			]
+		});
+		expect(steps).toHaveLength(3);
+		expect(principleChoices(steps)).toEqual(['Definition', 'Theorem']);
+		expect(principleChoices(steps.slice(0, 1))).toBeNull();
+		expect(readWorkedSteps(null)).toEqual([]);
 	});
 });
 

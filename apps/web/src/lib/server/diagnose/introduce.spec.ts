@@ -1,11 +1,22 @@
 import { isHttpError } from '@sveltejs/kit';
-import { listSessionAttempts, listSkillStates, listSkills, schema, type Db } from '@teach/db';
+import {
+	createItem,
+	createItemTemplate,
+	lastAttemptTimes,
+	listSessionAttempts,
+	listSkillStates,
+	listSkills,
+	schema,
+	type Db,
+	type ItemTemplate
+} from '@teach/db';
 import { seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type VerifierClient } from '@teach/verify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	advanceIntroduction,
+	explainIntroStep,
 	loadIntroducePage,
 	startIntroduction,
 	submitIntroAnswer,
@@ -74,6 +85,16 @@ describe('the introduction of a skill', () => {
 		).toBe(404);
 		expect(await status(submitIntroAnswer(deps, stranger, courseId, {}))).toBe(404);
 		expect(await status(advanceIntroduction(deps, stranger, courseId, owner.id))).toBe(404);
+		expect(await status(explainIntroStep(deps, null, courseId, {}))).toBe(401);
+		expect(
+			await status(
+				explainIntroStep(deps, stranger, courseId, {
+					sessionId: owner.id,
+					step: 0,
+					principle: 'x'
+				})
+			)
+		).toBe(404);
 	});
 
 	it('lists the skills with the gate, and holds back a skill whose prerequisite is not known', async () => {
@@ -154,5 +175,104 @@ describe('the introduction of a skill', () => {
 				})
 			)
 		).toBe(409);
+	});
+
+	it('cuts the completion step from a worked example, asks why each step holds, and counts a read example as seen', async () => {
+		const [learner] = await db
+			.insert(schema.user)
+			.values({ name: 'Learner', email: 'learner@example.org' })
+			.returning();
+		await db.insert(schema.courseMember).values({ courseId, userId: learner.id, role: 'learner' });
+		const associative = 'Addition is associative';
+		const commutative = 'Addition is commutative';
+		const template = (label: string) =>
+			createItemTemplate(db, {
+				courseId,
+				answerType: 'math',
+				purpose: 'worked_example',
+				promptTemplateMd: label,
+				status: 'approved',
+				skills: [{ skillId: skillIds.arithmetic, role: 'primary' }]
+			});
+		const example = (of: ItemTemplate, key: string, n: number) =>
+			createItem(db, {
+				templateId: of.id,
+				variantKey: key,
+				promptMd: `Add the numbers up to ${n}.`,
+				checkerSpec: { schema_version: 1, primitive: 'number' },
+				expected: { schema_version: 1, answer: n },
+				referenceSolutionMd: `It is ${n}.`,
+				workedSteps: {
+					schema_version: 1,
+					steps: [
+						{ text_md: 'Write the sum.', principle: associative },
+						{ text_md: 'Reorder the terms.', principle: commutative },
+						{ text_md: `The sum is ${n}.`, principle: associative }
+					]
+				},
+				status: 'active'
+			});
+		const [first, second] = [await template('A'), await template('B')];
+		const a1 = await example(first, 'a1', 4);
+		const a2 = await example(first, 'a2', 5);
+		const b1 = await example(second, 'b1', 6);
+
+		const session = await startIntroduction(deps, learner, courseId, skillIds.arithmetic, false);
+		const plan = session.plan as unknown as {
+			steps: { kind: string; itemId: string; hidden?: number }[];
+		};
+		// Two examples from two templates; the completion task is a third variant with its last step hidden.
+		expect(plan.steps.filter((step) => step.kind === 'example').map((step) => step.itemId)).toEqual(
+			[a1.id, b1.id]
+		);
+		expect(plan.steps.at(-1)).toEqual({ kind: 'completion', itemId: a2.id, hidden: 1 });
+
+		let page = await loadIntroducePage(deps, learner, courseId, null, session.id);
+		for (let guard = 0; page.state === 'step' && guard < 10; guard += 1) {
+			const step = page.step;
+			if (step.kind === 'example') {
+				expect(step.principles).toEqual([associative, commutative]);
+				expect(step.workedSteps.map((entry) => entry.principle)).toEqual([null, null, null]);
+				// Every step is explained before the learner goes on; the first choice is kept.
+				expect(await status(advanceIntroduction(deps, learner, courseId, session.id))).toBe(409);
+				const explain = (index: number, principle: string) =>
+					explainIntroStep(deps, learner, courseId, {
+						sessionId: session.id,
+						step: index,
+						principle
+					});
+				expect(await explain(0, commutative)).toEqual({ correct: false, principle: associative });
+				expect(await explain(0, associative)).toEqual({ correct: false, principle: associative });
+				expect(await status(explain(1, 'Something else'))).toBe(422);
+				expect(await explain(1, commutative)).toEqual({ correct: true, principle: commutative });
+				await explain(2, associative);
+				const read = await loadIntroducePage(deps, learner, courseId, null, session.id);
+				if (read.state !== 'step') throw new Error('expected the example');
+				expect(read.step.workedSteps.map((entry) => entry.correct)).toEqual([false, true, true]);
+			} else {
+				if (step.kind === 'completion') {
+					expect(step.task.item.id).toBe(a2.id);
+					expect(step.hiddenSteps).toBe(1);
+					expect(step.workedSteps.map((entry) => entry.principle)).toEqual([
+						associative,
+						commutative
+					]);
+				}
+				await submitIntroAnswer(deps, learner, courseId, {
+					sessionId: session.id,
+					itemId: step.task.item.id,
+					confidence: 1,
+					skipped: true
+				});
+			}
+			await advanceIntroduction(deps, learner, courseId, session.id);
+			page = await loadIntroducePage(deps, learner, courseId, null, session.id);
+		}
+		expect(page.state).toBe('done');
+		// The read examples are seen when a variant is chosen; the attempts never include them.
+		const seen = await lastAttemptTimes(db, learner.id, courseId);
+		expect(seen.has(a1.id) && seen.has(b1.id) && seen.has(a2.id)).toBe(true);
+		const attempts = await listSessionAttempts(db, session.id);
+		expect(attempts.map((attempt) => attempt.itemId)).not.toContain(a1.id);
 	});
 });

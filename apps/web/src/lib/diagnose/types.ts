@@ -107,10 +107,37 @@ export interface IntroStepView {
 	/** Position among the steps, counted from 1. */
 	position: number;
 	task: CurrentTask;
-	/** A worked example: the task with its solution; nothing is answered. */
+	/** A worked example without steps: the task with its solution; nothing is answered. */
 	solutionHtml: SafeHtml | null;
+	/**
+	 * The steps of a worked example that are shown: all of them for an example; for a faded or
+	 * completion step the ones not hidden, and all of them once the answer has its verdict.
+	 */
+	workedSteps: IntroWorkedStep[];
+	/** How many of the last steps are still hidden: the learner gives the result. */
+	hiddenSteps: number;
+	/** Self-explanation: the principles to choose from for each step of an example, or none. */
+	principles: string[] | null;
 	/** The attempt of this step, when it was answered. */
 	attempt: AttemptState | null;
+}
+
+/** One shown step of a worked example. */
+export interface IntroWorkedStep {
+	html: SafeHtml;
+	/** The principle that justifies the step; null while the learner is asked for it. */
+	principle: string | null;
+	/** The principle the learner chose, when asked. */
+	chosen: string | null;
+	/** The choice named the principle of the step; null when nothing was asked or chosen. */
+	correct: boolean | null;
+}
+
+export interface IntroExplainBody {
+	sessionId: string;
+	/** The step of the worked example, counted from 0. */
+	step: number;
+	principle: string;
 }
 
 export type IntroducePage =

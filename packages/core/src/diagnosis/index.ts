@@ -20,5 +20,21 @@ export type {
 	SkillMark,
 	StopReason
 } from './types';
-export { answeredStepKinds, introStepKinds, isUsablePlan, planIntroduction } from './introduction';
-export type { IntroPools, IntroStep, IntroStepKind } from './introduction';
+export {
+	answeredStepKinds,
+	defaultIntroOptions,
+	hiddenSteps,
+	introStepKinds,
+	isUsablePlan,
+	nextCursor,
+	planIntroduction,
+	principleChoices,
+	readWorkedSteps
+} from './introduction';
+export type {
+	IntroOptions,
+	IntroPools,
+	IntroStep,
+	IntroStepKind,
+	WorkedStep
+} from './introduction';

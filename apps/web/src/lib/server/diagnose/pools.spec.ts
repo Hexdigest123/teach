@@ -10,6 +10,8 @@ const use = (itemId: string, extra: Partial<ItemUse> = {}): ItemUse => ({
 	answerType: 'math',
 	expectedSeconds: 30,
 	hasSolution: true,
+	templateId: `t-${itemId}`,
+	workedSteps: 0,
 	...extra
 });
 
@@ -46,13 +48,19 @@ describe('where the items of a course may be used', () => {
 		expect(intro.task).toEqual(['c1']);
 	});
 
-	it('sorts completion tasks out of the practice tasks by answer type', () => {
+	it('cuts faded and completion steps only from worked examples with steps, unseen first', () => {
 		const uses = [
 			use('t1', { purpose: 'practice' }),
-			use('g1', { purpose: 'practice', answerType: 'gaps' })
+			use('g1', { purpose: 'practice', answerType: 'gaps' }),
+			use('w1', { purpose: 'worked_example', workedSteps: 3 }),
+			use('w2', { purpose: 'worked_example', workedSteps: 1 }),
+			use('w3', { purpose: 'worked_example', workedSteps: 2, templateId: 'T' })
 		];
-		const intro = buildPools(uses, new Set()).introductions.get('s1')!;
-		expect(intro.completion).toEqual(['g1']);
+		const intro = buildPools(uses, new Set(['w1'])).introductions.get('s1')!;
+		expect(intro.stepped).toEqual(['w3', 'w1']);
+		expect(intro.example).toEqual(['w2', 'w3', 'w1']);
+		expect(intro.stepCount?.get('w1')).toBe(3);
+		expect(intro.templateOf?.get('w3')).toBe('T');
 		expect(intro.task).toEqual(['t1', 'g1']);
 	});
 });

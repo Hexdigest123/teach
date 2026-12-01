@@ -35,6 +35,10 @@ export interface ItemUse {
 	answerType: AnswerType;
 	expectedSeconds: number | null;
 	hasSolution: boolean;
+	/** The template of the item, so that two worked examples can come from different ones. */
+	templateId: string;
+	/** The number of worked steps the item carries (0 without). */
+	workedSteps: number;
 }
 
 /**
@@ -50,7 +54,9 @@ export async function listItemUses(db: Executor, courseId: string): Promise<Item
 			source: item.source,
 			answerType: item.answerType,
 			expectedSeconds: item.expectedSeconds,
-			solution: item.referenceSolutionMd
+			solution: item.referenceSolutionMd,
+			templateId: item.templateId,
+			workedSteps: sql<number>`coalesce(jsonb_array_length(case when jsonb_typeof(${item.workedSteps} -> 'steps') = 'array' then ${item.workedSteps} -> 'steps' end), 0)::int`
 		})
 		.from(item)
 		.innerJoin(itemTemplate, eq(itemTemplate.id, item.templateId))
@@ -65,8 +71,9 @@ export async function listItemUses(db: Executor, courseId: string): Promise<Item
 			)
 		)
 		.orderBy(asc(item.createdAt), asc(item.id));
-	return rows.map(({ solution, ...row }) => ({
+	return rows.map(({ solution, workedSteps, ...row }) => ({
 		...row,
+		workedSteps: Number(workedSteps),
 		hasSolution: (solution ?? '').trim().length > 0
 	}));
 }

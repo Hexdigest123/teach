@@ -24,8 +24,9 @@ const by = (uses: readonly ItemUse[], skillId: string) =>
  * - Probes: items of probe templates. Without one, a task of a check template that is not an
  *   old exam task. Exam tasks are never probes.
  * - Introductions: predictions are probes; worked examples are items of worked-example templates
- *   with a solution; completion and practice tasks are items of practice templates, and until
- *   the pipeline writes such templates, check tasks that are not exam tasks.
+ *   with a solution, unseen first; faded and completion steps are cut from worked examples with
+ *   at least two steps; practice tasks are items of practice templates, and until the pipeline
+ *   writes such templates, check tasks that are not exam tasks.
  */
 export function buildPools(all: readonly ItemUse[], seen: ReadonlySet<string>): SkillPools {
 	// A proof is answered on its own screen and judged by a rubric: it is neither a probe nor a step.
@@ -46,17 +47,20 @@ export function buildPools(all: readonly ItemUse[], seen: ReadonlySet<string>): 
 
 		const practice = notExam.filter((use) => use.purpose === 'practice');
 		const tasks = unseenFirst(practice.length > 0 ? practice : checks, seen);
-		const examples = own.filter((use) => use.purpose === 'worked_example' && use.hasSolution);
-		const completion = tasks.filter(
-			(use) => use.answerType === 'gaps' || use.answerType === 'steps'
+		const examples = unseenFirst(
+			own.filter((use) => use.purpose === 'worked_example' && use.hasSolution),
+			seen
 		);
+		const stepped = examples.filter((use) => use.workedSteps >= 2);
 		introductions.set(skillId, {
 			predict: unseenFirst(probeTemplates.length > 0 ? probeTemplates : checks, seen).map(
 				(use) => use.itemId
 			),
 			example: examples.map((use) => use.itemId),
-			completion: completion.map((use) => use.itemId),
-			task: tasks.map((use) => use.itemId)
+			stepped: stepped.map((use) => use.itemId),
+			task: tasks.map((use) => use.itemId),
+			templateOf: new Map(own.map((use) => [use.itemId, use.templateId])),
+			stepCount: new Map(stepped.map((use) => [use.itemId, use.workedSteps]))
 		});
 	}
 	return { probes, introductions };
