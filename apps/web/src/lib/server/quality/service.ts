@@ -9,6 +9,7 @@ import {
 	type InferenceProbes
 } from '@teach/core';
 import {
+	diagnosisValidationByKind,
 	listReviewOutcomes,
 	listSittingOutcomes,
 	loadCourseTraces,
@@ -20,11 +21,12 @@ import { mayDoInCourse } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 
 /**
- * Validation probes of the diagnosis per kind of inference. They come from the diagnosis
- * (`validation_probes` of the policy); until the diagnosis records them there is nothing to read
- * and the report shows its empty state.
+ * Validation probes of the diagnosis per kind of inference (`validation_probes` of the policy).
+ * A kind no probe was asked for is left out, so a course without any shows the empty state.
  */
-const loadInferenceProbes = (): Promise<InferenceProbes[]> => Promise.resolve([]);
+async function loadInferenceProbes(db: Db, courseId: string): Promise<InferenceProbes[]> {
+	return (await diagnosisValidationByKind(db, courseId)).filter((row) => row.asked > 0);
+}
 
 /**
  * The validity reports of a course (docs/03, "Validity reports"): mastery equity, learning curves,
@@ -44,7 +46,7 @@ export async function loadValidity(
 		skillNames(db, course.id),
 		listReviewOutcomes(db, course.id),
 		listSittingOutcomes(db, course.id),
-		loadInferenceProbes()
+		loadInferenceProbes(db, course.id)
 	]);
 	const name = (id: string) => names.get(id) ?? id;
 	return {

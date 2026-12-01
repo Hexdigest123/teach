@@ -138,6 +138,35 @@ describe('the validity reports of a course', () => {
 					outcomeSource: 'key'
 				});
 			}
+			// A validation probe after the diagnosis on the inferred prerequisite: right for all but
+			// one learner. It changes nothing in the skill log.
+			const [diagnosis] = await db
+				.insert(schema.studySession)
+				.values({
+					userId: learner.id,
+					courseId,
+					mode: 'diagnose',
+					plan: {
+						schema_version: 1,
+						validation: [{ kind: 'inferred_known', item_id: items.base[5] }]
+					}
+				})
+				.returning();
+			await db.insert(schema.attempt).values({
+				userId: learner.id,
+				courseId,
+				itemId: items.base[5],
+				studySessionId: diagnosis.id,
+				mode: 'diagnose',
+				validation: true,
+				answer: { schema_version: 1, choice: 'yes' },
+				modality: 'choice',
+				confidence: 3,
+				submittedAt: new Date(START - DAY + n * 60_000),
+				policyVersion: 2,
+				outcome: n === 0 ? 'incorrect' : 'correct',
+				outcomeSource: 'key'
+			});
 			await rebuildSkillStates(db, {
 				userId: learner.id,
 				courseId,
@@ -185,7 +214,12 @@ describe('the validity reports of a course', () => {
 		const base = report.curves.find((row) => row.name === 'Skill base')!;
 		expect(base.points.map((p) => p.answers)).toEqual(Array(9).fill(LEARNERS));
 		expect(report.recall.answers).toBeGreaterThan(0);
-		expect(report.inferences).toEqual([]);
+		// Validation probes are read per kind; a kind without any is left out.
+		expect(report.inferences).toEqual([
+			{ kind: 'inferred_known', asked: LEARNERS, accuracy: 5 / 6, verdict: 'sound' }
+		]);
+		// They stay out of the replay: no learner counts as diagnosed.
+		expect(report.equity.diagnosis.groups).toEqual([]);
 		expect(report.band.sittings).toBe(0);
 	});
 });
