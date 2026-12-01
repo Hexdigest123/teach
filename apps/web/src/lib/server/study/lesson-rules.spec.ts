@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	afterRound,
 	rankItems,
+	readyNodeKeys,
 	retryItems,
+	reviewGroups,
 	reviewOrder,
 	skillLessonItems,
 	spreadAcross,
@@ -148,6 +150,37 @@ describe('the tasks of a lesson', () => {
 		expect(reviewOrder(['fine', 'shaky', 'fragile', 'due-late', 'due-early'], states, now)).toEqual(
 			['due-early', 'due-late', 'fragile', 'shaky', 'fine']
 		);
+	});
+});
+
+describe('which lessons of the path can be taken', () => {
+	const pool = [
+		// s1 has only tasks no lesson serves: held out for a mock, an old exam task as practice.
+		candidate('held', 'check', { heldout: true }),
+		candidate('exam-practice', 'practice', { source: 'exam' }),
+		// s2 has a probe only: every lesson of it takes that, the check and review as a fallback.
+		candidate('probe', 'probe', { skillId: 's2' })
+	];
+	const units = [
+		{ id: 'u1', skillIds: ['s1', 's2', 's3'] },
+		{ id: 'u2', skillIds: ['s1', 's3'] }
+	];
+
+	it('marks a node ready exactly when its lesson would serve a task', () => {
+		expect([...readyNodeKeys(units, pool)].sort()).toEqual(
+			[
+				'skill:s2:intro',
+				'skill:s2:practice-1',
+				'skill:s2:practice-2',
+				'skill:s2:check',
+				'unit:u1:review'
+			].sort()
+		);
+		expect(skillLessonItems('intro', 's1', pool, new Map())).toEqual([]);
+	});
+
+	it('lets a review fall back to what the check of a skill would take', () => {
+		expect(reviewGroups(['s1', 's2'], pool, new Map())).toEqual([[], ['probe']]);
 	});
 });
 

@@ -159,12 +159,32 @@ const keysOf = (skill: string) => [
 	`skill:${skill}:check`
 ];
 
+/**
+ * The path when the skills in `ready` have tasks for each of their lessons: their nodes are ready,
+ * and the review of every unit that holds one of them.
+ */
+const build = (input: {
+	units: PathUnitInput[];
+	passes: ReadonlySet<string>;
+	ready: ReadonlySet<string>;
+}) =>
+	buildPath({
+		units: input.units,
+		passes: input.passes,
+		readyNodes: new Set(
+			input.units.flatMap((entry) => {
+				const ready = entry.skillIds.filter((id) => input.ready.has(id));
+				return [...ready.flatMap(keysOf), ...(ready.length > 0 ? [`unit:${entry.id}:review`] : [])];
+			})
+		)
+	});
+
 describe('buildPath', () => {
 	const units = [unit('u1', 1, ['a', 'b', 'c']), unit('u2', 2, ['d', 'e']), unit('u3', 3, ['f'])];
 	const everything = new Set(['a', 'b', 'c', 'd', 'e', 'f']);
 
 	it('orders four lessons per skill, the chest after the middle check and the review last', () => {
-		const [first, second, third] = buildPath({ units, passes: new Set(), ready: everything });
+		const [first, second, third] = build({ units, passes: new Set(), ready: everything });
 		expect(first!.nodes.map((node) => node.key)).toEqual([
 			...keysOf('a'),
 			...keysOf('b'),
@@ -194,7 +214,7 @@ describe('buildPath', () => {
 	});
 
 	it('makes the first open node current and locks everything after it', () => {
-		const path = buildPath({ units, passes: new Set(), ready: everything });
+		const path = build({ units, passes: new Set(), ready: everything });
 		const states = path.flatMap((unit) => unit.nodes.map((node) => node.state));
 		expect(states[0]).toBe('current');
 		expect(states.slice(1).every((state) => state === 'locked')).toBe(true);
@@ -207,7 +227,7 @@ describe('buildPath', () => {
 
 	it('moves on with every pass and marks a finished unit done', () => {
 		const passes = new Set(path0Keys());
-		const path = buildPath({ units, passes, ready: everything });
+		const path = build({ units, passes, ready: everything });
 		expect(path[0]!.state).toBe('done');
 		expect(path[0]!.nodes.every((node) => node.state === 'done')).toBe(true);
 		expect(path[1]!.nodes[0]).toMatchObject({ key: 'skill:d:intro', state: 'current' });
@@ -215,7 +235,7 @@ describe('buildPath', () => {
 	});
 
 	it('lets nodes of a skill without tasks prepare without blocking', () => {
-		const path = buildPath({ units, passes: new Set(), ready: new Set(['b', 'c', 'e']) });
+		const path = build({ units, passes: new Set(), ready: new Set(['b', 'c', 'e']) });
 		const first = path[0]!.nodes;
 		expect(first.slice(0, 4).every((node) => node.state === 'preparing')).toBe(true);
 		expect(first[4]).toMatchObject({ key: 'skill:b:intro', state: 'current' });
@@ -227,8 +247,45 @@ describe('buildPath', () => {
 		expect(path[1]!.testOut).toBe(true);
 	});
 
+	it('prepares each lesson node on its own, and the chest only while every lesson of its unit does', () => {
+		const one = [unit('u1', 1, ['a', 'b'])];
+		// a has no task its introduction would serve yet, but tasks for its practice and check.
+		const path = buildPath({
+			units: one,
+			passes: new Set(),
+			readyNodes: new Set(['skill:a:practice-1', 'skill:a:practice-2', 'skill:a:check'])
+		});
+		expect(path[0]!.nodes.map((node) => [node.key, node.state])).toEqual([
+			['skill:a:intro', 'preparing'],
+			['skill:a:practice-1', 'current'],
+			['skill:a:practice-2', 'locked'],
+			['skill:a:check', 'locked'],
+			['unit:u1:chest', 'locked'],
+			...keysOf('b').map((key) => [key, 'preparing']),
+			['unit:u1:review', 'preparing']
+		]);
+		const nothing = buildPath({ units: one, passes: new Set(), readyNodes: new Set() });
+		expect(nothing[0]!.nodes.every((node) => node.state === 'preparing')).toBe(true);
+		// Only the review has tasks: the chest opens before it.
+		const review = buildPath({
+			units: one,
+			passes: new Set(),
+			readyNodes: new Set(['unit:u1:review'])
+		});
+		expect(review[0]!.nodes.filter((node) => node.state !== 'preparing').map((n) => n.key)).toEqual(
+			['unit:u1:chest', 'unit:u1:review']
+		);
+		// A passed lesson keeps the chest open after its tasks are gone.
+		const passed = buildPath({
+			units: one,
+			passes: new Set(['skill:a:intro']),
+			readyNodes: new Set()
+		});
+		expect(passed[0]!.nodes[4]).toMatchObject({ kind: 'chest', state: 'current' });
+	});
+
 	it('has no current node when nothing has a task yet', () => {
-		const path = buildPath({ units, passes: new Set(), ready: new Set() });
+		const path = build({ units, passes: new Set(), ready: new Set() });
 		expect(path.flatMap((unit) => unit.nodes).every((node) => node.state === 'preparing')).toBe(
 			true
 		);
@@ -240,14 +297,14 @@ describe('buildPath', () => {
 	});
 
 	it('keeps a passed node done even when its skill has no task any more', () => {
-		const path = buildPath({ units, passes: new Set(['skill:a:intro']), ready: new Set(['b']) });
+		const path = build({ units, passes: new Set(['skill:a:intro']), ready: new Set(['b']) });
 		expect(path[0]!.nodes[0]!.state).toBe('done');
 		expect(path[0]!.nodes[1]!.state).toBe('preparing');
 		expect(path[0]!.nodes[4]!.state).toBe('current');
 	});
 
 	it('follows the positions of the units, not the order of the list', () => {
-		const path = buildPath({
+		const path = build({
 			units: [unit('u2', 2, ['d', 'e']), unit('u1', 1, ['a', 'b', 'c'])],
 			passes: new Set(),
 			ready: everything
@@ -256,9 +313,7 @@ describe('buildPath', () => {
 	});
 
 	function path0Keys() {
-		return buildPath({ units, passes: new Set(), ready: everything })[0]!.nodes.map(
-			(node) => node.key
-		);
+		return build({ units, passes: new Set(), ready: everything })[0]!.nodes.map((node) => node.key);
 	}
 });
 
@@ -268,7 +323,7 @@ describe('test-out', () => {
 
 	it('passes every node before the target that is not done', () => {
 		const passes = new Set(['skill:a:intro', 'skill:a:practice-1']);
-		const path = buildPath({ units, passes, ready });
+		const path = build({ units, passes, ready });
 		const keys = testOutNodes(path, 'u3');
 		expect(keys).not.toContain('skill:a:intro');
 		expect(keys).toContain('skill:a:practice-2');
@@ -277,13 +332,13 @@ describe('test-out', () => {
 		// Two units of two skills: 4 lessons each, a chest and a review; two of them passed.
 		expect(keys).toHaveLength(2 * 10 - 2);
 		// After recording them, the first node of the target is current.
-		const after = buildPath({ units, passes: new Set([...passes, ...keys]), ready });
+		const after = build({ units, passes: new Set([...passes, ...keys]), ready });
 		expect(after[2]!.nodes[0]!.state).toBe('current');
 		expect(after.map((unit) => unit.state)).toEqual(['done', 'done', 'current']);
 	});
 
 	it('records no node of a skill without tasks: it was not asked about and stays open', () => {
-		const path = buildPath({
+		const path = build({
 			units: [unit('u1', 1, ['a', 'x']), unit('u2', 2, ['c'])],
 			passes: new Set(),
 			ready: new Set(['a', 'c'])
@@ -291,7 +346,7 @@ describe('test-out', () => {
 		const keys = testOutNodes(path, 'u2');
 		expect(keys.filter((key) => key.includes(':x:'))).toEqual([]);
 		expect(keys).toEqual([...keysOf('a'), 'unit:u1:chest', 'unit:u1:review']);
-		const after = buildPath({
+		const after = build({
 			units: [unit('u1', 1, ['a', 'x']), unit('u2', 2, ['c'])],
 			passes: new Set(keys),
 			ready: new Set(['a', 'c'])
@@ -305,13 +360,13 @@ describe('test-out', () => {
 	});
 
 	it('asks about the skills from the current unit up to the one before the target', () => {
-		const path = buildPath({ units, passes: new Set(), ready });
+		const path = build({ units, passes: new Set(), ready });
 		expect(testOutSkills(path, 'u3')).toEqual(['a', 'b', 'c', 'd']);
 		expect(testOutSkills(path, 'u2')).toEqual(['a', 'b']);
 		expect(testOutSkills(path, 'u1')).toEqual([]);
 		expect(testOutSkills(path, 'nope')).toEqual([]);
 		expect(testOutNodes(path, 'nope')).toEqual([]);
-		const second = buildPath({
+		const second = build({
 			units,
 			passes: new Set(path[0]!.nodes.map((node) => node.key)),
 			ready

@@ -703,12 +703,6 @@ export {
 export type { LlmRequestRow, NewLlmRequest } from './queries/llm-request';
 export { lease, llmRequest } from './schema';
 export type { LlmRequestMode, LlmRequestStatus, StoredModelResponse } from './schema';
-export {
-	listPathPasses,
-	listReadySkillIds,
-	listUnits,
-	recordPathPasses,
-	replaceUnits
-} from './queries/path';
+export { listPathPasses, listUnits, recordPathPasses, replaceUnits } from './queries/path';
 export type { DerivedUnitRef, NewPathPass, NewUnit, PathPassRow, UnitRow } from './queries/path';
 export { pathPass, unit, unitSkill } from './schema';

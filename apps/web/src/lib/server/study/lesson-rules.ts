@@ -1,4 +1,4 @@
-import type { TemplatePurpose } from '@teach/core';
+import { skillNodeKey, unitNodeKey, type TemplatePurpose } from '@teach/core';
 import type { LessonPlan, TestOutPlan } from './plan.ts';
 
 /*
@@ -175,6 +175,21 @@ export function spreadAcross(groups: readonly (readonly string[])[], max: number
 	return picked;
 }
 
+/**
+ * The tasks of the first round of a check lesson: check items, then practice items; a skill with
+ * neither falls back to what its introduction would take, rather than leave the path stuck.
+ */
+export function checkLessonItems(
+	skillId: string,
+	candidates: readonly LessonCandidate[],
+	seen: ReadonlyMap<string, number>
+): string[] {
+	const items = skillLessonItems('check', skillId, candidates, seen);
+	return items.length > 0
+		? items
+		: skillLessonItems('intro', skillId, candidates, seen).slice(0, LESSON_TASKS.check);
+}
+
 /** The items a check-mode round over several skills takes per skill: checks, then practice items. */
 export function checkGroups(
 	skillIds: readonly string[],
@@ -189,6 +204,59 @@ export function checkGroups(
 			false
 		).map((entry) => entry.itemId)
 	);
+}
+
+/**
+ * The items a review or a test-out takes per skill: checks, then practice items, and for a skill
+ * with neither what its check lesson falls back to, as the check node does.
+ */
+export function reviewGroups(
+	skillIds: readonly string[],
+	candidates: readonly LessonCandidate[],
+	seen: ReadonlyMap<string, number>
+): string[][] {
+	return checkGroups(skillIds, candidates, seen).map((group, index) =>
+		group.length > 0 ? group : checkLessonItems(skillIds[index]!, candidates, seen)
+	);
+}
+
+/**
+ * The keys of the lesson nodes of the units whose first round would serve at least one task, by
+ * the same choice of tasks the lessons make (`skillLessonItems`, `checkLessonItems`,
+ * `reviewGroups`): what `buildPath` takes as ready. The others are in preparation.
+ */
+export function readyNodeKeys(
+	units: readonly { id: string; skillIds: readonly string[] }[],
+	candidates: readonly LessonCandidate[]
+): Set<string> {
+	const seen = new Map<string, number>();
+	const bySkill = new Map<string, LessonCandidate[]>();
+	for (const candidate of candidates) {
+		const list = bySkill.get(candidate.skillId) ?? [];
+		list.push(candidate);
+		bySkill.set(candidate.skillId, list);
+	}
+	const ready = new Set<string>();
+	for (const unit of units) {
+		for (const skillId of unit.skillIds) {
+			const own = bySkill.get(skillId) ?? [];
+			if (skillLessonItems('intro', skillId, own, seen).length > 0) {
+				ready.add(skillNodeKey(skillId, 'intro'));
+			}
+			if (skillLessonItems('practice', skillId, own, seen).length > 0) {
+				ready.add(skillNodeKey(skillId, 'practice-1'));
+				ready.add(skillNodeKey(skillId, 'practice-2'));
+			}
+			if (checkLessonItems(skillId, own, seen).length > 0) {
+				ready.add(skillNodeKey(skillId, 'check'));
+			}
+		}
+		const own = unit.skillIds.flatMap((skillId) => bySkill.get(skillId) ?? []);
+		if (reviewGroups(unit.skillIds, own, seen).some((group) => group.length > 0)) {
+			ready.add(unitNodeKey(unit.id, 'review'));
+		}
+	}
+	return ready;
 }
 
 /** What the review needs of the learner's state of a skill. */

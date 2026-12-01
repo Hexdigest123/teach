@@ -1,6 +1,9 @@
 export const pathNodeKinds = ['intro', 'practice', 'check', 'chest', 'review'] as const;
 export type PathNodeKind = (typeof pathNodeKinds)[number];
-/** done: passed; current: the one node that may be started; locked; preparing: no task yet, does not block. */
+/**
+ * done: passed; current: the one node that may be started; locked; preparing: its lesson has no
+ * task to serve yet (a chest: no lesson of its unit has one), does not block.
+ */
 export type PathNodeState = 'done' | 'current' | 'locked' | 'preparing';
 export interface PathNode {
 	key: string; // 'skill:<skillId>:intro' | 'skill:<skillId>:practice-1' | 'skill:<skillId>:practice-2' | 'skill:<skillId>:check' | 'unit:<unitId>:chest' | 'unit:<unitId>:review'

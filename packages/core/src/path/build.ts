@@ -15,8 +15,12 @@ export interface PathInput {
 	units: readonly PathUnitInput[];
 	/** The keys of the nodes the learner has passed. */
 	passes: ReadonlySet<string>;
-	/** The skills that have a task to serve: the others are in preparation. */
-	ready: ReadonlySet<string>;
+	/**
+	 * The keys of the lesson nodes (intro, practice, check, review) whose lesson would serve at
+	 * least one task now, as the lessons choose them; the others are in preparation. A chest has no
+	 * tasks: it is in preparation when every other node of its unit is.
+	 */
+	readyNodes: ReadonlySet<string>;
 }
 
 export const skillNodeKey = (
@@ -35,27 +39,30 @@ type Draft = Omit<PathNode, 'state'> & { state: PathNodeState | null };
 /** The nodes of a unit in order, with `done` and `preparing` set and the rest still open. */
 function unitNodes(unit: PathUnitInput, input: PathInput): Draft[] {
 	const nodes: Draft[] = [];
-	const anyReady = unit.skillIds.some((id) => input.ready.has(id));
 	const add = (
 		key: string,
 		kind: PathNode['kind'],
 		skillId: string | null,
-		lesson: number | null,
-		ready: boolean
+		lesson: number | null
 	) => {
-		const state = input.passes.has(key) ? 'done' : ready ? null : 'preparing';
+		const state = input.passes.has(key) ? 'done' : input.readyNodes.has(key) ? null : 'preparing';
 		nodes.push({ key, kind, unitId: unit.id, skillId, lesson, state });
 	};
 	const middle = chestAfter(unit.skillIds.length);
 	unit.skillIds.forEach((skillId, index) => {
-		const ready = input.ready.has(skillId);
-		add(skillNodeKey(skillId, 'intro'), 'intro', skillId, null, ready);
-		add(skillNodeKey(skillId, 'practice-1'), 'practice', skillId, 1, ready);
-		add(skillNodeKey(skillId, 'practice-2'), 'practice', skillId, 2, ready);
-		add(skillNodeKey(skillId, 'check'), 'check', skillId, null, ready);
-		if (index === middle) add(unitNodeKey(unit.id, 'chest'), 'chest', null, null, anyReady);
+		add(skillNodeKey(skillId, 'intro'), 'intro', skillId, null);
+		add(skillNodeKey(skillId, 'practice-1'), 'practice', skillId, 1);
+		add(skillNodeKey(skillId, 'practice-2'), 'practice', skillId, 2);
+		add(skillNodeKey(skillId, 'check'), 'check', skillId, null);
+		if (index === middle) add(unitNodeKey(unit.id, 'chest'), 'chest', null, null);
 	});
-	add(unitNodeKey(unit.id, 'review'), 'review', null, null, anyReady);
+	add(unitNodeKey(unit.id, 'review'), 'review', null, null);
+	// A chest serves no task: it waits only while every lesson of its unit does.
+	const chest = nodes.find((node) => node.kind === 'chest');
+	if (chest !== undefined && chest.state !== 'done') {
+		const lessons = nodes.filter((node) => node !== chest);
+		chest.state = lessons.every((node) => node.state === 'preparing') ? 'preparing' : null;
+	}
 	return nodes;
 }
 
@@ -69,9 +76,10 @@ function unitState(nodes: readonly PathNode[]): PathUnitState {
 /**
  * The path of a learner. Per unit, for each skill in order: intro, practice 1, practice 2, check;
  * a chest after the check of the middle skill; a review closes the unit. A passed node is done. A
- * node of a skill without a task is in preparation, as are the chest and the review of a unit none
- * of whose skills has one; such nodes do not block. The current node is the first that is neither,
- * and every open node after it is locked. A locked unit with something to learn offers a test-out.
+ * lesson node whose lesson has no task to serve (not in `readyNodes`) is in preparation, and so is
+ * the chest of a unit whose lesson nodes all are; such nodes do not block. The current node is the
+ * first that is neither, and every open node after it is locked. A locked unit with something to
+ * learn offers a test-out.
  */
 export function buildPath(input: PathInput): PathUnit[] {
 	const drafts = [...input.units]

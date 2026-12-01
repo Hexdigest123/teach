@@ -8,8 +8,8 @@ import {
 	validateUnits
 } from '@teach/core';
 import {
+	listActiveItemsWithPurpose,
 	listPathPasses,
-	listReadySkillIds,
 	listRequiresEdges,
 	listSkills,
 	listUnits,
@@ -17,6 +17,7 @@ import {
 	type UnitRow
 } from '@teach/db';
 import type { PathNodeView, PathView } from '#lib/components/path/types.ts';
+import { readyNodeKeys } from '../study/lesson-rules.ts';
 
 export interface PathSkill {
 	id: string;
@@ -90,8 +91,9 @@ export function toPathView(
 /**
  * The lesson path of a learner in a course, as it stood at `now`: the units (stored, or derived
  * from the approved skills and their approved `requires` edges until the factory has grouped the
- * course; derived units are not stored), the learner's passes up to `now`, and which skills can be
- * learned (those with an active item). A course whose skills have no tasks yet has every node in
+ * course; derived units are not stored), the learner's passes up to `now`, and which lessons can
+ * be taken: those whose first round would serve a task, chosen from the course's items as the
+ * lessons choose them (`readyNodeKeys`). A course whose skills have no tasks yet has every node in
  * preparation and no current node.
  */
 export async function loadPath(
@@ -100,18 +102,19 @@ export async function loadPath(
 	courseId: string,
 	now: Date = new Date()
 ): Promise<PathView> {
-	const [approved, requires, stored, passes, ready] = await Promise.all([
+	const [approved, requires, stored, passes, items] = await Promise.all([
 		listSkills(db, courseId, { status: 'approved' }),
 		listRequiresEdges(db, courseId),
 		listUnits(db, courseId),
 		listPathPasses(db, userId, courseId),
-		listReadySkillIds(db, courseId)
+		listActiveItemsWithPurpose(db, courseId)
 	]);
 	const skills = approved.map(({ id, slug, name }) => ({ id, slug, name }));
+	const units = pathUnits(stored, skills, requires);
 	const path = buildPath({
-		units: pathUnits(stored, skills, requires),
+		units,
 		passes: new Set(passes.filter((pass) => pass.passedAt <= now).map((pass) => pass.nodeKey)),
-		ready: new Set(ready)
+		readyNodes: readyNodeKeys(units, items)
 	});
 	return toPathView(courseId, path, skills);
 }

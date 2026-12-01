@@ -25,7 +25,7 @@ describe('the lesson path of a learner', () => {
 	let db: Db;
 	let learnerId: string;
 	let courseId: string;
-	/** Fractions, then adding fractions (requires it), then a skill with no task yet. */
+	/** Fractions, then adding fractions (requires it), then a skill with no task a lesson serves. */
 	let skillIds: { fractions: string; adding: string; waiting: string };
 
 	beforeAll(async () => {
@@ -54,7 +54,12 @@ describe('the lesson path of a learner', () => {
 			type: 'requires',
 			status: 'approved'
 		});
-		for (const skill of [fractions, adding]) {
+		// The skill in preparation has a task, but one held out for a mock exam: no lesson serves it.
+		for (const [skill, heldout] of [
+			[fractions, false],
+			[adding, false],
+			[waiting, true]
+		] as const) {
 			const template = await createItemTemplate(db, {
 				courseId,
 				answerType: 'choice',
@@ -74,7 +79,8 @@ describe('the lesson path of a learner', () => {
 						{ id: 'no', text_md: 'No' }
 					]
 				},
-				status: 'active'
+				status: 'active',
+				heldout
 			});
 		}
 	});

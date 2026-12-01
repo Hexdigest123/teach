@@ -15,8 +15,9 @@ import { loadPath, nodeByKey } from '../path/load.ts';
 import { studiedCourse } from './access.ts';
 import {
 	afterRound,
-	checkGroups,
+	checkLessonItems,
 	LESSON_TASKS,
+	reviewGroups,
 	reviewOrder,
 	skillLessonItems,
 	spreadAcross,
@@ -97,15 +98,12 @@ async function firstRound(
 		const unit = path.units.find((entry) => entry.id === node.unitId);
 		const states = await listSkillStates(db, userId, courseId);
 		const order = reviewOrder(readySkills(unit ? [unit] : []), states, now.getTime());
-		return spreadAcross(checkGroups(order, candidates, seen), LESSON_TASKS.review);
+		return spreadAcross(reviewGroups(order, candidates, seen), LESSON_TASKS.review);
 	}
 	if (node.skillId === null || node.kind === 'chest') return [];
-	const kind = node.kind;
-	const items = skillLessonItems(kind, node.skillId, candidates, seen);
-	// A check falls back to anything the skill has rather than leave the path stuck.
-	return items.length > 0 || kind !== 'check'
-		? items
-		: skillLessonItems('intro', node.skillId, candidates, seen).slice(0, LESSON_TASKS.check);
+	return node.kind === 'check'
+		? checkLessonItems(node.skillId, candidates, seen)
+		: skillLessonItems(node.kind, node.skillId, candidates, seen);
 }
 
 /**
@@ -140,7 +138,8 @@ export async function startNode(
 		return { kind: 'chest', nodeKey: node.key };
 	}
 	const items = await firstRound(db, userId, course.id, path, node, now);
-	if (items.length === 0 && node.kind !== 'intro') {
+	// A node is ready only when its lesson has tasks (`readyNodeKeys`); they may have gone since.
+	if (items.length === 0) {
 		return { kind: 'refused', refusal: { status: 409, reason: 'empty' } };
 	}
 	const lesson: LessonPlan = {
@@ -215,7 +214,7 @@ export async function startTestOut(
 	const asked = new Set(testOutSkills(path.units, unit.id));
 	const skills = readySkills(path.units).filter((skillId) => asked.has(skillId));
 	const { candidates, seen } = await lessonPool(db, userId, course.id);
-	const items = spreadAcross(checkGroups(skills, candidates, seen), LESSON_TASKS.testOut);
+	const items = spreadAcross(reviewGroups(skills, candidates, seen), LESSON_TASKS.testOut);
 	if (items.length === 0) return { kind: 'refused', refusal: { status: 409, reason: 'empty' } };
 	const testOut: TestOutPlan = { unitId: unit.id, maxMistakes: TEST_OUT_MAX_MISTAKES };
 	return {

@@ -1,7 +1,7 @@
 import { matchUnits, type PathPassKind, type UnitSource } from '@teach/core';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { item, itemSkill, pathPass, unit, unitSkill, xpEvent } from '../schema';
+import { pathPass, unit, unitSkill, xpEvent } from '../schema';
 import { LearningError } from './learning-error';
 import { assertSkillsInCourse } from './skill';
 
@@ -240,20 +240,4 @@ export async function recordPathPasses(
 		.onConflictDoNothing()
 		.returning({ nodeKey: pathPass.nodeKey });
 	return rows.map((row) => row.nodeKey);
-}
-
-/**
- * The skills of a course that can be learned: those that are the primary skill of at least one
- * active item. The nodes of the others are in preparation.
- */
-export async function listReadySkillIds(db: Executor, courseId: string): Promise<string[]> {
-	const rows = await db
-		.selectDistinct({ skillId: itemSkill.skillId })
-		.from(itemSkill)
-		.innerJoin(item, eq(item.id, itemSkill.itemId))
-		.where(
-			and(eq(item.courseId, courseId), eq(item.status, 'active'), eq(itemSkill.role, 'primary'))
-		)
-		.orderBy(asc(itemSkill.skillId));
-	return rows.map((row) => row.skillId);
 }
