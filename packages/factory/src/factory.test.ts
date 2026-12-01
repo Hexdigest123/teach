@@ -10,7 +10,7 @@ import { createGateModels } from './models';
 import { materialHash, planUnits } from './plan';
 import { readTemplateOutput, type TemplateOutput } from './template-output';
 import { stubFactoryAdapter } from './testing';
-import { choicesFromParams, renderWith } from './variants';
+import { choicesFromParams, hintRungsOf, renderWith } from './variants';
 
 const task = (id: string, solution: string | null = 'the solution'): FactoryTask => ({
 	id,
@@ -190,7 +190,13 @@ describe('readTemplateOutput', () => {
 				targetLevel: 'apply',
 				paramSchema: { schema_version: 1, params: { A: { type: 'matrix' } } },
 				checkerSpec: { schema_version: 1, primitive: 'number_set', tolerance: 'exact' },
-				hints: { schema_version: 1, rungs: ['one', 'two'] },
+				hints: {
+					schema_version: 1,
+					rungs: [
+						{ rung: 1, text_md: 'one' },
+						{ rung: 2, text_md: 'two' }
+					]
+				},
 				distractors: {
 					items: [{ misconception: 'Diagonal entries', misconception_id: 'm1' }]
 				}
@@ -235,7 +241,13 @@ describe('readTemplateOutput', () => {
 		expect(result).toMatchObject({
 			ok: true,
 			draft: {
-				hints: { rungs: ['1', '2', '3'] },
+				hints: {
+					rungs: [
+						{ rung: 1, text_md: '1' },
+						{ rung: 2, text_md: '2' },
+						{ rung: 3, text_md: '3' }
+					]
+				},
 				expectedSeconds: 900,
 				targetLevel: 'recall',
 				checkerSpec: null
@@ -255,6 +267,17 @@ describe('readTemplateOutput', () => {
 });
 
 describe('variants helpers', () => {
+	it('reads the hints of a template in both shapes as rungs from 1', () => {
+		expect(hintRungsOf({ schema_version: 1, rungs: ['a', 'b'] })).toEqual([
+			{ rung: 1, text_md: 'a' },
+			{ rung: 2, text_md: 'b' }
+		]);
+		expect(hintRungsOf({ rungs: [{ rung: 2, text_md: 'b' }, { rung: 'x' }] })).toEqual([
+			{ rung: 2, text_md: 'b' }
+		]);
+		expect(hintRungsOf(null)).toEqual([]);
+	});
+
 	it('takes the public layout of a choice, an ordering and gaps from the parameters', () => {
 		const options = [
 			{ id: 'a', text_md: 'one' },

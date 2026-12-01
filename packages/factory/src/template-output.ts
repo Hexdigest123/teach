@@ -93,10 +93,12 @@ export function readTemplateOutput(
 		});
 	}
 
+	// The hint ladder reads `{ rung, text_md }`: the n-th hint is rung n, from 1 to 3.
 	const rungs = output.hints
 		.map((hint) => hint.trim())
 		.filter((hint) => hint !== '')
-		.slice(0, 3);
+		.slice(0, 3)
+		.map((text_md, index) => ({ rung: index + 1, text_md }));
 	const seconds = Math.round(output.expected_seconds);
 	return {
 		ok: true,

@@ -15,6 +15,17 @@ function skillValues(links: readonly SkillLink[]): Filled {
 
 type Filled = FormValues;
 
+/** Hints are `{ rung, text_md }` objects, or texts in the order of the rungs in older rows. */
+function fillHints(fields: Filled, rungs: unknown[] | undefined) {
+	(rungs ?? []).forEach((entry, index) => {
+		if (typeof entry === 'string') fields[`hint_${index + 1}`] = entry;
+		else {
+			const { rung, text_md } = (entry ?? {}) as { rung?: unknown; text_md?: unknown };
+			if (typeof rung === 'number' && typeof text_md === 'string') fields[`hint_${rung}`] = text_md;
+		}
+	});
+}
+
 function checkerFields(spec: unknown): Filled {
 	if (typeof spec !== 'object' || spec === null) return {};
 	const { primitive, ...rest } = spec as Record<string, unknown>;
@@ -64,8 +75,8 @@ export function templateForm(row: ItemTemplate, links: readonly SkillLink[]): Fi
 		fields[`distractorMisconception_${index}`] = item.misconception ?? '';
 		fields[`distractorSolver_${index}`] = item.solver ?? '';
 	});
-	const hints = row.hints as { rungs?: string[]; solution_md?: string } | null;
-	(hints?.rungs ?? []).forEach((rung, index) => (fields[`hint_${index + 1}`] = rung));
+	const hints = row.hints as { rungs?: unknown[]; solution_md?: string } | null;
+	fillHints(fields, hints?.rungs);
 	fields['solutionMd'] = hints?.solution_md ?? '';
 	fields['rubricMd'] = (row.rubric as { criteria_md?: string } | null)?.criteria_md ?? '';
 	return fields;
@@ -87,8 +98,7 @@ export function itemForm(
 		...checkerFields(row.key.checkerSpec),
 		...skillValues(links)
 	};
-	const hints = row.key.hints as { rungs?: string[] } | null;
-	(hints?.rungs ?? []).forEach((rung, index) => (fields[`hint_${index + 1}`] = rung));
+	fillHints(fields, (row.key.hints as { rungs?: unknown[] } | null)?.rungs);
 	const choices = row.choices;
 	if (choices) {
 		const listed = row.answerType === 'ordering' ? choices.pieces : choices.options;

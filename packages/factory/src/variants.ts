@@ -68,6 +68,20 @@ export function choicesFromParams(answerType: string, params: Json): ItemChoices
 	return null;
 }
 
+/**
+ * The hints of a template as the hint ladder reads them, `{ rung, text_md }` with rung 1 to 3.
+ * A template written before hints were objects holds a list of texts: the n-th is rung n.
+ */
+export function hintRungsOf(hints: unknown): { rung: number; text_md: string }[] {
+	const rungs = (hints as { rungs?: unknown } | null)?.rungs;
+	if (!Array.isArray(rungs)) return [];
+	return rungs.flatMap((entry: unknown, index) => {
+		if (typeof entry === 'string') return [{ rung: index + 1, text_md: entry }];
+		const { rung, text_md } = (entry ?? {}) as { rung?: unknown; text_md?: unknown };
+		return typeof rung === 'number' && typeof text_md === 'string' ? [{ rung, text_md }] : [];
+	});
+}
+
 /** The text of a template for one set of parameters: `{{answer}}` is the solver's answer. */
 export function renderWith(text: string, params: Json, answer: Json): string {
 	const named =
@@ -198,7 +212,7 @@ export async function generateVariants(
 				return;
 			}
 			texts.add(promptMd);
-			const rungs = (row.hints as { rungs?: unknown } | null)?.rungs;
+			const rungs = hintRungsOf(row.hints);
 			fresh.push({
 				variantKey: keyOf(draw.seed),
 				answerType: row.answerType,
@@ -210,14 +224,16 @@ export async function generateVariants(
 					row.solutionTemplateMd === null
 						? null
 						: renderWith(row.solutionTemplateMd, draw.output.params, draw.output.answer),
-				hints: Array.isArray(rungs)
-					? {
-							schema_version: 1,
-							rungs: rungs.map((rung) =>
-								renderWith(String(rung), draw.output.params, draw.output.answer)
-							)
-						}
-					: null,
+				hints:
+					rungs.length > 0
+						? {
+								schema_version: 1,
+								rungs: rungs.map(({ rung, text_md }) => ({
+									rung,
+									text_md: renderWith(text_md, draw.output.params, draw.output.answer)
+								}))
+							}
+						: null,
 				choices: choicesFromParams(row.answerType, draw.output.params),
 				expectedSeconds: row.expectedSeconds
 			});
