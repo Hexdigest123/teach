@@ -12,6 +12,8 @@ import {
 	findSessionItemAttempt,
 	findStudySession,
 	findCourse,
+	findMisconceptionLabel,
+	findExplanationInput,
 	explanationJobState,
 	listSkillStates,
 	LearningError,
@@ -223,6 +225,23 @@ function displayViewOf(display: unknown): DisplayView[] | null {
 	);
 }
 
+/** A verdict source that is a checker, not a model or the person. */
+const checkerSources = new Set(['cas', 'key', 'tests', 'lean']);
+
+/** Who found the first wrong line: a line from a model's verdict is labelled as found by AI. */
+export const firstErrorStepBy = (source: string | undefined): 'checker' | 'ai' =>
+	source === undefined || checkerSources.has(source) ? 'checker' : 'ai';
+
+/** The label of a misconception a hand-written item lists in `params.misconceptions`. */
+export function itemMisconceptionLabel(params: unknown, id: string): string | null {
+	const listed = (params as { misconceptions?: unknown } | null)?.misconceptions;
+	if (!Array.isArray(listed)) return null;
+	const found = (listed as unknown[]).find(
+		(entry) => (entry as { id?: unknown } | null)?.id === id
+	) as { label?: unknown } | undefined;
+	return typeof found?.label === 'string' ? found.label : null;
+}
+
 /**
  * What a browser may know about the verdict of an attempt. Only for an attempt with an outcome:
  * the reference solution is key material until then.
@@ -250,7 +269,15 @@ export async function verdictViewOf(
 		explanation = {
 			state: 'ready',
 			html: renderMarkdown(feedback.bodyMd, language),
-			citations: citationsOf(feedback.citations)
+			citations: citationsOf(feedback.citations),
+			misconception:
+				feedback.misconceptionId === null
+					? null
+					: ((await findMisconceptionLabel(db, feedback.misconceptionId)) ??
+						itemMisconceptionLabel(
+							(await findExplanationInput(db, attempt.id))?.item.params,
+							feedback.misconceptionId
+						))
 		};
 	} else if ((await explanationJobState(db, attempt.id)) === 'active')
 		explanation = { state: 'pending' };
@@ -261,6 +288,7 @@ export async function verdictViewOf(
 		source: source === 'cas' || source === 'key' || source === 'tests' ? source : null,
 		reason: reasonFrom(detail),
 		firstErrorStep: deciding?.firstErrorStep ?? null,
+		firstErrorStepBy: firstErrorStepBy(deciding?.source),
 		skipped: stored.skipped === true,
 		cases:
 			Array.isArray(cases) && cases.every((value) => typeof value === 'boolean') ? cases : null,

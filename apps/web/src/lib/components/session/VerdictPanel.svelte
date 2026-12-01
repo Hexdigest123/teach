@@ -211,6 +211,9 @@
 									<span class="marker">
 										<VerdictIcon name="incorrect" size={16} />
 										<span>{m.study_wrong_line({ line: index + 1 })}</span>
+										{#if verdict.firstErrorStepBy === 'ai'}
+											<span class="ai">{m.study_found_by_ai()}</span>
+										{/if}
 									</span>
 								{/if}
 								{#if line.kind === 'math'}
@@ -262,6 +265,13 @@
 						{m.study_explanation()}
 						<span class="ai">{m.study_explanation_ai()}</span>
 					</h3>
+					{#if verdict.explanation.misconception}
+						<p class="misconception">
+							<span class="label">{m.study_misconception()}</span>
+							<span>{verdict.explanation.misconception}</span>
+							<span class="ai">{m.study_found_by_ai()}</span>
+						</p>
+					{/if}
 					<RenderedContent html={verdict.explanation.html} {lang} />
 					{#if courseId}
 						<Citations {courseId} citations={verdict.explanation.citations} {lang} />
@@ -398,6 +408,17 @@
 		padding: 0.75rem 1rem;
 		border: 2px dashed var(--line-strong);
 		border-radius: var(--radius-control);
+	}
+
+	.misconception {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem 0.5rem;
+	}
+
+	.misconception .ai {
+		margin-inline-start: 0;
 	}
 
 	.ai {

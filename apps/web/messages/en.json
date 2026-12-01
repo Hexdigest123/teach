@@ -1057,6 +1057,8 @@
 	"study_loading": "Loading the task",
 	"study_gap_choose": "Choose",
 	"study_explanation_ai": "Written by AI",
+	"study_found_by_ai": "Found by AI",
+	"study_misconception": "Likely misconception",
 	"game_greeting_minutes_one": "1 minute today.",
 	"game_greeting_minutes_other": "{minutes} minutes today.",
 	"game_greeting_skills_one": "1 skill comes back.",

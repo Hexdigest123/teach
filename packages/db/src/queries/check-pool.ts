@@ -1,7 +1,7 @@
 import type { TemplatePurpose } from '@teach/core';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { item, itemSkill, itemTemplate } from '../schema';
+import { item, itemSkill, itemTemplate, misconception } from '../schema';
 
 export interface PoolItemRow {
 	itemId: string;
@@ -40,4 +40,17 @@ export async function listActiveItemsWithPurpose(
 			and(eq(item.courseId, courseId), eq(item.status, 'active'), ne(item.answerType, 'proof'))
 		)
 		.orderBy(asc(item.createdAt), asc(item.id));
+}
+
+/** The label of a misconception of the catalogue, for the feedback that matched it; undefined when there is none. */
+export async function findMisconceptionLabel(
+	db: Executor,
+	id: string
+): Promise<string | undefined> {
+	const [row] = await db
+		.select({ label: misconception.label })
+		.from(misconception)
+		.where(eq(misconception.id, id))
+		.limit(1);
+	return row?.label;
 }

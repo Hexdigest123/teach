@@ -1057,6 +1057,8 @@
 	"study_loading": "Die Aufgabe wird geladen",
 	"study_gap_choose": "Wählen",
 	"study_explanation_ai": "Von KI geschrieben",
+	"study_found_by_ai": "Von KI ermittelt",
+	"study_misconception": "Vermutete Fehlvorstellung",
 	"game_greeting_minutes_one": "Heute 1 Minute.",
 	"game_greeting_minutes_other": "Heute {minutes} Minuten.",
 	"game_greeting_skills_one": "1 Skill kommt wieder.",

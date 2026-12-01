@@ -37,6 +37,8 @@ export interface VerdictView {
 	reason: string | null;
 	/** The line of a derivation that is the first wrong one, counted from 1. */
 	firstErrorStep: number | null;
+	/** Who found that line: the checker, or a model (then the panel labels it as found by AI). */
+	firstErrorStepBy?: 'checker' | 'ai';
 	skipped: boolean;
 	/** The cases of a code check that passed and failed, without their inputs or outputs. */
 	cases: boolean[] | null;
@@ -52,7 +54,15 @@ export interface VerdictView {
 	next?: NextView | null;
 	/** The explanation arrives from its own job: absent, expected, or here. */
 	explanation:
-		{ state: 'pending' } | { state: 'ready'; html: SafeHtml; citations: CitationView[] } | null;
+		| { state: 'pending' }
+		| {
+				state: 'ready';
+				html: SafeHtml;
+				citations: CitationView[];
+				/** The misconception the explainer matched, a model's choice; null for "no match". */
+				misconception?: string | null;
+		  }
+		| null;
 }
 
 /** After a check: practice on the skill follows, it returns in so many days, or in a later session. */
