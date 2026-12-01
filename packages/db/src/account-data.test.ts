@@ -21,6 +21,7 @@ import { insertAttemptAsset } from './queries/attempt-asset';
 import { createCourseWithOwner, addCourseMember } from './queries/course-member';
 import { rebuildGame } from './queries/game';
 import { createItem } from './queries/item';
+import { recordExposure } from './queries/item-exposure';
 import { createItemTemplate } from './queries/item-template';
 import { createMockExam, createSitting, saveSittingAnswer } from './queries/mock';
 import { rebuildSkillStates } from './queries/skill-state';
@@ -274,6 +275,13 @@ describe('account data of a person: export and deletion', () => {
 			.insert(schema.badgeAward)
 			.values({ userId: subject.id, badge: 'steady', evidence: { schema_version: 1 } })
 			.onConflictDoNothing();
+
+		await recordExposure(db, {
+			userId: subject.id,
+			courseId: own.id,
+			itemId: items[0]!.id,
+			kind: 'worked_example'
+		});
 
 		const photoKey = `users/${subject.id}/attempts/${first.id}/0.jpg`;
 		await insertAttemptAsset(db, {

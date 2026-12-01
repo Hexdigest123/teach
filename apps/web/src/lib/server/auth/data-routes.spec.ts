@@ -632,6 +632,19 @@ const dataRoutes: Record<string, Record<string, Row>> = {
 			proof: introduceProof
 		}
 	},
+	'courses/[id]/introduce/explain/+server.ts': {
+		POST: {
+			access: 'own',
+			identifier: 'the ids of a course and of a session, and a step of the example in front',
+			proof: [
+				{ spec: '../diagnose/introduce.spec.ts', test: 'refuses everybody who is not a member' },
+				{
+					spec: '../diagnose/introduce.spec.ts',
+					test: 'cuts the completion step from a worked example, asks why each step holds, and counts a read example as seen'
+				}
+			]
+		}
+	},
 	'events/+server.ts': {
 		GET: {
 			access: 'own',
@@ -1522,6 +1535,7 @@ describe('the data routes of the app', () => {
 			'courses/[id]/introduce/+page.server.ts: load',
 			'courses/[id]/introduce/advance/+server.ts: POST',
 			'courses/[id]/introduce/answer/+server.ts: POST',
+			'courses/[id]/introduce/explain/+server.ts: POST',
 			'courses/[id]/members/+page.server.ts: actions.invite',
 			'courses/[id]/members/+page.server.ts: actions.leave',
 			'courses/[id]/members/+page.server.ts: actions.remove',

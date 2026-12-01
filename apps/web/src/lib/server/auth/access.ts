@@ -53,6 +53,7 @@ export const routeAccess = {
 	'/courses/[id]/introduce': 'user',
 	'/courses/[id]/introduce/answer': 'user',
 	'/courses/[id]/introduce/advance': 'user',
+	'/courses/[id]/introduce/explain': 'user',
 	// The photo of a handwritten answer: its own captures only, each route asks for a member of the course.
 	'/courses/[id]/study/photo': 'user',
 	'/courses/[id]/study/photo/upload': 'user',

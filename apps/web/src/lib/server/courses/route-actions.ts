@@ -42,6 +42,7 @@ export const courseRouteActions: Readonly<Record<string, CourseAction>> = {
 	'/courses/[id]/introduce': 'study',
 	'/courses/[id]/introduce/answer': 'study',
 	'/courses/[id]/introduce/advance': 'study',
+	'/courses/[id]/introduce/explain': 'study',
 	'/courses/[id]/mock': 'study',
 	'/courses/[id]/mock/[examId]': 'study',
 	'/courses/[id]/mock/[examId]/answer': 'study',

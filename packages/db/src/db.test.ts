@@ -67,6 +67,7 @@ describe('migrations', () => {
 			'game_state',
 			'invitation',
 			'item',
+			'item_exposure',
 			'item_flag',
 			'item_skill',
 			'item_template',
