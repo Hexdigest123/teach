@@ -18,6 +18,7 @@
 	import Mascot from '../mascot/Mascot.svelte';
 	import Skeleton from '../Skeleton.svelte';
 	import AnswerForm from './AnswerForm.svelte';
+	import DiagnoseReview from './DiagnoseReview.svelte';
 	import ModeHeader from './ModeHeader.svelte';
 	import ResultShape from './ResultShape.svelte';
 
@@ -30,7 +31,7 @@
 	let { data, failed = false }: Props = $props();
 
 	let leaving = $state(false);
-	let busy = $state<'start' | 'skip' | 'stop' | 'confirm' | null>(null);
+	let busy = $state<'start' | 'skip' | 'stop' | 'confirm' | 'reviewed' | null>(null);
 	const loadingNext = $derived(navigating.to !== null);
 	const courseHref = $derived(resolve('/courses/[id]', { id: data.course.id }));
 
@@ -80,7 +81,8 @@
 <!--
 	@component
 	The placement. The start has the one large mascot of a study flow; a question is the session
-	player with "I don't know" next to submit and no verdict; the result is flat: three groups
+	player with "I don't know" next to submit and no verdict; at the end, where the policy asks for
+	it, the answered questions come back with their solutions; the result is flat: three groups
 	drawn as node shapes, and no score.
 -->
 <div class="screen">
@@ -171,6 +173,17 @@
 					<Icon name="loading" size="xl" />
 				{/snippet}
 			</EmptyState>
+		{:else if data.state === 'review'}
+			<h1 class="text-display">{m.diagnose_review_title()}</h1>
+			{#if failed}<Alert tone="error">{m.diagnose_failed()}</Alert>{/if}
+			<DiagnoseReview entries={data.entries} lang={data.course.locale} />
+			<div class="actions result-actions">
+				<form method="POST" action="?/reviewed" use:enhance={run('reviewed')}>
+					<Button type="submit" loading={busy === 'reviewed'} icon="arrow-right">
+						{m.diagnose_review_continue()}
+					</Button>
+				</form>
+			</div>
 		{:else}
 			<h1 class="text-display">{m.diagnose_result_title()}</h1>
 			<p class="count">{m.diagnose_result_count({ count: data.probes })}</p>

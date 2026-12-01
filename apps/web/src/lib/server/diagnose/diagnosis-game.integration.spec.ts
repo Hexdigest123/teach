@@ -107,7 +107,8 @@ describe('a finished diagnosis in the game tables and the recompute job', () => 
 			});
 			page = await loadDiagnosePage(deps, learner, courseId);
 		}
-		expect(page.state).toBe('result');
+		// The diagnosis is over; policy version 2 shows the answers with solutions before the result.
+		expect(page.state).toBe('review');
 
 		// The XP is in the game tables, from the milestone of the placement.
 		const live = await snapshot(db, learner.id);

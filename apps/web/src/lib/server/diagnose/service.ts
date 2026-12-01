@@ -43,11 +43,17 @@ import { loadPolicyParams } from './policy.ts';
 import { countSessionInGame } from '../game/count.ts';
 import { memberMayDo } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
-import { parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
+import { parseAnswerBody, taskOf, verdictViewOf, type StudyDeps } from '../study/service.ts';
 import { ownedSession, storeAnswer } from './answer.ts';
 import { buildPools, confirmationItem } from './pools.ts';
-import type { ContentLanguage } from '../markdown.ts';
-import type { DiagnoseCourse, DiagnosePage, ProbeSaved, ResultSkill } from '#lib/diagnose/types.ts';
+import { renderMarkdown, type ContentLanguage } from '../markdown.ts';
+import type {
+	DiagnoseCourse,
+	DiagnosePage,
+	ProbeSaved,
+	ResultSkill,
+	ReviewEntry
+} from '#lib/diagnose/types.ts';
 
 export interface DiagnoseDeps extends StudyDeps {
 	/** The `requires` edges of the course; the approved ones in the database by default. */
@@ -88,6 +94,8 @@ interface DiagnosisPlan {
 	misconceptions?: NamedMisconception[];
 	/** Planned when the diagnosis settles; absent before, and under a policy without them. */
 	validation?: ValidationEntry[];
+	/** The learner went through the answered probes with their solutions (`review_at_end`). */
+	reviewed?: boolean;
 }
 
 /** Everything about a course that the diagnosis reads, in one place. */
@@ -369,7 +377,7 @@ export async function loadDiagnosePage(
 	}
 
 	const attempts = await listSessionAttempts(db, latest.id);
-	if (latest.endedAt !== null) return resultPage(deps, user!, context, latest, attempts);
+	if (latest.endedAt !== null) return endPage(deps, user!, context, latest, attempts);
 
 	const step = await stepOf(db, context, latest, attempts);
 	if (step.kind === 'waiting') {
@@ -385,7 +393,7 @@ export async function loadDiagnosePage(
 	if (step.kind === 'finish') {
 		await finish(deps, user!, context, latest, attempts, step.stop);
 		const ended = (await findStudySession(db, latest.id)) ?? latest;
-		return resultPage(deps, user!, context, ended, attempts);
+		return endPage(deps, user!, context, ended, attempts);
 	}
 	const item = await findServerItem(db, step.itemId);
 	if (!item) error(404, 'Not found');
@@ -397,6 +405,42 @@ export async function loadDiagnosePage(
 		max: Math.max(step.max, attempts.length + 1),
 		current: taskOf(item, attempts.length + 1, language(context.course), null)
 	};
+}
+
+/**
+ * What an ended diagnosis shows: under `review_at_end`, first every answered probe with the
+ * learner's answer and the reference solution, until the learner moves on; then the result.
+ */
+async function endPage(
+	deps: DiagnoseDeps,
+	user: { id: string },
+	context: Context,
+	session: StudySession,
+	attempts: readonly Attempt[]
+): Promise<DiagnosePage> {
+	if (!context.options.reviewAtEnd || planOf(session).reviewed === true) {
+		return resultPage(deps, user, context, session, attempts);
+	}
+	const lang = language(context.course);
+	const entries: ReviewEntry[] = [];
+	for (const [index, attempt] of attempts.entries()) {
+		const item = await findServerItem(deps.db, attempt.itemId);
+		if (!item) continue;
+		const verdict = await verdictViewOf(deps.db, attempt, item, lang);
+		const skillId = context.itemSkill.get(attempt.itemId);
+		entries.push({
+			attemptId: attempt.id,
+			position: index + 1,
+			skill: context.skills.get(skillId ?? '')?.name ?? '',
+			// Gaps are written into the prompt as [[id]]; here they are blanks.
+			promptHtml: renderMarkdown(item.promptMd.replace(/\[\[[^\]]*\]\]/g, '\\_\\_\\_'), lang),
+			skipped: verdict.skipped,
+			display: verdict.display,
+			outcome: attempt.outcome === 'pending' ? null : verdict.outcome,
+			referenceHtml: verdict.referenceHtml
+		});
+	}
+	return { state: 'review', course: context.course, entries };
 }
 
 async function resultPage(
@@ -496,6 +540,18 @@ export async function skipDiagnosis(deps: DiagnoseDeps, user: User, courseId: st
 		plan: { schema_version: 1, skipped: true }
 	});
 	await endStudySession(db, session.id, { finished: false });
+}
+
+/** The person has gone through the answered probes: the result comes next. */
+export async function finishReview(deps: DiagnoseDeps, user: User, courseId: string) {
+	const { db } = deps;
+	const course = await studiedCourse(db, user, courseId);
+	const latest = await findLatestSessionOfMode(db, user!.id, course.id, 'diagnose');
+	if (!latest || latest.endedAt === null || planOf(latest).skipped === true) {
+		error(409, 'There is no diagnosis to review');
+	}
+	const plan: DiagnosisPlan = { ...planOf(latest), reviewed: true };
+	await setSessionPlan(db, latest.id, plan as never);
 }
 
 /** The person stops: what was answered is the result; untested skills stay untested. */

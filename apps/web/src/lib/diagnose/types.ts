@@ -1,5 +1,5 @@
 import type { IntroStepKind } from '@teach/core';
-import type { CurrentTask, AttemptState } from '#lib/study/types.ts';
+import type { CurrentTask, AttemptState, DisplayView, VerdictView } from '#lib/study/types.ts';
 import type { SafeHtml } from '#lib/safe-html.ts';
 
 export interface DiagnoseCourse {
@@ -22,6 +22,22 @@ export interface ResultSkill {
 	misconceptionNames: string[];
 	/** Answered wrongly too few times to count as not known for certain. */
 	uncertain: boolean;
+}
+
+/** An answered probe, shown again with the reference solution when the diagnosis ends. */
+export interface ReviewEntry {
+	attemptId: string;
+	position: number;
+	/** The name of the skill, now that the diagnosis is over. */
+	skill: string;
+	promptHtml: SafeHtml;
+	/** "I don't know". */
+	skipped: boolean;
+	/** What the learner entered. */
+	display: DisplayView[] | null;
+	/** Null while the check of the answer is still running. */
+	outcome: VerdictView['outcome'] | null;
+	referenceHtml: SafeHtml | null;
 }
 
 export type DiagnosePage =
@@ -52,6 +68,12 @@ export type DiagnosePage =
 			answered: number;
 			max: number;
 			attemptId: string;
+	  }
+	| {
+			/** Under `review_at_end`: the answered probes with their solutions, before the result. */
+			state: 'review';
+			course: DiagnoseCourse;
+			entries: ReviewEntry[];
 	  }
 	| {
 			state: 'result';

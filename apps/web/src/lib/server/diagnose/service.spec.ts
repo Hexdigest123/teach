@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rawAnswer } from '../study/raw-answers.ts';
 import { loadStudyPage, submitAnswer } from '../study/service.ts';
 import {
+	finishReview,
 	loadDiagnosePage,
 	skipDiagnosis,
 	startConfirmation,
@@ -312,6 +313,13 @@ describe('skipping, stopping and resuming', () => {
 			skipped: true
 		});
 		await stopDiagnosis(deps, owner, courseId);
+		// Policy version 2 shows the answered probe with its solution before the result.
+		const review = await loadDiagnosePage(deps, owner, courseId);
+		if (review.state !== 'review') throw new Error(`expected the review, got ${review.state}`);
+		expect(review.entries).toHaveLength(1);
+		expect(review.entries[0]).toMatchObject({ position: 1, skipped: true });
+		expect(review.entries[0].referenceHtml).not.toBeNull();
+		await finishReview(deps, owner, courseId);
 		const page = await loadDiagnosePage(deps, owner, courseId);
 		if (page.state !== 'result') throw new Error('expected the result');
 		expect(page.probes).toBe(1);
@@ -370,6 +378,7 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 	let courseId: string;
 	let itemIds: string[];
 	let skillIds: Record<string, string>;
+	let stranger: { id: string };
 	const idOf = (key: string) => itemIds[m2Items.findIndex((entry) => entry.key === key)];
 	const keyOf = (itemId: string) => m2Items[itemIds.indexOf(itemId)];
 	const chain = () => [
@@ -384,6 +393,10 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 			.insert(schema.user)
 			.values({ name: 'Owner', email: 'owner@example.org' })
 			.returning();
+		[stranger] = await db
+			.insert(schema.user)
+			.values({ name: 'Stranger', email: 'stranger@example.org' })
+			.returning();
 		const seeded = await seedM2Course(db, owner.id);
 		courseId = seeded.course.id;
 		itemIds = seeded.itemIds;
@@ -395,14 +408,14 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 			.insert(schema.misconception)
 			.values({ skillId: skillIds.matrices, label: 'Symmetric means invertible' })
 			.returning();
-		await db.$client.query(
-			`update item set created_at = '2000-01-01', choices = jsonb_set(choices, '{options,1,misconception_id}', to_jsonb($2::text)) where id = $1`,
-			[idOf('choice-invertible'), named.id]
+		// Both ids come from the database; no outside text is put into the statements.
+		await db.execute(
+			`update item set created_at = '2000-01-01',
+				choices = jsonb_set(choices, '{options,1,misconception_id}', '"${named.id}"')
+				where id = '${idOf('choice-invertible')}'`
 		);
 		// A held-out task is never a probe nor a confirmation.
-		await db.$client.query('update item set heldout = true where id = $1', [
-			idOf('function-derivative')
-		]);
+		await db.execute(`update item set heldout = true where id = '${idOf('function-derivative')}'`);
 		deps = {
 			db,
 			check: { verifier },
@@ -436,6 +449,17 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 			expect(await submitProbe(deps, owner, courseId, body)).toEqual({ saved: true });
 			page = await loadDiagnosePage(deps, owner, courseId);
 		}
+		// Every answered probe comes back with the answer and the reference solution.
+		if (page.state !== 'review') throw new Error(`expected the review, got ${page.state}`);
+		expect(page.entries.map((entry) => entry.position)).toEqual(asked.map((_, i) => i + 1));
+		const python = page.entries.find((entry) => entry.skill === 'Python functions');
+		expect(python).toMatchObject({ skipped: true, outcome: 'incorrect' });
+		const first = page.entries[0];
+		expect(first.display?.length).toBeGreaterThan(0);
+		for (const entry of page.entries) expect(entry.referenceHtml).not.toBeNull();
+		expect(await status(finishReview(deps, stranger, courseId))).toBe(404);
+		await finishReview(deps, owner, courseId);
+		page = await loadDiagnosePage(deps, owner, courseId);
 		if (page.state !== 'result') throw new Error(`expected the result, got ${page.state}`);
 
 		// Sets was answered wrongly without confidence: probed again with another task.
@@ -482,7 +506,7 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 
 		// The confirmation asks neither a probe of the diagnosis nor a held-out or old exam task.
 		const check = await startConfirmation(deps, owner, courseId);
-		const planned = (check.plan as { itemIds: string[] }).itemIds;
+		const planned = (check.plan as unknown as { itemIds: string[] }).itemIds;
 		expect(planned).toHaveLength(2);
 		for (const itemId of planned) {
 			expect(attempts.map((attempt) => attempt.itemId)).not.toContain(itemId);

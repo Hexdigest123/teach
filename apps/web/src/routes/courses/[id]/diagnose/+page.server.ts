@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { requireUser } from '#lib/server/auth/guard.ts';
 import {
+	finishReview,
 	loadDiagnosePage,
 	skipDiagnosis,
 	startConfirmation,
@@ -32,6 +33,12 @@ export const actions: Actions = {
 	stop: async (event) => {
 		const user = requireUser(event);
 		await stopDiagnosis(getStudyDeps(), user, event.params.id);
+		return { ok: true };
+	},
+	/** The answered probes were gone through: the result comes next. */
+	reviewed: async (event) => {
+		const user = requireUser(event);
+		await finishReview(getStudyDeps(), user, event.params.id);
 		return { ok: true };
 	},
 	/** The confirmation check: an ordinary check session over the provisional skills. */
