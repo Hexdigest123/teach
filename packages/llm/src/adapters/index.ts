@@ -17,7 +17,12 @@ export interface AdapterSettings {
 	timeoutMs?: number;
 }
 
-export const defaultTimeoutMs = 120_000;
+/**
+ * A call that does not stream gets its headers only once the whole answer is written, and a
+ * reasoning model can think for minutes before a long JSON answer: two minutes cut off Mistral
+ * Large 4 drafting the skills of a real course.
+ */
+export const defaultTimeoutMs = 600_000;
 
 /** Builds the adapter of a provider kind. An OpenAI-compatible provider needs a base URL. */
 export function createAdapter(settings: AdapterSettings): ProviderAdapter {
