@@ -6,4 +6,5 @@ export default `The checker. "checker_primitive" names one primitive of the fixe
 - choice: choice. The generator must return a parameter "options": a list of {"id", "text_md"}, made with choice_options; the solver answers with the id (or the list of ids) of the right option.
 - ordering: ordering. A parameter "pieces": a list of {"id", "text_md"}; the answer is the list of ids in the right order.
 - gaps: gaps. A parameter "gaps": a list of {"id", "options": [{"id", "text_md"}]}; the answer is one id per gap.
+For choice, ordering and gaps the options, pieces and gaps are parameters of the generator only: "checker_options_json" for them is {} or {"partial": "proportional"} and never repeats them.
 Pick the primitive that decides the task by a property where many answers are right: an eigenvector is correct when it satisfies the equation, not when it equals one stored vector. Exact primitives need exact answers (integers, Fraction, sympy rationals), not floats.`;

@@ -9,7 +9,7 @@ import output from './06-output';
 
 export const factoryTemplate = definePrompt({
 	id: 'factory.template',
-	version: 2,
+	version: 3,
 	role: 'author',
 	fragments: [role, parts, checkers, purposes, distractors, output, untrustedDataRule],
 	output: z.object({

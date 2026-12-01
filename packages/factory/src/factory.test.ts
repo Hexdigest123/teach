@@ -258,6 +258,27 @@ describe('readTemplateOutput', () => {
 		});
 	});
 
+	it('drops the parameters of a choice, ordering or gaps task that a model repeats as checker options', () => {
+		const spec = (primitive: string, options: object) =>
+			read(
+				output({
+					answer_type: primitive,
+					checker_primitive: primitive,
+					checker_options_json: JSON.stringify(options)
+				})
+			);
+		expect(
+			spec('choice', { options: { $param: 'options' }, multi: true, partial: 'none' })
+		).toMatchObject({
+			draft: { checkerSpec: { schema_version: 1, primitive: 'choice', partial: 'none' } }
+		});
+		expect(spec('gaps', { gaps: { $param: 'gaps' } })).toMatchObject({
+			draft: { checkerSpec: { schema_version: 1, primitive: 'gaps' } }
+		});
+		const choice = spec('choice', { options: [] });
+		expect(choice.ok && choice.draft.checkerSpec).not.toHaveProperty('options');
+	});
+
 	it('refuses what the database cannot hold and a code task', () => {
 		expect(read(output({ answer_type: 'essay' }))).toMatchObject({ ok: false });
 		expect(read(output({ answer_type: 'code' }))).toMatchObject({

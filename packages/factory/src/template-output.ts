@@ -54,6 +54,13 @@ export type ReadResult = { ok: true; draft: DraftTemplate } | { ok: false; reaso
 /** Answer types that ask to decide or arrange rather than to compute. */
 const choosingTypes: readonly AnswerType[] = ['choice', 'gaps', 'ordering'];
 
+/** For each primitive that has them, the generator parameters that hold what the learner picks from. */
+const listParameters: Readonly<Record<string, readonly string[]>> = {
+	choice: ['options', 'multi', 'multiple'],
+	ordering: ['pieces'],
+	gaps: ['gaps']
+};
+
 /**
  * The kind of the tasks of a template: what the model said when it is one of the two, else the
  * kind of the skill when that is one of them, else conceptual for choosing tasks and procedural
@@ -98,12 +105,14 @@ export function readTemplateOutput(
 	let checkerSpec: CheckerSpec | null = null;
 	try {
 		const options: unknown = JSON.parse(output.checker_options_json.trim() || '{}');
-		if (typeof options === 'object' && options !== null && !Array.isArray(options))
-			checkerSpec = {
-				...(options as Record<string, unknown>),
-				schema_version: 1,
-				primitive: output.checker_primitive
-			};
+		if (typeof options === 'object' && options !== null && !Array.isArray(options)) {
+			const kept = { ...(options as Record<string, unknown>) };
+			// The options, pieces and gaps of these tasks are parameters of the generator. Models
+			// repeat them among the checker's options, where the checker has no use for them and
+			// its schema refuses the whole template.
+			for (const key of listParameters[output.checker_primitive] ?? []) delete kept[key];
+			checkerSpec = { ...kept, schema_version: 1, primitive: output.checker_primitive };
+		}
 	} catch {
 		// The gates report a missing checker.
 	}
