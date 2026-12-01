@@ -305,7 +305,7 @@ describe('compose.prod.yaml', () => {
 	};
 	interface Service {
 		image?: string;
-		ports?: { published?: string; target: number }[];
+		ports?: { host_ip?: string; published?: string; target: number }[];
 		healthcheck?: { test: string[] };
 		networks?: Record<string, unknown>;
 		runtime?: string;
@@ -341,16 +341,16 @@ describe('compose.prod.yaml', () => {
 	});
 
 	it.skipIf(!dockerAvailable)(
-		'has the services of docs/13, and publishes the ports of Caddy only',
+		'has the services of docs/13, and publishes web on the loopback address only',
 		() => {
 			const { services } = JSON.parse(config().out) as Config;
 			expect(Object.keys(services).sort()).toEqual(
-				['caddy', 'postgres', 'redis', 'runner', 'verifier', 'web', 'worker'].sort()
+				['postgres', 'redis', 'runner', 'verifier', 'web', 'worker'].sort()
 			);
 			const published = Object.entries(services).flatMap(([name, service]) =>
-				(service.ports ?? []).map((port) => `${name}:${port.published}`)
+				(service.ports ?? []).map((port) => `${name}:${port.host_ip}:${port.published}`)
 			);
-			expect(published.sort()).toEqual(['caddy:443', 'caddy:443', 'caddy:80']);
+			expect(published).toEqual(['web:127.0.0.1:3000']);
 		}
 	);
 
@@ -380,8 +380,7 @@ describe('compose.prod.yaml', () => {
 			const { services, networks } = JSON.parse(config().out) as Config;
 			const on = (name: string) => Object.keys(services[name]?.networks ?? {}).sort();
 			expect(networks.sandbox?.internal).toBe(true);
-			expect(on('caddy')).toEqual(['edge']);
-			expect(on('web')).toEqual(['data', 'edge', 'sandbox']);
+			expect(on('web')).toEqual(['data', 'sandbox']);
 			expect(on('worker')).toEqual(['data', 'sandbox']);
 			expect(on('postgres')).toEqual(['data']);
 			expect(on('redis')).toEqual(['data']);
@@ -424,22 +423,4 @@ describe('compose.prod.yaml', () => {
 			expect(services.web?.environment?.NODE_ENV).toBe('production');
 		}
 	);
-});
-
-describe('deploy/Caddyfile', () => {
-	const caddyfile = readFileSync(join(deploy, 'Caddyfile'), 'utf8');
-
-	it('takes the domain from the environment and writes none', () => {
-		expect(caddyfile).toContain('{$SITE_ADDRESS} {');
-		expect(caddyfile).toContain('email {$ACME_EMAIL}');
-		expect(caddyfile).not.toMatch(/\b[a-z0-9-]+\.(org|com|de|net|dev|eu)\b/i);
-	});
-
-	it('replaces the address header, adds HSTS and nosniff, and limits the body', () => {
-		expect(caddyfile).toContain('header_up X-Forwarded-For {remote_host}');
-		expect(caddyfile).toContain('Strict-Transport-Security');
-		expect(caddyfile).toContain('X-Content-Type-Options nosniff');
-		expect(caddyfile).toContain('max_size {$UPLOAD_MAX_MB}MB');
-		expect(caddyfile).toContain('reverse_proxy web:3000');
-	});
 });

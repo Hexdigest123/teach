@@ -4,8 +4,9 @@
 #   deploy/init-secrets.sh                                 # makes ./secrets
 #   docker compose --env-file .env.production -f compose.prod.yaml up -d --build --wait
 #
-# Only Caddy publishes ports. Nothing here is a development default: every secret is a file under
-# ./secrets, read through <NAME>_FILE (deploy/entrypoint.sh), and every image has a version.
+# Only web publishes a port, on the loopback address of the host (WEB_ADDRESS), for the reverse proxy
+# that runs on the host and terminates TLS. Nothing here is a development default: every secret is a
+# file under ./secrets, read through <NAME>_FILE (deploy/entrypoint.sh), and every image has a version.
 name: teach-prod
 
 x-logging: &logging
@@ -47,34 +48,6 @@ x-app-environment: &app-environment
   STORAGE_DIR: /data/storage
 
 services:
-  caddy:
-    image: caddy:2.10-alpine
-    restart: unless-stopped
-    logging: *logging
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
-    environment:
-      SITE_ADDRESS: ${DOMAIN:?set DOMAIN in .env.production}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.production}
-      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-220}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    networks: [edge]
-    depends_on:
-      web:
-        condition: service_healthy
-    mem_limit: 256m
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2019/config/']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
   web:
     <<: *hardened
     build:
@@ -85,7 +58,7 @@ services:
       <<: *app-environment
       HEALTH_TOKEN_FILE: /run/secrets/health_token
       BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
-      # The largest request body the server takes. Caddy limits it as well (UPLOAD_MAX_MB).
+      # The largest request body the server takes. The reverse proxy must allow at least as much.
       BODY_SIZE_LIMIT: ${UPLOAD_MAX_MB:-220}M
     secrets:
       - database_url
@@ -101,7 +74,11 @@ services:
       - ${BACKUP_PATH:-/var/backups/teach}:/backups
     # Docker's default is 10 seconds; the server cuts idle connections after SHUTDOWN_TIMEOUT (8).
     stop_grace_period: 15s
-    networks: [edge, data, sandbox]
+    # Loopback only: the server takes the client address from X-Forwarded-For (XFF_DEPTH=1 in
+    # deploy/Dockerfile.web), which is safe only when every request comes through the reverse proxy.
+    ports:
+      - '${WEB_ADDRESS:-127.0.0.1:3000}:3000'
+    networks: [data, sandbox]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -275,8 +252,6 @@ services:
       retries: 12
 
 networks:
-  # Caddy and web. Caddy publishes the ports; web is reachable from here and from nowhere else.
-  edge: {}
   # The application and its stores. Outbound access is needed for the model providers and for mail.
   data: {}
   # Web, worker, verifier and runner. No route out: containers on it cannot reach the internet.
@@ -284,8 +259,6 @@ networks:
     internal: true
 
 volumes:
-  caddy-data:
-  caddy-config:
   postgres-data:
   redis-data:
   storage:
