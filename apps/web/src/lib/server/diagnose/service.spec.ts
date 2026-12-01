@@ -478,10 +478,7 @@ describe('the diagnosis under policy version 2 (integration)', () => {
 
 		expect(page.probes).toBe(asked.length - 1);
 		const byName = (list: { name: string }[]) => list.map((skill) => skill.name).sort();
-		expect(byName(page.known)).toEqual([
-			'Algebra and derivatives',
-			'Arithmetic and probability'
-		]);
+		expect(byName(page.known)).toEqual(['Algebra and derivatives', 'Arithmetic and probability']);
 		const matrices = page.notKnown.find((skill) => skill.name.startsWith('Matrices'));
 		expect(matrices?.misconceptionNames).toEqual(['Symmetric means invertible']);
 		expect(page.notKnown.find((skill) => skill.name === 'Solution sets')?.uncertain).toBe(false);

@@ -226,7 +226,8 @@ async function namedMisconceptions(
 		const stored = attempt.answer as { skipped?: unknown; value?: unknown };
 		if (skillId === undefined || stored.skipped === true) continue;
 		if (attempt.outcome !== 'incorrect' && attempt.outcome !== 'partial') continue;
-		if (attempt.confidence === null || attempt.confidence < context.options.highConfidence) continue;
+		if (attempt.confidence === null || attempt.confidence < context.options.highConfidence)
+			continue;
 		const item = await findServerItem(db, attempt.itemId);
 		for (const id of chosenMisconceptions(item?.choices ?? null, stored.value)) {
 			named.push({ attempt_id: attempt.id, skill_id: skillId, misconception_id: id });
@@ -469,14 +470,7 @@ async function resultPage(
 	const inferred = new Set(summary.inferred);
 	const misconceptions = new Set(summary.misconceptions);
 	const uncertain = new Set(summary.uncertain);
-	const targets = await confirmationTargets(
-		deps,
-		user,
-		context,
-		attempts,
-		summary.known,
-		fragile
-	);
+	const targets = await confirmationTargets(deps, user, context, attempts, summary.known, fragile);
 	return {
 		state: 'result',
 		course: context.course,

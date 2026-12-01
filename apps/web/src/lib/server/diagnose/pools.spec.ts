@@ -68,9 +68,7 @@ describe('the task of a confirmation check', () => {
 		];
 		expect(confirmationItem(uses, 's1', new Set(), new Set(['probe']))).toBe('fresh');
 		expect(confirmationItem(uses, 's1', new Set(['fresh']), new Set(['probe']))).toBe('fresh');
-		expect(
-			confirmationItem(uses.slice(0, 4), 's1', new Set(), new Set(['probe']))
-		).toBeUndefined();
+		expect(confirmationItem(uses.slice(0, 4), 's1', new Set(), new Set(['probe']))).toBeUndefined();
 	});
 
 	it('prefers a task the learner has not seen', () => {
