@@ -316,24 +316,38 @@
 
 <Notices {notice} reveal class="mt-4" />
 
-<dl class="mt-4 flex flex-wrap gap-x-8 gap-y-2" aria-label={m.admin_slots_keys_label()}>
-	<div class="flex items-center gap-2">
-		<dt>{m.admin_slots_key_mistral()}</dt>
-		<dd>
-			<Chip tone={data.keys.mistral ? 'correct' : 'danger'}>
-				{data.keys.mistral ? m.admin_slots_key_set() : m.admin_slots_key_not_set()}
-			</Chip>
-		</dd>
-	</div>
-	<div class="flex items-center gap-2">
-		<dt>{m.admin_slots_key_anthropic()}</dt>
-		<dd>
-			<Chip tone={data.keys.anthropic ? 'correct' : 'neutral'}>
-				{data.keys.anthropic ? m.admin_slots_key_set() : m.admin_slots_key_optional()}
-			</Chip>
-		</dd>
-	</div>
-</dl>
+<div class="mt-4 flex flex-wrap gap-x-8 gap-y-2">
+	<dl class="flex flex-wrap gap-x-8 gap-y-2" aria-label={m.admin_slots_keys_label()}>
+		<div class="flex items-center gap-2">
+			<dt>{m.admin_slots_key_mistral()}</dt>
+			<dd>
+				<Chip tone={data.keys.mistral ? 'correct' : 'danger'}>
+					{data.keys.mistral ? m.admin_slots_key_set() : m.admin_slots_key_not_set()}
+				</Chip>
+			</dd>
+		</div>
+		<div class="flex items-center gap-2">
+			<dt>{m.admin_slots_key_anthropic()}</dt>
+			<dd>
+				<Chip tone={data.keys.anthropic ? 'correct' : 'neutral'}>
+					{data.keys.anthropic ? m.admin_slots_key_set() : m.admin_slots_key_optional()}
+				</Chip>
+			</dd>
+		</div>
+	</dl>
+	<dl class="flex flex-wrap gap-x-8 gap-y-2">
+		<div class="flex items-center gap-2">
+			<dt>{m.admin_slots_background_label()}</dt>
+			<dd>
+				<Chip tone="neutral">
+					{data.backgroundMode === 'batch'
+						? m.admin_slots_background_batch()
+						: m.admin_slots_background_live()}
+				</Chip>
+			</dd>
+		</div>
+	</dl>
+</div>
 
 <section class="mt-6" aria-busy={busy}>
 	<Table

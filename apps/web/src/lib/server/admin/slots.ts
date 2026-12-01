@@ -94,6 +94,7 @@ export async function loadSlots(deps: LlmAdminDeps, event: LlmAdminEvent) {
 	const byRole = new Map((await listModelSlots(deps.db)).map((slot) => [slot.role, slot]));
 	return {
 		keys: { mistral: hasKey(keys, 'mistral'), anthropic: hasKey(keys, 'anthropic') },
+		backgroundMode: deps.backgroundMode?.() ?? 'live',
 		slots: modelRoles.map((role) => {
 			const stored = byRole.get(role);
 			const slot = effectiveSlot(role, stored, keys);

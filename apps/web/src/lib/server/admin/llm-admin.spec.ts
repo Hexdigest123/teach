@@ -275,6 +275,12 @@ describe('the admin screens for models and jobs', () => {
 			// The Anthropic key is gone: the Mistral default serves the role, and the page says so.
 			const without = await loadSlots(live(mistralOnly), eventFor(admin));
 			expect(without.keys).toEqual({ mistral: true, anthropic: false });
+			// The delivery of background calls is shown as the environment sets it; live by default.
+			expect(without.backgroundMode).toBe('live');
+			expect(
+				(await loadSlots({ ...live(mistralOnly), backgroundMode: () => 'batch' }, eventFor(admin)))
+					.backgroundMode
+			).toBe('batch');
 			expect(without.slots.find((slot) => slot.role === 'explainer')).toMatchObject({
 				source: 'fallback',
 				provider: 'mistral',

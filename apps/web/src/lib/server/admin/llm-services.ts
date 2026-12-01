@@ -1,4 +1,10 @@
-import { ANTHROPIC_API_KEY, MISTRAL_API_KEY, REDIS_URL } from '$app/env/private';
+import {
+	AI_BACKGROUND_MODE,
+	ANTHROPIC_API_KEY,
+	MISTRAL_API_KEY,
+	REDIS_URL
+} from '$app/env/private';
+import { aiBackgroundMode } from '@teach/config';
 import { jobDefinitions } from '@teach/jobs';
 import { createJobSystem, type JobSystem } from '@teach/jobs/queue';
 import {
@@ -36,6 +42,7 @@ export function llmAdminDeps(): LlmAdminDeps {
 	return {
 		db: getDb(),
 		keys: providerKeys,
+		backgroundMode: () => aiBackgroundMode(AI_BACKGROUND_MODE, process.env.NODE_ENV),
 		gateway: () => {
 			gateway ??= createGateway({
 				store: createDbStore({

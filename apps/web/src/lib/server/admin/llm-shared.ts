@@ -26,6 +26,8 @@ export interface LlmAdminDeps {
 	/** Who is behind the request, for the audit entries. */
 	actorOf: (event: LlmAdminEvent) => Actor;
 	now?: () => Date;
+	/** How the worker sends background model calls (AI_BACKGROUND_MODE); live when absent. */
+	backgroundMode?: () => 'batch' | 'live';
 }
 
 export const clock = (deps: LlmAdminDeps): Date => (deps.now ?? (() => new Date()))();
