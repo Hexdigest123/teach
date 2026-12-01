@@ -41,7 +41,7 @@
 	};
 
 	const columns: TableColumn[] = $derived([
-		{ id: 'role', header: m.admin_slots_col_role(), rowHeader: true },
+		{ id: 'role', header: m.admin_slots_col_role(), rowHeader: true, nowrap: true },
 		{ id: 'model', header: m.admin_slots_col_model() },
 		{ id: 'facts', header: m.admin_slots_col_facts(), collapse: true },
 		{ id: 'price', header: m.admin_slots_col_price(), collapse: true },
@@ -361,7 +361,7 @@
 			{#if column.id === 'role'}
 				<span class="font-medium">{roleLabel[row.role]?.() ?? row.role}</span>
 			{:else if column.id === 'model'}
-				<span class="[overflow-wrap:anywhere]">{row.model}</span>
+				<span class="whitespace-nowrap">{row.model}</span>
 				<span class="block text-ink-muted">{row.providerLabel}</span>
 				{#if row.source === 'default'}
 					<Chip>{m.admin_slots_default()}</Chip>
