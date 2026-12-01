@@ -1,8 +1,12 @@
 import {
+	applyChestXp,
 	createCourse,
 	createItem,
 	createItemTemplate,
 	createSkill,
+	getGameState,
+	listPathPasses,
+	rebuildGame,
 	recordPathPasses,
 	replaceUnits,
 	schema,
@@ -121,7 +125,16 @@ describe('the lesson path of a learner', () => {
 		expect(before.current).toBe(intro);
 	});
 
-	it('walks the stored units once the course has some', async () => {
+	it('walks the stored units once the course has some, keeping what was passed of the derived ones', async () => {
+		// The learner opened the chest of the derived unit; it paid its XP once.
+		const shown = (await loadPath(db, learnerId, courseId)).units;
+		const chest = `unit:${derivedUnitId(skillIds.waiting)}:chest`;
+		await recordPathPasses(db, learnerId, courseId, [
+			{ nodeKey: chest, kind: 'chest', sessionId: null }
+		]);
+		expect(await applyChestXp(db, learnerId, courseId, chest)).toBeGreaterThan(0);
+		const xp = (await getGameState(db, learnerId))!.xpTotal;
+
 		const units = await replaceUnits(
 			db,
 			courseId,
@@ -129,8 +142,19 @@ describe('the lesson path of a learner', () => {
 				{ title: 'Basics', summary: 'Reading', skillIds: [skillIds.fractions, skillIds.waiting] },
 				{ title: 'Sums', skillIds: [skillIds.adding] }
 			],
-			'model'
+			'model',
+			shown
 		);
+		// The chest went to the unit with most of the derived unit's skills: still open, paid once.
+		const moved = `unit:${units[0].id}:chest`;
+		expect(
+			(await listPathPasses(db, learnerId, courseId)).map((pass) => pass.nodeKey)
+		).toContain(moved);
+		expect(nodeByKey(await loadPath(db, learnerId, courseId), moved)?.state).toBe('done');
+		expect(await applyChestXp(db, learnerId, courseId, moved)).toBe(0);
+		await rebuildGame(db, learnerId, { facts: { due: new Set(), introducible: new Set() } });
+		expect((await getGameState(db, learnerId))!.xpTotal).toBe(xp);
+
 		expect(units.map((unit) => [unit.position, unit.title, unit.source])).toEqual([
 			[1, 'Basics', 'model'],
 			[2, 'Sums', 'model']
@@ -152,4 +176,28 @@ describe('the lesson path of a learner', () => {
 		expect(path.current).toBe(`skill:${skillIds.fractions}:practice-1`);
 		expect(path.units[1].testOut).toBe(true);
 	});
+
+	it('keeps the unit ids and their chests through a regrouping', async () => {
+		const before = await listUnitsOf();
+		const regrouped = await replaceUnits(
+			db,
+			courseId,
+			[
+				{ title: 'Reading', skillIds: [skillIds.waiting] },
+				{ title: 'Everything else', skillIds: [skillIds.fractions, skillIds.adding] }
+			],
+			'model'
+		);
+		// Basics shares its skill "read" with the second unit and "compare" with the first: the
+		// first new unit takes it (a tie goes to the earlier one), Sums goes on in the second.
+		expect(regrouped.map((unit) => [unit.id, unit.position, unit.title])).toEqual([
+			[before[0], 1, 'Reading'],
+			[before[1], 2, 'Everything else']
+		]);
+		const path = await loadPath(db, learnerId, courseId);
+		expect(nodeByKey(path, `unit:${before[0]}:chest`)?.state).toBe('done');
+	});
+
+	const listUnitsOf = async () =>
+		(await loadPath(db, learnerId, courseId)).units.map((unit) => unit.id);
 });

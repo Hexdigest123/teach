@@ -1,4 +1,12 @@
-import { createCourseWithOwner, createSkill, listUnits, schema, user } from '@teach/db';
+import {
+	createCourseWithOwner,
+	createSkill,
+	listPathPasses,
+	listUnits,
+	recordPathPasses,
+	schema,
+	user
+} from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import type { ModelGateway } from '@teach/ingest';
 import { unitSetHash } from '@teach/jobs';
@@ -96,6 +104,12 @@ const good = {
 
 describe('factory.units', () => {
 	it('stores the units the model gives when they keep the prerequisite order', async () => {
+		// Before, the path showed one derived unit (all four skills, the roots first by slug); its
+		// opened chest and passed review move to the stored unit that takes most of its skills.
+		await recordPathPasses(database.db, ownerId, courseId, [
+			{ nodeKey: `unit:derived-${ids.angebot}:chest`, kind: 'chest', sessionId: null },
+			{ nodeKey: `unit:derived-${ids.angebot}:review`, kind: 'lesson', sessionId: null }
+		]);
 		const { gateway, messages } = fakeGateway([good]);
 		await createUnitsHandler({ forDb: () => ({ gateway }) })(
 			context({ courseId, unitSetHash: hash })
@@ -121,6 +135,11 @@ describe('factory.units', () => {
 				skillIds: [ids.gleichgewicht, ids.elastizitaet]
 			}
 		]);
+		const passes = await listPathPasses(database.db, ownerId, courseId);
+		expect(passes.map((pass) => [pass.nodeKey, pass.kind]).sort()).toEqual([
+			[`unit:${units[0]!.id}:chest`, 'chest'],
+			[`unit:${units[0]!.id}:review`, 'lesson']
+		]);
 	});
 
 	it('asks once more with the errors when the first answer breaks the rules', async () => {
@@ -131,6 +150,7 @@ describe('factory.units', () => {
 			]
 		};
 		const { gateway, messages } = fakeGateway([bad, good]);
+		const before = await listUnits(database.db, courseId);
 		await createUnitsHandler({ forDb: () => ({ gateway }) })(
 			context({ courseId, unitSetHash: hash })
 		);
@@ -145,6 +165,8 @@ describe('factory.units', () => {
 			['Angebot und Nachfrage', 'model'],
 			['Marktgleichgewicht', 'model']
 		]);
+		// Regrouped the same way, the units keep their ids.
+		expect(units.map((unit) => unit.id)).toEqual(before.map((unit) => unit.id));
 	});
 
 	it('falls back to the derived units when the second answer breaks the rules as well', async () => {

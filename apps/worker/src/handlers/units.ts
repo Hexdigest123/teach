@@ -1,4 +1,5 @@
 import {
+	derivedUnitId,
 	deriveUnits,
 	pathOrder,
 	validateUnits,
@@ -9,8 +10,10 @@ import {
 	findCourse,
 	listRequiresEdges,
 	listSkills,
+	listUnits,
 	replaceUnits,
 	type Db,
+	type DerivedUnitRef,
 	type NewUnit,
 	type Skill
 } from '@teach/db';
@@ -147,9 +150,25 @@ export async function groupCourseUnits(args: {
 }
 
 /**
+ * The units the lesson path shows while a course has none stored: those `deriveUnits` makes of
+ * the approved skills, with the ids `loadPath` gives them. `replaceUnits` moves the passes of their
+ * chests and reviews to the units that take their place.
+ */
+export function shownDerivedUnits(
+	skills: readonly Pick<Skill, 'id' | 'slug'>[],
+	requires: readonly RequiresEdge[]
+): DerivedUnitRef[] {
+	return deriveUnits(
+		skills.map(({ id, slug }) => ({ id, slug })),
+		requires
+	).map((unit) => ({ id: derivedUnitId(unit.titleSkillId), skillIds: unit.skillIds }));
+}
+
+/**
  * `factory.units`: groups the approved skills of the course as they stand now (the hash in the
- * input only keys the job) and replaces its units when the job commits. A course that is gone
- * ends the job without a model call.
+ * input only keys the job) and replaces its units when the job commits, keeping the progress of
+ * the learners on the units the path showed before. A course that is gone ends the job without a
+ * model call.
  */
 export function createUnitsHandler(
 	runtime: UnitsRuntime
@@ -183,7 +202,9 @@ export function createUnitsHandler(
 			throw translate(error);
 		}
 		await context.commit(async (tx) => {
-			await replaceUnits(tx, course.id, grouped.units, grouped.source);
+			const stored = await listUnits(tx, course.id);
+			const shown = stored.length === 0 ? shownDerivedUnits(skills, requires) : [];
+			await replaceUnits(tx, course.id, grouped.units, grouped.source, shown);
 		});
 	};
 }

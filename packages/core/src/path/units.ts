@@ -76,6 +76,42 @@ export function deriveUnits(
 	return units;
 }
 
+/**
+ * The id of a unit that `deriveUnits` made and nobody stored (the path derives units until the
+ * factory has grouped the course): stable while its first skill is.
+ */
+export const derivedUnitId = (firstSkillId: string): string => `derived-${firstSkillId}`;
+
+/**
+ * Which earlier unit each unit of a new grouping continues, so that a regrouped course keeps its
+ * unit ids (and with them the chests and reviews learners have passed). Every pair of a new and
+ * an earlier unit that share skills is a candidate; the pairs are taken by the most shared skills
+ * first, ties by the position of the new unit, then of the earlier one. Each earlier unit is taken
+ * at most once, and a new unit that shares no skill with a free one continues none (null).
+ */
+export function matchUnits(
+	previous: readonly { id: string; skillIds: readonly string[] }[],
+	next: readonly { skillIds: readonly string[] }[]
+): (string | null)[] {
+	const pairs: { next: number; previous: number; shared: number }[] = [];
+	next.forEach((unit, nextIndex) => {
+		const own = new Set(unit.skillIds);
+		previous.forEach((old, previousIndex) => {
+			const shared = old.skillIds.filter((id) => own.has(id)).length;
+			if (shared > 0) pairs.push({ next: nextIndex, previous: previousIndex, shared });
+		});
+	});
+	pairs.sort((a, b) => b.shared - a.shared || a.next - b.next || a.previous - b.previous);
+	const result: (string | null)[] = next.map(() => null);
+	const taken = new Set<number>();
+	for (const pair of pairs) {
+		if (result[pair.next] !== null || taken.has(pair.previous)) continue;
+		result[pair.next] = previous[pair.previous]!.id;
+		taken.add(pair.previous);
+	}
+	return result;
+}
+
 export type UnitErrorCode = 'unknown' | 'duplicate' | 'missing' | 'order' | 'size';
 
 export interface UnitError {

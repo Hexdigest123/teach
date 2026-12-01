@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPath, chestAfter, testOutNodes, testOutSkills, type PathUnitInput } from './build';
-import { deriveUnits, validateUnits, type UnitSkill } from './units';
+import { deriveUnits, matchUnits, validateUnits, type UnitSkill } from './units';
 
 const skills = (...slugs: string[]): UnitSkill[] => slugs.map((slug) => ({ id: slug, slug }));
 const ids = (units: { skillIds: readonly string[] }[]) => units.map((unit) => unit.skillIds);
@@ -106,6 +106,41 @@ describe('validateUnits', () => {
 			['size', 1]
 		]);
 		expect(validateUnits([{ skillIds: ['a'] }], skills('a'), [])).toEqual([]);
+	});
+});
+
+describe('matchUnits', () => {
+	const old = [
+		{ id: 'u1', skillIds: ['a', 'b', 'c'] },
+		{ id: 'u2', skillIds: ['d', 'e'] },
+		{ id: 'u3', skillIds: ['f'] }
+	];
+
+	it('keeps the id of the earlier unit that shares the most skills', () => {
+		// The skills move around: d and e now lead the first unit, a to c the second.
+		expect(
+			matchUnits(old, [
+				{ skillIds: ['d', 'e', 'a'] },
+				{ skillIds: ['b', 'c'] },
+				{ skillIds: ['x'] }
+			])
+		).toEqual(['u2', 'u1', null]);
+	});
+
+	it('takes an earlier unit once, the first new unit winning a tie', () => {
+		expect(matchUnits(old, [{ skillIds: ['a', 'd'] }, { skillIds: ['b', 'e'] }])).toEqual([
+			'u1',
+			'u2'
+		]);
+		expect(matchUnits(old.slice(0, 1), [{ skillIds: ['a'] }, { skillIds: ['b'] }])).toEqual([
+			'u1',
+			null
+		]);
+	});
+
+	it('keeps every id when nothing changes and none when nothing was there', () => {
+		expect(matchUnits(old, old)).toEqual(['u1', 'u2', 'u3']);
+		expect(matchUnits([], [{ skillIds: ['a'] }])).toEqual([null]);
 	});
 });
 

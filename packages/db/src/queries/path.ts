@@ -1,7 +1,7 @@
-import type { PathPassKind, UnitSource } from '@teach/core';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { matchUnits, type PathPassKind, type UnitSource } from '@teach/core';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor } from '../client';
-import { item, itemSkill, pathPass, unit, unitSkill } from '../schema';
+import { item, itemSkill, pathPass, unit, unitSkill, xpEvent } from '../schema';
 import { LearningError } from './learning-error';
 import { assertSkillsInCourse } from './skill';
 
@@ -54,16 +54,34 @@ export async function listUnits(db: Executor, courseId: string): Promise<UnitRow
 	}));
 }
 
+/** A unit the path showed without storing it: `deriveUnits`' grouping, ids `derived-<skillId>`. */
+export interface DerivedUnitRef {
+	id: string;
+	skillIds: readonly string[];
+}
+
+/** Positions of kept units while the others take their places; above any real position. */
+const PARKED_POSITION = 1_000_000;
+
 /**
  * Replaces the units of a course with the given ones, in one transaction: positions 1 to n in the
  * order given, the skills of each in the order given. Refuses a skill of another course and a skill
- * named twice (a skill is in at most one unit of its course). Passes of the learners stay.
+ * named twice: a skill is in at most one unit of its course, which only this function writes.
+ *
+ * A regrouping keeps the unit ids (`matchUnits`): each new unit continues the stored unit it
+ * shares the most skills with, updated in place, so the passes of its chest and review
+ * (`unit:<id>:chest|review`) stay with it. Stored units nobody continues go. When the course had
+ * no stored units, the path showed the units `deriveUnits` made (`derived`, as `loadPath` derives
+ * them); the passes of their chests and reviews are moved to the new units they match, unless the
+ * learner has a pass under the new key already. Passes of skill nodes need nothing: their keys
+ * name the skill.
  */
 export async function replaceUnits(
 	db: Executor,
 	courseId: string,
 	units: readonly NewUnit[],
-	source: UnitSource
+	source: UnitSource,
+	derived: readonly DerivedUnitRef[] = []
 ): Promise<UnitRow[]> {
 	const all = units.flatMap((entry) => entry.skillIds);
 	if (new Set(all).size !== all.length) {
@@ -71,32 +89,99 @@ export async function replaceUnits(
 	}
 	return db.transaction(async (tx) => {
 		await assertSkillsInCourse(tx, courseId, all);
-		await tx.delete(unit).where(eq(unit.courseId, courseId));
-		if (units.length > 0) {
-			const rows = await tx
-				.insert(unit)
-				.values(
-					units.map((entry, index) => ({
-						courseId,
-						position: index + 1,
-						title: entry.title.trim(),
-						summary: entry.summary?.trim() || null,
-						source
-					}))
+		// Two regroupings of one course run one after the other.
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`units:${courseId}`}))`);
+		const stored = await listUnits(tx, courseId);
+		const kept = matchUnits(stored, units);
+		const keptIds = new Set(kept.filter((id): id is string => id !== null));
+		const gone = stored.filter((row) => !keptIds.has(row.id)).map((row) => row.id);
+		if (gone.length > 0) await tx.delete(unit).where(inArray(unit.id, gone));
+		if (stored.length > 0) {
+			await tx.delete(unitSkill).where(
+				inArray(
+					unitSkill.unitId,
+					stored.map((row) => row.id)
 				)
-				.returning({ id: unit.id, position: unit.position });
-			const idAt = new Map(rows.map((row) => [row.position, row.id]));
-			const links = units.flatMap((entry, index) =>
-				entry.skillIds.map((skillId, position) => ({
-					unitId: idAt.get(index + 1)!,
-					skillId,
-					position: position + 1
-				}))
 			);
-			if (links.length > 0) await tx.insert(unitSkill).values(links);
+		}
+		// Kept units leave the positions free first: (course, position) is unique at every step.
+		for (const id of keptIds) {
+			await tx
+				.update(unit)
+				.set({ position: sql`${unit.position} + ${PARKED_POSITION}` })
+				.where(eq(unit.id, id));
+		}
+		const ids: string[] = [];
+		for (const [index, entry] of units.entries()) {
+			const values = {
+				position: index + 1,
+				title: entry.title.trim(),
+				summary: entry.summary?.trim() || null,
+				source
+			};
+			const id = kept[index];
+			if (id !== null && id !== undefined) {
+				await tx.update(unit).set(values).where(eq(unit.id, id));
+				ids.push(id);
+			} else {
+				const [row] = await tx
+					.insert(unit)
+					.values({ courseId, ...values })
+					.returning({ id: unit.id });
+				ids.push(row!.id);
+			}
+		}
+		const links = units.flatMap((entry, index) =>
+			entry.skillIds.map((skillId, position) => ({
+				unitId: ids[index]!,
+				skillId,
+				position: position + 1
+			}))
+		);
+		if (links.length > 0) await tx.insert(unitSkill).values(links);
+		if (stored.length === 0 && derived.length > 0) {
+			const moved = matchUnits(derived, units);
+			for (const [index, from] of moved.entries()) {
+				if (from === null) continue;
+				for (const kind of ['chest', 'review'] as const) {
+					await movePasses(tx, courseId, `unit:${from}:${kind}`, `unit:${ids[index]}:${kind}`);
+				}
+			}
 		}
 		return listUnits(tx, courseId);
 	});
+}
+
+/**
+ * Moves the passes of a node to another key, for every learner who has none under it yet. The XP
+ * a chest paid (`chest:<node key>`) moves with it, so that neither opening it nor a rebuild of the
+ * game pays it again.
+ */
+async function movePasses(tx: Executor, courseId: string, from: string, to: string) {
+	await tx.execute(sql`
+		update ${xpEvent} set source_key = ${`chest:${to}`}
+		where ${xpEvent.kind} = 'chest' and ${xpEvent.courseId} = ${courseId}
+			and ${xpEvent.sourceKey} = ${`chest:${from}`}
+			and exists (
+				select 1 from ${pathPass} as pass
+				where pass.user_id = ${xpEvent.userId} and pass.course_id = ${courseId}
+					and pass.node_key = ${from}
+			)
+			and not exists (
+				select 1 from ${pathPass} as pass
+				where pass.user_id = ${xpEvent.userId} and pass.course_id = ${courseId}
+					and pass.node_key = ${to}
+			)
+	`);
+	await tx.execute(sql`
+		update ${pathPass} set node_key = ${to}
+		where ${pathPass.courseId} = ${courseId} and ${pathPass.nodeKey} = ${from}
+			and not exists (
+				select 1 from ${pathPass} as other
+				where other.user_id = ${pathPass.userId} and other.course_id = ${courseId}
+					and other.node_key = ${to}
+			)
+	`);
 }
 
 export interface PathPassRow {

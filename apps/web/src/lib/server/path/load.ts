@@ -1,5 +1,6 @@
 import {
 	buildPath,
+	derivedUnitId,
 	deriveUnits,
 	type PathUnit,
 	type PathUnitInput,
@@ -22,8 +23,7 @@ export interface PathSkill {
 	name: string;
 }
 
-/** The id of a unit that `deriveUnits` made and nobody stored: stable while its first skill is. */
-export const derivedUnitId = (firstSkillId: string) => `derived-${firstSkillId}`;
+export { derivedUnitId };
 
 /**
  * The units the path walks through. Stored units keep their order and lose the skills that are no

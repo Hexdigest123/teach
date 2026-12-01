@@ -710,5 +710,5 @@ export {
 	recordPathPasses,
 	replaceUnits
 } from './queries/path';
-export type { NewPathPass, NewUnit, PathPassRow, UnitRow } from './queries/path';
+export type { DerivedUnitRef, NewPathPass, NewUnit, PathPassRow, UnitRow } from './queries/path';
 export { pathPass, unit, unitSkill } from './schema';
