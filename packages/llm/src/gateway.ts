@@ -193,6 +193,35 @@ interface Prepared {
 	adapter: ProviderAdapter;
 	price: Price | undefined;
 	maxTokens: number;
+	/** What the call holds of the budgets while it runs; undefined for one that reserves nothing. */
+	reservation: Reservation | undefined;
+}
+
+/**
+ * What a running call is expected to cost, counted against the budgets until its real cost is
+ * logged. Background stages ask many calls at once, and a batch answers late: without this,
+ * every one of them would pass the budget check before the first one's cost is known.
+ */
+interface Reservation {
+	subject: CallSubject;
+	microUsd: number;
+}
+
+/** About what an image costs in input tokens; the base64 text is far longer than that. */
+const IMAGE_TOKENS = 1_500;
+
+/** Input tokens of a call, guessed from the length of its text (about four characters each). */
+function estimateInputTokens(args: CallArgs): number {
+	let characters = (args.system ?? args.prompt.system ?? '').length;
+	let images = 0;
+	for (const message of args.messages) {
+		if (typeof message.content === 'string') characters += message.content.length;
+		else
+			for (const part of message.content)
+				if (part.type === 'text') characters += part.text.length;
+				else images += 1;
+	}
+	return Math.ceil(characters / 4) + images * IMAGE_TOKENS;
 }
 
 /**
@@ -248,6 +277,7 @@ export class Gateway {
 	readonly #options: GatewayOptions;
 	readonly #transport: BatchTransport | undefined;
 	readonly #live: <T>(task: () => Promise<T>) => Promise<T>;
+	readonly #reservations = new Set<Reservation>();
 
 	constructor(options: GatewayOptions) {
 		this.#store = options.store;
@@ -338,9 +368,13 @@ export class Gateway {
 		return this.#options.now?.() ?? new Date();
 	}
 
-	/** Resolves the slot, builds the adapter and checks the budget. */
+	/**
+	 * Resolves the slot, builds the adapter and checks the budget. With `reserve`, the call's
+	 * expected cost is held against the budgets until the call ends.
+	 */
 	async #prepare(
-		args: CallArgs
+		args: CallArgs,
+		reserve = false
 	): Promise<
 		{ ok: true; prepared: Prepared } | { ok: false; failure: Failure; slot?: ResolvedSlot }
 	> {
@@ -381,7 +415,18 @@ export class Gateway {
 			};
 		}
 		const params = parsed.data;
-		const blocked = await this.#budgetFailure(args.context ?? {});
+		const price = priceFor(slot.kind, slot.model, params.price);
+		const batched = this.#transport !== undefined && adapter.batch !== undefined;
+		const reservation: Reservation | undefined = reserve
+			? {
+					subject: args.context ?? {},
+					microUsd: costMicroUsd(
+						{ inputTokens: estimateInputTokens(args), outputTokens: 0 },
+						price && batched ? batchPrice(price) : price
+					)
+				}
+			: undefined;
+		const blocked = await this.#budgetFailure(args.context ?? {}, 0, reservation);
 		if (blocked) return { ok: false, slot, failure: blocked };
 		return {
 			ok: true,
@@ -389,18 +434,47 @@ export class Gateway {
 				slot,
 				params,
 				adapter,
-				price: priceFor(slot.kind, slot.model, params.price),
+				price,
+				reservation,
 				maxTokens:
 					args.maxTokens ?? params.maxTokens ?? this.#options.defaultMaxTokens ?? DEFAULT_MAX_TOKENS
 			}
 		};
 	}
 
-	async #budgetFailure(subject: CallSubject, pendingMicroUsd = 0): Promise<Failure | undefined> {
+	/** What the running calls other than `own` hold of one budget. */
+	#held(standing: BudgetStanding, own: Reservation | undefined): number {
+		let sum = 0;
+		for (const reservation of this.#reservations) {
+			if (reservation === own) continue;
+			const { subject } = reservation;
+			if (
+				standing.scope === 'instance' ||
+				(standing.scope === 'user' && subject.userId === standing.scopeId) ||
+				(standing.scope === 'course' && subject.courseId === standing.scopeId)
+			)
+				sum += reservation.microUsd;
+		}
+		return sum;
+	}
+
+	/**
+	 * The budget a call would pass, counting what the call has cost so far (`pendingMicroUsd`)
+	 * and what the other running calls hold. A new reservation is taken in the same step as the
+	 * check, with no wait in between, so calls that start together see each other's.
+	 */
+	async #budgetFailure(
+		subject: CallSubject,
+		pendingMicroUsd = 0,
+		reservation?: Reservation
+	): Promise<Failure | undefined> {
 		const standings: BudgetStanding[] = await this.#store.standings(subject, this.#now());
 		const reached = standings.find(
-			(standing) => standing.spentMicroUsd + pendingMicroUsd >= standing.limitMicroUsd
+			(standing) =>
+				standing.spentMicroUsd + pendingMicroUsd + this.#held(standing, reservation) >=
+				standing.limitMicroUsd
 		);
+		if (!reached && reservation) this.#reservations.add(reservation);
 		return (
 			reached && {
 				reason: 'budget_reached',
@@ -596,120 +670,124 @@ export class Gateway {
 			Math.max(0, args.maxRepairRounds ?? MAX_REPAIR_ROUNDS)
 		);
 
-		const gate = await this.#prepare(args);
+		const gate = await this.#prepare(args, true);
 		if (!gate.ok) {
 			await this.#logBlocked(args, gate.slot, gate.failure);
 			return { ok: false, ...gate.failure };
 		}
 		const prepared = gate.prepared;
+		try {
+			const started = performance.now();
+			const live: Usage = { inputTokens: 0, outputTokens: 0 };
+			const batched: Usage = { inputTokens: 0, outputTokens: 0 };
+			let batch = false;
+			const messages = [...args.messages];
+			let maxTokens = prepared.maxTokens;
+			let issues: string[] = [];
 
-		const started = performance.now();
-		const live: Usage = { inputTokens: 0, outputTokens: 0 };
-		const batched: Usage = { inputTokens: 0, outputTokens: 0 };
-		let batch = false;
-		const messages = [...args.messages];
-		let maxTokens = prepared.maxTokens;
-		let issues: string[] = [];
+			const finish = async (
+				status: 'ok' | 'error' | 'invalid_output' | 'budget_reached',
+				repairRounds: number,
+				errorCode?: string
+			) => {
+				const latencyMs = Math.round(performance.now() - started);
+				const usage = addUsage(live, batched);
+				const cost = this.#cost(prepared, live, batched);
+				const callId = await this.#log(args, prepared.slot, {
+					status,
+					errorCode,
+					usage,
+					cost,
+					latencyMs,
+					repairRounds,
+					batch
+				});
+				return this.#meta(prepared, args, { callId, usage, cost, latencyMs, repairRounds, batch });
+			};
 
-		const finish = async (
-			status: 'ok' | 'error' | 'invalid_output' | 'budget_reached',
-			repairRounds: number,
-			errorCode?: string
-		) => {
-			const latencyMs = Math.round(performance.now() - started);
-			const usage = addUsage(live, batched);
-			const cost = this.#cost(prepared, live, batched);
-			const callId = await this.#log(args, prepared.slot, {
-				status,
-				errorCode,
-				usage,
-				cost,
-				latencyMs,
-				repairRounds,
-				batch
-			});
-			return this.#meta(prepared, args, { callId, usage, cost, latencyMs, repairRounds, batch });
-		};
-
-		for (let round = 0; round <= maxRepairs; round += 1) {
-			if (args.signal?.aborted) {
-				return {
-					ok: false,
-					reason: 'aborted',
-					message: 'The call was cancelled',
-					...(await finish('error', round, 'aborted'))
-				};
-			}
-			if (round > 0) {
-				const blocked = await this.#budgetFailure(
-					args.context ?? {},
-					this.#cost(prepared, live, batched)
-				);
-				if (blocked && blocked.reason === 'budget_reached') {
+			for (let round = 0; round <= maxRepairs; round += 1) {
+				if (args.signal?.aborted) {
 					return {
 						ok: false,
-						...blocked,
-						...(await finish('budget_reached', round - 1, `budget_${blocked.scope}`))
+						reason: 'aborted',
+						message: 'The call was cancelled',
+						...(await finish('error', round, 'aborted'))
 					};
 				}
-			}
-
-			let text: string;
-			let finishReason: FinishReason;
-			try {
-				const answered = await this.#answer(
-					args,
-					prepared,
-					this.#request(args, prepared, messages, schema, maxTokens)
-				);
-				const into = answered.batch ? batched : live;
-				into.inputTokens += answered.charged.inputTokens;
-				into.outputTokens += answered.charged.outputTokens;
-				batch ||= answered.batch;
-				text = answered.response.text;
-				finishReason = answered.response.finishReason;
-			} catch (error) {
-				if (error instanceof BatchWaitInterrupted) throw error;
-				const failure = this.#providerFailure(error, prepared.slot);
-				const code = failure.reason === 'provider_error' ? failure.code : 'aborted';
-				return { ok: false, ...failure, ...(await finish('error', Math.max(0, round), code)) };
-			}
-
-			let parsed: unknown;
-			let problem: string[] | undefined;
-			try {
-				parsed = JSON.parse(stripFence(text));
-			} catch {
-				problem = [
-					finishReason === 'length'
-						? 'The reply was cut off before the JSON was complete'
-						: 'The reply is not valid JSON'
-				];
-			}
-			if (!problem) {
-				const checked = schema.safeParse(parsed);
-				if (checked.success) {
-					return { ok: true, value: checked.data, ...(await finish('ok', round)) };
+				if (round > 0) {
+					const blocked = await this.#budgetFailure(
+						args.context ?? {},
+						this.#cost(prepared, live, batched),
+						prepared.reservation
+					);
+					if (blocked && blocked.reason === 'budget_reached') {
+						return {
+							ok: false,
+							...blocked,
+							...(await finish('budget_reached', round - 1, `budget_${blocked.scope}`))
+						};
+					}
 				}
-				problem = describeIssues(checked.error);
+
+				let text: string;
+				let finishReason: FinishReason;
+				try {
+					const answered = await this.#answer(
+						args,
+						prepared,
+						this.#request(args, prepared, messages, schema, maxTokens)
+					);
+					const into = answered.batch ? batched : live;
+					into.inputTokens += answered.charged.inputTokens;
+					into.outputTokens += answered.charged.outputTokens;
+					batch ||= answered.batch;
+					text = answered.response.text;
+					finishReason = answered.response.finishReason;
+				} catch (error) {
+					if (error instanceof BatchWaitInterrupted) throw error;
+					const failure = this.#providerFailure(error, prepared.slot);
+					const code = failure.reason === 'provider_error' ? failure.code : 'aborted';
+					return { ok: false, ...failure, ...(await finish('error', Math.max(0, round), code)) };
+				}
+
+				let parsed: unknown;
+				let problem: string[] | undefined;
+				try {
+					parsed = JSON.parse(stripFence(text));
+				} catch {
+					problem = [
+						finishReason === 'length'
+							? 'The reply was cut off before the JSON was complete'
+							: 'The reply is not valid JSON'
+					];
+				}
+				if (!problem) {
+					const checked = schema.safeParse(parsed);
+					if (checked.success) {
+						return { ok: true, value: checked.data, ...(await finish('ok', round)) };
+					}
+					problem = describeIssues(checked.error);
+				}
+				issues = problem;
+				if (finishReason === 'length') {
+					// A cut-off reply is not wrong, it is short: the same request goes again with twice
+					// the room. Sending the cut text back would ask a reasoning model, whose reply can
+					// be all thinking and no text, to repair an empty turn, which providers refuse.
+					maxTokens = Math.min(maxTokens * 2, MAX_OUTPUT_TOKENS);
+					continue;
+				}
+				if (text.trim() !== '') messages.push({ role: 'assistant', content: text.slice(0, 8_000) });
+				messages.push({ role: 'user', content: repairMessage(issues) });
 			}
-			issues = problem;
-			if (finishReason === 'length') {
-				// A cut-off reply is not wrong, it is short: the same request goes again with twice
-				// the room. Sending the cut text back would ask a reasoning model, whose reply can
-				// be all thinking and no text, to repair an empty turn, which providers refuse.
-				maxTokens = Math.min(maxTokens * 2, MAX_OUTPUT_TOKENS);
-				continue;
-			}
-			if (text.trim() !== '') messages.push({ role: 'assistant', content: text.slice(0, 8_000) });
-			messages.push({ role: 'user', content: repairMessage(issues) });
+			return {
+				ok: false,
+				reason: 'invalid_output',
+				issues,
+				...(await finish('invalid_output', maxRepairs, 'invalid_output'))
+			};
+		} finally {
+			if (prepared.reservation) this.#reservations.delete(prepared.reservation);
 		}
-		return {
-			ok: false,
-			reason: 'invalid_output',
-			issues,
-			...(await finish('invalid_output', maxRepairs, 'invalid_output'))
-		};
 	}
 
 	#providerFailure(error: unknown, slot: ResolvedSlot): Failure {
@@ -732,54 +810,58 @@ export class Gateway {
 
 	/** One call that returns text. */
 	async generateText(args: CallArgs): Promise<TextResult> {
-		const gate = await this.#prepare(args);
+		const gate = await this.#prepare(args, true);
 		if (!gate.ok) {
 			await this.#logBlocked(args, gate.slot, gate.failure);
 			return { ok: false, ...gate.failure };
 		}
 		const prepared = gate.prepared;
-		const started = performance.now();
-		const none: Usage = { inputTokens: 0, outputTokens: 0 };
-		let answered: Answered | undefined;
-		const finish = async (status: 'ok' | 'error', errorCode?: string) => {
-			const latencyMs = Math.round(performance.now() - started);
-			const batch = answered?.batch ?? false;
-			const usage = { ...(answered?.charged ?? none) };
-			const cost = batch ? this.#cost(prepared, none, usage) : this.#cost(prepared, usage, none);
-			const callId = await this.#log(args, prepared.slot, {
-				status,
-				errorCode,
-				usage,
-				cost,
-				latencyMs,
-				repairRounds: 0,
-				batch
-			});
-			return this.#meta(prepared, args, {
-				callId,
-				usage,
-				cost,
-				latencyMs,
-				repairRounds: 0,
-				batch
-			});
-		};
 		try {
-			answered = await this.#answer(args, prepared, this.#request(args, prepared, args.messages));
-			return {
-				ok: true,
-				text: answered.response.text,
-				finishReason: answered.response.finishReason,
-				...(await finish('ok'))
+			const started = performance.now();
+			const none: Usage = { inputTokens: 0, outputTokens: 0 };
+			let answered: Answered | undefined;
+			const finish = async (status: 'ok' | 'error', errorCode?: string) => {
+				const latencyMs = Math.round(performance.now() - started);
+				const batch = answered?.batch ?? false;
+				const usage = { ...(answered?.charged ?? none) };
+				const cost = batch ? this.#cost(prepared, none, usage) : this.#cost(prepared, usage, none);
+				const callId = await this.#log(args, prepared.slot, {
+					status,
+					errorCode,
+					usage,
+					cost,
+					latencyMs,
+					repairRounds: 0,
+					batch
+				});
+				return this.#meta(prepared, args, {
+					callId,
+					usage,
+					cost,
+					latencyMs,
+					repairRounds: 0,
+					batch
+				});
 			};
-		} catch (error) {
-			if (error instanceof BatchWaitInterrupted) throw error;
-			const failure = this.#providerFailure(error, prepared.slot);
-			return {
-				ok: false,
-				...failure,
-				...(await finish('error', failure.reason === 'provider_error' ? failure.code : 'aborted'))
-			};
+			try {
+				answered = await this.#answer(args, prepared, this.#request(args, prepared, args.messages));
+				return {
+					ok: true,
+					text: answered.response.text,
+					finishReason: answered.response.finishReason,
+					...(await finish('ok'))
+				};
+			} catch (error) {
+				if (error instanceof BatchWaitInterrupted) throw error;
+				const failure = this.#providerFailure(error, prepared.slot);
+				return {
+					ok: false,
+					...failure,
+					...(await finish('error', failure.reason === 'provider_error' ? failure.code : 'aborted'))
+				};
+			}
+		} finally {
+			if (prepared.reservation) this.#reservations.delete(prepared.reservation);
 		}
 	}
 

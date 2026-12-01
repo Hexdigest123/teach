@@ -228,6 +228,32 @@ describe('background calls through batches', () => {
 	});
 });
 
+describe('budgets with calls that run at once', () => {
+	it('count what the running calls are expected to cost, so that not all of them pass', async () => {
+		const course = '0197a0a0-0000-7000-8000-0000000000c1';
+		const store = memoryStore({
+			slots: {
+				author: { kind: 'mistral', params: { price: { inputPerMTok: 2, outputPerMTok: 2 } } }
+			},
+			budgets: [{ scope: 'course', scopeId: course, limitMicroUsd: 10 }]
+		});
+		const provider = stubProvider(() => reply('{"title":"t"}'), 'mistral');
+		const adapter = Object.assign(provider, { batch: stubBatchApi(provider) });
+		const gateway = createGateway({
+			store,
+			adapterFor: () => adapter,
+			background: { mode: 'batch', requests: memoryRequestStore(), transport: fast }
+		});
+		// 40 characters are about 10 tokens, 10 micro-dollars at the batch price: one call fills the budget.
+		const results = await Promise.all(['a', 'b', 'c'].map((t) => ask(gateway, t.repeat(40))));
+		expect(results.map((r) => (r.ok ? 'ok' : r.reason))).toEqual([
+			'ok',
+			'budget_reached',
+			'budget_reached'
+		]);
+	});
+});
+
 describe('background calls in live mode', () => {
 	it('remembers the answer, so that a retried job does not ask again', async () => {
 		const store = memoryStore({ slots: { author: {} } });
