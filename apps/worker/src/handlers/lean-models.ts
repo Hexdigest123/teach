@@ -21,7 +21,7 @@ import {
 	leanTranslateSteps
 } from '@teach/prompts';
 import type { z } from 'zod';
-import { workerGateway } from './gateway';
+import { backgroundGateway, workerGateway } from './gateway';
 
 /** The statement as the models see it: opens and the declaration, without imports. */
 export function statementText(statement: LeanStatement): string {
@@ -148,5 +148,10 @@ export function createLeanModels(
 	};
 }
 
+/** For the Lean check of a learner's attempt, who waits for it: live. */
 export const modelsFromEnvironment = (db: Db, context: CallContext) =>
 	createLeanModels(workerGateway(db), context);
+
+/** For the Lean statement of a template, which nobody waits on: background, batched in production. */
+export const backgroundModelsFromEnvironment = (db: Db, context: CallContext) =>
+	createLeanModels(backgroundGateway(db), context);

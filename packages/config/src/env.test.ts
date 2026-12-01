@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	EnvError,
+	aiBackgroundMode,
 	assertSecretIsOwn,
 	envKeys,
 	parseEnv,
@@ -36,7 +37,8 @@ const optional = [
 	'LEAN_URL',
 	'STORAGE_DIR',
 	'HANDWRITING_RETENTION_DAYS',
-	'HEALTH_TOKEN'
+	'HEALTH_TOKEN',
+	'AI_BACKGROUND_MODE'
 ];
 const required = Object.fromEntries(
 	Object.entries(valid).filter(([key]) => !optional.includes(key))
@@ -298,5 +300,16 @@ describe('the secret of .env.example', () => {
 		} catch (error) {
 			expect((error as EnvError).message).not.toContain('fake-secret');
 		}
+	});
+});
+
+describe('the delivery of background model calls', () => {
+	it('is batch in production and live elsewhere, unless AI_BACKGROUND_MODE says otherwise', () => {
+		expect(aiBackgroundMode(undefined, 'production')).toBe('batch');
+		expect(aiBackgroundMode(undefined, 'development')).toBe('live');
+		expect(aiBackgroundMode(undefined, undefined)).toBe('live');
+		expect(aiBackgroundMode('live', 'production')).toBe('live');
+		expect(aiBackgroundMode('batch', 'test')).toBe('batch');
+		expect(() => parseEnv({ ...valid, AI_BACKGROUND_MODE: 'sometimes' })).toThrow();
 	});
 });

@@ -19,17 +19,11 @@ import {
 } from '@teach/ingest';
 import { jobDefinitions, mailCourseProcessed, type InputOf } from '@teach/jobs';
 import { createJobSystem } from '@teach/jobs/queue';
-import {
-	createDbStore,
-	createGateway,
-	providerKeysFromEnv,
-	redisSpendCache,
-	type ProviderKeys
-} from '@teach/llm';
+import { BatchWaitInterrupted } from '@teach/llm';
 import { createFilesystemDriver } from '@teach/storage';
 import { UnrecoverableError } from 'bullmq';
-import { Redis } from 'ioredis';
 import type { JobContext, JobHandlers } from '../handler';
+import { backgroundGateway } from './gateway';
 
 /** What the ingestion handlers need from the outside. The tests bring their own. */
 export interface IngestRuntime {
@@ -123,8 +117,9 @@ export function createIngestHandlers(
 					failure instanceof UnrecoverableError ||
 					context.attempt >= jobDefinitions[kind].retry.attempts;
 				// A draft that waited in vain for another one is not a failure of the course: the
-				// draft that held the lock queues it again when it ends.
-				if (last && !(error instanceof DraftBusy))
+				// draft that held the lock queues it again when it ends. A wait for a batch that a
+				// shutdown interrupted goes on after the restart.
+				if (last && !(error instanceof DraftBusy) && !(error instanceof BatchWaitInterrupted))
 					await tellOwner(enqueue, courseId, context.run.userId, 'failed', context.run.id);
 				throw failure;
 			}
@@ -147,35 +142,16 @@ export function createIngestHandlers(
  * started from `apps/web`.
  */
 export function defaultIngestRuntime(): IngestRuntime {
-	let shared:
-		| {
-				storage: FileStore;
-				redis: Redis;
-				keys: ProviderKeys;
-				redisUrl: string;
-		  }
-		| undefined;
+	let shared: { storage: FileStore; redisUrl: string } | undefined;
 	const made = new WeakMap<object, { gateway: ModelGateway; enqueue: Enqueue }>();
 	let reader: Promise<PdfReader> | undefined;
 
 	const open = () => {
 		if (shared) return shared;
-		const env = parseEnv(process.env, [
-			'REDIS_URL',
-			'MISTRAL_API_KEY',
-			'ANTHROPIC_API_KEY',
-			'STORAGE_DIR'
-		]);
+		const env = parseEnv(process.env, ['REDIS_URL', 'STORAGE_DIR']);
 		const directory =
 			env.STORAGE_DIR ?? fileURLToPath(new URL('../../../web/data/storage', import.meta.url));
-		const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
-		redis.on('error', () => {});
-		shared = {
-			storage: createFilesystemDriver(directory),
-			redis,
-			keys: providerKeysFromEnv(env),
-			redisUrl: env.REDIS_URL
-		};
+		shared = { storage: createFilesystemDriver(directory), redisUrl: env.REDIS_URL };
 		return shared;
 	};
 
@@ -187,12 +163,11 @@ export function defaultIngestRuntime(): IngestRuntime {
 		forDb(db) {
 			const known = made.get(db);
 			if (known) return known;
-			const { redis, keys, redisUrl } = open();
+			const { redisUrl } = open();
 			const system = createJobSystem({ db, redisUrl, definitions: jobDefinitions });
 			const created = {
-				gateway: createGateway({
-					store: createDbStore({ db, keys, cache: redisSpendCache(redis) })
-				}),
+				// Ingestion and the task factory are background work: batched in production.
+				gateway: backgroundGateway(db),
 				enqueue: ((kind, input, target) => system.enqueue(kind, input, target)) as Enqueue
 			};
 			made.set(db, created);

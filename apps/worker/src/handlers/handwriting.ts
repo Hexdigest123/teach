@@ -1,6 +1,7 @@
 import { parseEnv } from '@teach/config';
 import { toClientItem } from '@teach/core';
 import {
+	deleteOldLlmRequests,
 	failTranscription,
 	findServerItem,
 	listCaptureAssets,
@@ -122,11 +123,26 @@ export interface RetentionDeps {
 	retentionDays: () => number | undefined;
 }
 
-/** The daily removal of photos that are past their time. */
+/** Stored answers of background model calls are kept this long for jobs that run again. */
+export const STORED_REQUEST_DAYS = 14;
+/** A request still waiting in a batch after this long belongs to a batch that is dead. */
+export const STORED_PENDING_DAYS = 30;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The daily removal of what is past its time: photos of handwriting, and the stored requests of
+ * background model calls (`llm_request`), which only serve jobs that run again.
+ */
 export function createRetentionHandler(
 	deps: RetentionDeps
 ): JobHandler<InputOf<typeof handwritingRetention>> {
 	return async (context) => {
+		const now = deps.now().getTime();
+		await deleteOldLlmRequests(context.db, {
+			before: new Date(now - STORED_REQUEST_DAYS * DAY_MS),
+			pendingBefore: new Date(now - STORED_PENDING_DAYS * DAY_MS)
+		});
 		const days = deps.retentionDays();
 		const result = await runRetention(
 			{ db: context.db, storage: deps.storage(), now: deps.now },

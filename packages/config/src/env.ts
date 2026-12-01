@@ -65,6 +65,10 @@ export const envSchema = {
 	// Optional. The key of Anthropic (https://api.anthropic.com). Only while it is set can the
 	// admin put a role on an Anthropic model.
 	ANTHROPIC_API_KEY: z.string().trim().min(1).optional(),
+	// How the worker sends its background model calls (ingestion, the task factory, the Lean
+	// statements): `batch` through the providers' batch endpoints at half the price, answered
+	// within a day; `live` at once. Unset means batch when NODE_ENV is production, live otherwise.
+	AI_BACKGROUND_MODE: z.enum(['batch', 'live']).optional(),
 	// The code runner and the verifier. Unset means the development address that their clients
 	// default to (http://127.0.0.1:8002 and http://localhost:8001).
 	RUNNER_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -116,6 +120,14 @@ export function parseEnvValue<K extends EnvKey>(key: K, raw: string | undefined)
 	if (!result.success) throw new Error(result.error.issues[0]?.message ?? 'is invalid');
 	// TypeScript cannot relate the output of the schema picked by `key` to Env[K].
 	return result.data as Env[K];
+}
+
+/** The delivery of background model calls: AI_BACKGROUND_MODE, or batch in production and live elsewhere. */
+export function aiBackgroundMode(
+	mode: 'batch' | 'live' | undefined,
+	nodeEnv: string | undefined
+): 'batch' | 'live' {
+	return mode ?? (nodeEnv === 'production' ? 'batch' : 'live');
 }
 
 /**

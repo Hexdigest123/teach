@@ -1,7 +1,7 @@
 import { getJobRun, type JobRun } from '@teach/db';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import type { JobEventData, JobEventType } from '@teach/jobs/events';
-import { UnrecoverableError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { silentLogger } from './log';
 import { createProcessor, type JobLike } from './process';
@@ -158,5 +158,33 @@ describe('a job that fails', () => {
 		);
 		await expect(process(jobFor(row))).rejects.toBeInstanceOf(UnrecoverableError);
 		expect((await getJobRun(database.db, row.id))?.status).toBe('failed');
+	});
+});
+
+describe('a job whose wait for a batch is interrupted by a shutdown', () => {
+	it('goes back to the queue as delayed, without an attempt used up or an error written', async () => {
+		const row = await insertRun(database, flakyJob, { token: 'interrupted', failures: 0 });
+		const interrupted = new Error('The wait for a batch was interrupted by a shutdown');
+		interrupted.name = 'BatchWaitInterrupted';
+		const process = createProcessor({
+			db: database.db,
+			definitions: testDefinitions,
+			handlers: { ...testHandlers, 'test.flaky': () => Promise.reject(interrupted) },
+			log: silentLogger,
+			publish: async () => {}
+		});
+		const moved: { at: number; token?: string }[] = [];
+		const job: JobLike = {
+			...jobFor(row),
+			moveToDelayed: (at, token) => {
+				moved.push({ at, token });
+				return Promise.resolve();
+			}
+		};
+		await expect(process(job, 'lock-token')).rejects.toBeInstanceOf(DelayedError);
+		expect(moved).toEqual([{ at: expect.any(Number) as number, token: 'lock-token' }]);
+		const after = await getJobRun(database.db, row.id);
+		expect(after?.status).toBe('running');
+		expect(after?.error).toBeNull();
 	});
 });

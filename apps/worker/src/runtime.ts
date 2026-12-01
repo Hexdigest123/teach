@@ -16,6 +16,13 @@ export interface WorkerOptions {
 	handlers: Readonly<Record<string, JobHandler<never> | undefined>>;
 	/** Jobs run at once, per queue. */
 	concurrency?: number;
+	/**
+	 * Queues that run more jobs at once than `concurrency`: those whose jobs spend most of their
+	 * time waiting for a model batch, which holds no connection and no transaction.
+	 */
+	queueConcurrency?: Partial<Record<QueueName, number>>;
+	/** Called first when the worker closes, to let jobs that wait on something long go. */
+	beforeClose?: () => void;
 	/** The prefix of the BullMQ keys in Redis. */
 	prefix?: string;
 	/**
@@ -68,10 +75,13 @@ export function startWorker(options: WorkerOptions): RunningWorker {
 		...new Set(Object.values(options.definitions).map((definition) => definition.queue))
 	];
 	const workers = queueNames.map((name: QueueName) => {
-		const worker = new Worker(name, (job) => process(job), {
+		// BullMQ renews the lock of a running job every lockDuration / 2 for as long as the
+		// processor's promise is pending, so a job that waits hours for a batch keeps its lock
+		// without anything of ours; only a worker that dies stops renewing.
+		const worker = new Worker(name, (job, token) => process(job, token), {
 			connection,
 			prefix,
-			concurrency: options.concurrency ?? defaultConcurrency,
+			concurrency: options.queueConcurrency?.[name] ?? options.concurrency ?? defaultConcurrency,
 			lockDuration: options.lockDurationMs ?? 30_000,
 			stalledInterval: options.stalledIntervalMs ?? 30_000,
 			// A job that stalls is one whose worker died. It starts again; more than this many
@@ -94,6 +104,7 @@ export function startWorker(options: WorkerOptions): RunningWorker {
 	let closing: Promise<void> | undefined;
 	const close = () => {
 		closing ??= (async () => {
+			options.beforeClose?.();
 			const timeout = options.shutdownTimeoutMs ?? 25_000;
 			const graceful = Promise.all(workers.map((worker) => worker.close()));
 			let timer: ReturnType<typeof setTimeout> | undefined;

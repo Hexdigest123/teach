@@ -10,7 +10,7 @@ import {
 import type { AnyJobDefinition } from '@teach/jobs';
 import { jobEventData } from '@teach/jobs/queue';
 import type { JobEventData, JobEventType } from '@teach/jobs/events';
-import { UnrecoverableError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import type { JobContext, JobHandler } from './handler';
 import type { Logger } from './log';
 
@@ -20,7 +20,21 @@ export interface JobLike {
 	/** Attempts that failed before this one. */
 	attemptsMade: number;
 	opts: { attempts?: number };
+	/** Puts the job back to wait until `timestamp`, without counting an attempt. */
+	moveToDelayed?(timestamp: number, token?: string): Promise<void>;
 }
+
+/**
+ * A job whose wait for a model batch was cut short by a shutdown. It is not a failure: the job
+ * goes back to the queue without using up an attempt, and when it runs again it finds its
+ * requests, answered or still waiting, in the store of the gateway. Known by its name, so that
+ * this module needs nothing of the gateway.
+ */
+const isInterruptedWait = (error: unknown): boolean =>
+	error instanceof Error && error.name === 'BatchWaitInterrupted';
+
+/** How long a job whose wait was interrupted waits before another worker takes it up. */
+const RESUME_DELAY_MS = 5_000;
 
 export interface ProcessorDeps {
 	db: Db;
@@ -44,11 +58,13 @@ export function describeError(error: unknown): string {
  * Throws when the attempt failed, so that BullMQ retries with backoff; the last attempt, and
  * work that can never succeed, ends the row as failed.
  */
-export function createProcessor(deps: ProcessorDeps): (job: JobLike) => Promise<void> {
+export function createProcessor(
+	deps: ProcessorDeps
+): (job: JobLike, token?: string) => Promise<void> {
 	const now = deps.now ?? (() => new Date());
 	const { db, log } = deps;
 
-	return async (job) => {
+	return async (job, token) => {
 		const { jobRunId } = job.data;
 		const found = await getJobRun(db, jobRunId);
 		if (found === undefined) throw new UnrecoverableError('the job_run row does not exist');
@@ -121,6 +137,12 @@ export function createProcessor(deps: ProcessorDeps): (job: JobLike) => Promise<
 			await (handler as JobHandler<unknown>)(context);
 			if (!committed) await context.commit();
 		} catch (error) {
+			if (isInterruptedWait(error) && job.moveToDelayed && token !== undefined) {
+				// The row stays `running`: the work goes on where it was once a worker takes it up.
+				log.info('job_interrupted', { ...logFields, attempt: run.attemptCount });
+				await job.moveToDelayed(now().getTime() + RESUME_DELAY_MS, token);
+				throw new DelayedError();
+			}
 			const message = describeError(error);
 			const attempts = job.opts.attempts ?? definition.retry.attempts;
 			const last = error instanceof UnrecoverableError || job.attemptsMade + 1 >= attempts;

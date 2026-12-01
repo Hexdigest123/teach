@@ -44,6 +44,11 @@ export const variables = defineEnvVars({
 		schema: shared('ANTHROPIC_API_KEY'),
 		description: 'API key of Anthropic; optional, enables its models for the roles'
 	},
+	AI_BACKGROUND_MODE: {
+		schema: shared('AI_BACKGROUND_MODE'),
+		description:
+			'How the worker sends background model calls, batch or live; shown on the admin screen'
+	},
 	WORKER_CONCURRENCY: {
 		schema: shared('WORKER_CONCURRENCY'),
 		description: 'Jobs one worker process runs at once; read by the worker only'

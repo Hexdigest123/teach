@@ -20,7 +20,7 @@ import {
 } from '@teach/lean';
 import type { CallContext } from '@teach/llm';
 import type { JobHandler } from '../handler';
-import { modelsFromEnvironment } from './lean-models';
+import { backgroundModelsFromEnvironment, modelsFromEnvironment } from './lean-models';
 
 export interface LeanDeps {
 	lean: () => LeanClient;
@@ -168,5 +168,8 @@ export function createLeanAttemptHandler(
 	};
 }
 
-export const leanStatementHandler = createLeanStatementHandler();
+export const leanStatementHandler = createLeanStatementHandler({
+	...defaultDeps,
+	models: backgroundModelsFromEnvironment
+});
 export const leanAttemptHandler = createLeanAttemptHandler();
