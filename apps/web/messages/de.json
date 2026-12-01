@@ -773,7 +773,7 @@
 	"admin_slots_test": "Testen",
 	"admin_slots_test_for": "Slot {role} testen",
 	"admin_slots_clear": "Standard verwenden",
-	"admin_slots_clear_for": "Für die Rolle {role} das Standardmodell verwenden",
+	"admin_slots_clear_for": "Standard verwenden für die Rolle {role}",
 	"admin_slots_temperature": "Temperatur",
 	"admin_slots_max_tokens": "Höchstens Ausgabe-Tokens",
 	"admin_slots_reasoning": "Nachdenken",

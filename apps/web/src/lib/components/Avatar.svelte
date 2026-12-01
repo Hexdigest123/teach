@@ -31,7 +31,9 @@
 	aria-hidden={label ? undefined : 'true'}
 >
 	{#if letters}
-		<span class="letters">{letters}</span>
+		<!-- Drawn, not written: the letters are a picture, so a button with the name beside them
+		has a label that is the name alone (WCAG 2.5.3, label in name). -->
+		<span class="letters" data-letters={letters}></span>
 	{:else}
 		<Icon name="user" size={size === 'xl' ? 'lg' : 'sm'} />
 	{/if}
@@ -68,5 +70,9 @@
 
 	.letters {
 		letter-spacing: 0.02em;
+	}
+
+	.letters::before {
+		content: attr(data-letters);
 	}
 </style>

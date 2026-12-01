@@ -66,7 +66,7 @@
 	}
 
 	.quest[data-done] {
-		border-color: var(--xp-deep);
+		border-color: var(--xp-text);
 		background: var(--xp-tint);
 	}
 
@@ -81,6 +81,10 @@
 		border-block-end-width: 4px;
 		background: var(--xp-tint);
 		font-size: 1.25rem;
+	}
+
+	.quest[data-done] .picture {
+		border-color: var(--xp-text);
 	}
 
 	.body {
@@ -100,14 +104,14 @@
 		height: 0.5rem;
 		border-radius: 999px;
 		background: var(--xp-tint);
-		border: 1px solid var(--xp-deep);
+		border: 1px solid var(--line-strong);
 		overflow: hidden;
 	}
 
 	.filled {
 		display: block;
 		height: 100%;
-		background: var(--xp-deep);
+		background: var(--xp-text);
 		transition: width var(--motion-duration-progress, 0ms);
 	}
 

@@ -172,6 +172,7 @@
 		aria-haspopup="menu"
 		aria-expanded={open}
 		aria-controls="{uid}-menu"
+		data-compact={trigger || (value && valueWhenWide) ? '' : undefined}
 		class="menu-button"
 		onclick={onButtonClick}
 		onkeydown={onButtonKeydown}
@@ -200,6 +201,18 @@
 <style>
 	.menu {
 		display: inline-block;
+	}
+
+	/*
+	 * Below the large breakpoint the value is hidden and the button shows its icon or picture
+	 * alone: then it is as narrow as a button with an icon alone, so that the header fits a
+	 * screen 320 pixels wide (WCAG 1.4.10, reflow).
+	 */
+	@media (width < 64rem) {
+		.menu :global(.menu-button[data-compact]) {
+			min-width: var(--height);
+			padding-inline: 0.375rem;
+		}
 	}
 
 	/* While the menu is open its button keeps a tint. */

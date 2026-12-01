@@ -773,7 +773,7 @@
 	"admin_slots_test": "Test",
 	"admin_slots_test_for": "Test the {role} slot",
 	"admin_slots_clear": "Use default",
-	"admin_slots_clear_for": "Use the default model for the {role} role",
+	"admin_slots_clear_for": "Use default for the {role} role",
 	"admin_slots_temperature": "Temperature",
 	"admin_slots_max_tokens": "Most output tokens",
 	"admin_slots_reasoning": "Reasoning",

@@ -110,7 +110,7 @@
 	}
 
 	.tier.reached {
-		stroke: var(--mastered-deep);
+		stroke: var(--mastered-text);
 	}
 
 	.silhouette {

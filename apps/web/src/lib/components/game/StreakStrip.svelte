@@ -46,7 +46,7 @@
 				{#if entry.state === 'goal'}
 					<GameGlyph name="flame" tone="streak" />
 				{:else if entry.state === 'freeze'}
-					<GameGlyph name="flame" tone="streak" lit={false} edge="var(--accent-deep)" />
+					<GameGlyph name="flame" tone="streak" lit={false} edge="var(--accent-text)" />
 				{/if}
 			</span>
 			<span class="letter" aria-hidden="true">{weekday(entry.day)}</span>

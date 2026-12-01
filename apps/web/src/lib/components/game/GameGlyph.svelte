@@ -64,9 +64,10 @@
 		flex: none;
 	}
 
+	/* A line on its own is a mark and takes the text step; around a fill it is the deep edge. */
 	path {
 		fill: none;
-		stroke: var(--edge, var(--glyph-deep));
+		stroke: var(--edge, var(--glyph-mark));
 		stroke-width: 2;
 		stroke-linecap: round;
 		stroke-linejoin: round;
@@ -74,26 +75,31 @@
 
 	path.filled {
 		fill: var(--glyph-fill);
+		stroke: var(--edge, var(--glyph-deep));
 	}
 
 	.glyph[data-tone='streak'] {
 		--glyph-fill: var(--streak);
 		--glyph-deep: var(--streak-deep);
+		--glyph-mark: var(--streak-text);
 	}
 
 	.glyph[data-tone='xp'] {
 		--glyph-fill: var(--xp);
 		--glyph-deep: var(--xp-deep);
+		--glyph-mark: var(--xp-text);
 	}
 
 	/* Drawn on the gold of a medal: the dark ink, outline only. */
 	.glyph[data-tone='on-gold'] {
 		--glyph-fill: transparent;
 		--glyph-deep: var(--mastered-ink);
+		--glyph-mark: var(--mastered-ink);
 	}
 
 	.glyph[data-tone='mastered'] {
 		--glyph-fill: var(--mastered);
 		--glyph-deep: var(--mastered-deep);
+		--glyph-mark: var(--mastered-text);
 	}
 </style>

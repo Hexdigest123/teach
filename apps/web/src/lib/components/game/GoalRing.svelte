@@ -106,14 +106,14 @@
 	}
 
 	.dashed {
-		stroke: var(--xp-deep);
+		stroke: var(--xp-text);
 		stroke-width: 4;
 		stroke-dasharray: 3 9;
 	}
 
 	.tick {
 		fill: none;
-		stroke: var(--xp-deep);
+		stroke: var(--xp-text);
 		stroke-width: 7;
 		stroke-linecap: round;
 		stroke-linejoin: round;

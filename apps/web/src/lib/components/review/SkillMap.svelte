@@ -291,7 +291,9 @@
 									x={node.x + 12}
 									y={node.y + layout.nodeHeight / 2 + (index - (lines.length - 1) / 2) * 17}
 								>
-									{line}
+									<!-- A space ends every line but the last, so that the label reads as the words
+									of the name and matches it (WCAG 2.5.3). -->
+									{line}{index < lines.length - 1 ? ' ' : ''}
 								</tspan>
 							{/each}
 						</text>
@@ -408,7 +410,7 @@
 		cursor: pointer;
 	}
 	a:focus-visible .node {
-		stroke: var(--accent-deep);
+		stroke: var(--focus);
 		stroke-width: 3;
 		stroke-dasharray: none;
 	}

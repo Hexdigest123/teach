@@ -1,3 +1,5 @@
+import { ellipsize } from '#lib/ellipsize.ts';
+
 /**
  * The layered layout of the skill graph for the map: a skill sits in the column after the last
  * skill it requires, and the order inside a column follows the neighbours, so that the lines
@@ -159,8 +161,7 @@ export function labelLines(name: string, length = lineLength): string[] {
 			lines[lines.length - 1] = `${last} ${word}`;
 		else lines.push(word);
 	}
-	const fit = (text: string) =>
-		text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
+	const fit = (text: string) => ellipsize(text, length);
 	// A third line did not fit next to the second, so the rest joined is always too long.
 	if (lines.length <= 2) return lines.map(fit);
 	return [fit(lines[0]), fit(lines.slice(1).join(' '))];

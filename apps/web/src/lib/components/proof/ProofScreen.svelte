@@ -14,7 +14,8 @@
 </svelte:head>
 
 <div class="screen">
-	<main id="main" tabindex="-1" class="content">
+	<!-- The shell around this screen holds the main landmark. -->
+	<div class="content">
 		<Link href={resolve('/courses/[id]/study/proof', { id: data.course.id })}>
 			{m.proofs_all()}
 		</Link>
@@ -26,7 +27,7 @@
 				lang={data.course.locale}
 			/>
 		{/key}
-	</main>
+	</div>
 </div>
 
 <style>
@@ -43,9 +44,5 @@
 		max-width: 48rem;
 		margin-inline: auto;
 		padding: 2rem 1rem 6rem;
-	}
-
-	.content:focus {
-		outline: none;
 	}
 </style>

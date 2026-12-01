@@ -63,7 +63,13 @@
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.2;
-		white-space: nowrap;
+		/*
+		 * One line while it fits; a chip wider than the room it has wraps inside it instead of
+		 * pushing the page sideways on a narrow screen (WCAG 1.4.10, reflow).
+		 */
+		max-width: 100%;
+		padding-block: 0.125rem;
+		overflow-wrap: anywhere;
 	}
 
 	.chip[data-solid] {

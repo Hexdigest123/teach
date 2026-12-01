@@ -137,6 +137,7 @@
 			{/each}
 			{#each layout.nodes as node (node.id)}
 				{@const skill = byId.get(node.id)!}
+				{@const lines = wrapLabel(skill.name)}
 				<g transform="translate({node.x} {node.y})">
 					<a class="skill" href={href(node.id)} data-skill={node.id} aria-label={describe(skill)}>
 						<rect class="hit" x="-70" y="-34" width="140" height="96" rx="14" />
@@ -148,8 +149,12 @@
 							/>
 						</g>
 						<text class="label" text-anchor="middle" y="46">
-							{#each wrapLabel(skill.name) as line, index (index)}
-								<tspan x="0" dy={index === 0 ? 0 : 14}>{line}</tspan>
+							<!-- A space ends every line but the last, so that the label reads as the words of
+							the name and matches it (WCAG 2.5.3); each line has a place of its own. -->
+							{#each lines as line, index (index)}
+								<tspan x="0" dy={index === 0 ? 0 : 14}>
+									{line}{index < lines.length - 1 ? ' ' : ''}
+								</tspan>
 							{/each}
 						</text>
 						<title>{skill.name}</title>
@@ -203,7 +208,7 @@
 	}
 
 	.edge.confusable {
-		stroke: var(--accent-deep);
+		stroke: var(--accent-text);
 		stroke-dasharray: 6 5;
 	}
 

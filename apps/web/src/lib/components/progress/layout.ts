@@ -1,3 +1,5 @@
+import { ellipsize } from '#lib/ellipsize.ts';
+
 /**
  * The layout of the skill map: stages as columns from left to right, the skills of a stage as
  * rows, ordered so that edges cross as little as a few sweeps can make them. Pure, so that the
@@ -143,8 +145,9 @@ export function wrapLabel(name: string, width = 18): string[] {
 	const shown = lines.slice(0, 2);
 	if (lines.length > 2 || shown.some((text) => text.length > width + 4)) {
 		const last = shown.length - 1;
-		const text = shown[last] ?? '';
-		shown[last] = `${lines.length > 2 ? `${text} ` : text}`.slice(0, width - 1).trimEnd() + '…';
+		// The rest of the name, cut between words, so that the label is the first words of it. It
+		// has the room a long word has, so that a compound noun is shown whole where it can be.
+		shown[last] = ellipsize(lines.slice(last).join(' '), width + 4);
 	}
 	return shown;
 }

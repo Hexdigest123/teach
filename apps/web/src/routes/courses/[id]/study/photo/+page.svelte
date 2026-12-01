@@ -12,7 +12,8 @@
 </svelte:head>
 
 <div class="screen">
-	<main id="main" tabindex="-1" class="content">
+	<!-- The shell around this screen holds the main landmark. -->
+	<div class="content">
 		<PhotoFlow
 			courseId={data.course.id}
 			sessionId={data.sessionId}
@@ -21,7 +22,7 @@
 			capture={data.capture}
 			last={data.task.position === data.total}
 		/>
-	</main>
+	</div>
 </div>
 
 <style>
@@ -35,9 +36,5 @@
 		max-width: 64rem;
 		margin-inline: auto;
 		padding: 2rem 1rem 12rem;
-	}
-
-	.content:focus {
-		outline: none;
 	}
 </style>

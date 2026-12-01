@@ -5,8 +5,15 @@ import Avatar from './Avatar.svelte';
 describe('Avatar', () => {
 	it('shows the initials of the name, as decoration beside the name', async () => {
 		const screen = await render(Avatar, { name: 'Ada Lovelace' });
-		await expect.element(screen.getByText('AL')).toBeVisible();
+		const letters = screen.container.querySelector('.letters')!;
+		expect(getComputedStyle(letters, '::before').content).toBe('"AL"');
 		expect(screen.container.querySelector('.avatar')?.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	// A picture, not text: a button with the name beside it has the name alone as its label.
+	it('draws the initials without writing them into the text of the page', async () => {
+		const screen = await render(Avatar, { name: 'Ada Lovelace' });
+		expect(screen.container.textContent?.trim()).toBe('');
 	});
 
 	it('is an image with a name when it has a label', async () => {
@@ -16,7 +23,8 @@ describe('Avatar', () => {
 
 	it('takes its letter from the address when there is no name', async () => {
 		const screen = await render(Avatar, { name: '', email: 'grace@example.org' });
-		await expect.element(screen.getByText('G')).toBeVisible();
+		const letters = screen.container.querySelector('.letters')!;
+		expect(getComputedStyle(letters, '::before').content).toBe('"G"');
 	});
 
 	it('shows a silhouette when there is nothing to take letters from', async () => {

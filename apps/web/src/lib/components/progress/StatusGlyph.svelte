@@ -88,7 +88,7 @@
 
 	.arc {
 		fill: none;
-		stroke: var(--accent-deep);
+		stroke: var(--accent-text);
 		stroke-width: 4;
 		stroke-linecap: round;
 	}

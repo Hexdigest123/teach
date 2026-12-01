@@ -259,7 +259,21 @@ describe('theme tokens', () => {
 		['wrong line text', 'incorrect-text', 'incorrect-tint', 4.5],
 		['wrong line ink', 'ink', 'incorrect-tint', 4.5],
 		['wrong line edge', 'incorrect-deep', 'surface-raised', 3],
-		['explanation by AI, frame', 'line-strong', 'surface-raised', 3]
+		['explanation by AI, frame', 'line-strong', 'surface-raised', 3],
+		// The game layer and the progress drawings: a mark that stands on its own (a tick, an
+		// outline glyph, a bar or an arc that fills, a reached tier) takes the text step, at the
+		// minimum for text, so that it reads as clearly as the words beside it. The deep step is
+		// only the edge around a bright fill.
+		['quest done, edge', 'xp-text', 'surface', 4.5],
+		['quest done, edge', 'xp-text', 'surface-raised', 4.5],
+		['quest done, tick and bar', 'xp-text', 'xp-tint', 4.5],
+		['quest bar track edge', 'line-strong', 'xp-tint', 3],
+		['quest bar track edge', 'line-strong', 'surface-raised', 3],
+		['goal ring tick and rest day', 'xp-text', 'surface-raised', 4.5],
+		['badge tier reached', 'mastered-text', 'surface-raised', 4.5],
+		['streak freeze flame', 'accent-text', 'accent-tint', 4.5],
+		['learning arc', 'accent-text', 'surface-raised', 4.5],
+		['confusable edge in the skill map', 'accent-text', 'surface-raised', 4.5]
 	];
 
 	describe.each(schemes)('%s theme: the pairs that the components draw', (scheme) => {
