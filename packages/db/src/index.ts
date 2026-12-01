@@ -195,6 +195,8 @@ export {
 	startStudySession
 } from './queries/study-session';
 export type { NewStudySession, StudySession } from './queries/study-session';
+export { listActiveItemsWithPurpose } from './queries/check-pool';
+export type { PoolItemRow } from './queries/check-pool';
 export {
 	appendPlanItem,
 	attemptXp,

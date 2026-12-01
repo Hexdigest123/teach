@@ -12,7 +12,7 @@ import {
 	findSkill,
 	lastAttemptTimes,
 	listSkillPracticeItems,
-	listActiveItemsWithSkill,
+	listActiveItemsWithPurpose,
 	listActiveProofItems,
 	listSkills,
 	listSkillEdges,
@@ -22,6 +22,7 @@ import {
 	type StudySession
 } from '@teach/db';
 import { studiedCourse } from './access.ts';
+import { expectedMinutesBySkill, isCheckItem, mergeSeen } from './check-pool.ts';
 import {
 	planJson,
 	planOfSegment,
@@ -65,8 +66,9 @@ export async function startTodaySession(
 	const [settings, edges, items] = await Promise.all([
 		loadStudySettings(db, user!.id, course.id),
 		listSkillEdges(db, course.id),
-		listActiveItemsWithSkill(db, course.id)
+		listActiveItemsWithPurpose(db, course.id)
 	]);
+	const checks = items.filter(isCheckItem);
 	const requires = edges.filter((edge) => edge.type === 'requires');
 	const state = await loadComposerState(db, user!.id, course.id, {
 		edges: requires,
@@ -81,7 +83,9 @@ export async function startTodaySession(
 		available,
 		confusable: edges
 			.filter((edge) => edge.type === 'confusable')
-			.map((edge) => ({ a: edge.from, b: edge.to }))
+			.map((edge) => ({ a: edge.from, b: edge.to })),
+		// The time of a check is the expected time of the items it is drawn from.
+		minutesPerTask: expectedMinutesBySkill(checks)
 	});
 	const graph = makeGraph(ids, requires);
 	const plan = composeSession({
@@ -94,11 +98,11 @@ export async function startTodaySession(
 		budgetMinutes: settings.dailyMinutes
 	});
 
-	const seen = await lastAttemptTimes(db, user!.id, course.id);
+	const seen = mergeSeen(await lastAttemptTimes(db, user!.id, course.id));
 	const seed = Math.floor(now / 1000);
 	const checkItemFor = (skillId: string): string | null =>
 		chooseVariant(
-			items
+			checks
 				.filter((entry) => entry.skillId === skillId)
 				.map((entry) => ({ itemId: entry.itemId, lastSeenAt: seen.get(entry.itemId) ?? null })),
 			seed
@@ -163,12 +167,14 @@ export async function startExamSession(
 ): Promise<StudySession> {
 	const { db } = deps;
 	const course = await studiedCourse(db, user, courseId);
-	const [settings, items, skills, seen] = await Promise.all([
+	const [settings, pool, skills, attempted] = await Promise.all([
 		loadStudySettings(db, user!.id, course.id),
-		listActiveItemsWithSkill(db, course.id),
+		listActiveItemsWithPurpose(db, course.id),
 		listSkills(db, course.id),
 		lastAttemptTimes(db, user!.id, course.id)
 	]);
+	const items = pool.filter(isCheckItem);
+	const seen = mergeSeen(attempted);
 	if (items.length === 0) error(409, 'The course has no tasks yet');
 	const count = Math.min(items.length, Math.max(5, Math.floor(settings.dailyMinutes / 2)));
 	const selection = selectExamSet({

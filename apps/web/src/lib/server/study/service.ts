@@ -18,6 +18,7 @@ import {
 	listSkills,
 	listVerdicts,
 	listActiveItemsWithSkill,
+	listActiveItemsWithPurpose,
 	listActiveProofItems,
 	loadStudySettings,
 	startStudySession,
@@ -54,6 +55,7 @@ import { contentLanguage, ownedSession, studiedCourse } from './access.ts';
 export { contentLanguage, ownedSession };
 import { advanceFrom } from './advance.ts';
 import { displayOf, toCheckerAnswer, type DisplayLine } from './answer.ts';
+import { isCheckItem } from './check-pool.ts';
 import { examIsNear } from './compose.ts';
 import { hintStateOf } from './hints.ts';
 import { modeLoader, registerModeLoader, type ModeContext } from './modes.ts';
@@ -104,9 +106,15 @@ export async function startCheckSession(
 	courseId: string
 ): Promise<StudySession> {
 	const course = await studiedCourse(deps.db, user, courseId);
-	// A proof is answered on its own screen and judged by a rubric, not by the checker.
-	const items = (await listServerItems(deps.db, course.id, { status: 'active' })).filter(
-		(item) => item.answerType !== 'proof'
+	// Only items that may serve as a check; a proof is answered on its own screen and judged by a
+	// rubric, not by the checker (the pool has none).
+	const pool = new Set(
+		(await listActiveItemsWithPurpose(deps.db, course.id))
+			.filter(isCheckItem)
+			.map((row) => row.itemId)
+	);
+	const items = (await listServerItems(deps.db, course.id, { status: 'active' })).filter((item) =>
+		pool.has(item.id)
 	);
 	if (items.length === 0) error(409, 'The course has no tasks yet');
 	return startStudySession(deps.db, {
