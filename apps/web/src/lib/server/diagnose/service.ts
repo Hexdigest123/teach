@@ -39,7 +39,7 @@ import { memberMayDo } from '../courses/access.ts';
 import { studiedCourse } from '../study/access.ts';
 import { parseAnswerBody, taskOf, type StudyDeps } from '../study/service.ts';
 import { ownedSession, storeAnswer } from './answer.ts';
-import { buildPools } from './pools.ts';
+import { buildPools, confirmationItem } from './pools.ts';
 import type { ContentLanguage } from '../markdown.ts';
 import type { DiagnoseCourse, DiagnosePage, ProbeSaved, ResultSkill } from '#lib/diagnose/types.ts';
 
@@ -243,8 +243,7 @@ export async function loadDiagnosePage(
 	}
 
 	const attempts = await listSessionAttempts(db, latest.id);
-	const answers = answersOf(context, attempts);
-	if (latest.endedAt !== null) return resultPage(deps, user!, context, answers);
+	if (latest.endedAt !== null) return resultPage(deps, user!, context, attempts);
 
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
 	const { stop, itemId } = nextProbe(context, attempts);
@@ -260,7 +259,7 @@ export async function loadDiagnosePage(
 			};
 		}
 		await finish(deps, user!, context, latest, attempts, stop ?? 'settled');
-		return resultPage(deps, user!, context, answers);
+		return resultPage(deps, user!, context, attempts);
 	}
 	const item = await findServerItem(db, itemId);
 	if (!item) error(404, 'Not found');
@@ -278,15 +277,23 @@ async function resultPage(
 	deps: DiagnoseDeps,
 	user: { id: string },
 	context: Context,
-	answers: ProbeAnswer[]
+	attempts: readonly Attempt[]
 ): Promise<DiagnosePage> {
+	const answers = answersOf(context, attempts);
 	const state = replayDiagnosis(context.graph, answers, context.options);
 	const summary = summariseDiagnosis(context.graph, state);
 	const fragile = new Set(summary.fragile);
 	const inferred = new Set(summary.inferred);
 	const misconceptions = new Set(summary.misconceptions);
 	const uncertain = new Set(summary.uncertain);
-	const targets = await confirmationTargets(deps, user, context, summary.known, fragile);
+	const targets = await confirmationTargets(
+		deps,
+		user,
+		context,
+		attempts,
+		summary.known,
+		fragile
+	);
 	return {
 		state: 'result',
 		course: context.course,
@@ -395,12 +402,14 @@ export async function submitProbe(
 
 /**
  * The skills whose provisional status a confirmation check can settle: known in the diagnosis,
- * not yet past it in the stored state, and with a check task. In the order of the checks.
+ * not yet past it in the stored state, and with a check task other than the probes of the
+ * diagnosis (`attempts`). In the order of the checks.
  */
 async function confirmationTargets(
 	deps: DiagnoseDeps,
 	user: { id: string },
 	context: Context,
+	attempts: readonly Attempt[],
 	known: readonly string[],
 	fragile: ReadonlySet<string>
 ): Promise<{ skillId: string; itemId: string }[]> {
@@ -411,6 +420,7 @@ async function confirmationTargets(
 			.map((row) => row.skillId)
 	);
 	const seen = await listAttemptedItemIds(deps.db, user.id, context.course.id);
+	const probed = new Set(attempts.map((attempt) => attempt.itemId));
 	const order = confirmationOrder(
 		context.graph,
 		known.filter((id) => !past.has(id)),
@@ -419,11 +429,8 @@ async function confirmationTargets(
 	);
 	const targets: { skillId: string; itemId: string }[] = [];
 	for (const skillId of order) {
-		const checks = context.uses.filter(
-			(use) => use.skillId === skillId && use.purpose === 'check' && use.answerType !== 'proof'
-		);
-		const pick = checks.find((use) => !seen.has(use.itemId)) ?? checks[0];
-		if (pick) targets.push({ skillId, itemId: pick.itemId });
+		const itemId = confirmationItem(context.uses, skillId, seen, probed);
+		if (itemId !== undefined) targets.push({ skillId, itemId });
 	}
 	return targets;
 }
@@ -444,7 +451,8 @@ export async function startConfirmation(
 	if (!latest || latest.endedAt === null || planOf(latest).skipped === true) {
 		error(409, 'There is no diagnosis to confirm');
 	}
-	const answers = answersOf(context, await listSessionAttempts(db, latest.id));
+	const attempts = await listSessionAttempts(db, latest.id);
+	const answers = answersOf(context, attempts);
 	const summary = summariseDiagnosis(
 		context.graph,
 		replayDiagnosis(context.graph, answers, context.options)
@@ -453,6 +461,7 @@ export async function startConfirmation(
 		deps,
 		user!,
 		context,
+		attempts,
 		summary.known,
 		new Set(summary.fragile)
 	);

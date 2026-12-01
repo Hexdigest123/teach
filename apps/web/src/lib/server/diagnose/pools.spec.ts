@@ -1,6 +1,6 @@
 import type { ItemUse } from '@teach/db';
 import { describe, expect, it } from 'vitest';
-import { buildPools } from './pools.ts';
+import { buildPools, confirmationItem } from './pools.ts';
 
 const use = (itemId: string, extra: Partial<ItemUse> = {}): ItemUse => ({
 	itemId,
@@ -54,5 +54,27 @@ describe('where the items of a course may be used', () => {
 		const intro = buildPools(uses, new Set()).introductions.get('s1')!;
 		expect(intro.completion).toEqual(['g1']);
 		expect(intro.task).toEqual(['t1', 'g1']);
+	});
+});
+
+describe('the task of a confirmation check', () => {
+	it('is never a probe the learner answered, an old exam task or a proof', () => {
+		const uses = [
+			use('probe'),
+			use('exam', { source: 'exam' }),
+			use('proof', { answerType: 'proof' }),
+			use('practice', { purpose: 'practice' }),
+			use('fresh')
+		];
+		expect(confirmationItem(uses, 's1', new Set(), new Set(['probe']))).toBe('fresh');
+		expect(confirmationItem(uses, 's1', new Set(['fresh']), new Set(['probe']))).toBe('fresh');
+		expect(
+			confirmationItem(uses.slice(0, 4), 's1', new Set(), new Set(['probe']))
+		).toBeUndefined();
+	});
+
+	it('prefers a task the learner has not seen', () => {
+		const uses = [use('a'), use('b'), use('c')];
+		expect(confirmationItem(uses, 's1', new Set(['a']), new Set(['c']))).toBe('b');
 	});
 });

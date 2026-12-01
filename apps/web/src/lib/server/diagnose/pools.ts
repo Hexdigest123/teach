@@ -62,5 +62,27 @@ export function buildPools(all: readonly ItemUse[], seen: ReadonlySet<string>): 
 	return { probes, introductions };
 }
 
+/**
+ * The task of the confirmation check of a skill: a check task that is not an old exam task (those
+ * are kept for calibration and mock exams) and not a proof, never a probe the learner answered
+ * in the diagnosis (the check must ask something new), the first one not seen before, else the
+ * first one at all. Held-out items never reach this list (`listItemUses`).
+ */
+export function confirmationItem(
+	uses: readonly ItemUse[],
+	skillId: string,
+	seen: ReadonlySet<string>,
+	probed: ReadonlySet<string>
+): string | undefined {
+	const checks = by(uses, skillId).filter(
+		(use) =>
+			use.purpose === 'check' &&
+			use.source !== 'exam' &&
+			use.answerType !== 'proof' &&
+			!probed.has(use.itemId)
+	);
+	return (checks.find((use) => !seen.has(use.itemId)) ?? checks[0])?.itemId;
+}
+
 /** What a step of an introduction asks of the learner. */
 export const stepAnswered = (kind: IntroStepKind): boolean => kind !== 'example';

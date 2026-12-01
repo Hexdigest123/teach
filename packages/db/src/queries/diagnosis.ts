@@ -37,7 +37,10 @@ export interface ItemUse {
 	hasSolution: boolean;
 }
 
-/** The active items of the approved skills of a course, each with its primary skill. */
+/**
+ * The active items of the approved skills of a course, each with its primary skill. Held-out items
+ * belong to the mock exam and are never listed.
+ */
 export async function listItemUses(db: Executor, courseId: string): Promise<ItemUse[]> {
 	const rows = await db
 		.select({
@@ -54,7 +57,12 @@ export async function listItemUses(db: Executor, courseId: string): Promise<Item
 		.innerJoin(itemSkill, and(eq(itemSkill.itemId, item.id), eq(itemSkill.role, 'primary')))
 		.innerJoin(skill, eq(skill.id, itemSkill.skillId))
 		.where(
-			and(eq(item.courseId, courseId), eq(item.status, 'active'), eq(skill.status, 'approved'))
+			and(
+				eq(item.courseId, courseId),
+				eq(item.status, 'active'),
+				eq(item.heldout, false),
+				eq(skill.status, 'approved')
+			)
 		)
 		.orderBy(asc(item.createdAt), asc(item.id));
 	return rows.map(({ solution, ...row }) => ({
