@@ -178,6 +178,18 @@
 			<h2 id="self-heading" class="text-heading">{m.mock_source_self()}</h2>
 			{#each assessable as part (part.id)}
 				<Card>
+					<!-- The reference solution is the standard: it stands above the points, open. -->
+					{#if part.promptHtml || part.referenceHtml}
+						<div class="standard">
+							{#if part.promptHtml}
+								<RenderedContent html={part.promptHtml} lang={data.course.locale} />
+							{/if}
+							{#if part.referenceHtml}
+								<h3 class="text-heading">{m.mock_reference()}</h3>
+								<RenderedContent html={part.referenceHtml} lang={data.course.locale} />
+							{/if}
+						</div>
+					{/if}
 					<form method="POST" action="?/self" class="self" use:enhance>
 						<input type="hidden" name="part" value={part.id} />
 						<Field
@@ -284,6 +296,13 @@
 	.muted {
 		color: var(--ink-muted);
 		font-size: 0.875rem;
+	}
+
+	.standard {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin-bottom: 1rem;
 	}
 
 	.self {
