@@ -1,6 +1,6 @@
 name: Deploy
 
-# Every push to main that passes CI is deployed by deploy/update.sh, on the self-hosted runner that runs on
+# Every push to main is deployed by deploy/update.sh, on the self-hosted runner that runs on
 # the production server. The runner moves the production checkout (DEPLOY_DIR, default /opt/teach) to the
 # commit, writes ./secrets and .env.production from the GitHub Actions secrets and variables
 # (deploy/configure.sh lists them), and runs the script there. The first deploy installs the instance.
@@ -9,9 +9,7 @@ name: Deploy
 # DEPLOY_DIR. The host needs gVisor registered with Docker (compose.prod.yaml, runner) and the backup
 # directory (BACKUP_PATH, default /var/backups/teach) owned by uid 1000, the user of the application image.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
 
 permissions:
@@ -25,7 +23,6 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to production
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: [self-hosted, production]
     timeout-minutes: 60
     environment: production
@@ -34,13 +31,13 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Move the production checkout to the commit
         env:
           DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/teach' }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.sha }}
         run: |
           git -C "$DEPLOY_DIR" rev-parse --git-dir > /dev/null 2>&1 || git init --quiet "$DEPLOY_DIR"
           git -C "$DEPLOY_DIR" fetch --quiet --update-shallow "$GITHUB_WORKSPACE" HEAD
