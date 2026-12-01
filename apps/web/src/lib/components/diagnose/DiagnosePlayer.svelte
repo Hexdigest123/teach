@@ -196,6 +196,9 @@
 										{#if skill.fragile}
 											<Chip>{m.diagnose_tag_fragile()}</Chip>
 										{/if}
+										{#if skill.uncertain}
+											<Chip>{m.diagnose_tag_uncertain()}</Chip>
+										{/if}
 										{#if skill.misconception}
 											<Chip>{m.diagnose_tag_misconception()}</Chip>
 										{/if}

@@ -18,6 +18,8 @@ export interface ResultSkill {
 	inferred: boolean;
 	/** Answered wrongly with confidence: a likely misconception. */
 	misconception: boolean;
+	/** Answered wrongly too few times to count as not known for certain. */
+	uncertain: boolean;
 }
 
 export type DiagnosePage =

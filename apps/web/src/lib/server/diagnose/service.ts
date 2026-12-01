@@ -126,21 +126,41 @@ function answersOf(context: Context, attempts: readonly Attempt[]): ProbeAnswer[
 	});
 }
 
+/** The most probes the diagnosis can ask: a skill is asked at most `wrongToBlock` times. */
 const maxProbes = (context: Context): number =>
-	Math.min(context.options.maxProbes, context.probes.size);
+	Math.min(
+		context.options.maxProbes,
+		[...context.probes.values()].reduce(
+			(sum, items) => sum + Math.min(items.length, context.options.wrongToBlock),
+			0
+		)
+	);
 
-function nextProbe(context: Context, answers: readonly ProbeAnswer[]) {
+/** The probe item of a skill the session has not asked yet, best first. */
+const probeItemOf = (context: Context, skillId: string, asked: ReadonlySet<string>) =>
+	context.probes.get(skillId)?.find((itemId) => !asked.has(itemId));
+
+/** The next probe of the session: the skill the logic chooses and an item of it not yet asked. */
+function nextProbe(context: Context, attempts: readonly Attempt[]) {
+	const answers = answersOf(context, attempts);
+	const asked = new Set(attempts.map((attempt) => attempt.itemId));
 	const state = replayDiagnosis(context.graph, answers, context.options);
 	const input = {
 		state,
 		graph: context.graph,
-		available: new Set(context.probes.keys()),
+		available: new Set(
+			[...context.probes.keys()].filter(
+				(skillId) => probeItemOf(context, skillId, asked) !== undefined
+			)
+		),
 		weights: context.weights,
-		answers
+		answers,
+		options: context.options
 	};
 	const stop = stopReason(input, context.options);
 	const choice = stop === null ? selectProbe(input) : null;
-	return { state, stop, choice };
+	const itemId = choice === null ? undefined : probeItemOf(context, choice.skillId, asked);
+	return { state, stop, choice, itemId };
 }
 
 function resultSkill(context: Context, id: string, extra: Partial<ResultSkill> = {}): ResultSkill {
@@ -150,6 +170,7 @@ function resultSkill(context: Context, id: string, extra: Partial<ResultSkill> =
 		fragile: false,
 		inferred: false,
 		misconception: false,
+		uncertain: false,
 		...extra
 	};
 }
@@ -226,8 +247,8 @@ export async function loadDiagnosePage(
 	if (latest.endedAt !== null) return resultPage(deps, user!, context, answers);
 
 	const pending = attempts.find((attempt) => attempt.outcome === 'pending');
-	const { stop, choice } = nextProbe(context, answers);
-	if (stop !== null || choice === null) {
+	const { stop, itemId } = nextProbe(context, attempts);
+	if (stop !== null || itemId === undefined) {
 		if (pending) {
 			return {
 				state: 'waiting',
@@ -241,7 +262,6 @@ export async function loadDiagnosePage(
 		await finish(deps, user!, context, latest, attempts, stop ?? 'settled');
 		return resultPage(deps, user!, context, answers);
 	}
-	const itemId = context.probes.get(choice.skillId)![0];
 	const item = await findServerItem(db, itemId);
 	if (!item) error(404, 'Not found');
 	return {
@@ -265,6 +285,7 @@ async function resultPage(
 	const fragile = new Set(summary.fragile);
 	const inferred = new Set(summary.inferred);
 	const misconceptions = new Set(summary.misconceptions);
+	const uncertain = new Set(summary.uncertain);
 	const targets = await confirmationTargets(deps, user, context, summary.known, fragile);
 	return {
 		state: 'result',
@@ -274,7 +295,10 @@ async function resultPage(
 			resultSkill(context, id, { fragile: fragile.has(id), inferred: inferred.has(id) })
 		),
 		notKnown: summary.notKnown.map((id) =>
-			resultSkill(context, id, { misconception: misconceptions.has(id) })
+			resultSkill(context, id, {
+				misconception: misconceptions.has(id),
+				uncertain: uncertain.has(id)
+			})
 		),
 		untested: summary.untested.map((id) => resultSkill(context, id)),
 		confirmable: targets.length
@@ -359,8 +383,7 @@ export async function submitProbe(
 	const existing = await findSessionItemAttempt(db, session.id, body.itemId);
 	if (!existing) {
 		const attempts = await listSessionAttempts(db, session.id);
-		const { choice } = nextProbe(context, answersOf(context, attempts));
-		if (choice === null || context.probes.get(choice.skillId)![0] !== body.itemId) {
+		if (nextProbe(context, attempts).itemId !== body.itemId) {
 			error(404, 'Not found');
 		}
 	}

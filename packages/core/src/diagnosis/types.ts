@@ -11,7 +11,11 @@ export const MAX_PROBES = 25;
  * - `open`: nothing known yet, may still be asked.
  * - `known`: the probe was answered correctly (`fragile` when the learner was not confident).
  * - `inferred_known`: a harder skill was answered correctly and confidently.
- * - `unknown`: the probe was answered wrongly, or with "I don't know".
+ * - `unknown`: the probe was answered wrongly often enough (`wrong_to_block`), wrongly with
+ *   confidence (`block_on_confident_wrong`), or with "I don't know".
+ * - `uncertain`: answered wrongly, not confidently, fewer times than `wrong_to_block`: perhaps a
+ *   slip. Its prerequisites are probed and it may be probed again with another probe item;
+ *   nothing that requires it is blocked yet. `tries` counts the probes it was asked.
  * - `blocked`: a skill it requires is unknown, so it is not asked and stays unseen.
  * - `void`: it was asked and the answer gave no verdict (undecided check): untested.
  * - `waiting`: it was asked and the check is not finished.
@@ -21,6 +25,7 @@ export type SkillMark =
 	| { kind: 'known'; fragile: boolean }
 	| { kind: 'inferred_known'; from: string }
 	| { kind: 'unknown'; confident: boolean; skipped: boolean }
+	| { kind: 'uncertain'; wrong: number; tries: number; confident: boolean }
 	| { kind: 'blocked'; by: string }
 	| { kind: 'void' }
 	| { kind: 'waiting' };
@@ -45,12 +50,18 @@ export interface DiagnosisOptions {
 	/** The confidence from which an answer counts as confident: `policy.mastery.high_confidence`. */
 	highConfidence: number;
 	maxProbes: number;
+	/** Wrong answers on a skill before what requires it is blocked: `diagnosis.wrong_to_block`. */
+	wrongToBlock: number;
+	/** A confident wrong answer blocks at once: `diagnosis.block_on_confident_wrong`. */
+	blockOnConfidentWrong: boolean;
 }
 
 /** The values of policy version 1. */
 export const defaultDiagnosisOptions: DiagnosisOptions = {
 	highConfidence: 3,
-	maxProbes: MAX_PROBES
+	maxProbes: MAX_PROBES,
+	wrongToBlock: 1,
+	blockOnConfidentWrong: true
 };
 
 /** The options of a diagnosis under a policy: its `diagnosis` section and the confidence rule. */
@@ -59,7 +70,9 @@ export function diagnosisOptionsOf(
 ): DiagnosisOptions {
 	return {
 		highConfidence: policy.mastery.high_confidence,
-		maxProbes: policy.diagnosis.max_probes
+		maxProbes: policy.diagnosis.max_probes,
+		wrongToBlock: Math.max(1, policy.diagnosis.wrong_to_block),
+		blockOnConfidentWrong: policy.diagnosis.block_on_confident_wrong
 	};
 }
 
@@ -77,6 +90,8 @@ export interface DiagnosisSummary {
 	notKnown: string[];
 	/** Of `notKnown`: wrong with confidence, a likely misconception. */
 	misconceptions: string[];
+	/** Of `notKnown`: answered wrongly too few times to block what requires it. */
+	uncertain: string[];
 	/** No evidence: not asked, behind an unknown skill, or without a verdict. */
 	untested: string[];
 }

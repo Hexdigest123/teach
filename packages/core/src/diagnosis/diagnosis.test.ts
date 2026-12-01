@@ -16,6 +16,7 @@ import {
 	defaultDiagnosisOptions,
 	diagnosisOptionsOf,
 	MAX_PROBES,
+	type DiagnosisOptions,
 	type DiagnosisState,
 	type ProbeAnswer
 } from './types';
@@ -49,19 +50,20 @@ function run(
 	graph: SkillGraph,
 	answerOf: (skillId: string, step: number) => Omit<ProbeAnswer, 'skillId'>,
 	available: ReadonlySet<string> = allAvailable(graph),
-	weights: ReadonlyMap<string, number> = noWeights
+	weights: ReadonlyMap<string, number> = noWeights,
+	options: DiagnosisOptions = defaultDiagnosisOptions
 ) {
 	const answers: ProbeAnswer[] = [];
 	let state = emptyDiagnosis(graph);
 	const picks: { skillId: string; before: DiagnosisState }[] = [];
 	for (let guard = 0; guard < 1000; guard += 1) {
-		const input = { state, graph, available, weights, answers };
-		if (stopReason(input) !== null) return { state, answers, picks, ended: true };
+		const input = { state, graph, available, weights, answers, options };
+		if (stopReason(input, options) !== null) return { state, answers, picks, ended: true };
 		const choice = selectProbe(input)!;
 		picks.push({ skillId: choice.skillId, before: state });
 		const answer = { skillId: choice.skillId, ...answerOf(choice.skillId, answers.length) };
 		answers.push(answer);
-		state = applyProbe(state, graph, answer);
+		state = applyProbe(state, graph, answer, options);
 	}
 	return { state, answers, picks, ended: false };
 }
@@ -337,6 +339,180 @@ describe('stopping and the whole run (property tests)', () => {
 		const summary = summariseDiagnosis(graph, result.state);
 		expect(summary.notKnown).toHaveLength(MAX_PROBES);
 		expect(summary.untested).toHaveLength(15);
+	});
+});
+
+describe('the uncertain state (policy version 2)', () => {
+	const v2 = diagnosisOptionsOf(POLICY_V2);
+	const graph = chain(4); // s00 <- s01 <- s02 <- s03
+	const unsure = (correct: boolean): Omit<ProbeAnswer, 'skillId'> => ({
+		outcome: correct ? 'correct' : 'incorrect',
+		confidence: 2,
+		skipped: false
+	});
+	const next = (answers: ProbeAnswer[], options = v2) =>
+		selectProbe({
+			state: replayDiagnosis(graph, answers, options),
+			graph,
+			available: allAvailable(graph),
+			weights: noWeights,
+			answers,
+			options
+		})?.skillId;
+
+	it('a wrong answer without confidence is uncertain and blocks nothing; the prerequisites come next, then the skill again', () => {
+		const answers: ProbeAnswer[] = [{ skillId: 's02', ...unsure(false) }];
+		const state = replayDiagnosis(graph, answers, v2);
+		expect(state.marks.get('s02')).toEqual({
+			kind: 'uncertain',
+			wrong: 1,
+			tries: 1,
+			confident: false
+		});
+		expect(state.marks.get('s03')).toEqual({ kind: 'open' });
+		expect(next(answers)).toBe('s01');
+		answers.push({ skillId: 's01', ...sure(true) });
+		expect(next(answers)).toBe('s02');
+		const summary = summariseDiagnosis(graph, replayDiagnosis(graph, answers, v2));
+		expect(summary.notKnown).toEqual(['s02']);
+		expect(summary.uncertain).toEqual(['s02']);
+		expect(summary.misconceptions).toEqual([]);
+	});
+
+	it('the second wrong answer blocks what requires the skill', () => {
+		const answers: ProbeAnswer[] = [
+			{ skillId: 's02', ...unsure(false) },
+			{ skillId: 's02', ...unsure(false) }
+		];
+		const state = replayDiagnosis(graph, answers, v2);
+		expect(state.marks.get('s02')).toEqual({ kind: 'unknown', confident: false, skipped: false });
+		expect(state.marks.get('s03')).toEqual({ kind: 'blocked', by: 's02' });
+		expect(state.asked).toEqual(['s02', 's02']);
+	});
+
+	it('a confident wrong answer and "I don\'t know" block at once', () => {
+		for (const answer of [
+			sure(false),
+			{ outcome: 'incorrect' as const, confidence: null, skipped: true }
+		]) {
+			const state = replayDiagnosis(graph, [{ skillId: 's02', ...answer }], v2);
+			expect(state.marks.get('s02')?.kind).toBe('unknown');
+			expect(state.marks.get('s03')).toEqual({ kind: 'blocked', by: 's02' });
+		}
+	});
+
+	it('without block_on_confident_wrong a confident wrong answer is uncertain and still a misconception', () => {
+		const options = { ...v2, blockOnConfidentWrong: false };
+		const state = replayDiagnosis(graph, [{ skillId: 's02', ...sure(false) }], options);
+		expect(state.marks.get('s02')).toMatchObject({ kind: 'uncertain', confident: true });
+		expect(summariseDiagnosis(graph, state).misconceptions).toEqual(['s02']);
+	});
+
+	it('a correct answer after a wrong one is known and fragile and infers nothing', () => {
+		const state = replayDiagnosis(
+			graph,
+			[
+				{ skillId: 's02', ...unsure(false) },
+				{ skillId: 's02', ...sure(true) }
+			],
+			v2
+		);
+		expect(state.marks.get('s02')).toEqual({ kind: 'known', fragile: true });
+		expect(state.marks.get('s01')).toEqual({ kind: 'open' });
+	});
+
+	it('is not asked again behind an unknown prerequisite, nor more often than wrong_to_block', () => {
+		const answers: ProbeAnswer[] = [
+			{ skillId: 's02', ...unsure(false) },
+			{ skillId: 's01', ...sure(false) }
+		];
+		expect(next(answers)).toBe('s00');
+		const undecided: ProbeAnswer[] = [
+			{ skillId: 's02', ...unsure(false) },
+			{ skillId: 's02', outcome: 'inconclusive', confidence: 2, skipped: false }
+		];
+		const state = replayDiagnosis(graph, undecided, v2);
+		expect(state.marks.get('s02')).toMatchObject({ kind: 'uncertain', tries: 2 });
+		expect(next(undecided)).not.toBe('s02');
+	});
+
+	it('version 1 options keep every wrong answer unknown at once', () => {
+		const state = replayDiagnosis(graph, [{ skillId: 's02', ...unsure(false) }]);
+		expect(state.marks.get('s02')).toEqual({ kind: 'unknown', confident: false, skipped: false });
+		expect(state.marks.get('s03')).toEqual({ kind: 'blocked', by: 's02' });
+	});
+
+	const answerArb = fc.array(
+		fc.record({
+			outcome: fc.constantFrom('correct', 'incorrect', 'partial', 'inconclusive'),
+			confidence: fc.constantFrom(null, 1, 2, 3, 4),
+			skipped: fc.boolean()
+		}),
+		{ minLength: 1, maxLength: 60 }
+	);
+
+	it('terminates, asks a skill at most wrong_to_block times, never behind an unknown skill, and replays', () => {
+		fc.assert(
+			fc.property(graphArb, answerArb, fc.integer({ min: 1, max: 3 }), (graph, script, block) => {
+				const options = { ...v2, wrongToBlock: block };
+				const result = run(
+					graph,
+					(_, step) => script[step % script.length]!,
+					allAvailable(graph),
+					noWeights,
+					options
+				);
+				expect(result.ended).toBe(true);
+				expect(result.answers.length).toBeLessThanOrEqual(options.maxProbes);
+				const counts = new Map<string, number>();
+				for (const answer of result.answers)
+					counts.set(answer.skillId, (counts.get(answer.skillId) ?? 0) + 1);
+				for (const count of counts.values()) expect(count).toBeLessThanOrEqual(block);
+				for (const pick of result.picks) {
+					expect(['open', 'uncertain']).toContain(pick.before.marks.get(pick.skillId)?.kind);
+					const needs = [...(graph.prerequisites.get(pick.skillId) ?? [])];
+					while (needs.length > 0) {
+						const need = needs.pop()!;
+						expect(pick.before.marks.get(need)?.kind).not.toBe('unknown');
+						needs.push(...(graph.prerequisites.get(need) ?? []));
+					}
+				}
+				const replayed = replayDiagnosis(graph, result.answers, options);
+				expect([...replayed.marks]).toEqual([...result.state.marks]);
+				expect(replayed.asked).toEqual(result.state.asked);
+			}),
+			{ numRuns: 300 }
+		);
+	});
+
+	it('draws only true conclusions from an unsure but honest learner', () => {
+		fc.assert(
+			fc.property(
+				graphArb,
+				fc.array(fc.boolean(), { minLength: 40, maxLength: 40 }),
+				(graph, bits) => {
+					const knows = new Set<string>();
+					const add = (id: string) => {
+						if (knows.has(id)) return;
+						knows.add(id);
+						for (const need of graph.prerequisites.get(id) ?? []) add(need);
+					};
+					graph.skills.filter((_, i) => bits[i]).forEach(add);
+					const result = run(graph, (id) => unsure(knows.has(id)), allAvailable(graph), noWeights, {
+						...v2,
+						maxProbes: 1000
+					});
+					const summary = summariseDiagnosis(graph, result.state);
+					for (const id of summary.known) expect(knows.has(id)).toBe(true);
+					for (const id of summary.notKnown) expect(knows.has(id)).toBe(false);
+					for (const [id, mark] of result.state.marks) {
+						if (mark.kind === 'blocked') expect(knows.has(id)).toBe(false);
+						expect(mark.kind).not.toBe('open');
+					}
+				}
+			),
+			{ numRuns: 200 }
+		);
 	});
 });
 
