@@ -241,6 +241,37 @@ export async function importCourseSnapshot(
 }
 
 /**
+ * Suspends the active tasks of every skill that a learner could not practise: one without a
+ * check task, or with fewer than two tasks in its practice pool (practice and check tasks; one
+ * unseen check is always kept back). The composer plans a skill as soon as it has any task, so
+ * such a skill would open a practice session with nothing in it. For seeds only.
+ */
+export async function suspendIncompleteSkills(
+	db: Executor,
+	courseId: string
+): Promise<{ skills: number; items: number }> {
+	const result = await db.execute(sql`
+		with pools as (
+			select s.skill_id,
+				count(*) filter (where t.purpose = 'check' and not i.heldout) as checks,
+				count(*) filter (where t.purpose in ('check', 'practice') and not i.heldout) as pool
+			from item i
+			join item_skill s on s.item_id = i.id and s.role = 'primary'
+			join item_template t on t.id = i.template_id
+			where i.course_id = ${courseId} and i.status = 'active'
+			group by s.skill_id
+		)
+		update item set status = 'suspended'
+		from item_skill s, pools p
+		where s.item_id = item.id and s.role = 'primary' and p.skill_id = s.skill_id
+			and (p.checks < 1 or p.pool < 2)
+			and item.course_id = ${courseId} and item.status = 'active'
+		returning item.id, s.skill_id`);
+	const rows = result.rows as { id: string; skill_id: string }[];
+	return { skills: new Set(rows.map((row) => row.skill_id)).size, items: rows.length };
+}
+
+/**
  * Approves every template of a course that is a draft or validated, without the gates and
  * without a review, and returns the ids of all approved templates. For seeds only.
  */

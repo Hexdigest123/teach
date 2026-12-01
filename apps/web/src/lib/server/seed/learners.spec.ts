@@ -1,10 +1,10 @@
-import { getGameState, listServerItems, schema, type Db } from '@teach/db';
+import { getGameState, listServerItems, schema, setItemStatus, type Db } from '@teach/db';
 import { seedM2Course } from '@teach/db/seeds';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { VerifierUnavailableError, type CheckResult, type VerifierClient } from '@teach/verify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toCheckerAnswer } from '../study/answer.ts';
-import { answerFor, random, simulateLearners } from './learners.ts';
+import { SeedRefused, answerFor, random, simulateLearners } from './learners.ts';
 
 const verifier: VerifierClient = {
 	check(spec, answer) {
@@ -111,5 +111,30 @@ describe('simulated learners', () => {
 		});
 		expect(states.length).toBeGreaterThan(0);
 		expect((await getGameState(db, learner.id))?.xpTotal).toBeGreaterThan(0);
+	});
+
+	it('refuse a course without a task to study, and add nobody to it', async () => {
+		const [owner] = await db
+			.insert(schema.user)
+			.values({ name: 'Empty', email: 'empty@example.org' })
+			.returning();
+		const empty = await seedM2Course(db, owner.id);
+		for (const item of await listServerItems(db, empty.course.id, { includeHeldout: true })) {
+			await setItemStatus(db, item.id, 'suspended');
+		}
+		const run = simulateLearners(
+			{
+				db,
+				check: { verifier },
+				enqueueCheck: () => Promise.resolve(),
+				enqueueExplanation: () => Promise.resolve()
+			},
+			{ courseId: empty.course.id, personas: [], examInDays: 14, seed: 1 }
+		);
+		await expect(run).rejects.toBeInstanceOf(SeedRefused);
+		const members = await db.query.courseMember.findMany({
+			where: (row, { eq }) => eq(row.courseId, empty.course.id)
+		});
+		expect(members).toHaveLength(1);
 	});
 });

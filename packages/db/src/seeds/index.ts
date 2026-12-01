@@ -18,6 +18,7 @@ export {
 	importCourseSnapshot,
 	remapSnapshot,
 	snapshotPlan,
-	SNAPSHOT_FORMAT
+	SNAPSHOT_FORMAT,
+	suspendIncompleteSkills
 } from './snapshot';
 export type { CourseSnapshot, ImportedCourse, SnapshotTable } from './snapshot';

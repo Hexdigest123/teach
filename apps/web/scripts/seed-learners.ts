@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { createDb, findUserByEmail } from '@teach/db';
 import { createVerifierClient, defaultVerifierUrl } from '@teach/verify';
 import { RunnerClient } from '@teach/verify/runner';
-import { defaultPersonas, simulateLearners } from '../src/lib/server/seed/learners.ts';
+import { SeedRefused, defaultPersonas, simulateLearners } from '../src/lib/server/seed/learners.ts';
 
 const usage =
 	'usage: seed-learners --course <id> [--owner <email>] [--days <n>] [--exam-in <days>] [--seed <n>]';
@@ -85,6 +85,10 @@ try {
 			`${learner.id}: ${learner.days} days, ${learner.sessions} sessions, ${learner.answers} answers, ${learner.right} right`
 		);
 	}
+} catch (caught) {
+	if (!(caught instanceof SeedRefused)) throw caught;
+	console.error(caught.message);
+	process.exitCode = 1;
 } finally {
 	await handle.close();
 }

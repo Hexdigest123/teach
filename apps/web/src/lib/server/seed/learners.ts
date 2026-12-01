@@ -374,6 +374,11 @@ async function studyDay(
 	return { report, sessionIds };
 }
 
+/** A course the seed cannot give learners to; nothing was changed. */
+export class SeedRefused extends Error {
+	override readonly name = 'SeedRefused';
+}
+
 export interface SimulationOptions {
 	courseId: string;
 	personas: Persona[];
@@ -400,6 +405,18 @@ export async function simulateLearners(
 	const pick = random(options.seed);
 	const log = options.log ?? (() => undefined);
 
+	const skills = new Set((await listSkills(db, options.courseId)).map((skill) => skill.id));
+	const practicable = (await practicableSkills(db, options.courseId)).filter((id) =>
+		skills.has(id)
+	);
+	// A course without a task to practise (one not made ready by `teach seed import`) would get
+	// learners who can do nothing; it is refused before anyone is added.
+	if (practicable.length === 0) {
+		throw new SeedRefused(
+			'The course has no task to study. Give learners to a course made ready by `teach seed import`.'
+		);
+	}
+
 	const learners: { id: string; persona: Omit<Persona, 'email' | 'name'> }[] = [];
 	for (const persona of options.personas) {
 		learners.push({
@@ -411,11 +428,6 @@ export async function simulateLearners(
 		await enrollForSeed(db, options.courseId, member.id, { ...member.persona, examDate });
 		learners.push(member);
 	}
-
-	const skills = new Set((await listSkills(db, options.courseId)).map((skill) => skill.id));
-	const practicable = (await practicableSkills(db, options.courseId)).filter((id) =>
-		skills.has(id)
-	);
 
 	const report: SimulationReport = { learners: [] };
 	const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());

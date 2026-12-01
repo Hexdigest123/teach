@@ -9,6 +9,7 @@ import {
 	remapSnapshot,
 	seedM2Course,
 	shiftedId,
+	suspendIncompleteSkills,
 	type CourseSnapshot
 } from './index';
 
@@ -167,5 +168,29 @@ describe('a course snapshot', () => {
 				and(eq(schema.itemTemplate.courseId, course.id), eq(schema.itemTemplate.status, 'draft'))
 			);
 		expect(drafts).toHaveLength(0);
+	});
+
+	it('suspends the tasks of a skill that keeps a single task to practise, and no others', async () => {
+		const { db } = database;
+		const [owner] = await db
+			.insert(schema.user)
+			.values({ name: 'Third', email: 'third@example.org' })
+			.returning();
+		const { course } = await seedM2Course(db, owner!.id);
+		const items = await db
+			.select({ id: schema.itemSkill.itemId, skillId: schema.itemSkill.skillId })
+			.from(schema.itemSkill)
+			.innerJoin(schema.item, eq(schema.item.id, schema.itemSkill.itemId))
+			.where(and(eq(schema.item.courseId, course.id), eq(schema.itemSkill.role, 'primary')));
+		const skillId = items[0]!.skillId;
+		const ofSkill = items.filter((row) => row.skillId === skillId);
+		expect(ofSkill.length).toBeGreaterThan(1);
+		for (const row of ofSkill.slice(1)) {
+			await db.update(schema.item).set({ status: 'suspended' }).where(eq(schema.item.id, row.id));
+		}
+		expect(await suspendIncompleteSkills(db, course.id)).toEqual({ skills: 1, items: 1 });
+		const [left] = await db.select().from(schema.item).where(eq(schema.item.id, ofSkill[0]!.id));
+		expect(left?.status).toBe('suspended');
+		expect(await suspendIncompleteSkills(db, course.id)).toEqual({ skills: 0, items: 0 });
 	});
 });

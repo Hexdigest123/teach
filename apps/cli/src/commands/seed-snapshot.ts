@@ -6,6 +6,7 @@ import {
 	approveOpenTemplates,
 	exportCourseSnapshot,
 	importCourseSnapshot,
+	suspendIncompleteSkills,
 	type CourseSnapshot
 } from '@teach/db/seeds';
 import {
@@ -32,17 +33,18 @@ const rowsFile = 'course.json';
 const filesOption = {
 	type: 'string' as const,
 	value: 'dir',
-	description: 'The file storage of the app. Default: STORAGE_DIR.'
+	description:
+		'The file storage of the app. Default: STORAGE_DIR, else apps/web/data/storage of the dev server.'
 };
 
+/** Where the dev server keeps uploads when STORAGE_DIR is not set, from the repository root. */
+const devStorage = 'apps/web/data/storage';
+
 function storageRoot(ctx: Context, values: OptionValues): string {
-	const root = text(values, 'files') ?? ctx.processEnv.STORAGE_DIR;
-	if (root === undefined || root === '') {
-		throw new UsageError(
-			'Say where the uploaded files are with --files <dir> or STORAGE_DIR (in development: apps/web/data/storage).'
-		);
-	}
-	return resolve(root);
+	const given = text(values, 'files') ?? ctx.processEnv.STORAGE_DIR;
+	if (given !== undefined && given !== '') return resolve(given);
+	if (existsSync(devStorage)) return resolve(devStorage);
+	throw new UsageError('Say where the uploaded files are with --files <dir> or STORAGE_DIR.');
 }
 
 export const seedExport: Command = {
@@ -186,9 +188,11 @@ export const seedImport: Command = {
 		'',
 		'Unless --as-is is given, the course is then made ready to study without asking any model:',
 		'every template that was not rejected is approved, even one the gates have not passed, the',
-		'runner and the verifier make its variants, and the course is published when the approved',
-		'templates cover enough of it. This is for trying the app with real material, not for',
-		'learners: unchecked templates can be wrong. Needs the runner and the verifier.'
+		'runner and the verifier make its variants, tasks that cannot be answered are suspended and',
+		'so are the tasks of skills that cannot be practised, and the course is published whatever',
+		'its coverage. This is for trying the app with real material, not for learners: unchecked',
+		'templates can be wrong. Needs the runner and the verifier. Then give it learners with',
+		'`bun run seed:learners --course <id of the new course>`.'
 	].join('\n'),
 	options: {
 		owner: { type: 'string', value: 'email', description: 'The account that owns the course.' },
@@ -293,17 +297,22 @@ export const seedImport: Command = {
 				suspended += 1;
 			}
 		});
+		// A skill left without a check, or with too little to practise, would open empty sessions.
+		const incomplete = await suspendIncompleteSkills(db, courseId);
 		const coverage = await evaluatePublication(db, courseId, { activate: false });
 		// A seed is for trying the app: it is published whatever its coverage.
 		await evaluatePublication(db, courseId, { threshold: Number.EPSILON });
 		ctx.out(
 			`Approved ${approved} templates; ${totals.withItems} of ${totals.templates} have tasks, ${totals.items} tasks made${totals.failed > 0 ? `, ${totals.failed} templates failed` : ''}.`
 		);
-		ctx.out(`Suspended ${suspended} tasks that could not be answered.`);
+		ctx.out(
+			`Suspended ${suspended} tasks that could not be answered, and the ${incomplete.items} tasks of ${incomplete.skills} skills that could not be practised.`
+		);
 		ctx.out(
 			`Published with ${Math.round(coverage.coverage * 100)}% coverage (${coverage.covered.length} skills covered, ${coverage.uncovered.length} not; a real course needs ${Math.round(coverage.threshold * 100)}%).`
 		);
 		ctx.out(`Open it at /courses/${courseId}`);
+		ctx.out(`Give it learners with: bun run seed:learners --course ${courseId}`);
 		return 0;
 	}
 };
