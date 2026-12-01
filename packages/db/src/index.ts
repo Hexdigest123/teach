@@ -218,6 +218,8 @@ export {
 	loadPracticeHistory,
 	loadStudySettings,
 	markTutored,
+	moveSessionCursor,
+	recordExplanation,
 	replacePlan,
 	sessionXp
 } from './queries/study';

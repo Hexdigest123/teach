@@ -74,6 +74,65 @@ export async function markTutored(db: Executor, sessionId: string, itemId: strin
 }
 
 /**
+ * Records the principle a learner chose for one step of a worked example in an introduction
+ * (`plan.explained[itemId][step]`), in one statement, so that two answers on different steps at
+ * once both stay: the row lock makes the second update read the plan the first one wrote. The first
+ * choice of a step is kept. Returns the choice that stands, or null when the session is not open.
+ */
+export async function recordExplanation(
+	db: Executor,
+	sessionId: string,
+	itemId: string,
+	step: number,
+	principle: string
+): Promise<string | null> {
+	const key = String(step);
+	await db.execute(sql`
+		update study_session
+		set plan = jsonb_set(
+			plan,
+			'{explained}',
+			coalesce(plan -> 'explained', '{}'::jsonb) || jsonb_build_object(
+				${itemId}::text,
+				coalesce(plan -> 'explained' -> ${itemId}::text, '{}'::jsonb)
+					|| jsonb_build_object(${key}::text, to_jsonb(${principle}::text))
+			),
+			true
+		)
+		where id = ${sessionId}
+			and ended_at is null
+			and plan -> 'explained' -> ${itemId}::text -> ${key}::text is null
+	`);
+	const result = await db.execute<{ chosen: string | null }>(sql`
+		select plan -> 'explained' -> ${itemId}::text ->> ${key}::text as chosen
+		from study_session
+		where id = ${sessionId}
+	`);
+	return result.rows[0]?.chosen ?? null;
+}
+
+/**
+ * Moves the cursor of an introduction's plan from `from` to `to`, touching no other key of the
+ * plan (a self-explanation written at the same moment stays). Of two moves at once from the same
+ * step only one applies. Returns whether this call moved it.
+ */
+export async function moveSessionCursor(
+	db: Executor,
+	sessionId: string,
+	from: number,
+	to: number
+): Promise<boolean> {
+	const result = await db.execute<{ id: string }>(sql`
+		update study_session
+		set plan = jsonb_set(plan, '{cursor}', to_jsonb(${to}::int), true)
+		where id = ${sessionId}
+			and (plan ->> 'cursor')::int = ${from}::int
+		returning id
+	`);
+	return result.rows.length === 1;
+}
+
+/**
  * Adds the next item to the plan of a session, when the plan still has `expectedLength` items:
  * of two requests at once only one adds. Returns whether this call added it.
  */

@@ -32,7 +32,8 @@ import {
 	listStudySessions,
 	rebuildSkillStates,
 	recordExposure,
-	setSessionPlan,
+	moveSessionCursor,
+	recordExplanation,
 	startStudySession,
 	type Db,
 	type StudySession
@@ -417,15 +418,10 @@ export async function explainIntroStep(
 	const target = all[body.step!];
 	if (choices === null || target === undefined) error(404, 'Not found');
 	if (!choices.includes(body.principle)) error(422, 'Not one of the principles');
-	const mine = plan.explained?.[item.id] ?? {};
-	const chosen = mine[String(body.step)] ?? body.principle;
-	if (mine[String(body.step)] === undefined) {
-		const next: IntroPlan = {
-			...plan,
-			explained: { ...plan.explained, [item.id]: { ...mine, [String(body.step)]: chosen } }
-		};
-		await setSessionPlan(db, session.id, next as never);
-	}
+	// One atomic update of the plan: answers on two steps at once must both stay.
+	const chosen =
+		(await recordExplanation(db, session.id, item.id, body.step!, body.principle)) ??
+		body.principle;
 	return { correct: chosen === target.principle, principle: target.principle };
 }
 
@@ -467,9 +463,10 @@ export async function advanceIntroduction(
 	const attempts = await listSessionAttempts(db, session.id);
 	const correct = (itemId: string) =>
 		attempts.some((attempt) => attempt.itemId === itemId && attempt.outcome === 'correct');
-	const next: IntroPlan = { ...plan, cursor: nextCursor(plan.steps, plan.cursor, correct) };
-	await setSessionPlan(db, session.id, next as never);
-	const done = next.cursor >= next.steps.length;
+	// Only the cursor is written, so that no other key of the plan is overwritten from this read.
+	const cursor = nextCursor(plan.steps, plan.cursor, correct);
+	await moveSessionCursor(db, session.id, plan.cursor, cursor);
+	const done = cursor >= plan.steps.length;
 	if (done) await endStudySession(db, session.id, { finished: true });
 	const context = await loadContext(deps, user!, course.id);
 	await rebuildSkillStates(db, {
