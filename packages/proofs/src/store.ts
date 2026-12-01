@@ -7,6 +7,7 @@ import {
 	listVerdicts,
 	lockAttempt,
 	resolveAttemptAndUpdateState,
+	servesAsCheck,
 	type Executor,
 	type Versioned,
 	type Tx
@@ -197,7 +198,8 @@ export interface SubmittedProof {
 }
 
 /**
- * Stores a free-text proof as a pending attempt in check mode. An empty answer or one below the
+ * Stores a free-text proof as a pending attempt in check mode; only a proof of a check template
+ * that is not held out (a probe, a practice task or a held-out mock proof is `not_a_proof`). An empty answer or one below the
  * minimum length gets its zero `ai` verdict right away, before any model is called; the caller
  * queues the two assessments for every other answer.
  */
@@ -220,7 +222,9 @@ export async function submitProof(
 		item.courseId !== input.courseId ||
 		item.answerType !== 'proof' ||
 		item.status !== 'active' ||
-		!rubric
+		!rubric ||
+		// The attempt is a counted check: only a check item that is not held out may be one.
+		!(await servesAsCheck(db, item))
 	) {
 		throw new ProofError('not_a_proof');
 	}

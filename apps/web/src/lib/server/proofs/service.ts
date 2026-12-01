@@ -6,6 +6,7 @@ import {
 	listProofAssessments,
 	listServerItems,
 	listVerdicts,
+	servesAsCheck,
 	type Attempt,
 	type Course,
 	type Db,
@@ -47,10 +48,20 @@ const languageOf = (course: Pick<Course, 'locale'>): ContentLanguage =>
 
 const isUuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
 
+/**
+ * A proof the screen of proofs may show and take: answered there, it is a counted check, so only a
+ * proof of a check template that is not held out. Anything else is the same 404 as an unknown item.
+ */
 async function rubricedItem(db: Db, courseId: string, itemId: string) {
 	const item = isUuid(itemId) ? await findServerItem(db, itemId) : undefined;
 	const rubric = item ? parseRubric(item.key.checkerSpec) : null;
-	if (!item || item.courseId !== courseId || item.answerType !== 'proof' || !rubric) {
+	if (
+		!item ||
+		item.courseId !== courseId ||
+		item.answerType !== 'proof' ||
+		!rubric ||
+		!(await servesAsCheck(db, item))
+	) {
 		error(404, 'Not found');
 	}
 	return { item, rubric };
@@ -64,9 +75,11 @@ export async function loadProofIndex(
 ): Promise<ProofIndexPage> {
 	const course = await studiedCourse(deps.db, user, courseId);
 	const language = languageOf(course);
-	const items = (await listServerItems(deps.db, course.id, { status: 'active' })).filter(
+	const proofs = (await listServerItems(deps.db, course.id, { status: 'active' })).filter(
 		(item) => item.answerType === 'proof' && parseRubric(item.key.checkerSpec)
 	);
+	const items = [];
+	for (const item of proofs) if (await servesAsCheck(deps.db, item)) items.push(item);
 	const tasks = await Promise.all(
 		items.map(async (item) => {
 			const latest = (await listItemAttempts(deps.db, user!.id, item.id)).find(

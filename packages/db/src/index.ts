@@ -200,7 +200,11 @@ export {
 	startStudySession
 } from './queries/study-session';
 export type { NewStudySession, StudySession } from './queries/study-session';
-export { findMisconceptionLabel, listActiveItemsWithPurpose } from './queries/check-pool';
+export {
+	findMisconceptionLabel,
+	listActiveItemsWithPurpose,
+	servesAsCheck
+} from './queries/check-pool';
 export type { PoolItemRow } from './queries/check-pool';
 export {
 	appendPlanItem,

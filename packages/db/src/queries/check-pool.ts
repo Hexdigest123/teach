@@ -54,3 +54,20 @@ export async function findMisconceptionLabel(
 		.limit(1);
 	return row?.label;
 }
+
+/**
+ * Whether an item may serve as a check: its template has the purpose `check` and the item is not
+ * held out for a mock exam. A probe, a worked example, a practice task or a held-out item is not.
+ */
+export async function servesAsCheck(
+	db: Executor,
+	item: { templateId: string; heldout: boolean }
+): Promise<boolean> {
+	if (item.heldout) return false;
+	const [row] = await db
+		.select({ purpose: itemTemplate.purpose })
+		.from(itemTemplate)
+		.where(eq(itemTemplate.id, item.templateId))
+		.limit(1);
+	return row?.purpose === 'check';
+}

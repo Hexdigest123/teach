@@ -1,5 +1,15 @@
 import { isHttpError } from '@sveltejs/kit';
-import { addVerdict, findAttempt, listVerdicts, schema, type Db } from '@teach/db';
+import {
+	addVerdict,
+	createItem,
+	createItemTemplate,
+	findAttempt,
+	findServerItem,
+	listVerdicts,
+	schema,
+	type Db
+} from '@teach/db';
+import { ProofError, submitProof } from '@teach/proofs/store';
 import { createTestDatabase, type TestDatabase } from '@teach/db/testing';
 import { seedProofCourse } from '@teach/proofs/tasks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -94,6 +104,45 @@ describe('the proof service', () => {
 				submitProofAnswer(deps, owner, courseId, structuredItemId, { text: proof, confidence: 3 })
 			)
 		).toBe(404);
+	});
+
+	it('shows and takes only proofs of check templates that are not held out', async () => {
+		const own = (await findServerItem(db, proofItemId))!;
+		const make = async (key: string, purpose: 'probe' | 'check', heldout: boolean) => {
+			const template = await createItemTemplate(db, {
+				courseId,
+				answerType: 'proof',
+				purpose,
+				promptTemplateMd: key,
+				skills: own.skillIds.map((skillId) => ({ skillId, role: 'primary' as const }))
+			});
+			return (
+				await createItem(db, {
+					templateId: template.id,
+					variantKey: key,
+					promptMd: key,
+					checkerSpec: own.key.checkerSpec,
+					referenceSolutionMd: own.key.referenceSolutionMd,
+					heldout,
+					status: 'active'
+				})
+			).id;
+		};
+		const probe = await make('probe-proof', 'probe', false);
+		const mock = await make('mock-proof', 'check', true);
+		const index = await loadProofIndex(deps, owner, courseId);
+		expect(index.tasks.map((task) => task.id)).toEqual([proofItemId]);
+		for (const itemId of [probe, mock]) {
+			expect(await status(loadProofPage(deps, owner, courseId, itemId, null))).toBe(404);
+			expect(
+				await status(
+					submitProofAnswer(deps, owner, courseId, itemId, { text: proof, confidence: 3 })
+				)
+			).toBe(404);
+			await expect(
+				submitProof(db, { userId: owner.id, courseId, itemId, text: proof })
+			).rejects.toThrow(ProofError);
+		}
 	});
 
 	it('keeps the assessment back until the learner has assessed themself, and keeps attempts private', async () => {
